@@ -49,17 +49,18 @@ test('search: finds catalogued stories by title or any tag, with filters, and sh
 test('recommendations: follow the shelves, say why, and leave out what the reader already has', async () => {
   const s = setup();
   const t = await s.signUp('reader');
-  const liked = story('Liked', { ship: 'Ada/Bea', tags: ['Slow Burn'] });
+  const liked = story('Liked', { ship: 'Ada/Bea', tags: ['Slow Burn', 'Found Family'] });
   const same = story('Same Pairing', { ship: 'Ada/Bea', tags: ['Fluff'] });
-  const trope = story('Same Trope', { fandom: 'Fandom Two', tags: ['Slow Burn'] });
+  const trope = story('Same Trope', { fandom: 'Fandom Two', tags: ['Slow Burn', 'Found Family'] });
+  const oneTag = story('One Common Tag', { fandom: 'Fandom Four', tags: ['Slow Burn'] });
   const other = story('Unrelated', { fandom: 'Fandom Three', tags: ['Angst'], words: 900_000 });
-  await s.call('POST', '/v1/observations', { works: [liked, same, trope, other] }, t);
+  await s.call('POST', '/v1/observations', { works: [liked, same, trope, oneTag, other] }, t);
 
   assert.deepEqual(titles(await s.call('GET', '/v1/discover/recommendations', undefined, t)), [], 'nothing to go on yet');
   await s.call('PUT', '/v1/library', { work: ref(liked), status: 'finished' }, t);
   const r = await s.call('GET', '/v1/discover/recommendations', undefined, t);
-  assert.deepEqual(titles(r), ['Same Pairing', 'Same Trope'], 'pairing counts for more than a shared trope; the unrelated story is not suggested');
-  assert.equal(r.body.catalogue, 4);
+  assert.deepEqual(titles(r), ['Same Pairing', 'Same Trope'], 'a shared pairing leads; two shared tags are enough; one common tag, or nothing, is not');
+  assert.equal(r.body.catalogue, 5);
   assert.deepEqual(r.body.recommendations[0].reasons[0], { kind: 'relationship', tag: 'Ada/Bea', because: 'Liked', explicit: false });
 
   // Another story by an author the reader finished is suggested for that reason alone.

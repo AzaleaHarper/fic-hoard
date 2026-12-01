@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- Suggestions need more than one common tag: a shared fandom, pairing or
+  author, or two shared tags, or something you asked for outright.
+
 ## 0.3.0
 
 **Discover** (a new screen)

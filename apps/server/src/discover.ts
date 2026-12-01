@@ -173,7 +173,9 @@ export interface Recommendation {
  *      for the chosen parts); "do not learn from this" leaves it out entirely;
  *   2. their private rating: 5 stars +2 ... 1 star -2;
  *   3. what they did: finished +1, reading or waiting +0.5, to read +0.25, dropped -1.
- * Rare tags count for more than common ones. Stories carrying a tag the reader
+ * Rare tags count for more than common ones. A story is suggested only when it shares a
+ * fandom, pairing or author, or at least two tags, or matches something asked for outright.
+ * Stories carrying a tag the reader
  * has excluded, and stories marked "not interested", are never suggested.
  */
 export function recommend(db: Db, userId: number, opts: { limit: number; complete?: boolean }): { catalogue: number; recommendations: Recommendation[] } {
@@ -253,6 +255,10 @@ export function recommend(db: Db, userId: number, opts: { limit: number; complet
     // A long tag list should not win just by being long.
     score /= Math.sqrt(Math.max(1, features.length));
     if (score <= 0 || !hits.length) continue;
+    // One shared trope is not a reason to suggest a story. It takes a shared fandom, pairing
+    // or author, or two shared tags, or something the reader asked for outright.
+    const strong = hits.some((h) => h.explicit || h.kind === 'fandom' || h.kind === 'relationship' || h.kind === 'author');
+    if (!strong && hits.filter((h) => h.kind === 'tag').length < 2) continue;
     hits.sort((a, b) => b.part - a.part);
     scored.push({ work: w, score, reasons: hits.slice(0, 3).map(({ kind, tag, because, explicit }) => ({ kind, tag, because, explicit })) });
   }
