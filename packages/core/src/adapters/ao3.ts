@@ -133,7 +133,10 @@ export const ao3: SiteAdapter = {
 
   chapterEnd(doc) {
     // The kudos / comments block follows the last chapter shown.
-    return doc.querySelector('#feedback') ?? doc.querySelector('#chapters');
+    const after = doc.querySelector('#feedback');
+    if (after) return { element: after, edge: 'top' };
+    const text = doc.querySelector('#chapters');
+    return text ? { element: text, edge: 'bottom' } : null;
   },
 
   parseListing(doc, url): WorkMeta[] {

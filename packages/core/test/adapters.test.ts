@@ -173,7 +173,8 @@ test('summariseUpdate: what a reader is told', () => {
 test('listingAnchors and chapterEnd: where a client can attach to the page', () => {
   assert.deepEqual(ao3.listingAnchors(doc('ao3-listing.html')).map((a) => [a.siteWorkId, a.anchor.tagName]), [['111', 'H4'], ['222', 'H4']]);
   assert.deepEqual(ffn.listingAnchors(doc('ffn-listing.html')).map((a) => a.siteWorkId), ['555', '666']);
-  assert.equal(ao3.chapterEnd(doc('ao3-work.html'))?.id, 'chapters');
+  const end = ao3.chapterEnd(doc('ao3-work.html'));
+  assert.deepEqual([end?.element.id, end?.edge], ['chapters', 'bottom'], 'without the comments block, the end is the bottom of the text');
   assert.equal(ffn.chapterEnd(doc('ffn-work.html')), null);
 });
 

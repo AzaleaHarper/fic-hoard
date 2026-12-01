@@ -181,7 +181,7 @@ export const ffn: SiteAdapter = {
 
   chapterEnd(doc) {
     const text = doc.querySelector('#storytext');
-    return text?.lastElementChild ?? text;
+    return text ? { element: text, edge: 'bottom' } : null;
   },
 
   parseListing(doc, url): WorkMeta[] {

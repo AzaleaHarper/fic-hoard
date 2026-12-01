@@ -84,6 +84,10 @@ export interface SiteAdapter {
   parseListing(doc: Document, url: string): WorkMeta[];
   /** For each work on a listing page: the element its title sits in, so a client can mark it. */
   listingAnchors(doc: Document): { siteWorkId: string; anchor: Element }[];
-  /** The element that ends the chapter text on a story page: reaching it means the chapter was read. */
-  chapterEnd(doc: Document): Element | null;
+  /**
+   * Where the chapter text ends on a story page: an element, and which of its edges
+   * marks the end (the top of something that follows the text, or the bottom of the
+   * text itself). That edge coming on screen means the chapter was read.
+   */
+  chapterEnd(doc: Document): { element: Element; edge: 'top' | 'bottom' } | null;
 }

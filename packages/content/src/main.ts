@@ -125,8 +125,10 @@ async function storyPage(server: Server, adapter: SiteAdapter, read: PageRead, d
     let timer = 0;
     let due = 0;
     const check = () => {
-      const r = end.getBoundingClientRect();
-      const onScreen = r.top < view.innerHeight && r.bottom > 0 && doc.visibilityState === 'visible';
+      const r = end.element.getBoundingClientRect();
+      const y = end.edge === 'top' ? r.top : r.bottom;
+      // The end counts once it has come up into view, or been scrolled past.
+      const onScreen = y < view.innerHeight && doc.visibilityState === 'visible';
       if (!onScreen) {
         due = 0; // scrolled away again before the dwell time passed
         return;
