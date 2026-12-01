@@ -8,9 +8,10 @@
   ],
   "scripts": {
     "test": "node --test \"packages/*/test/*.test.ts\" \"apps/*/test/*.test.ts\"",
-    "typecheck": "tsc -p packages/core --noEmit && tsc -p apps/server --noEmit && tsc -p tests/ui --noEmit",
+    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/content --noEmit && tsc -p apps/server --noEmit && tsc -p tests/ui --noEmit",
     "server": "node apps/server/src/main.ts",
-    "test:ui": "node tests/ui/run.ts"
+    "test:ui": "node packages/content/build.mjs && node tests/ui/run.ts",
+    "build": "node packages/content/build.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
@@ -22,5 +23,5 @@
     "node": ">=22.18"
   },
   "license": "AGPL-3.0-only",
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

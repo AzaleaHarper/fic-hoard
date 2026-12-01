@@ -130,6 +130,15 @@ test('library: add by URL, set status, rate privately, remove', async () => {
   assert.equal((await s.call('GET', '/v1/library', undefined, t)).body.entries.length, 0);
 });
 
+test('library lookup: which of the works on a page are mine', async () => {
+  const s = setup();
+  const t = await s.signUp();
+  await s.call('POST', '/v1/progress', { work: AO3, chapter: 2, meta: meta() }, t);
+  const r = await s.call('POST', '/v1/library/lookup', { works: [AO3, { site: 'ao3', siteWorkId: '999' }, { url: 'https://www.fanfiction.net/s/5/1/' }] }, t);
+  assert.deepEqual(r.body.entries.map((e: { work: { siteWorkId: string }; lastChapter: number }) => [e.work.siteWorkId, e.lastChapter]), [['1234', 2]]);
+  assert.equal((await s.call('POST', '/v1/library/lookup', { works: 'x' }, t)).status, 400);
+});
+
 test('progress: forward only, idempotent, adds the work, finishes a complete work', async () => {
   const s = setup();
   const t = await s.signUp();

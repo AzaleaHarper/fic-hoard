@@ -13,6 +13,11 @@ export function adapterFor(site: string): SiteAdapter | null {
   return adapters.find((a) => a.site === site) ?? null;
 }
 
+/** The adapter for the site a page belongs to, whatever the page is. */
+export function siteOf(url: string): SiteAdapter | null {
+  return adapters.find((a) => a.ownsUrl(url)) ?? null;
+}
+
 /** Find the adapter for a URL, and the work it points at. */
 export function resolve(url: string): { adapter: SiteAdapter; ref: WorkRef } | null {
   for (const adapter of adapters) {

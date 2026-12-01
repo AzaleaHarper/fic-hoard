@@ -134,6 +134,14 @@ function build(id: string, title: string, author: { name: string; url?: string }
 export const ffn: SiteAdapter = {
   site: 'ffn',
 
+  ownsUrl(url) {
+    try {
+      return HOSTS.test(new URL(url).hostname);
+    } catch {
+      return false;
+    }
+  },
+
   workUrl(siteWorkId) {
     return /^\d{1,12}$/.test(siteWorkId) ? ref(siteWorkId).url : null;
   },
@@ -159,6 +167,21 @@ export const ffn: SiteAdapter = {
     const fandoms = last ? last.replace(/\s+Crossover$/i, '').split(' + ').map(clean).filter(Boolean) : [];
     const work = build(p.id, clean(top.querySelector('b.xcontrast_txt')?.textContent), a ? { name: clean(a.textContent), url: absUrl(a.getAttribute('href'), url) } : null, fandoms, infoRoot);
     return { work, chapterIndex: p.chapter, entireWork: false };
+  },
+
+  listingAnchors(doc) {
+    const out: { siteWorkId: string; anchor: Element }[] = [];
+    for (const row of doc.querySelectorAll('div.z-list')) {
+      const link = row.querySelector('a.stitle');
+      const m = /\/s\/(\d+)/.exec(link?.getAttribute('href') ?? '');
+      if (link && m) out.push({ siteWorkId: m[1]!, anchor: link });
+    }
+    return out;
+  },
+
+  chapterEnd(doc) {
+    const text = doc.querySelector('#storytext');
+    return text?.lastElementChild ?? text;
   },
 
   parseListing(doc, url): WorkMeta[] {

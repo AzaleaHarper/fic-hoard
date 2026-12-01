@@ -7,7 +7,7 @@ import type { Db } from './db.ts';
 import { HttpError, RateLimiter, Router, bad, json, notFound } from './http.ts';
 import { serveStatic } from './static.ts';
 import type { WebFiles } from './static.ts';
-import { STATUSES, exportAccount, getEntry, listLibrary, listUpdates, markSeen, patchEntry, removeEntry, reportProgress, upsertEntry } from './library.ts';
+import { STATUSES, exportAccount, getEntry, listLibrary, listUpdates, lookupEntries, markSeen, patchEntry, removeEntry, reportProgress, upsertEntry } from './library.ts';
 import { eventTime, oneOf, optInt, optStr, str, workMeta, workRef } from './validate.ts';
 
 export interface AppOptions {
@@ -151,6 +151,11 @@ export function createApp(opts: AppOptions) {
       if (body.meta !== undefined) observe(db, sameWork(workMeta(body.meta), ref), at);
       return upsertEntry(db, user.id, ref, status, at);
     });
+  });
+
+  router.on('POST', '/v1/library/lookup', ({ user, body }) => {
+    if (!Array.isArray(body.works) || body.works.length > 200) throw bad('"works" must be a list of at most 200 works.');
+    return { entries: lookupEntries(db, user.id, body.works.map((w, i) => workRef(w, `works[${i}]`))) };
   });
 
   router.on('GET', '/v1/library/:site/:id', ({ user, params }) => getEntry(db, user.id, refFromParams(params)));

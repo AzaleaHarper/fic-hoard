@@ -82,6 +82,7 @@ where the site can be linked by chapter number, otherwise its chapter list.
 | `GET /v1/library?status=reading` | List entries (`status` optional). |
 | `PUT /v1/library` `{work, status?, meta?}` | Add a work, or change its status. |
 | `GET /v1/library/:site/:id` | One entry. |
+| `POST /v1/library/lookup` `{works}` | The entries, if any, for up to 200 works: for marking a listing page. |
 | `PATCH /v1/library/:site/:id` `{status?, rating?, note?}` | Change status, private 1–5 rating (`null` clears), private note. |
 | `DELETE /v1/library/:site/:id` | Remove the entry and its reading log. |
 

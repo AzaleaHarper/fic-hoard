@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parseHTML } from 'linkedom';
-import { adapterFor, ao3, ffn, resolve, summariseUpdate } from '../src/index.ts';
+import { adapterFor, ao3, ffn, resolve, siteOf, summariseUpdate } from '../src/index.ts';
 import { parseInfoLine } from '../src/adapters/ffn.ts';
 
 function doc(name: string): Document {
@@ -168,4 +168,18 @@ test('summariseUpdate: what a reader is told', () => {
     summariseUpdate({ chaptersPosted: 3, complete: false }, { chaptersPosted: 3, complete: false }, 1),
     { newChapters: 0, unreadChapters: 2, wordsAdded: undefined, becameComplete: false },
   );
+});
+
+test('listingAnchors and chapterEnd: where a client can attach to the page', () => {
+  assert.deepEqual(ao3.listingAnchors(doc('ao3-listing.html')).map((a) => [a.siteWorkId, a.anchor.tagName]), [['111', 'H4'], ['222', 'H4']]);
+  assert.deepEqual(ffn.listingAnchors(doc('ffn-listing.html')).map((a) => a.siteWorkId), ['555', '666']);
+  assert.equal(ao3.chapterEnd(doc('ao3-work.html'))?.id, 'chapters');
+  assert.equal(ffn.chapterEnd(doc('ffn-work.html')), null);
+});
+
+test('siteOf: any page of a supported site', () => {
+  assert.equal(siteOf('https://archiveofourown.org/tags/Fluff/works')?.site, 'ao3');
+  assert.equal(siteOf('https://m.fanfiction.net/book/')?.site, 'ffn');
+  assert.equal(siteOf('https://example.org/works/1'), null);
+  assert.equal(siteOf('nonsense'), null);
 });

@@ -26,6 +26,7 @@ tap; things done rarely are one level in, grouped with their own kind.
 | **Library** | Every story. Shelves are a filter (All, Reading, To read, Waiting, Finished, Dropped), with search, filters and sorting | Task 3. A story is found without knowing which shelf it is on. |
 | **Add story** | A button in the header on every screen, opening a small dialog | Task 4 is needed from anywhere, but is not a place to visit. |
 | **A story's card** | Title, state, position; one prominent action (read it); "More" for shelf, chapter, rating, note, remove | Task 5 belongs with the story it changes. |
+| **On the story sites** (browser script) | A small panel in the corner of a story page: whether it is in your hoard, your position, Track / Undo. On listings: your shelf beside each title, or "+ Hoard" | Progress is recorded where reading happens, and stories are added where they are found, without leaving the site. |
 | **Account** | Sign out, devices and bridges, your data, privacy, delete account | Task 6. About the person, not about stories, so it is never mixed in with shelves. |
 
 Navigation: Home, Library and Account are the only destinations. On a phone
@@ -122,6 +123,20 @@ Found in the first version and changed:
   out as "Waiting until it is finished" where it is chosen.
 - Screens had no addresses, so the browser's Back button left the app. Now
   each destination has its own address.
+
+### 2026-12-02: invites, and the browser script
+
+- Invites live on the Account screen, for the people who run the server
+  only. An invite is a link that opens sign-up with the code already filled
+  in, so the person invited never handles a code.
+- Tokens, invite links and connection codes all have a Copy button and the
+  same "not shown again" wording.
+- The browser script's panel says one thing at a time, in a corner, and can
+  be dismissed for the page. It never marks a chapter read on arrival: only
+  after the end of the chapter has been on screen for a few seconds, and
+  with Undo.
+- Field hints that were cut off on a phone ("Who it is for (optiona") became
+  full labels above the field.
 
 Known and left for later:
 

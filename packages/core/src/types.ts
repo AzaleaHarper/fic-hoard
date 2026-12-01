@@ -67,6 +67,8 @@ export interface PageRead {
  */
 export interface SiteAdapter {
   site: SiteId;
+  /** True for any page on this site, story or not. */
+  ownsUrl(url: string): boolean;
   /** Canonical URL for a work id on this site; null when the id is not valid here. */
   workUrl(siteWorkId: string): string | null;
   /**
@@ -80,4 +82,8 @@ export interface SiteAdapter {
   parseWorkPage(doc: Document, url: string): PageRead | null;
   /** Read every work shown on a listing page (search, tag, bookmarks, history). */
   parseListing(doc: Document, url: string): WorkMeta[];
+  /** For each work on a listing page: the element its title sits in, so a client can mark it. */
+  listingAnchors(doc: Document): { siteWorkId: string; anchor: Element }[];
+  /** The element that ends the chapter text on a story page: reaching it means the chapter was read. */
+  chapterEnd(doc: Document): Element | null;
 }

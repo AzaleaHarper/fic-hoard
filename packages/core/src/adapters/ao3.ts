@@ -31,6 +31,14 @@ function isComplete(posted: number | undefined, planned: number | null | undefin
 export const ao3: SiteAdapter = {
   site: 'ao3',
 
+  ownsUrl(url) {
+    try {
+      return HOSTS.test(new URL(url).hostname);
+    } catch {
+      return false;
+    }
+  },
+
   workUrl(siteWorkId) {
     return /^\d{1,12}$/.test(siteWorkId) ? ref(siteWorkId).url : null;
   },
@@ -111,6 +119,21 @@ export const ao3: SiteAdapter = {
       chapterIndex = 1; // single-chapter works have no div.chapter wrapper
     }
     return { work, chapterIndex, entireWork };
+  },
+
+  listingAnchors(doc) {
+    const out: { siteWorkId: string; anchor: Element }[] = [];
+    for (const li of doc.querySelectorAll('li.blurb')) {
+      const heading = li.querySelector('.header h4.heading');
+      const id = workIdFromPath(heading?.querySelector('a[href*="/works/"]')?.getAttribute('href') ?? '');
+      if (heading && id) out.push({ siteWorkId: id, anchor: heading });
+    }
+    return out;
+  },
+
+  chapterEnd(doc) {
+    // The kudos / comments block follows the last chapter shown.
+    return doc.querySelector('#feedback') ?? doc.querySelector('#chapters');
   },
 
   parseListing(doc, url): WorkMeta[] {

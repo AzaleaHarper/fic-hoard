@@ -54,5 +54,5 @@ updates "Where things live" in UX.md.
 1. `npm test` and `npm run typecheck` pass.
 2. The UI and UX check above passes, and the review has been done and logged.
 3. `docs/` and the README match what was built.
-4. Set the version in the three `package.json` files and add the release to `CHANGELOG.md`.
-5. Tag `vX.Y.Z` and publish the GitHub release with that changelog section.
+4. Set the version in the four `package.json` files and add the release to `CHANGELOG.md`.
+5. Tag `vX.Y.Z`. The release workflow builds the browser script and attaches it; put that changelog section in the release notes.

@@ -25,7 +25,7 @@ jobs:
         run: |
           google-chrome --headless=new --no-sandbox --remote-debugging-port=9222 --user-data-dir="$RUNNER_TEMP/chrome" about:blank &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:9222/json/version >/dev/null && break; sleep 1; done
-      - run: npm run test:ui
+      - run: npm run test:ui   # builds the browser script first
       - name: Keep the screenshots for review
         if: always()
         uses: actions/upload-artifact@v4

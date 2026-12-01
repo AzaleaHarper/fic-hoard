@@ -37,7 +37,9 @@ finish, recommends what to read next, and shows you your reading in numbers.
 
 ```
 packages/core        Site adapters and shared types (TypeScript, no dependencies).
-packages/extension   Browser extension (Chrome, Edge, Firefox) + userscript build.   [not built yet]
+packages/content     The script that runs on story sites. Built as a userscript.     [built]
+                     The same script will be packaged as a browser extension and
+                     run inside the Android app's browser.                          [not built yet]
 apps/server          Accounts, libraries, the shared catalogue, the API.            [built; update checks by the server itself not yet]
 apps/web             Web app, installable on a phone (PWA). No build step.          [built]
 ```

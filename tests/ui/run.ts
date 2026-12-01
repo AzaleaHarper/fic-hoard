@@ -14,7 +14,7 @@
  *   chromium --headless=new --remote-debugging-port=9222
  * The browser must be able to reach this machine's 127.0.0.1.
  */
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../../apps/server/src/app.ts';
@@ -58,6 +58,18 @@ async function startServer(signup: SignupMode) {
   const server = await listen(createApp({ db, signup, web, contact: 'the project page', admins: ['tester'] }), 0, '127.0.0.1');
   return { db, server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
 }
+
+// Sample story-site pages (invented content) for the content script to run on.
+const FIXTURES = fileURLToPath(new URL('../../packages/core/test/fixtures/', import.meta.url));
+const fixtureServer = await listen({
+  handle: async (req) => {
+    const name = new URL(req.url).pathname.slice(1);
+    if (!/^[a-z0-9-]+\.html$/.test(name)) return new Response('not found', { status: 404 });
+    return new Response(readFileSync(FIXTURES + name), { headers: { 'content-type': 'text/html; charset=utf-8' } });
+  },
+}, 0, '127.0.0.1');
+const fixtureUrl = `http://127.0.0.1:${(fixtureServer.address() as AddressInfo).port}`;
+const CONTENT = readFileSync(fileURLToPath(new URL('../../packages/content/dist/content.test.js', import.meta.url)), 'utf8');
 
 const main = await startServer('invite');
 const closed = await startServer('closed');
@@ -289,6 +301,84 @@ try {
   await page.viewport(...PHONE);
   await page.colourScheme('light');
 
+  // --- The content script, on sample story-site pages ---------------------------------
+  // The connection code comes from the Account screen, as a reader would get it.
+  await page.goto(`${main.url}/account`);
+  await page.click('Create connection code');
+  const code = await page.eval<string>(`[...document.querySelectorAll('.token')].map((e) => e.textContent).find((t) => t.startsWith('fichoard1.')) ?? ''`);
+  check('the Account screen explains the browser script and gives a connection code', code.length > 40 && (await page.text()).includes('Install the Fic Hoard script'), await page.text());
+  await audit(page, 'account (connect a browser)');
+  const deviceToken = JSON.parse(Buffer.from(code.slice('fichoard1.'.length), 'base64url').toString()).t as string;
+  const site = await browser.newPage();
+  await site.viewport(...DESKTOP);
+  /** Run the script on the current page as if the page were at `pretend`. */
+  const inject = async (pretend: string, connected: boolean) => {
+    await site.front();
+    await site.eval(CONTENT);
+    await site.eval(`(() => {
+      window.__cfg = ${connected ? JSON.stringify({ server: main.url, token: deviceToken }) : 'null'};
+      return FicHoardContent.start({
+        getConfig: async () => window.__cfg,
+        setConfig: async (c) => { window.__cfg = c; },
+        pageUrl: () => ${JSON.stringify(pretend)},
+        request: async (method, url, token, body) => {
+          const r = await fetch(url, { method, headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+          const t = await r.text();
+          return { status: r.status, body: t ? JSON.parse(t) : null };
+        },
+      }, document, { dwellMs: 300 });
+    })()`);
+    await site.settle();
+  };
+  const panel = (expr: string) => site.eval<any>(`(() => { const root = document.querySelector('#fichoard-panel')?.shadowRoot; if (!root) return null; ${expr} })()`);
+  const panelText = () => panel(`return root.querySelector('.box').innerText;`) as Promise<string>;
+  const panelClick = async (label: string) => {
+    const ok = await panel(`const b = [...root.querySelectorAll('button')].find((b) => b.textContent === ${JSON.stringify(label)}); if (!b) return false; b.click(); return true;`);
+    if (!ok) throw new Error(`no "${label}" button in the Fic Hoard panel`);
+    await site.settle();
+  };
+
+  // A story page, in a browser that is not connected yet.
+  await site.goto(`${fixtureUrl}/ao3-work.html`);
+  await inject('https://archiveofourown.org/works/1234567/chapters/333', false);
+  check('on a story page, an unconnected browser is invited to connect', (await panelText()).includes('Track your reading here'), await panelText());
+  await panelClick('Connect');
+  await site.insertText('not a code');
+  await panelClick('Connect');
+  check('a wrong connection code is explained', (await panelText()).includes('not a connection code'), await panelText());
+  await panelClick('Try again');
+  await site.insertText(code);
+  await panelClick('Connect');
+  check('the real code connects, and the story is offered for tracking', (await panelText()).includes('not in your hoard'), await panelText());
+  writeFileSync(`${OUT}content--story-not-tracked.png`, await site.screenshot());
+  await panelClick('Track this story');
+  await new Promise((r) => setTimeout(r, 900));
+  check('a chapter is not marked read before its end has been on screen', (await api(page, 'GET', '/library/ao3/1234567')).lastChapter === 2 && (await panelText()).includes('chapter 2 of 3'), await panelText());
+  await site.eval(`window.scrollTo(0, document.documentElement.scrollHeight)`);
+  await site.waitFor(`document.querySelector('#fichoard-panel').shadowRoot.querySelector('.box').innerText.includes('marked read')`, 'the chapter to be marked read once its end has been on screen');
+  let tracked = await api(page, 'GET', '/library/ao3/1234567');
+  check('tracking starts at this chapter, and reaching its end marks it read', tracked.status === 'reading' && tracked.lastChapter === 3 && tracked.work.title === 'An Invented Title', tracked);
+  writeFileSync(`${OUT}content--chapter-marked.png`, await site.screenshot());
+  await panelClick('Undo');
+  tracked = await api(page, 'GET', '/library/ao3/1234567');
+  check('"Undo" takes the mark back', tracked.lastChapter === 2 && (await panelText()).includes('Undone'), [tracked.lastChapter, await panelText()]);
+
+  // A listing page, already connected.
+  await site.goto(`${fixtureUrl}/ao3-listing.html`);
+  await inject('https://archiveofourown.org/tags/Example/works', true);
+  const marks = () => site.eval<string[]>(`[...document.querySelectorAll('.fichoard-mark')].map((e) => e.tagName + ':' + e.textContent)`);
+  check('a listing shows an add button on each story not in the hoard', (await marks()).join() === 'BUTTON:+ Hoard,BUTTON:+ Hoard' && (await panelText()).includes('0 of the 2 stories'), await marks());
+  await site.clickSelector('button.fichoard-mark');
+  check('adding from a listing turns the button into the shelf name', (await marks()).join() === 'SPAN:To read,BUTTON:+ Hoard' && (await panelText()).includes('1 of the 2 stories'), await marks());
+  const added = await api(page, 'GET', '/library/ao3/111');
+  check('the story arrives with its details from the listing', added.status === 'to_read' && added.work.title === 'First Listed' && added.work.chaptersPosted === 20, added);
+  const seen = await api(page, 'PUT', '/library', { work: { site: 'ao3', siteWorkId: '222' } });
+  check('listings teach the catalogue about stories nobody has added', seen.work.title === 'Second Listed' && seen.work.complete === true, seen.work);
+  await api(page, 'DELETE', '/library/ao3/222');
+  writeFileSync(`${OUT}content--listing.png`, await site.screenshot());
+  check('no script errors from the content script', site.errors.length === 0, site.errors.join('\n       '));
+  await page.front();
+
   // Sign out.
   await page.goto(`${main.url}/account`);
   await page.click('Sign out');
@@ -303,6 +393,7 @@ try {
   await browser.close();
   main.server.close();
   closed.server.close();
+  fixtureServer.close();
 }
 
 const failed = results.filter((r) => !r.ok);

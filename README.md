@@ -7,9 +7,9 @@ alerts when stories update or finish, recommendations, and reading stats.
 Free, donation-funded, open source. Stores metadata and links only, never
 story text.
 
-Status: version 0.1. The server and web app work and can be self-hosted;
-see [CHANGELOG.md](CHANGELOG.md) for what is in and what is not yet (the
-browser extension, the Android app, recommendations and stats).
+Status: version 0.2. The server, the web app and the browser script work and
+can be self-hosted; see [CHANGELOG.md](CHANGELOG.md) for what is in and what
+is not yet (the browser extension, the Android app, recommendations, stats).
 
 See [docs/DESIGN.md](docs/DESIGN.md), [docs/API.md](docs/API.md) and [docs/UX.md](docs/UX.md).
 
@@ -20,6 +20,7 @@ Needs Node 22.18 or newer.
     npm install
     npm test
     npm run typecheck
+    npm run build         # the browser script -> packages/content/dist/fic-hoard.user.js
     npm run test:ui       # the UI and UX check; see docs/RELEASING.md
     npm run server        # web app + API on http://127.0.0.1:8787, data in ./fic-hoard.db
 

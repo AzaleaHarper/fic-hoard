@@ -25,6 +25,13 @@ const SORTS = [
   ['title', 'Title'],
 ];
 const SITE_NAMES = { ao3: 'Archive of Our Own', ffn: 'FanFiction.net' };
+const PROJECT = 'https://github.com/AzaleaHarper/fic-hoard';
+const SCRIPT_URL = `${PROJECT}/releases/latest/download/fic-hoard.user.js`;
+
+/** The one string that connects a browser to this account on this server (see packages/content). */
+function connectionCode(token) {
+  return 'fichoard1.' + btoa(JSON.stringify({ s: location.origin, t: token })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
 
 const defaultPrefs = () => ({ shelf: 'all', done: 'all', fandom: '', site: '', sort: 'recent' });
 function loadPrefs() {
@@ -49,6 +56,7 @@ const state = {
   error: null,
   newToken: null,
   newInvite: null,
+  newCode: null,
 };
 const root = document.getElementById('app');
 const savePrefs = () => localStorage.setItem(PREFS_KEY, JSON.stringify(state.prefs));
@@ -138,12 +146,12 @@ async function act(fn, done) {
 
 function signedOut() {
   localStorage.removeItem(TOKEN_KEY);
-  Object.assign(state, { token: null, user: null, entries: [], newToken: null, newInvite: null, open: new Set() });
+  Object.assign(state, { token: null, user: null, entries: [], newToken: null, newInvite: null, newCode: null, open: new Set() });
 }
 
 function go(path) {
   if (location.pathname !== path) history.pushState(null, '', path);
-  Object.assign(state, { error: null, newToken: null, newInvite: null });
+  Object.assign(state, { error: null, newToken: null, newInvite: null, newCode: null });
   render();
   window.scrollTo(0, 0);
 }
@@ -393,6 +401,18 @@ function accountScreen() {
       h('section', { class: 'card' },
         h('h3', {}, `Signed in as ${state.user?.username ?? ''}`),
         h('div', { class: 'actions' }, h('button', { class: 'button', onclick: () => act(() => api('DELETE', '/sessions/current'), signedOut) }, 'Sign out')),
+      ),
+      h('section', { class: 'card' },
+        h('h3', {}, 'Track reading in your browser'),
+        h('p', { class: 'sub' }, 'The Fic Hoard browser script marks chapters read as you finish them, and shows your shelves on Archive of Our Own and FanFiction.net listings, with a button to add any story.'),
+        h('ol', { class: 'steps' },
+          h('li', {}, 'Install a userscript manager in your browser, such as Violentmonkey or Tampermonkey.'),
+          h('li', {}, h('a', { href: SCRIPT_URL, target: '_blank', rel: 'noopener noreferrer' }, 'Install the Fic Hoard script'), '.'),
+          h('li', {}, 'Create a connection code here, open any story page, choose Connect in the Fic Hoard panel, and paste it.'),
+        ),
+        state.newCode && h('div', { class: 'notice' }, 'Your connection code. It is not shown again.', h('div', { class: 'token' }, state.newCode),
+          navigator.clipboard && h('button', { class: 'button', onclick: () => navigator.clipboard.writeText(state.newCode).then(() => { toast('Code copied.'); render(); }) }, 'Copy code')),
+        h('div', { class: 'actions' }, h('button', { class: 'button primary', onclick: () => act(() => api('POST', '/tokens', { name: 'Browser script' }), (r) => { state.newCode = connectionCode(r.token); }) }, 'Create connection code')),
       ),
       h('section', { class: 'card' },
         h('h3', {}, 'Devices and bridges'),

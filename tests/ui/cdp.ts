@@ -178,6 +178,17 @@ export class Page {
     await this.settle(1500);
   }
 
+  /** Make this the tab on screen: a browser does not lay out or scroll-track a background tab. */
+  async front(): Promise<void> {
+    await this.cmd('Page.bringToFront');
+  }
+
+  /** Type into whatever has the focus. */
+  async insertText(text: string): Promise<void> {
+    await this.cmd('Input.insertText', { text });
+    await this.settle(1500);
+  }
+
   /** Click the first visible element matching a CSS selector. */
   async clickSelector(selector: string): Promise<void> {
     const ok = await this.eval<boolean>(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(selector)})].find((e) => e.getClientRects().length); if (!e) return false; e.click(); return true; })()`);

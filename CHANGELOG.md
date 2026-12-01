@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.0
+
+**The browser script** (`fic-hoard.user.js`, attached to each release; needs a
+userscript manager such as Violentmonkey or Tampermonkey):
+- On a story page: marks a chapter read once its end has been on screen for a
+  few seconds, for stories in your hoard, with Undo. Offers to track stories
+  that are not.
+- On listings (searches, tags, bookmarks): shows which stories are on your
+  shelves, with a "+ Hoard" button on the rest.
+- Tells the server what the pages say about stories (titles, tags, counts,
+  dates; never text), which is how the catalogue learns about new chapters.
+- Connects with one code from the Account screen. Disconnect from the
+  userscript manager's menu.
+
+**Server and web app**
+- `POST /v1/library/lookup`: the entries for a page of works in one call.
+- Account: "Track reading in your browser" with a connection code.
+
 ## 0.1.0
 
 The first release: a working tracker you can run yourself.

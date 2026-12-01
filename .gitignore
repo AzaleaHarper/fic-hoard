@@ -5,3 +5,4 @@ dist/
 *.db
 *.db-*
 tests/ui/out/
+packages/content/dist/

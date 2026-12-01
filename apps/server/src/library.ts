@@ -114,6 +114,18 @@ export function listLibrary(db: Db, userId: number, status?: Status): Entry[] {
   return rows.map((lib) => toEntry(db, lib, workById(db, lib.work_id)));
 }
 
+/** The library entries, if any, for a list of works: one query for a whole listing page. */
+export function lookupEntries(db: Db, userId: number, refs: WorkRef[]): Entry[] {
+  const out: Entry[] = [];
+  const find = db.prepare('SELECT * FROM works WHERE site = ? AND site_work_id = ?');
+  for (const ref of refs) {
+    const work = find.get(ref.site, ref.siteWorkId) as WorkRow | undefined;
+    const lib = work && getRow(db, userId, work.id);
+    if (work && lib) out.push(toEntry(db, lib, work));
+  }
+  return out;
+}
+
 /**
  * Add a work, or change the status of one already there. Adding marks everything
  * currently posted as "seen", so a new entry does not announce itself as an update.
