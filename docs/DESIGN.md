@@ -42,6 +42,8 @@ packages/content     The script that runs on story sites. Built as a userscript.
                      run inside the Android app's browser.                          [not built yet]
 apps/server          Accounts, libraries, the shared catalogue, the API.            [built; update checks by the server itself not yet]
 apps/web             Web app, installable on a phone (PWA). No build step.          [built]
+apps/android         Android app: the server's web app in its own window, with       [built]
+                     Share. Reading inside it with automatic progress.              [not built yet]
 ```
 
 ### Site adapters (`packages/core`)

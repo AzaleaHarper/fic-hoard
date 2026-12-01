@@ -7,12 +7,19 @@ alerts when stories update or finish, recommendations, and reading stats.
 Free, donation-funded, open source. Stores metadata and links only, never
 story text.
 
-Status: version 0.4. The server, the web app (with recommendations and
+Status: version 0.5. The server, the web app (with recommendations and
 catalogue search) and the browser script work and can be self-hosted; see
 [CHANGELOG.md](CHANGELOG.md) for what is in and what is not yet (the browser
-extension, the Android app, stats).
+extension, reading inside the Android app, stats).
 
 See [docs/DESIGN.md](docs/DESIGN.md), [docs/API.md](docs/API.md) and [docs/UX.md](docs/UX.md).
+
+## Install the Android app
+
+Add `https://github.com/AzaleaHarper/fic-hoard` in
+[Obtainium](https://github.com/ImranR98/Obtainium), or download
+`fic-hoard-<version>.apk` from the latest release. On first start, enter the
+address of your Fic Hoard server.
 
 ## Develop
 

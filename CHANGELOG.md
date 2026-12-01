@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0
+
+**The Android app** (`fic-hoard-<version>.apk`, attached to each release and
+signed with the project's key; installable and kept up to date with
+Obtainium by adding this repository)
+- Asks once for the address of your Fic Hoard server, checks that one answers
+  there, and then opens it like any other app. Works with any server.
+- "Share" from a browser on a story page adds the story to your hoard.
+- Links to story sites open in your browser.
+- If the server cannot be reached it says so, and offers to try again or use
+  a different server.
+- The Account screen shows the app's version and server, and can switch
+  server.
+- Not yet in the app: reading inside it with automatic progress, and
+  downloading your data (use a browser for that).
+
 ## 0.4.0
 
 **Running a server: People** (for the usernames in `FICHOARD_ADMINS`, from the

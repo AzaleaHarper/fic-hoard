@@ -24,7 +24,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Fic Hoard ${GITHUB_REF_NAME#v}" --notes "See CHANGELOG.md."
+          version="${GITHUB_REF_NAME#v}"
+          # The release notes are this version's section of CHANGELOG.md.
+          awk -v v="## $version" '$0 == v {f = 1; next} /^## / {f = 0} f' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          [ -s "$RUNNER_TEMP/notes.md" ] || echo "See CHANGELOG.md." > "$RUNNER_TEMP/notes.md"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create "$GITHUB_REF_NAME" --title "Fic Hoard $version" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
           gh release upload "$GITHUB_REF_NAME" packages/content/dist/fic-hoard.user.js --clobber
 
       # The Android app, signed with the project's key, so installed copies update in place.
@@ -49,5 +57,8 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           gradle -p apps/android :app:assembleRelease -PappVersion="$version" --no-daemon
           cp apps/android/app/build/outputs/apk/release/app-release.apk "fic-hoard-$version.apk"
+          # Refuse to publish an app that is not signed with the project's key.
+          apksigner="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          "$apksigner" verify --print-certs "fic-hoard-$version.apk" | grep -E 'Signer #1 certificate (DN|SHA-256)'
           gh release upload "$GITHUB_REF_NAME" "fic-hoard-$version.apk" --clobber
           rm -f "$ANDROID_KEYSTORE_FILE"

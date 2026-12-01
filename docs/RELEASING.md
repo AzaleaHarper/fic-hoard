@@ -49,10 +49,17 @@ What is found is fixed, or written into the review log in UX.md with the
 reason it was left. A change that moves, adds or renames anything also
 updates "Where things live" in UX.md.
 
+### The Android app
+
+Its native screens get the same review. On every change the `Android`
+workflow builds the app, runs it in an emulator against a real server, checks
+that a story shared to it reaches the library, and keeps a screenshot of each
+screen. Those screenshots are looked at before a release.
+
 ## Release steps
 
 1. `npm test` and `npm run typecheck` pass.
 2. The UI and UX check above passes, and the review has been done and logged.
 3. `docs/` and the README match what was built.
 4. Set the version in the four `package.json` files and add the release to `CHANGELOG.md`.
-5. Tag `vX.Y.Z`. The release workflow builds the browser script and attaches it; put that changelog section in the release notes.
+5. Tag `vX.Y.Z`. The release workflow publishes the release with that changelog section as its notes, and attaches the browser script and the signed Android app.

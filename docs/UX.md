@@ -176,7 +176,20 @@ Found in the first version and changed:
 - A story moved to Finished by hand said "Not started" and offered "Start
   reading". Finished now means read: the card says when it was finished.
 
+### 2026-12-02: the Android app
+
+- Reviewed from emulator screenshots of each native screen (first start,
+  server unreachable) and of the web app inside it. The app adds exactly
+  three things a reader meets: a one-field first-start screen, "Add to Fic
+  Hoard" in the share sheet, and "This app" on the Account screen for
+  switching server. Everything else is the web app, already reviewed.
+- First start asks for one thing, explains where to find it, checks it, and
+  says plainly when nothing answers.
+
 Known and left for later:
+
+- In the Android app, "Download my data" does nothing: the app's web view does
+  not save files. Use a browser for now.
 
 - Archive of Our Own chapters cannot be linked by number, so "Continue at
   chapter N" opens that story's chapter list there. The browser extension
