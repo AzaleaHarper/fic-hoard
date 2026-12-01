@@ -113,6 +113,7 @@ test('progress: forward only, idempotent, adds the work, finishes a complete wor
   const first = await s.call('POST', '/v1/progress', { work: AO3, chapter: 2, meta: meta(), client: 'extension' }, t);
   assert.equal(first.status, 200);
   assert.deepEqual([first.body.moved, first.body.status, first.body.lastChapter, first.body.unreadChapters], [true, 'reading', 2, 3]);
+  assert.equal(first.body.work.readUrl, 'https://archiveofourown.org/works/1234/navigate');
 
   const again = await s.call('POST', '/v1/progress', { work: AO3, chapter: 2 }, t);
   assert.equal(again.body.moved, false, 'the same report twice changes nothing');

@@ -31,23 +31,27 @@ It needs a Chromium with remote debugging (see the top of
 `tests/ui/run.ts`). On every push, GitHub runs it too and attaches the
 screenshots to the run.
 
-### 2. Looking at the screens
+### 2. The review
 
-The run saves a screenshot of every screen in `tests/ui/out/`. Someone looks
-at them before the change goes out. The automatic checks cannot judge:
+The run saves a screenshot of every screen in `tests/ui/out/`. Passing the
+automatic checks does not make an interface good: whether things are where
+people expect, easy to find, clearly named and pleasant to use is judged by
+a person. Before the change goes out, someone goes through every screen with
+the questions in [UX.md](UX.md#the-review):
 
-- wording: is each label, message and empty state clear to someone new?
-- layout: is the most important thing on each screen the most visible? Is
-  anything cut off, crowded or misaligned?
-- flow: does each action lead where a reader would expect, with feedback?
-- error states: are refusals explained in plain words, with a way forward?
-- consistency between light and dark, phone and desktop.
+- Is each thing in the right place?
+- Can it be found?
+- Is it clear?
+- Does it behave?
+- Does it hold together across sizes and themes?
 
-Anything found is fixed, or written up as an issue, before release.
+What is found is fixed, or written into the review log in UX.md with the
+reason it was left. A change that moves, adds or renames anything also
+updates "Where things live" in UX.md.
 
 ## Release steps
 
 1. `npm test` and `npm run typecheck` pass.
-2. The UI and UX check above passes, and the screenshots have been looked at.
+2. The UI and UX check above passes, and the review has been done and logged.
 3. `docs/` and the README match what was built.
 4. Tag the release.

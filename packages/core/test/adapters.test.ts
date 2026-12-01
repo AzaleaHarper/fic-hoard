@@ -28,6 +28,13 @@ test('workUrl: canonical URLs, and ids that cannot be real are refused', () => {
   assert.equal(adapterFor('nope'), null);
 });
 
+test('readUrl: the best place to open a story at a chapter', () => {
+  assert.equal(ffn.readUrl('7', 12), 'https://www.fanfiction.net/s/7/12/');
+  assert.equal(ao3.readUrl('42', 1), 'https://archiveofourown.org/works/42');
+  assert.equal(ao3.readUrl('42', 8), 'https://archiveofourown.org/works/42/navigate', 'AO3 chapters cannot be addressed by number');
+  assert.equal(ao3.readUrl('x', 2), null);
+});
+
 test('ao3: chapter page of a work in progress', () => {
   const r = ao3.parseWorkPage(doc('ao3-work.html'), 'https://archiveofourown.org/works/1234567/chapters/333');
   assert.ok(r);

@@ -1,0 +1,131 @@
+# Design and UX
+
+How Fic Hoard is meant to feel to use, how its screens are organised, and how
+every change is reviewed. The review described here is required for every UI
+change and every release (see [RELEASING.md](RELEASING.md)).
+
+## What a reader comes to do
+
+In order of how often:
+
+1. See what is new in the stories they follow.
+2. Carry on reading where they left off.
+3. Find a particular story they saved.
+4. Add a story.
+5. Tidy up: move a story between shelves, rate it, note something.
+6. Rarely: connect a device, download or delete their data.
+
+The layout follows that order. Things done often are in front and take one
+tap; things done rarely are one level in, grouped with their own kind.
+
+## Where things live
+
+| Place | Holds | Why there |
+|---|---|---|
+| **Home** | "New since you last looked", then "Continue reading" | Tasks 1 and 2: the answer to "what should I read now?" |
+| **Library** | Every story. Shelves are a filter (All, Reading, To read, Waiting, Finished, Dropped), with search, filters and sorting | Task 3. A story is found without knowing which shelf it is on. |
+| **Add story** | A button in the header on every screen, opening a small dialog | Task 4 is needed from anywhere, but is not a place to visit. |
+| **A story's card** | Title, state, position; one prominent action (read it); "More" for shelf, chapter, rating, note, remove | Task 5 belongs with the story it changes. |
+| **Account** | Sign out, devices and bridges, your data, privacy, delete account | Task 6. About the person, not about stories, so it is never mixed in with shelves. |
+
+Navigation: Home, Library and Account are the only destinations. On a phone
+they sit at the bottom, under the thumb; on a wide screen, in the header.
+Each has its own address, so the browser's Back button and bookmarks work.
+
+## Principles
+
+1. **One prominent action per card**, and it is the thing people came for:
+   open the story where they left off.
+2. **Say it in words.** No control is a bare symbol; every field has a visible
+   label; buttons say what will happen ("Mark chapter 8 read").
+3. **Status at a glance.** Finished or not, when it last updated, how much is
+   left: visible without opening anything.
+4. **Every action answers back**: a short confirmation, or a plain-words
+   reason it did not work, next to where it happened. Nothing typed is lost
+   when something is refused.
+5. **Empty screens explain themselves** and offer the next step.
+6. **Rare and destructive things are out of the way**, asked twice, and say
+   what will be lost.
+7. **The reader's own words stay private** and the interface says so where
+   they are entered.
+8. **Same thing, same name, same place** on every screen and at every size.
+9. **Nothing is hidden behind a gesture.** Anything scrollable sideways is
+   also reachable another way.
+10. **Readable by everyone**: WCAG AA contrast, 44 px controls where space
+    allows (never under 24), names for screen readers, full keyboard use.
+
+## The review
+
+Automatic checks (`npm run test:ui`) catch what a machine can: broken flows,
+stray text, contrast, tap size, missing names, console errors. They cannot
+tell whether the app is pleasant or sensible. So, for every UI change and
+every release, someone goes through the saved screenshots and the running app
+and answers these, screen by screen:
+
+**Is it in the right place?**
+- Does each thing on this screen belong to this screen's purpose? Would a new
+  reader look for it here first?
+- Are things of different kinds mixed in one group or one row?
+- Is anything about the account or the system sitting among reading controls,
+  or the reverse?
+
+**Can it be found?**
+- Can each of the six tasks above be started from where the reader is, in at
+  most two taps, without scrolling sideways or guessing?
+- Is anything important only visible after scrolling, opening or hovering?
+
+**Is it clear?**
+- Would each label, button and message make sense to someone who has never
+  seen the app? Any jargon, abbreviation, or bare symbol?
+- Is it obvious which action is the main one? Is more than one thing shouting?
+- Does the screen show its state (where am I, what is selected, what is on)?
+
+**Does it behave?**
+- After every action: is there feedback, in the right place, in plain words?
+- After every refusal: is what was typed still there, and is the way forward clear?
+- Do Back, reload and a shared link do what a person would expect?
+
+**Does it hold together?**
+- Phone and desktop, light and dark: same names, same order, nothing cut
+  off, crowded or lost.
+- Spacing and alignment: any dead gaps, orphaned buttons, uneven rows?
+
+Anything found is fixed before release, or recorded below with the reason it
+was left.
+
+## Review log
+
+### 2026-12-02: first full review
+
+Found in the first version and changed:
+
+- Settings sat in the same row as the reading shelves. Now **Account** is its
+  own destination, apart from stories.
+- Six shelf tabs scrolled sideways on a phone, hiding half of them, and a
+  story could only be searched for inside one shelf. Now the **Library**
+  shows everything, with shelves as a filter and search across all of them.
+- Updates, the first thing people come for, was one tab among seven. Now
+  **Home** leads with what is new, then what to continue.
+- The add-a-link box and four filter controls stood above the stories on
+  every screen. Now adding is a header button with its own dialog, and
+  filters fold away, showing how many are on.
+- Cards had a bare "+" and "−", an unlabelled drop-down, and a loud "mark
+  read" button. Now the prominent action is **Start reading / Continue at
+  chapter N**, opening the story at the right place where the site allows
+  it; other controls are labelled, under "More".
+- "Dismiss" for an update sat alone on its own row. Now it is beside the
+  "new chapter" label it dismisses.
+- A refused sign-up cleared the form. Now what was typed is kept.
+- No confirmation after saving a note, moving shelves or removing. Now each
+  answers back.
+- "Waiting for the end" was unclear. Now the shelf is **Waiting**, spelled
+  out as "Waiting until it is finished" where it is chosen.
+- Screens had no addresses, so the browser's Back button left the app. Now
+  each destination has its own address.
+
+Known and left for later:
+
+- Archive of Our Own chapters cannot be linked by number, so "Continue at
+  chapter N" opens that story's chapter list there. The browser extension
+  will be able to open the exact chapter.
+- Deleting an account asks for the password in a plain browser prompt.

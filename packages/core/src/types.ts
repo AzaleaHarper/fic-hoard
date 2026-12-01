@@ -69,6 +69,11 @@ export interface SiteAdapter {
   site: SiteId;
   /** Canonical URL for a work id on this site; null when the id is not valid here. */
   workUrl(siteWorkId: string): string | null;
+  /**
+   * The best address for reading chapter `chapter` (1-based). Sites that cannot
+   * link to a chapter by number return their chapter list instead.
+   */
+  readUrl(siteWorkId: string, chapter: number): string | null;
   /** Recognise a work URL on this site. */
   matchUrl(url: string): WorkRef | null;
   /** Read a work / chapter page. Null when the page is not a readable work. */

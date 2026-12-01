@@ -138,6 +138,10 @@ export const ffn: SiteAdapter = {
     return /^\d{1,12}$/.test(siteWorkId) ? ref(siteWorkId).url : null;
   },
 
+  readUrl(siteWorkId, chapter) {
+    return this.workUrl(siteWorkId) ? `${ORIGIN}/s/${siteWorkId}/${Math.max(1, Math.floor(chapter))}/` : null;
+  },
+
   matchUrl(url) {
     const p = parseUrl(url);
     return p ? ref(p.id) : null;

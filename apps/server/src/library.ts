@@ -1,3 +1,4 @@
+import { adapterFor } from '@fic-hoard/core';
 import type { WorkRef } from '@fic-hoard/core';
 import { ensureWork, unreadWords } from './catalogue.ts';
 import type { WorkRow } from './catalogue.ts';
@@ -28,6 +29,8 @@ export interface Entry {
     site: string;
     siteWorkId: string;
     url: string;
+    /** Where to open the story to carry on reading: the next unread chapter where the site allows it. */
+    readUrl: string;
     title: string;
     chaptersPosted: number | null;
     chaptersPlanned: number | null;
@@ -63,6 +66,7 @@ function toEntry(db: Db, lib: LibraryRow, work: WorkRow): Entry {
       site: work.site,
       siteWorkId: work.site_work_id,
       url: work.url,
+      readUrl: adapterFor(work.site)?.readUrl(work.site_work_id, posted ? Math.min(lib.last_chapter + 1, posted) : lib.last_chapter + 1) ?? work.url,
       title: work.title,
       chaptersPosted: work.chapters_posted,
       chaptersPlanned: work.chapters_planned,

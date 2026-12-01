@@ -35,6 +35,12 @@ export const ao3: SiteAdapter = {
     return /^\d{1,12}$/.test(siteWorkId) ? ref(siteWorkId).url : null;
   },
 
+  readUrl(siteWorkId, chapter) {
+    const url = this.workUrl(siteWorkId);
+    // AO3 chapter addresses use ids that cannot be worked out from the number: offer the chapter index.
+    return url && chapter > 1 ? `${url}/navigate` : url;
+  },
+
   matchUrl(url) {
     let u: URL;
     try {

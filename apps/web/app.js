@@ -1,22 +1,60 @@
 // Fic Hoard web app. Plain modules, no build step. All text reaches the page
 // through textContent, never as HTML: titles and tags come from a shared catalogue.
+// Structure and wording follow docs/UX.md.
 
 const API = '/v1';
 const TOKEN_KEY = 'fichoard.token';
-const STATUSES = [
-  ['reading', 'Reading'],
-  ['to_read', 'To read'],
-  ['waiting', 'Waiting for the end'],
-  ['finished', 'Finished'],
-  ['dropped', 'Dropped'],
+const PREFS_KEY = 'fichoard.prefs';
+
+/** Shelves, in the order a story usually moves through them: [id, short name, full name]. */
+const SHELVES = [
+  ['reading', 'Reading', 'Reading'],
+  ['to_read', 'To read', 'To read'],
+  ['waiting', 'Waiting', 'Waiting until it is finished'],
+  ['finished', 'Finished', 'Finished'],
+  ['dropped', 'Dropped', 'Dropped'],
 ];
+const shelfName = (id) => SHELVES.find(([v]) => v === id)?.[1] ?? id;
+const SORTS = [
+  ['recent', 'Recently read'],
+  ['updated', 'Newest update'],
+  ['stale', 'Oldest update'],
+  ['unread', 'Most unread'],
+  ['shortest', 'Shortest'],
+  ['longest', 'Longest'],
+  ['title', 'Title'],
+];
+const SITE_NAMES = { ao3: 'Archive of Our Own', ffn: 'FanFiction.net' };
 
-const state = { token: localStorage.getItem(TOKEN_KEY), tab: 'reading', entries: [], user: null, signup: 'open', contact: null, flash: null, newToken: null, filter: null };
+const defaultPrefs = () => ({ shelf: 'all', done: 'all', fandom: '', site: '', sort: 'recent' });
+function loadPrefs() {
+  try {
+    return { ...defaultPrefs(), ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') };
+  } catch {
+    return defaultPrefs();
+  }
+}
+
+const state = {
+  token: localStorage.getItem(TOKEN_KEY),
+  user: null,
+  entries: [],
+  signup: 'open',
+  contact: null,
+  prefs: loadPrefs(),
+  query: '',
+  /** Cards whose "More" section is open, so a redraw does not close them. */
+  open: new Set(),
+  toast: null,
+  error: null,
+  newToken: null,
+};
 const root = document.getElementById('app');
+const savePrefs = () => localStorage.setItem(PREFS_KEY, JSON.stringify(state.prefs));
 
-// --- helpers ---------------------------------------------------------------
+// --- helpers -----------------------------------------------------------------
 
-/** Build an element. Children may be nodes, strings, arrays or null. */
+/** Build an element. Children may be nodes, strings, arrays, or null / false (skipped). */
 function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -34,6 +72,23 @@ function h(tag, props = {}, ...children) {
 function fill(el, ...children) {
   el.replaceChildren(...children.flat(Infinity).filter((c) => c != null && c !== false));
 }
+
+/** A small line icon (decorative: hidden from screen readers). */
+function icon(d) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: 22, height: 22, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', d);
+  svg.append(path);
+  return svg;
+}
+const ICONS = {
+  home: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
+  library: 'M4 4v16M9 4v16M14 5l5 15M4 20h6',
+  account: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  add: 'M12 5v14M5 12h14',
+};
 
 class ApiError extends Error {
   constructor(status, message) {
@@ -56,22 +111,51 @@ async function api(method, path, body) {
   return data;
 }
 
-function flash(text, isError = false) {
-  state.flash = { text, isError };
+/** A short confirmation that fades by itself. */
+function toast(text) {
+  const mine = { text };
+  state.toast = mine;
+  setTimeout(() => {
+    if (state.toast === mine) {
+      state.toast = null;
+      render();
+    }
+  }, 4000);
+}
+
+/** Run an action; on failure show why and leave everything else as it was. */
+async function act(fn, done) {
+  try {
+    state.error = null;
+    const out = await fn();
+    if (done) await done(out);
+  } catch (e) {
+    state.error = e.message;
+  }
   render();
 }
 
 function signedOut() {
   localStorage.removeItem(TOKEN_KEY);
-  Object.assign(state, { token: null, user: null, entries: [], newToken: null });
+  Object.assign(state, { token: null, user: null, entries: [], newToken: null, open: new Set() });
+}
+
+function go(path) {
+  if (location.pathname !== path) history.pushState(null, '', path);
+  Object.assign(state, { error: null, newToken: null });
+  render();
+  window.scrollTo(0, 0);
 }
 
 const fmt = (n) => (n == null ? '?' : n.toLocaleString());
+const plural = (n, one, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`;
+const daysSince = (isoDate) => (isoDate ? Math.floor((Date.now() - Date.parse(isoDate)) / 86_400_000) : null);
+const longDate = (isoDate) => new Date(`${isoDate}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** "2026-03-04" -> "3 days ago". Dates only, so anything inside a day is "today". */
 function ago(isoDate) {
-  const days = Math.floor((Date.now() - Date.parse(isoDate)) / 86_400_000);
-  if (!Number.isFinite(days)) return '';
+  const days = daysSince(isoDate);
+  if (days == null || !Number.isFinite(days)) return '';
   if (days <= 0) return 'today';
   if (days === 1) return 'yesterday';
   if (days < 14) return `${days} days ago`;
@@ -79,54 +163,6 @@ function ago(isoDate) {
   if (days < 730) return `${Math.floor(days / 30.44)} months ago`;
   return `${Math.floor(days / 365.25)} years ago`;
 }
-const daysSince = (isoDate) => (isoDate ? Math.floor((Date.now() - Date.parse(isoDate)) / 86_400_000) : null);
-const longDate = (isoDate) => new Date(`${isoDate}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-
-const FILTER_KEY = 'fichoard.filter';
-const SORTS = [
-  ['recent', 'Recently read'],
-  ['updated', 'Newest update'],
-  ['stale', 'Oldest update'],
-  ['unread', 'Most unread'],
-  ['shortest', 'Shortest'],
-  ['longest', 'Longest'],
-  ['title', 'Title'],
-];
-const defaultFilter = () => ({ q: '', done: 'all', fandom: '', site: '', sort: 'recent' });
-function loadFilter() {
-  try {
-    return { ...defaultFilter(), ...JSON.parse(localStorage.getItem(FILTER_KEY) ?? '{}'), q: '' };
-  } catch {
-    return defaultFilter();
-  }
-}
-
-state.filter = loadFilter();
-
-/** Apply the search box, filters and sort order to a list of entries. */
-function applyFilter(entries, f) {
-  const q = f.q.trim().toLowerCase();
-  const text = (e) => {
-    const m = e.work.meta ?? {};
-    return [e.work.title, e.work.url, e.note, ...(m.authors ?? []).map((a) => a.name), ...(m.fandoms ?? []), ...(m.relationships ?? []), ...(m.characters ?? []), ...(m.tags ?? [])].filter(Boolean).join('\n').toLowerCase();
-  };
-  const out = entries.filter((e) =>
-    (f.done === 'all' || (f.done === 'complete') === e.work.complete) &&
-    (!f.fandom || (e.work.meta?.fandoms ?? []).includes(f.fandom)) &&
-    (!f.site || e.work.site === f.site) &&
-    (!q || q.split(/\s+/).every((word) => text(e).includes(word))));
-  const by = {
-    recent: (a, b) => (b.progressAt ?? b.addedAt).localeCompare(a.progressAt ?? a.addedAt),
-    updated: (a, b) => (b.work.updatedAt ?? '').localeCompare(a.work.updatedAt ?? ''),
-    stale: (a, b) => (a.work.updatedAt ?? '9999').localeCompare(b.work.updatedAt ?? '9999'),
-    unread: (a, b) => b.unreadChapters - a.unreadChapters,
-    shortest: (a, b) => (a.work.words ?? Infinity) - (b.work.words ?? Infinity),
-    longest: (a, b) => (b.work.words ?? -1) - (a.work.words ?? -1),
-    title: (a, b) => (a.work.title || a.work.url).localeCompare(b.work.title || b.work.url, undefined, { sensitivity: 'base' }),
-  };
-  return out.sort(by[f.sort] ?? by.recent);
-}
-const plural = (n, word) => `${fmt(n)} ${word}${n === 1 ? '' : 's'}`;
 
 /** Find a story link in whatever a share sheet sent (the URL may be inside the text). */
 function sharedUrl(params) {
@@ -136,7 +172,7 @@ function sharedUrl(params) {
   return m ? m[0] : null;
 }
 
-// --- data --------------------------------------------------------------------
+// --- data ----------------------------------------------------------------------
 
 async function load() {
   const [account, library] = await Promise.all([api('GET', '/account'), api('GET', '/library')]);
@@ -144,93 +180,46 @@ async function load() {
   state.entries = library.entries;
 }
 
+const keyOf = (e) => `${e.work.site}:${e.work.siteWorkId}`;
+const entryPath = (e) => `/library/${e.work.site}/${encodeURIComponent(e.work.siteWorkId)}`;
+const refOf = (e) => ({ site: e.work.site, siteWorkId: e.work.siteWorkId });
+const hasUpdate = (e) => e.status !== 'dropped' && e.status !== 'finished' && (e.newChapters > 0 || e.newlyComplete);
+const byRecent = (a, b) => (b.progressAt ?? b.addedAt).localeCompare(a.progressAt ?? a.addedAt);
+
 function replaceEntry(entry) {
-  const i = state.entries.findIndex((e) => e.work.site === entry.work.site && e.work.siteWorkId === entry.work.siteWorkId);
+  const i = state.entries.findIndex((e) => keyOf(e) === keyOf(entry));
   if (i >= 0) state.entries[i] = entry;
   else state.entries.unshift(entry);
 }
 
-const entryPath = (e) => `/library/${e.work.site}/${encodeURIComponent(e.work.siteWorkId)}`;
-
-async function act(fn, done) {
-  try {
-    state.flash = null;
-    const out = await fn();
-    if (done) done(out);
-    render();
-  } catch (e) {
-    flash(e.message, true);
-  }
-}
-
-const hasUpdate = (e) => e.status !== 'dropped' && e.status !== 'finished' && (e.newChapters > 0 || e.newlyComplete);
-
-// --- views -------------------------------------------------------------------
-
-function authView() {
-  let mode = 'in';
-  const box = h('div', { class: 'auth' });
-  const draw = () => {
-    const user = h('input', { name: 'username', placeholder: 'Username', 'aria-label': 'Username', autocomplete: 'username', required: true, autocapitalize: 'none' });
-    const pass = h('input', { name: 'password', type: 'password', 'aria-label': 'Password', placeholder: mode === 'in' ? 'Password' : 'Password (10 or more characters)', autocomplete: mode === 'in' ? 'current-password' : 'new-password', required: true });
-    const invite = mode === 'up' && state.signup === 'invite' ? h('input', { name: 'invite', placeholder: 'Invite code', 'aria-label': 'Invite code', required: true, autocapitalize: 'none', autocomplete: 'off' }) : null;
-    const submit = async (ev) => {
-      ev.preventDefault();
-      await act(
-        () => api('POST', mode === 'in' ? '/sessions' : '/accounts', { username: user.value, password: pass.value, ...(invite ? { invite: invite.value } : {}) }),
-        (r) => {
-          state.token = r.token;
-          localStorage.setItem(TOKEN_KEY, r.token);
-          start();
-        },
-      );
-    };
-    fill(box,
-      h('img', { src: '/icons/icon-192.png', alt: '' }),
-      h('h1', {}, 'Fic Hoard'),
-      h('p', {}, 'Keep track of the stories you are reading.'),
-      state.flash && h('div', { class: `msg ${state.flash.isError ? 'err' : ''}` }, state.flash.text),
-      h('form', { onsubmit: submit }, user, pass, invite, h('button', { class: 'primary' }, mode === 'in' ? 'Sign in' : 'Create account')),
-      mode === 'up' && state.signup === 'invite' && h('p', { class: 'sub', style: 'margin-top:10px' }, 'This server is invite-only for now.'),
-      state.signup !== 'closed' && h('div', { class: 'switch' }, h('button', { type: 'button', onclick: () => { mode = mode === 'in' ? 'up' : 'in'; state.flash = null; draw(); } }, mode === 'in' ? 'New here? Create an account' : 'Have an account? Sign in')),
-      h('div', { class: 'switch' }, h('a', { class: 'link', href: '/privacy' }, 'Privacy')),
-    );
+/** Apply the shelf, search box, filters and sort order. */
+function applyFilters(entries, p, query) {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const haystack = (e) => {
+    const m = e.work.meta ?? {};
+    return [e.work.title, e.work.url, e.note, ...(m.authors ?? []).map((a) => a.name), ...(m.fandoms ?? []), ...(m.relationships ?? []), ...(m.characters ?? []), ...(m.tags ?? [])].filter(Boolean).join('\n').toLowerCase();
   };
-  draw();
-  return box;
+  const out = entries.filter((e) =>
+    (p.shelf === 'all' || e.status === p.shelf) &&
+    (p.done === 'all' || (p.done === 'complete') === e.work.complete) &&
+    (!p.fandom || (e.work.meta?.fandoms ?? []).includes(p.fandom)) &&
+    (!p.site || e.work.site === p.site) &&
+    (!words.length || words.every((w) => haystack(e).includes(w))));
+  const by = {
+    recent: byRecent,
+    updated: (a, b) => (b.work.updatedAt ?? '').localeCompare(a.work.updatedAt ?? ''),
+    stale: (a, b) => (a.work.updatedAt ?? '9999').localeCompare(b.work.updatedAt ?? '9999'),
+    unread: (a, b) => b.unreadChapters - a.unreadChapters,
+    shortest: (a, b) => (a.work.words ?? Infinity) - (b.work.words ?? Infinity),
+    longest: (a, b) => (b.work.words ?? -1) - (a.work.words ?? -1),
+    title: (a, b) => (a.work.title || a.work.url).localeCompare(b.work.title || b.work.url, undefined, { sensitivity: 'base' }),
+  };
+  return out.sort(by[p.sort] ?? by.recent);
 }
 
-function privacyView() {
-  const item = (label, text) => h('li', {}, h('span', {}, h('strong', {}, label), h('div', { class: 'sub' }, text)));
-  return [
-    h('header', { class: 'top' }, h('img', { src: '/icons/icon-48.png', alt: '' }), h('h1', {}, 'Fic Hoard'), h('button', { onclick: () => { history.replaceState(null, '', '/'); render(); } }, 'Back')),
-    h('main', {},
-      h('h2', {}, 'Privacy'),
-      h('p', {}, 'This page describes what this Fic Hoard server keeps about you. It keeps as little as the features need.'),
-      h('h3', {}, 'What is kept'),
-      h('ul', { class: 'plain' },
-        item('Your account', 'A username and a scrambled form of your password that cannot be turned back into the password. An email address only if you choose to give one.'),
-        item('Your library', 'For each story: its status, the chapter you have reached, the dates you added, started and finished it, and your own rating and note.'),
-        item('Your reading log', 'When your position in a story moved, and which app or device reported it.'),
-        item('Device tokens', 'The names you gave them and when each was last used.'),
-      ),
-      h('h3', {}, 'What is never kept'),
-      h('ul', { class: 'plain' },
-        item('Story text', 'No chapters, summaries or author notes. Only titles, authors, tags, counts and dates, with a link back to the site.'),
-        item('Passwords for other sites', 'This server never asks for or sees your sign-in for any fanfiction site.'),
-        item('Tracking', 'No adverts, no analytics, no third-party scripts. Your address is used briefly to limit sign-in attempts and is not stored.'),
-      ),
-      h('h3', {}, 'Who can see it'),
-      h('p', {}, 'Only you. Your library, ratings and notes are private. Nothing is sold or shared. Details about stories themselves (title, tags, chapter counts) go into a catalogue shared by everyone on this server, without any link to who reads them.'),
-      h('h3', {}, 'Your controls'),
-      h('p', {}, 'In Settings you can download everything held about you, and delete your account, which removes your library and reading log from this server.'),
-      state.contact && [h('h3', {}, 'Contact'), h('p', {}, `The person running this server can be reached at: ${state.contact}`)],
-      h('p', { class: 'sub' }, 'Fic Hoard is free, open-source software. Each server is run independently.'),
-    ),
-  ];
-}
+// --- a story card -----------------------------------------------------------------
 
-function entryCard(e) {
+function storyCard(e) {
   const w = e.work;
   const known = w.observedAt !== null;
   const meta = w.meta ?? {};
@@ -238,59 +227,153 @@ function entryCard(e) {
   const pct = posted ? Math.min(100, Math.round((e.lastChapter / posted) * 100)) : 0;
   // An unfinished story with no update for over a year is flagged, not hidden.
   const stale = !w.complete && (daysSince(w.updatedAt) ?? 0) > 365;
-  const setChapter = (chapter, reread = false) => act(() => api('POST', '/progress', { work: w, chapter, reread, client: 'web' }), replaceEntry);
+  const setChapter = (chapter, reread = false) => act(() => api('POST', '/progress', { work: refOf(e), chapter, reread, client: 'web' }), replaceEntry);
+  const patch = (body, message) => act(() => api('PATCH', entryPath(e), body), (entry) => { replaceEntry(entry); if (message) toast(message); });
+  const key = keyOf(e);
+  const words = w.words != null ? ` · ${fmt(w.words)} words` : '';
 
-  return h('article', { class: 'card' },
-    h('h2', {}, h('a', { href: w.url, target: '_blank', rel: 'noopener noreferrer' }, known && w.title ? w.title : w.url)),
+  const position = !known
+    ? null
+    : e.lastChapter === 0
+      ? `Not started · ${plural(posted, 'chapter')}${w.complete ? '' : ' so far'}${words}`
+      : e.unreadChapters === 0
+        ? `Caught up · chapter ${e.lastChapter} of ${fmt(posted)}${words}`
+        : `Chapter ${e.lastChapter} of ${fmt(posted)} · ${plural(e.unreadChapters, 'chapter')} to read${e.unreadWords ? ` (${fmt(e.unreadWords)} words)` : ''}`;
+
+  const note = h('textarea', { placeholder: 'A note only you can see', 'aria-label': 'Private note', value: e.note ?? '' });
+  const shelfId = `shelf-${key}`;
+
+  return h('article', { class: 'card', 'data-work': key },
+    hasUpdate(e) && h('div', { class: 'news' },
+      e.newChapters > 0 && h('span', { class: 'badge new' }, `${plural(e.newChapters, 'new chapter')}${e.newWords ? ` · ${fmt(e.newWords)} words` : ''}`),
+      e.newlyComplete && h('span', { class: 'badge new' }, 'Now complete'),
+      h('button', { class: 'button quiet-button', title: 'Stop showing this as new', onclick: () => act(() => api('POST', '/updates/seen', { works: [refOf(e)] }).then(load)) }, 'Dismiss'),
+    ),
+    h('h3', {}, h('a', { href: w.url, target: '_blank', rel: 'noopener noreferrer', title: 'Open the story on its site' }, known && w.title ? w.title : w.url)),
     known
       ? h('div', { class: 'sub' }, [(meta.authors ?? []).map((a) => a.name).join(', ') || 'Anonymous', (meta.fandoms ?? []).slice(0, 2).join(', ')].filter(Boolean).join(' · '))
-      : h('div', { class: 'sub' }, 'Details appear once this story has been read with the extension or a bridge.'),
+      : h('div', { class: 'sub' }, 'Details will appear once this story has been read with the extension or a bridge.'),
     known && h('div', { class: `state ${w.complete ? 'done' : stale ? 'stale' : 'wip'}`, title: w.updatedAt ? `Last updated ${longDate(w.updatedAt)}` : '' },
       w.complete
         ? ['Complete', w.updatedAt && h('span', {}, ` · finished ${longDate(w.updatedAt)}`)]
         : ['In progress', w.updatedAt ? h('span', {}, ` · updated ${ago(w.updatedAt)} (${longDate(w.updatedAt)})`) : h('span', {}, ' · last update unknown'), stale && h('span', {}, ' · may be abandoned')]),
-    h('div', { class: 'badges' },
-      e.newChapters > 0 && hasUpdate(e) && h('span', { class: 'badge new' }, `${plural(e.newChapters, 'new chapter')}${e.newWords ? ` · ${fmt(e.newWords)} words` : ''}`),
-      e.newlyComplete && hasUpdate(e) && h('span', { class: 'badge new' }, 'Now complete'),
-
-      known && e.lastChapter === 0 && h('span', { class: 'badge' }, 'Not started'),
-      known && e.lastChapter === 0 && w.chaptersPosted != null && h('span', { class: 'badge' }, `${plural(w.chaptersPosted, 'chapter')}${w.complete ? '' : ' so far'}`),
-      known && e.lastChapter > 0 && h('span', { class: 'badge' }, `Chapter ${e.lastChapter} of ${fmt(w.chaptersPosted)}${w.complete || w.chaptersPlanned ? '' : '+'}`),
-      e.lastChapter > 0 && e.unreadChapters > 0 && h('span', { class: 'badge' }, `${plural(e.unreadChapters, 'chapter')} unread${e.unreadWords ? ` · ${fmt(e.unreadWords)} words` : ''}`),
-      w.words != null && h('span', { class: 'badge' }, `${fmt(w.words)} words`),
+    position && h('div', { class: 'position' }, position),
+    posted > 0 && h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Reading progress', 'aria-valuenow': pct, 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('div', { style: `width:${pct}%` })),
+    h('div', { class: 'actions' },
+      // The main thing a reader does with a story is read it: that is the prominent action.
+      h('a', { class: 'button primary', href: w.readUrl ?? w.url, target: '_blank', rel: 'noopener noreferrer' },
+        e.lastChapter === 0 ? 'Start reading' : e.unreadChapters > 0 ? `Continue at chapter ${e.lastChapter + 1}` : 'Open story'),
+      (!known || e.unreadChapters > 0) && h('button', { class: 'button', onclick: () => setChapter(e.lastChapter + 1) }, `Mark chapter ${e.lastChapter + 1} read`),
     ),
-    posted > 0 && h('div', { class: 'bar', role: 'progressbar', 'aria-valuenow': pct, 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('div', { style: `width:${pct}%` })),
-    h('div', { class: 'row' },
-      h('span', { class: 'stepper' },
-        h('button', { title: 'Back one chapter', 'aria-label': 'Back one chapter', disabled: e.lastChapter <= 0, onclick: () => setChapter(e.lastChapter - 1, true) }, '−'),
-        h('span', {}, `Ch ${e.lastChapter}`),
-        h('button', { title: 'Read one more chapter', 'aria-label': 'Read one more chapter', onclick: () => setChapter(e.lastChapter + 1) }, '+'),
+    h('details', { open: state.open.has(key), ontoggle: (ev) => (ev.target.open ? state.open.add(key) : state.open.delete(key)) },
+      h('summary', {}, 'More: shelf, chapter, rating, note'),
+      h('div', { class: 'field' },
+        h('label', { for: shelfId }, 'Shelf'),
+        h('select', { id: shelfId, onchange: (ev) => patch({ status: ev.target.value }, `Moved to ${shelfName(ev.target.value)}.`) },
+          SHELVES.map(([v, , long]) => h('option', { value: v, selected: v === e.status }, long))),
       ),
-      e.unreadChapters > 1 && h('button', { class: 'plain', onclick: () => setChapter(posted) }, 'Caught up'),
-      h('span', { class: 'grow' }),
-      h('select', { 'aria-label': 'Status', onchange: (ev) => act(() => api('PATCH', entryPath(e), { status: ev.target.value }), replaceEntry) },
-        STATUSES.map(([v, label]) => h('option', { value: v, selected: v === e.status }, label))),
-    ),
-    h('details', {},
-      h('summary', {}, 'Rating, note, tags'),
-      h('div', { class: 'row' },
-        h('span', { class: 'stars', title: 'Your rating. Only you can see it.' },
-          [1, 2, 3, 4, 5].map((n) => h('button', { class: e.rating >= n ? 'on' : '', 'aria-label': `${n} star${n > 1 ? 's' : ''}`, onclick: () => act(() => api('PATCH', entryPath(e), { rating: e.rating === n ? null : n }), replaceEntry) }, e.rating >= n ? '★' : '☆'))),
-        h('span', { class: 'sub' }, 'Private to you'),
+      h('div', { class: 'field' },
+        h('span', { class: 'label' }, 'Chapter reached'),
+        h('span', { class: 'stepper' },
+          h('button', { class: 'button', 'aria-label': 'Back one chapter', disabled: e.lastChapter <= 0, onclick: () => setChapter(e.lastChapter - 1, true) }, '−'),
+          h('span', { class: 'value' }, `${e.lastChapter}${posted ? ` of ${fmt(posted)}` : ''}`),
+          h('button', { class: 'button', 'aria-label': 'Forward one chapter', onclick: () => setChapter(e.lastChapter + 1) }, '+'),
+          e.unreadChapters > 1 && h('button', { class: 'button', onclick: () => setChapter(posted) }, 'Mark all read'),
+        ),
       ),
-      noteBox(e),
-      known && h('div', { class: 'badges' }, [...(meta.relationships ?? []), ...(meta.tags ?? [])].slice(0, 24).map((t) => h('span', { class: 'badge' }, t))),
-      h('div', { class: 'row' }, h('button', { class: 'plain danger', onclick: () => confirm('Remove this story and its reading log from your library?') && act(() => api('DELETE', entryPath(e)), () => { state.entries = state.entries.filter((x) => x !== e); }) }, 'Remove')),
+      h('div', { class: 'field' },
+        h('span', { class: 'label' }, 'Your rating'),
+        h('span', { class: 'stars' },
+          [1, 2, 3, 4, 5].map((n) => h('button', { class: e.rating >= n ? 'on' : '', 'aria-label': `${n} star${n > 1 ? 's' : ''}`, 'aria-pressed': String(e.rating === n), onclick: () => patch({ rating: e.rating === n ? null : n }) }, e.rating >= n ? '★' : '☆'))),
+        h('span', { class: 'sub' }, 'Only you can see it'),
+      ),
+      h('div', { class: 'field column' }, note, h('button', { class: 'button', onclick: () => patch({ note: note.value.trim() || null }, 'Note saved.') }, 'Save note')),
+      known && (meta.relationships?.length || meta.tags?.length) ? h('div', { class: 'tags' }, [...(meta.relationships ?? []), ...(meta.tags ?? [])].slice(0, 30).map((t) => h('span', { class: 'badge' }, t))) : null,
+      h('div', { class: 'field' }, h('button', { class: 'button danger', onclick: () => confirm('Remove this story and its reading log from your library?') && act(() => api('DELETE', entryPath(e)), () => { state.entries = state.entries.filter((x) => keyOf(x) !== key); toast('Removed from your library.'); }) }, 'Remove from library')),
     ),
   );
 }
 
-function noteBox(e) {
-  const area = h('textarea', { placeholder: 'A private note', 'aria-label': 'Private note', value: e.note ?? '' });
-  return h('div', { class: 'row' }, area, h('button', { class: 'plain', onclick: () => act(() => api('PATCH', entryPath(e), { note: area.value.trim() || null }), replaceEntry) }, 'Save note'));
+// --- screens ------------------------------------------------------------------------
+
+function homeScreen() {
+  const updates = state.entries.filter(hasUpdate).sort(byRecent);
+  const next = state.entries.filter((e) => e.status === 'reading' && e.unreadChapters > 0 && !hasUpdate(e)).sort(byRecent);
+  if (!state.entries.length) {
+    return h('div', { class: 'empty' },
+      h('img', { src: '/icons/icon-192.png', alt: '', width: 96, height: 96 }),
+      h('h2', {}, 'Your hoard is empty'),
+      h('p', {}, 'Add a story you are reading or want to read. Fic Hoard remembers where you are and tells you when it updates.'),
+      h('button', { class: 'button primary', onclick: openAdd }, 'Add your first story'),
+      h('p', { class: 'sub' }, 'On a phone: install this app from your browser menu, then use Share on any story page.'),
+    );
+  }
+  return [
+    h('section', {},
+      h('div', { class: 'heading' }, h('h2', {}, 'New since you last looked'),
+        updates.length > 1 && h('button', { class: 'button', onclick: () => act(() => api('POST', '/updates/seen', {}).then(load), () => toast('All dismissed.')) }, 'Dismiss all')),
+      updates.length ? updates.map(storyCard) : h('p', { class: 'quiet' }, 'Nothing new. Stories on your shelves appear here when they get new chapters or are finished.'),
+    ),
+    h('section', {},
+      h('div', { class: 'heading' }, h('h2', {}, 'Continue reading')),
+      next.length ? next.map(storyCard) : h('p', { class: 'quiet' }, 'You are caught up on everything you are reading. ',
+        h('a', { href: '/library', onclick: (ev) => { ev.preventDefault(); state.prefs.shelf = 'to_read'; savePrefs(); go('/library'); } }, 'Pick something from To read')),
+    ),
+  ];
 }
 
-function settingsView() {
+function libraryScreen() {
+  const p = state.prefs;
+  const all = state.entries;
+  const fandoms = [...new Set(all.flatMap((e) => e.work.meta?.fandoms ?? []))].sort((x, y) => x.localeCompare(y));
+  const sites = [...new Set(all.map((e) => e.work.site))];
+  // A saved filter that no longer matches anything is dropped, not left hiding the library.
+  if (p.fandom && !fandoms.includes(p.fandom)) p.fandom = '';
+  if (p.site && !sites.includes(p.site)) p.site = '';
+
+  const list = h('div', {});
+  const count = h('p', { class: 'quiet', 'aria-live': 'polite' });
+  const summary = h('summary', {});
+  const reset = h('button', { class: 'button', onclick: () => { Object.assign(p, { ...defaultPrefs(), shelf: p.shelf, sort: p.sort }); state.query = ''; savePrefs(); render(); } }, 'Clear search and filters');
+  const narrowing = h('div', { class: 'heading' }, count, reset);
+  const draw = () => {
+    const shown = applyFilters(all, p, state.query);
+    const active = [p.done !== 'all', p.fandom, p.site].filter(Boolean).length;
+    summary.textContent = `Filter and sort${active ? ` (${active} on)` : ''}`;
+    const narrowed = active > 0 || state.query.trim() !== '';
+    narrowing.hidden = !narrowed;
+    const onShelf = all.filter((e) => p.shelf === 'all' || e.status === p.shelf).length;
+    count.textContent = narrowed ? `Showing ${shown.length} of ${plural(onShelf, 'story', 'stories')}` : '';
+    fill(list, shown.length
+      ? shown.map(storyCard)
+      : h('div', { class: 'empty small' }, h('p', {}, narrowed ? 'No stories match your search and filters.' : p.shelf === 'all' ? 'Your library is empty.' : `Nothing on the ${shelfName(p.shelf)} shelf.`),
+          !narrowed && h('button', { class: 'button primary', onclick: openAdd }, 'Add a story')));
+  };
+  const set = (key) => (ev) => { p[key] = ev.target.value; savePrefs(); draw(); };
+  const select = (key, label, options) => {
+    const id = `filter-${key}`;
+    return h('div', { class: 'field' }, h('label', { for: id }, label), h('select', { id, onchange: set(key) }, options.map(([v, text]) => h('option', { value: v, selected: p[key] === v }, text))));
+  };
+  const chip = (id, label) => h('button', { class: 'chip', 'aria-pressed': String(p.shelf === id), onclick: () => { p.shelf = id; savePrefs(); render(); } },
+    label, h('span', { class: 'count' }, id === 'all' ? all.length : all.filter((e) => e.status === id).length));
+  draw();
+
+  return [
+    h('h2', {}, 'Library'),
+    h('div', { class: 'chips', role: 'group', 'aria-label': 'Shelf' }, chip('all', 'All'), SHELVES.map(([id, label]) => chip(id, label))),
+    h('input', { type: 'search', class: 'search', placeholder: 'Search title, author, fandom, tag', 'aria-label': 'Search your library', value: state.query, oninput: (ev) => { state.query = ev.target.value; draw(); } }),
+    h('details', { class: 'filters' }, summary,
+      select('done', 'Completion', [['all', 'Complete or not'], ['complete', 'Complete only'], ['wip', 'In progress only']]),
+      fandoms.length > 1 && select('fandom', 'Fandom', [['', 'All fandoms'], ...fandoms.map((x) => [x, x])]),
+      sites.length > 1 && select('site', 'Site', [['', 'All sites'], ...sites.map((x) => [x, SITE_NAMES[x] ?? x])]),
+      select('sort', 'Sort by', SORTS),
+    ),
+    narrowing,
+    list,
+  ];
+}
+
+function accountScreen() {
   const box = h('div', {});
   const draw = async () => {
     let tokens = [];
@@ -299,26 +382,35 @@ function settingsView() {
     } catch {
       return;
     }
-    const name = h('input', { placeholder: 'Name, e.g. Kobo bridge', 'aria-label': 'Name for the new token', required: true });
-    // Kept in state so it survives the redraw that follows creating it; cleared on leaving Settings.
-    const fresh = state.newToken && h('div', { class: 'msg' }, `Copy the token for "${state.newToken.name}" now. It is not shown again.`, h('div', { class: 'token' }, state.newToken.token));
+    const name = h('input', { id: 'token-name', placeholder: 'Kobo bridge', required: true });
     fill(box,
-      h('h3', {}, `Signed in as ${state.user?.username ?? ''}`),
-      h('div', { class: 'row' },
-        h('button', { class: 'plain', onclick: () => act(() => api('DELETE', '/sessions/current'), () => { signedOut(); }) }, 'Sign out'),
-        h('button', { class: 'plain', onclick: () => act(() => api('GET', '/account/export'), download) }, 'Download my data'),
+      h('h2', {}, 'Account'),
+      h('section', { class: 'card' },
+        h('h3', {}, `Signed in as ${state.user?.username ?? ''}`),
+        h('div', { class: 'actions' }, h('button', { class: 'button', onclick: () => act(() => api('DELETE', '/sessions/current'), signedOut) }, 'Sign out')),
       ),
-      h('h3', {}, 'Device and bridge tokens'),
-      h('p', { class: 'sub' }, 'A token lets one device or script report your reading. Each can be removed on its own.'),
-      h('form', { class: 'add', onsubmit: (ev) => { ev.preventDefault(); act(() => api('POST', '/tokens', { name: name.value }), (r) => { state.newToken = { name: r.name, token: r.token }; }); } },
-        name, h('button', { class: 'primary' }, 'Create')),
-      fresh,
-      h('ul', { class: 'plain' }, tokens.map((t) => h('li', {}, h('span', {}, t.name, h('div', { class: 'sub' }, t.lastUsedAt ? `Last used ${t.lastUsedAt.slice(0, 10)}` : 'Never used')),
-        h('button', { class: 'plain danger', onclick: () => confirm(`Remove the token "${t.name}"?`) && act(() => api('DELETE', `/tokens/${t.id}`), draw) }, 'Remove')))),
-      h('p', {}, h('a', { class: 'link', href: '/privacy' }, 'What this server keeps about you')),
-      h('h3', {}, 'Delete account'),
-      h('p', { class: 'sub' }, 'Removes your account, library and reading log from this server. This cannot be undone.'),
-      h('button', { class: 'plain danger', onclick: () => { const p = prompt('Type your password to delete your account.'); if (p) act(() => api('DELETE', '/account', { password: p }), () => { signedOut(); flash('Your account has been deleted.'); }); } }, 'Delete my account'),
+      h('section', { class: 'card' },
+        h('h3', {}, 'Devices and bridges'),
+        h('p', { class: 'sub' }, 'A token lets one device or script (an e-reader bridge, a browser extension) report your reading. Each can be removed by itself.'),
+        state.newToken && h('div', { class: 'notice' }, `Copy the token for "${state.newToken.name}" now. It is not shown again.`, h('div', { class: 'token' }, state.newToken.token)),
+        h('form', { class: 'inline', onsubmit: (ev) => { ev.preventDefault(); act(() => api('POST', '/tokens', { name: name.value }), (r) => { state.newToken = { name: r.name, token: r.token }; }); } },
+          h('label', { for: 'token-name' }, 'Name for a new token'), name, h('button', { class: 'button primary' }, 'Create token')),
+        tokens.length ? h('ul', { class: 'plain' }, tokens.map((t) => h('li', {}, h('span', {}, t.name, h('div', { class: 'sub' }, t.lastUsedAt ? `Last used ${longDate(t.lastUsedAt.slice(0, 10))}` : 'Never used')),
+          h('button', { class: 'button danger', onclick: () => confirm(`Remove the token "${t.name}"? The device using it will stop syncing.`) && act(() => api('DELETE', `/tokens/${t.id}`), () => toast('Token removed.')) }, 'Remove')))) : null,
+      ),
+      h('section', { class: 'card' },
+        h('h3', {}, 'Your data'),
+        h('p', { class: 'sub' }, 'Everything this server holds about you, as one file.'),
+        h('div', { class: 'actions' },
+          h('button', { class: 'button', onclick: () => act(() => api('GET', '/account/export'), download) }, 'Download my data'),
+          h('a', { class: 'button', href: '/privacy', onclick: (ev) => { ev.preventDefault(); go('/privacy'); } }, 'What is kept about me'),
+        ),
+      ),
+      h('section', { class: 'card' },
+        h('h3', {}, 'Delete account'),
+        h('p', { class: 'sub' }, 'Removes your account, library and reading log from this server. This cannot be undone.'),
+        h('div', { class: 'actions' }, h('button', { class: 'button danger', onclick: () => { const pw = prompt('Type your password to delete your account.'); if (pw) act(() => api('DELETE', '/account', { password: pw }), () => { signedOut(); toast('Your account has been deleted.'); }); } }, 'Delete my account')),
+      ),
     );
   };
   draw();
@@ -329,79 +421,143 @@ function download(data) {
   const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })), download: 'fic-hoard-export.json' });
   a.click();
   URL.revokeObjectURL(a.href);
+  toast('Download started.');
 }
 
-function mainView() {
-  const updates = state.entries.filter(hasUpdate);
-  const tabs = [['updates', 'Updates', updates.length], ...STATUSES.map(([v, label]) => [v, label, state.entries.filter((e) => e.status === v).length]), ['settings', 'Settings', null]];
-  const link = h('input', { type: 'url', placeholder: 'Paste a story link to add it', 'aria-label': 'Story link', required: true, inputmode: 'url' });
-  const inTab = state.tab === 'updates' ? updates : state.entries.filter((e) => e.status === state.tab);
-  const f = state.filter;
-
-  const list = h('div', {});
-  const count = h('span', { class: 'sub' });
-  const clear = h('button', { class: 'plain', onclick: () => { Object.assign(f, { ...defaultFilter(), sort: f.sort }); localStorage.setItem(FILTER_KEY, JSON.stringify(f)); render(); } }, 'Clear filters');
-  const drawList = () => {
-    clear.hidden = !(f.q || f.done !== 'all' || f.fandom || f.site);
-    const shown = applyFilter(inTab, f);
-    const filtered = shown.length !== inTab.length;
-    count.textContent = filtered ? `Showing ${shown.length} of ${inTab.length}` : '';
-    fill(list, shown.length
-      ? shown.map(entryCard)
-      : h('div', { class: 'empty' }, inTab.length ? 'No stories match these filters.' : state.tab === 'updates' ? 'Nothing new. Stories you follow will show up here when they update or finish.' : 'Nothing here yet.'));
-  };
-  const set = (key) => (ev) => {
-    f[key] = ev.target.value;
-    localStorage.setItem(FILTER_KEY, JSON.stringify({ ...f, q: '' }));
-    drawList();
-  };
-  const fandoms = [...new Set(inTab.flatMap((e) => e.work.meta?.fandoms ?? []))].sort((x, y) => x.localeCompare(y));
-  const sites = [...new Set(inTab.map((e) => e.work.site))];
-  // A saved fandom or site filter that no longer applies in this tab is ignored, not left hiding everything.
-  if (f.fandom && !fandoms.includes(f.fandom)) f.fandom = '';
-  if (f.site && !sites.includes(f.site)) f.site = '';
-  const select = (key, label, options) => h('select', { 'aria-label': label, onchange: set(key) }, options.map(([v, text]) => h('option', { value: v, selected: f[key] === v }, text)));
-  const SITE_NAMES = { ao3: 'Archive of Our Own', ffn: 'FanFiction.net' };
-
-  const filters = inTab.length > 1 && h('div', { class: 'filters' },
-    h('input', { type: 'search', placeholder: 'Search title, author, fandom, tag', value: f.q, 'aria-label': 'Search', oninput: set('q') }),
-    select('done', 'Completion', [['all', 'Complete or not'], ['complete', 'Complete only'], ['wip', 'In progress only']]),
-    fandoms.length > 1 && select('fandom', 'Fandom', [['', 'All fandoms'], ...fandoms.map((x) => [x, x])]),
-    sites.length > 1 && select('site', 'Site', [['', 'All sites'], ...sites.map((x) => [x, SITE_NAMES[x] ?? x])]),
-    select('sort', 'Sort by', SORTS),
-    clear,
-    count,
-  );
-  drawList();
-
+function privacyScreen() {
+  const item = (label, text) => h('li', {}, h('span', {}, h('strong', {}, label), h('div', { class: 'sub' }, text)));
   return [
-    h('header', { class: 'top' }, h('img', { src: '/icons/icon-48.png', alt: '' }), h('h1', {}, 'Fic Hoard')),
-    h('nav', { class: 'tabs' }, tabs.map(([id, label, n]) => h('button', { 'aria-current': String(state.tab === id), onclick: () => { state.tab = id; state.flash = null; state.newToken = null; f.q = ''; render(); } }, label, n ? h('span', { class: 'count' }, n) : null))),
-    h('main', {},
-      state.flash && h('div', { class: `msg ${state.flash.isError ? 'err' : ''}` }, state.flash.text),
-      state.tab === 'settings'
-        ? settingsView()
-        : [
-            h('form', { class: 'add', onsubmit: (ev) => { ev.preventDefault(); addLink(link.value); } }, link, h('button', { class: 'primary' }, 'Add')),
-            state.tab === 'updates' && updates.length > 0 && h('div', { class: 'row', style: 'margin:0 0 12px' }, h('button', { class: 'plain', onclick: () => act(() => api('POST', '/updates/seen', {}).then(load)) }, 'Mark all as seen')),
-            filters,
-            list,
-          ],
-    ),
+    h('h2', {}, 'Privacy'),
+    h('p', {}, 'This page describes what this Fic Hoard server keeps about you. It keeps as little as the features need.'),
+    h('section', { class: 'card' }, h('h3', {}, 'What is kept'),
+      h('ul', { class: 'plain' },
+        item('Your account', 'A username and a scrambled form of your password that cannot be turned back into the password. An email address only if you choose to give one.'),
+        item('Your library', 'For each story: its shelf, the chapter you have reached, the dates you added, started and finished it, and your own rating and note.'),
+        item('Your reading log', 'When your position in a story moved, and which app or device reported it.'),
+        item('Device tokens', 'The names you gave them and when each was last used.'),
+      )),
+    h('section', { class: 'card' }, h('h3', {}, 'What is never kept'),
+      h('ul', { class: 'plain' },
+        item('Story text', 'No chapters, summaries or author notes. Only titles, authors, tags, counts and dates, with a link back to the site.'),
+        item('Passwords for other sites', 'This server never asks for or sees your sign-in for any fanfiction site.'),
+        item('Tracking', 'No adverts, no analytics, no third-party scripts. Your address is used briefly to limit sign-in attempts and is not stored.'),
+      )),
+    h('section', { class: 'card' }, h('h3', {}, 'Who can see it'),
+      h('p', {}, 'Only you. Your library, ratings and notes are private. Nothing is sold or shared. Details about stories themselves (title, tags, chapter counts) go into a catalogue shared by everyone on this server, without any link to who reads them.')),
+    h('section', { class: 'card' }, h('h3', {}, 'Your controls'),
+      h('p', {}, 'On the Account screen you can download everything held about you, and delete your account, which removes your library and reading log from this server.')),
+    state.contact && h('section', { class: 'card' }, h('h3', {}, 'Contact'), h('p', {}, `The person running this server can be reached at: ${state.contact}`)),
+    h('p', { class: 'sub' }, 'Fic Hoard is free, open-source software. Each server is run independently.'),
   ];
 }
 
-function addLink(url, status) {
-  return act(() => api('PUT', '/library', { work: { url }, ...(status ? { status } : {}) }), (entry) => {
-    replaceEntry(entry);
-    state.tab = entry.status;
-    state.flash = { text: `Added to "${STATUSES.find(([v]) => v === entry.status)[1]}".`, isError: false };
-  });
+function authScreen() {
+  let mode = 'in';
+  // What has been typed survives a refused attempt and switching between the two forms.
+  const typed = { username: '', password: '', invite: '' };
+  const keep = (key) => (ev) => { typed[key] = ev.target.value; };
+  const box = h('div', { class: 'auth' });
+  const draw = () => {
+    const user = h('input', { name: 'username', placeholder: 'Username', 'aria-label': 'Username', autocomplete: 'username', required: true, autocapitalize: 'none', value: typed.username, oninput: keep('username') });
+    const pass = h('input', { name: 'password', type: 'password', 'aria-label': 'Password', placeholder: mode === 'in' ? 'Password' : 'Password (10 or more characters)', autocomplete: mode === 'in' ? 'current-password' : 'new-password', required: true, value: typed.password, oninput: keep('password') });
+    const invite = mode === 'up' && state.signup === 'invite' ? h('input', { name: 'invite', placeholder: 'Invite code', 'aria-label': 'Invite code', required: true, autocapitalize: 'none', autocomplete: 'off', value: typed.invite, oninput: keep('invite') }) : null;
+    const submit = async (ev) => {
+      ev.preventDefault();
+      try {
+        state.error = null;
+        const r = await api('POST', mode === 'in' ? '/sessions' : '/accounts', { username: user.value, password: pass.value, ...(invite ? { invite: invite.value } : {}) });
+        state.token = r.token;
+        localStorage.setItem(TOKEN_KEY, r.token);
+        await start();
+      } catch (e) {
+        state.error = e.message;
+        draw();
+      }
+    };
+    fill(box,
+      h('img', { src: '/icons/icon-192.png', alt: '' }),
+      h('h1', {}, 'Fic Hoard'),
+      h('p', {}, 'Keep track of the stories you are reading.'),
+      state.error && h('div', { class: 'notice err', role: 'alert' }, state.error),
+      h('form', { onsubmit: submit }, user, pass, invite, h('button', { class: 'button primary' }, mode === 'in' ? 'Sign in' : 'Create account')),
+      mode === 'up' && state.signup === 'invite' && h('p', { class: 'sub' }, 'This server is invite-only for now.'),
+      state.signup !== 'closed' && h('button', { class: 'linklike', type: 'button', onclick: () => { mode = mode === 'in' ? 'up' : 'in'; state.error = null; draw(); } }, mode === 'in' ? 'New here? Create an account' : 'Have an account? Sign in'),
+      h('a', { class: 'linklike', href: '/privacy', onclick: (ev) => { ev.preventDefault(); go('/privacy'); } }, 'Privacy'),
+    );
+  };
+  draw();
+  return box;
+}
+
+// --- adding a story --------------------------------------------------------------------
+
+let addDialog = null;
+function openAdd() {
+  const link = h('input', { type: 'url', id: 'add-link', placeholder: 'https://archiveofourown.org/works/…', required: true, inputmode: 'url' });
+  const shelf = h('select', { id: 'add-shelf' }, SHELVES.slice(0, 3).map(([v, , long]) => h('option', { value: v, selected: v === 'to_read' }, long)));
+  const problem = h('div', { class: 'notice err', role: 'alert', hidden: true });
+  const close = () => addDialog?.close();
+  addDialog = h('dialog', { 'aria-labelledby': 'add-title', onclose: () => { addDialog?.remove(); addDialog = null; } },
+    h('form', {
+      onsubmit: async (ev) => {
+        ev.preventDefault();
+        try {
+          const entry = await api('PUT', '/library', { work: { url: link.value.trim() }, status: shelf.value });
+          replaceEntry(entry);
+          close();
+          toast(`Added to ${shelfName(entry.status)}.`);
+          render();
+        } catch (e) {
+          problem.textContent = e.message;
+          problem.hidden = false;
+        }
+      },
+    },
+      h('h2', { id: 'add-title' }, 'Add a story'),
+      h('div', { class: 'field column' }, h('label', { for: 'add-link' }, 'Link to the story'), link,
+        h('span', { class: 'sub' }, 'Any page of the story on Archive of Our Own or FanFiction.net.')),
+      h('div', { class: 'field column' }, h('label', { for: 'add-shelf' }, 'Put it on'), shelf),
+      problem,
+      h('div', { class: 'actions end' }, h('button', { class: 'button', type: 'button', onclick: close }, 'Cancel'), h('button', { class: 'button primary' }, 'Add story')),
+    ),
+  );
+  document.body.append(addDialog);
+  addDialog.showModal();
+  link.focus();
+}
+
+// --- the frame around every signed-in screen ---------------------------------------------
+
+function frame(path, content) {
+  const news = state.entries.filter(hasUpdate).length;
+  const tab = (to, label, ico, badge) => h('a', { href: to, 'aria-current': path === to ? 'page' : null, onclick: (ev) => { ev.preventDefault(); go(to); } },
+    icon(ico), h('span', {}, label), badge ? h('span', { class: 'dot', title: `${badge} with something new` }, badge) : null);
+  return [
+    h('header', { class: 'top' },
+      h('a', { class: 'brand', href: '/', onclick: (ev) => { ev.preventDefault(); go('/'); } }, h('img', { src: '/icons/icon-48.png', alt: '' }), h('span', {}, 'Fic Hoard')),
+      h('nav', { class: 'main', 'aria-label': 'Main' }, tab('/', 'Home', ICONS.home, news), tab('/library', 'Library', ICONS.library), tab('/account', 'Account', ICONS.account)),
+      h('button', { class: 'button add', onclick: openAdd }, icon(ICONS.add), h('span', {}, 'Add story')),
+    ),
+    h('main', {},
+      state.error && h('div', { class: 'notice err', role: 'alert' }, h('span', {}, state.error), h('button', { class: 'button', onclick: () => { state.error = null; render(); } }, 'Dismiss')),
+      content,
+    ),
+    state.toast && h('div', { class: 'toast', role: 'status' }, state.toast.text),
+  ];
 }
 
 function render() {
-  const view = location.pathname === '/privacy' ? privacyView() : state.token && state.user ? mainView() : authView();
-  fill(root, view);
+  const path = location.pathname;
+  if (!(state.token && state.user)) {
+    fill(root, path === '/privacy' ? h('main', { class: 'solo' }, privacyScreen(), h('button', { class: 'button', onclick: () => go('/') }, 'Back to sign in')) : authScreen(),
+      state.toast && h('div', { class: 'toast', role: 'status' }, state.toast.text));
+    document.title = 'Fic Hoard';
+    return;
+  }
+  const screens = { '/library': libraryScreen, '/account': accountScreen, '/privacy': privacyScreen };
+  const known = path in screens ? path : '/';
+  fill(root, frame(known === '/privacy' ? '/account' : known, (screens[known] ?? homeScreen)()));
+  document.title = `${{ '/': 'Home', '/library': 'Library', '/account': 'Account', '/privacy': 'Privacy' }[known]} · Fic Hoard`;
 }
 
 async function start() {
@@ -416,18 +572,28 @@ async function start() {
     try {
       await load();
     } catch (e) {
-      if (state.token) state.flash = { text: e.message, isError: true };
+      if (state.token) state.error = e.message;
     }
   }
   // Opened from a phone's share sheet (see manifest share_target).
   if (location.pathname === '/share') {
     const url = sharedUrl(new URLSearchParams(location.search));
-    history.replaceState(null, '', '/');
-    if (url && state.token && state.user) await addLink(url);
-    else if (url) state.flash = { text: 'Sign in, then share the link again.', isError: false };
+    history.replaceState(null, '', '/library');
+    if (url && state.token && state.user) {
+      try {
+        const entry = await api('PUT', '/library', { work: { url } });
+        replaceEntry(entry);
+        state.prefs.shelf = entry.status;
+        savePrefs();
+        toast(`Added to ${shelfName(entry.status)}.`);
+      } catch (e) {
+        state.error = e.message;
+      }
+    } else if (url) state.error = 'Sign in, then share the link again.';
   }
   render();
 }
 
+window.addEventListener('popstate', render);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 start();

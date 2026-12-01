@@ -109,7 +109,10 @@ export class Page {
     });
   }
 
+  private size = { width: 1280, height: 800, mobile: false };
+
   async viewport(width: number, height: number, mobile: boolean): Promise<void> {
+    this.size = { width, height, mobile };
     await this.cmd('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile });
   }
 
@@ -161,7 +164,7 @@ export class Page {
   /** Click the first visible element of `tag` whose text starts with `text`. */
   async click(text: string, tag = 'button'): Promise<void> {
     const ok = await this.eval<boolean>(
-      `(() => { const e = [...document.querySelectorAll(${JSON.stringify(tag)})].find((e) => e.offsetParent && e.textContent.trim().startsWith(${JSON.stringify(text)})); if (!e) return false; e.click(); return true; })()`,
+      `(() => { const e = [...document.querySelectorAll(${JSON.stringify(tag)})].find((e) => e.getClientRects().length && e.textContent.trim().startsWith(${JSON.stringify(text)})); if (!e) return false; e.click(); return true; })()`,
     );
     if (!ok) throw new Error(`nothing to click: <${tag}> starting with "${text}"`);
     await this.settle();
@@ -175,19 +178,34 @@ export class Page {
     await this.settle(1500);
   }
 
-  /** Choose an option in the <select> with the given accessible label. */
+  /** Click the first visible element matching a CSS selector. */
+  async clickSelector(selector: string): Promise<void> {
+    const ok = await this.eval<boolean>(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(selector)})].find((e) => e.getClientRects().length); if (!e) return false; e.click(); return true; })()`);
+    if (!ok) throw new Error(`nothing to click: ${selector}`);
+    await this.settle();
+  }
+
+  /** Choose an option in the first visible <select> whose <label> reads `label`. */
   async choose(label: string, value: string): Promise<void> {
     const ok = await this.eval<boolean>(
-      `(() => { const s = document.querySelector('select[aria-label=${JSON.stringify(label)}]'); if (!s) return false; s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`,
+      `(() => { for (const l of document.querySelectorAll('label')) { const s = l.textContent.trim() === ${JSON.stringify(label)} && document.getElementById(l.htmlFor); if (s && s.getClientRects().length) { s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); return true; } } return false; })()`,
     );
-    if (!ok) throw new Error(`no select labelled "${label}"`);
+    if (!ok) throw new Error(`no visible select labelled "${label}"`);
     await this.settle(1500);
   }
 
   async screenshot(): Promise<Buffer> {
     // A tab in the background is not painted, and a screenshot of it never returns.
     await this.cmd('Page.bringToFront');
-    const { data } = await this.cmd('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
+    // Picture the whole page by making the screen as tall as the page, so that anything
+    // fixed to the screen (the bottom navigation) is drawn where it belongs, once.
+    const { width, height, mobile } = this.size;
+    const full = Math.min(8000, Math.max(height, await this.eval<number>('document.documentElement.scrollHeight')));
+    const metrics = { width, deviceScaleFactor: mobile ? 2 : 1, mobile };
+    await this.cmd('Emulation.setDeviceMetricsOverride', { ...metrics, height: full });
+    await sleep(150);
+    const { data } = await this.cmd('Page.captureScreenshot', { format: 'png' });
+    await this.cmd('Emulation.setDeviceMetricsOverride', { ...metrics, height });
     return Buffer.from(data, 'base64');
   }
 }

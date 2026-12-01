@@ -69,7 +69,7 @@ const api = (page: Page, method: string, path: string, body?: unknown) =>
   page.eval<any>(
     `fetch('/v1${path}', { method: ${JSON.stringify(method)}, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + localStorage.getItem('fichoard.token') }, body: ${body === undefined ? 'undefined' : JSON.stringify(JSON.stringify(body))} }).then((r) => r.text()).then((t) => (t ? JSON.parse(t) : null))`,
   );
-const titles = (page: Page) => page.eval<string[]>(`[...document.querySelectorAll('article h2')].map((e) => e.textContent)`);
+const titles = (page: Page) => page.eval<string[]>(`[...document.querySelectorAll('article h3')].map((e) => e.textContent)`);
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
 const work = (id: number, title: string, fandom: string, complete: boolean, updatedAt: string, words: number, chapters = 4) => ({
   site: 'ao3', siteWorkId: String(id), title, authors: [{ name: 'someone' }], fandoms: [fandom], relationships: ['Ada Example/Bea Sample'], tags: ['Slow Burn', 'Found Family'],
@@ -93,34 +93,51 @@ try {
   check('closed server: sign-in shows without a create-account link', closedText.includes('Sign in') && !closedText.includes('New here'), closedText);
   await audit(closedPage, 'sign-in (closed server)');
 
-  // Sign-up by invite, including a refused code.
+  // Privacy is readable before signing in, and leads back.
   await page.goto(main.url);
   check('sign-in screen shows', (await page.text()).includes('Keep track of the stories'));
   await audit(page, 'sign-in');
+  await page.click('Privacy', 'a');
+  check('privacy can be read before signing in', (await page.text()).includes('What is never kept') && (await page.path()) === '/privacy');
+  await page.click('Back to sign in');
+  check('and it leads back to sign-in', (await page.text()).includes('Keep track of the stories'));
+
+  // Sign-up by invite, including a refused code.
   await page.click('New here?');
   check('an invite-only server asks for a code', await page.eval(`Boolean(document.querySelector('input[name=invite]'))`));
   await page.type('input[name=username]', 'tester');
   await page.type('input[name=password]', 'correct horse battery');
   await page.type('input[name=invite]', 'hoard-wrong');
   await page.click('Create account');
-  check('a wrong invite code is refused in plain words', (await page.text()).includes('not valid'), await page.text());
+  let text = await page.text();
+  check('a wrong invite code is refused in plain words, and what was typed is kept', text.includes('not valid') && (await page.eval(`document.querySelector('input[name=username]').value`)) === 'tester', text);
   await audit(page, 'sign-up refused');
-  await page.click('New here?');
-  await page.type('input[name=username]', 'tester');
-  await page.type('input[name=password]', 'correct horse battery');
   await page.type('input[name=invite]', inviteCode);
   await page.click('Create account');
-  await page.waitFor(`document.querySelector('form.add input')`, 'the library after sign-up');
-  check('the invite code creates the account and opens the library', true);
-  await audit(page, 'empty library');
+  await page.waitFor(`document.querySelector('nav.main')`, 'the app after sign-up');
 
-  // Add by link: nothing is known about the story yet.
+  // A new reader lands on a screen that says what to do first.
+  text = await page.text();
+  check('a new reader is told how to start', text.includes('Your hoard is empty') && text.includes('Add your first story'), text);
+  check('the three destinations and Add are always visible', ['Home', 'Library', 'Account', 'Add story'].every((s) => text.includes(s)), text);
+  await audit(page, 'home (empty)');
+
+  // Add a story by link, from the dialog.
+  await page.click('Add your first story');
+  check('adding opens a dialog with a labelled link field', await page.eval(`Boolean(document.querySelector('dialog[open] label[for=add-link]'))`));
+  await audit(page, 'add dialog');
+  await page.type('#add-link', 'https://example.org/not-a-story');
+  await page.clickSelector('dialog button.primary');
+  check('a link that is not a story is refused inside the dialog', (await page.eval<string>(`document.querySelector('dialog [role=alert]').textContent`)).includes('not a work on a supported site'));
   const URL_1 = 'https://archiveofourown.org/works/700001';
-  await page.type('form.add input', `${URL_1}/chapters/123`);
-  await page.click('Add');
-  let text = await page.text();
-  check('add by link files the story under To read with its canonical link', text.includes(URL_1) && text.includes('Details appear once'), text);
-  await audit(page, 'story with no details yet');
+  await page.type('#add-link', `${URL_1}/chapters/123`);
+  await page.clickSelector('dialog button.primary');
+  text = await page.text();
+  check('adding confirms where the story went', text.includes('Added to To read') && !(await page.eval(`Boolean(document.querySelector('dialog[open]'))`)), text);
+  await page.click('Library', 'a');
+  text = await page.text();
+  check('the story is in the library under its canonical link', (await page.path()) === '/library' && text.includes(URL_1) && text.includes('Details will appear once'), text);
+  await audit(page, 'library (story with no details yet)');
 
   // What the extension does: report progress together with what the page shows.
   const first = work(700001, 'An Invented Title', 'Example Fandom', false, daysAgo(3), 12_000, 5);
@@ -128,93 +145,107 @@ try {
   check('progress report is accepted', reported.moved === true && reported.status === 'reading', reported);
   await page.goto(main.url);
   text = await page.text();
-  check('the card shows title, position, unread count and last update', ['An Invented Title', 'Chapter 1 of 5', '4 chapters unread', 'In progress · updated 3 days ago'].every((s) => text.includes(s)), text);
-  await page.click('+');
-  check('"+" moves to the next chapter', (await page.text()).includes('Ch 2'));
+  check('Home offers the story under "Continue reading" with position and last update',
+    text.includes('Continue reading') && ['An Invented Title', 'Chapter 1 of 5 · 4 chapters to read', 'In progress · updated 3 days ago'].every((s) => text.includes(s)), text);
+  check('the prominent action opens the story where the reader left off', (await page.eval<string>(`(() => { const a = document.querySelector('article a.button.primary'); return a.textContent + ' -> ' + a.getAttribute('href'); })()`)) === 'Continue at chapter 2 -> https://archiveofourown.org/works/700001/navigate');
+  await page.click('Mark chapter 2 read');
+  check('one button marks the next chapter read', (await page.text()).includes('Chapter 2 of 5 · 3 chapters to read'), await page.text());
+  await audit(page, 'home (continue reading)');
 
-  // A new chapter is posted: it is announced once.
+  // A new chapter is posted: Home leads with it, and the navigation shows a count.
   await api(page, 'POST', '/observations', { works: [{ ...first, chaptersPosted: 6, words: 14_500, updatedAt: daysAgo(0) }] });
   await page.goto(main.url);
-  await page.click('Updates');
   text = await page.text();
-  check('Updates announces the new chapter with its words', text.includes('1 new chapter') && text.includes('2,500 words'), text);
-  await audit(page, 'updates');
-  await page.click('Mark all as seen');
-  check('"Mark all as seen" empties Updates', (await page.text()).includes('Nothing new'));
-  await audit(page, 'updates (nothing new)');
+  check('Home leads with what is new, with the size of the update', text.indexOf('New since you last looked') < text.indexOf('1 new chapter · 2,500 words') && text.indexOf('1 new chapter') < text.indexOf('Continue reading'), text);
+  check('the Home tab shows how many stories have news', (await page.eval<string>(`document.querySelector('nav.main .dot')?.textContent ?? ''`)) === '1');
+  await audit(page, 'home (something new)');
+  await page.click('Dismiss');
+  text = await page.text();
+  check('dismissing clears the news but keeps the story under "Continue reading"', text.includes('Nothing new') && text.includes('An Invented Title') && !(await page.eval(`Boolean(document.querySelector('nav.main .dot'))`)), text);
 
-  // Status.
-  await page.click('Reading');
-  await page.choose('Status', 'waiting');
-  check('status change is saved', (await api(page, 'GET', '/library/ao3/700001')).status === 'waiting');
+  // Moving a story to another shelf, from its card.
+  await page.clickSelector('article summary');
+  await page.choose('Shelf', 'waiting');
+  check('moving shelf is confirmed and saved', (await page.text()).includes('Moved to Waiting') && (await api(page, 'GET', '/library/ao3/700001')).status === 'waiting', await page.text());
 
   // A link shared from a phone's share sheet.
   await page.goto(`${main.url}/share?text=${encodeURIComponent('Look at this https://www.fanfiction.net/s/555/3/Some-Story')}`);
   text = await page.text();
-  check('a shared link is added and the address is tidied', text.includes('fanfiction.net/s/555/1/') && (await page.path()) === '/', [await page.path(), text]);
+  check('a shared link is added, confirmed, and shown in the library', text.includes('fanfiction.net/s/555/1/') && text.includes('Added to To read') && (await page.path()) === '/library', [await page.path(), text]);
 
-  // Last update at a glance, search, filters, sorting.
+  // Library: shelves, last update at a glance, search, filters, sorting.
   for (const w of [work(900001, 'Alpha Story', 'Fandom One', false, daysAgo(2200), 9000), work(900002, 'Beta Tale', 'Fandom Two', true, '2024-05-06', 3000), work(900003, 'Gamma Saga', 'Fandom One', false, daysAgo(3), 50_000)]) {
     await api(page, 'PUT', '/library', { work: { site: 'ao3', siteWorkId: w.siteWorkId }, status: 'to_read', meta: w });
   }
-  await page.goto(main.url);
-  await page.click('To read');
+  await page.goto(`${main.url}/library`);
+  await page.click('All', 'button.chip');
+  check('"All" shows every shelf together', (await titles(page)).length === 5, await titles(page));
+  await page.type('input[type=search]', 'invented');
+  check('search reaches stories on any shelf', (await titles(page)).join() === 'An Invented Title', await titles(page));
+  await page.click('Clear search and filters');
+  await page.click('To read', 'button.chip');
   text = await page.text();
   check('an unfinished story shows when it last updated', text.includes('In progress · updated 3 days ago'), text);
   check('a long-silent unfinished story is flagged', text.includes('updated 6 years ago') && text.includes('may be abandoned'), text);
   check('a finished story says Complete with its date', text.includes('Complete · finished') && text.includes('2024'), text);
-  check('an unread story says so, with its length', text.includes('Not started') && text.includes('4 chapters so far') && text.includes('9,000 words'), text);
+  check('an unread story says so, with its length', text.includes('Not started · 4 chapters so far · 9,000 words'), text);
   await audit(page, 'library');
   const named = async () => (await titles(page)).filter((t) => ['Alpha Story', 'Beta Tale', 'Gamma Saga'].includes(t));
+  await page.clickSelector('details.filters summary');
   await page.choose('Sort by', 'title');
   check('sort by title', (await named()).join() === 'Alpha Story,Beta Tale,Gamma Saga', await titles(page));
   await page.choose('Sort by', 'updated');
-  check('sort by recently updated', (await named()).join() === 'Gamma Saga,Beta Tale,Alpha Story', await titles(page));
+  check('sort by newest update', (await named()).join() === 'Gamma Saga,Beta Tale,Alpha Story', await titles(page));
   await page.choose('Sort by', 'stale');
-  check('sort by least recently updated', (await titles(page))[0] === 'Alpha Story', await titles(page));
+  check('sort by oldest update', (await titles(page))[0] === 'Alpha Story', await titles(page));
   await page.choose('Completion', 'complete');
-  check('filter: complete only, with a count', (await titles(page)).join() === 'Beta Tale' && (await page.text()).includes('Showing 1 of'), await titles(page));
+  text = await page.text();
+  check('filter: complete only, with a count and the number of filters on', (await titles(page)).join() === 'Beta Tale' && text.includes('Showing 1 of 4 stories') && text.includes('Filter and sort (1 on)'), text);
   await page.choose('Completion', 'wip');
   await page.choose('Fandom', 'Fandom One');
   check('filter: in progress in one fandom', (await titles(page)).sort().join() === 'Alpha Story,Gamma Saga', await titles(page));
   await page.type('input[type=search]', 'gamma');
   check('search narrows the list and keeps the cursor in the box', (await titles(page)).join() === 'Gamma Saga' && (await page.eval(`document.activeElement?.type`)) === 'search', await titles(page));
-  await audit(page, 'library filtered');
+  await audit(page, 'library (filters open)');
   await page.type('input[type=search]', 'zzzz');
-  check('no matches says so', (await page.text()).includes('No stories match these filters'));
-  await audit(page, 'library no matches');
-  await page.click('Clear filters');
-  check('"Clear filters" shows everything again', (await titles(page)).length >= 4 && !(await page.text()).includes('Showing'), await titles(page));
-  await page.goto(main.url);
-  await page.click('To read');
-  check('the sort order is remembered', (await page.eval(`document.querySelector('select[aria-label="Sort by"]').value`)) === 'stale');
+  check('no matches says so', (await page.text()).includes('No stories match your search and filters'));
+  await audit(page, 'library (no matches)');
+  await page.click('Clear search and filters');
+  check('one button clears search and filters', (await titles(page)).length === 4 && !(await page.text()).includes('Showing'), await titles(page));
+  await page.click('Dropped', 'button.chip');
+  check('an empty shelf says so and offers to add', (await page.text()).includes('Nothing on the Dropped shelf'));
+  await page.click('To read', 'button.chip');
+  await page.goto(`${main.url}/library`);
+  check('shelf and sort order are remembered', (await page.eval(`document.querySelector('#filter-sort').value`)) === 'stale' && (await page.eval<string>(`document.querySelector('.chip[aria-pressed=true]').textContent`)).startsWith('To read'));
 
-  // Private rating and note.
-  await page.eval(`document.querySelector('article details').open = true`);
-  await audit(page, 'card details');
-  await page.eval(`document.querySelector('article .stars button:nth-child(4)').click()`);
-  await page.settle();
-  await page.eval(`document.querySelector('article details').open = true`);
+  // Private rating and note, inside "More".
+  await page.clickSelector('article summary');
+  await audit(page, 'card (more open)');
+  await page.clickSelector('article .stars button:nth-child(4)');
+  check('"More" stays open after an action', await page.eval(`document.querySelector('article details').open`));
   await page.type('article textarea', 'a note of my own');
-  await page.eval(`[...document.querySelectorAll('article button')].find((b) => b.textContent === 'Save note').click()`);
-  await page.settle();
+  await page.click('Save note');
   const rated = (await api(page, 'GET', '/library')).entries.find((e: { rating: number | null }) => e.rating);
-  check('rating and note are saved', rated?.rating === 4 && rated?.note === 'a note of my own', rated);
+  check('rating and note are saved, with a confirmation', rated?.rating === 4 && rated?.note === 'a note of my own' && (await page.text()).includes('Note saved'), rated);
 
-  // Settings and privacy.
-  await page.click('Settings');
-  await page.type('main form.add input', 'Test bridge');
-  await page.click('Create');
+  // The browser's own Back button moves between screens.
+  await page.click('Account', 'a');
+  check('Account opens at its own address', (await page.path()) === '/account' && (await page.text()).includes('Signed in as tester'));
+  await page.eval(`history.back()`);
+  await page.waitFor(`location.pathname === '/library' && document.querySelector('.chips')`, 'the library after going back');
+  check("the browser's Back button returns to the previous screen", true);
+
+  // Account: tokens, data, privacy.
+  await page.click('Account', 'a');
+  await page.type('#token-name', 'Test bridge');
+  await page.click('Create token');
   text = await page.text();
   check('a device token is created and shown', text.includes('fh_') && text.includes('Test bridge'), text);
-  await audit(page, 'settings');
-  await page.click('What this server keeps', 'a');
-  await page.waitFor(`location.pathname === '/privacy' && document.querySelector('h2')`, 'the privacy page after following its link');
+  await audit(page, 'account');
+  await page.click('What is kept about me', 'a');
   text = await page.text();
-  check('the privacy page shows what is kept and who to contact', text.includes('What is never kept') && text.includes('the project page'), text);
+  check('the privacy screen shows what is kept and who to contact', (await page.path()) === '/privacy' && text.includes('What is never kept') && text.includes('the project page'), text);
   await audit(page, 'privacy');
-  await page.click('Back');
-  check('"Back" returns to the library', (await page.path()) === '/');
 
   // The same screens in dark mode and at desktop size.
   const revisit = async (label: string, size: readonly [number, number, boolean], scheme: 'light' | 'dark') => {
@@ -226,17 +257,20 @@ try {
     await closedPage.goto(closed.url);
     await audit(closedPage, 'sign-in (closed server)');
     await page.goto(main.url);
-    await page.click('To read');
+    await audit(page, 'home');
+    await page.clickSelector('header .add');
+    await audit(page, 'add dialog');
+    await page.click('Cancel');
+    await page.click('Library', 'a');
+    await page.click('All', 'button.chip');
     await audit(page, 'library');
-    await page.eval(`document.querySelector('article details').open = true`);
-    await audit(page, 'card details');
-    await page.click('Updates');
-    await audit(page, 'updates (nothing new)');
-    await page.click('Settings');
-    await audit(page, 'settings');
+    await page.clickSelector('article summary');
+    await audit(page, 'card (more open)');
+    await page.clickSelector('article summary');
+    await page.click('Account', 'a');
+    await audit(page, 'account');
     await page.goto(`${main.url}/privacy`);
     await audit(page, 'privacy');
-    await page.click('Back');
   };
   await revisit('phone-dark', PHONE, 'dark');
   await revisit('desktop-light', DESKTOP, 'light');
@@ -246,8 +280,7 @@ try {
   await page.colourScheme('light');
 
   // Sign out.
-  await page.goto(main.url);
-  await page.click('Settings');
+  await page.goto(`${main.url}/account`);
   await page.click('Sign out');
   check('signing out returns to the sign-in screen and forgets the token', (await page.text()).includes('Keep track of the stories') && (await page.eval(`localStorage.getItem('fichoard.token')`)) === null);
 

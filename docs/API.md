@@ -67,8 +67,13 @@ The response is the library entry, plus `"moved": true|false`:
 ```json
 { "moved": true, "status": "reading", "lastChapter": 11,
   "unreadChapters": 9, "unreadWords": 31000,
-  "work": { "site": "ao3", "siteWorkId": "1234", "title": "…", "chaptersPosted": 20, "complete": false, … } }
+  "work": { "site": "ao3", "siteWorkId": "1234", "title": "…", "chaptersPosted": 20, "complete": false,
+            "readUrl": "https://archiveofourown.org/works/1234/navigate", … } }
 ```
+
+`work.readUrl` is where to open the story to carry on: the next unread chapter
+where the site can be linked by chapter number, otherwise its chapter list.
+
 
 ## Library
 
