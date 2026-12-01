@@ -7,7 +7,7 @@ alerts when stories update or finish, recommendations, and reading stats.
 Free, donation-funded, open source. Stores metadata and links only, never
 story text.
 
-Status: version 0.3. The server, the web app (with recommendations and
+Status: version 0.4. The server, the web app (with recommendations and
 catalogue search) and the browser script work and can be self-hosted; see
 [CHANGELOG.md](CHANGELOG.md) for what is in and what is not yet (the browser
 extension, the Android app, stats).
@@ -29,8 +29,9 @@ Or with Docker: `docker build -t fic-hoard . && docker run -p 8787:8787 -v fic-h
 
 Settings (environment variables): `PORT`, `HOST`, `FICHOARD_DB`, `SIGNUP`
 (`open`, `invite` or `closed`), `FICHOARD_CONTACT` (shown on the privacy page),
-`TRUST_PROXY=1` behind a reverse proxy, `FICHOARD_ADMINS` (usernames who can
-create invites on the Account screen). Invite codes from the command line:
+`TRUST_PROXY=1` behind a reverse proxy, `FICHOARD_ADMINS` (usernames who run
+the server: unlimited invites and the People screen),
+`FICHOARD_INVITES_PER_USER` (invites everyone else may make; default 0). Invite codes from the command line:
 `node apps/server/src/invite.ts 3 "for friends"`.
 
 The server uses Node's built-in SQLite, which prints an "experimental"

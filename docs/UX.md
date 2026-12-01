@@ -28,7 +28,7 @@ tap; things done rarely are one level in, grouped with their own kind.
 | **Add story** | A button in the header on every screen, opening a small dialog | Task 4 is needed from anywhere, but is not a place to visit. |
 | **A story's card** | Title, state, position; one prominent action (read it); "More" for shelf, chapter, rating, note, remove | Task 5 belongs with the story it changes. |
 | **On the story sites** (browser script) | A small panel in the corner of a story page: whether it is in your hoard, your position, Track / Undo. On listings: your shelf beside each title, or "+ Hoard" | Progress is recorded where reading happens, and stories are added where they are found, without leaving the site. |
-| **Account** | Sign out, devices and bridges, your data, privacy, delete account | Task 6. About the person, not about stories, so it is never mixed in with shelves. |
+| **Account** | Sign out (here or everywhere else), the browser script, devices and bridges, invites, your data, privacy, delete account. For the people who run the server: a link to **People** (who has an account; suspend, remove) | Task 6. About the person, not about stories, so it is never mixed in with shelves. |
 
 Navigation: Home, Discover, Library and Account are the only destinations. On a phone
 they sit at the bottom, under the thumb; on a wide screen, in the header.
@@ -150,6 +150,31 @@ Found in the first version and changed:
 - On a library story, steering is a labelled choice under "More"; choosing
   more or less reveals "all of it, or only its…" so narrowing is offered
   only when it means something.
+
+### 2026-12-02: a page wider than the phone (reported from real use)
+
+- On a real library the Discover screen lost its navigation bar: one
+  80-character fandom name made a drop-down, and with it the whole page,
+  twice the width of the screen. Fixed at the root (drop-downs and long words
+  can no longer widen what holds them).
+- Why the review missed it: the sample stories all had short, tidy names.
+  The check now uses long real-world names, and fails if a page lays out
+  wider than the screen or the navigation bar leaves it.
+- The shelf chips scrolled sideways on a phone, hiding Finished and Dropped
+  behind a gesture, against principle 9. They wrap now.
+
+### 2026-12-02: People, and steering from finished stories
+
+- People (running the server) is reached from Account and is not a main
+  destination: it is rare, and only some accounts have it. Destructive
+  actions sit behind "Manage", each asks first and says exactly what is
+  erased and what is kept.
+- "More like this / Less like this" was only under "More" on a library
+  story. For stories that have been read or dropped it is now on the card,
+  and Home asks once about anything finished in the last month, with "Not
+  now".
+- A story moved to Finished by hand said "Not started" and offered "Start
+  reading". Finished now means read: the card says when it was finished.
 
 Known and left for later:
 

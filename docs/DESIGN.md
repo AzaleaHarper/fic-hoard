@@ -183,6 +183,13 @@ it is not built yet. It belongs with reader-based suggestions in release 2.
 ## Running a public instance
 
 - Sign-up can be open, by invite code, or closed (`SIGNUP` setting).
+- The people who run it (`FICHOARD_ADMINS`) have a People screen: account
+  facts only (joined, last active, invited by), never a library. They can sign
+  an account out, suspend it, erase it, or erase it together with everyone it
+  let in. Every invite records who made it, so access given by an account
+  that turns out to be misused can be traced and withdrawn in one step.
+- Erasing an account removes the person and everything of theirs. Story
+  details in the shared catalogue are not personal data and stay.
 - Every instance serves a privacy page stating what is kept and how to
   export or delete it.
 - The project's own instance starts small, by invite, and can move hosts by
