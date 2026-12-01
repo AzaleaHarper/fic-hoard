@@ -97,6 +97,38 @@ const MIGRATIONS: string[] = [
     used_by     INTEGER REFERENCES users(id) ON DELETE SET NULL
   );
   `,
+  `
+  -- Every tag of every catalogued work, one row each, so stories can be found and
+  -- compared by fandom, pairing, character, trope and author. Rebuilt from works.meta.
+  CREATE TABLE work_tags (
+    work_id  INTEGER NOT NULL REFERENCES works(id) ON DELETE CASCADE,
+    kind     TEXT NOT NULL,
+    tag      TEXT NOT NULL COLLATE NOCASE,
+    PRIMARY KEY (work_id, kind, tag)
+  ) WITHOUT ROWID;
+  CREATE INDEX work_tags_tag ON work_tags (kind, tag);
+
+  -- What a reader has told the recommender about a story. Private to them.
+  --   signal:  more = more like this, less = less like this, exclude = do not learn from this one
+  --   aspects: JSON list narrowing more/less to parts of the story (pairing, tropes, fandom, author, length)
+  --   hidden:  never suggest this story to me
+  CREATE TABLE signals (
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    work_id     INTEGER NOT NULL REFERENCES works(id),
+    signal      TEXT CHECK (signal IN ('more', 'less', 'exclude')),
+    aspects     TEXT,
+    hidden      INTEGER NOT NULL DEFAULT 0,
+    updated_at  TEXT NOT NULL,
+    PRIMARY KEY (user_id, work_id)
+  );
+
+  -- Tags a reader never wants suggested, whatever else matches.
+  CREATE TABLE exclusions (
+    user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    tag      TEXT NOT NULL COLLATE NOCASE,
+    PRIMARY KEY (user_id, tag)
+  ) WITHOUT ROWID;
+  `,
 ];
 
 export function openDb(path: string): Db {
@@ -109,7 +141,39 @@ export function openDb(path: string): Db {
       db.exec(`PRAGMA user_version = ${v + 1}`);
     });
   }
+  reindexIfEmpty(db);
   return db;
+}
+
+/** The tags of one work, as (kind, tag) pairs. `meta` is the stored WorkMeta. */
+export function tagsOf(meta: { fandoms?: string[]; relationships?: string[]; characters?: string[]; tags?: string[]; authors?: { name: string }[] }): [string, string][] {
+  const out: [string, string][] = [];
+  const add = (kind: string, list: (string | undefined)[] | undefined) => {
+    for (const t of list ?? []) if (t && t.trim()) out.push([kind, t.trim()]);
+  };
+  add('fandom', meta.fandoms);
+  add('relationship', meta.relationships);
+  add('character', meta.characters);
+  add('tag', meta.tags);
+  add('author', meta.authors?.map((a) => a.name));
+  return out;
+}
+
+export function indexTags(db: Db, workId: number, meta: Parameters<typeof tagsOf>[0]): void {
+  db.prepare('DELETE FROM work_tags WHERE work_id = ?').run(workId);
+  const insert = db.prepare('INSERT OR IGNORE INTO work_tags (work_id, kind, tag) VALUES (?, ?, ?)');
+  for (const [kind, tag] of tagsOf(meta)) insert.run(workId, kind, tag);
+}
+
+/** A catalogue that predates the tag index gets it built once, on start. */
+function reindexIfEmpty(db: Db): void {
+  const has = db.prepare('SELECT 1 FROM work_tags LIMIT 1').get();
+  if (has) return;
+  const works = db.prepare("SELECT id, meta FROM works WHERE observed_at IS NOT NULL").all() as unknown as { id: number; meta: string }[];
+  if (!works.length) return;
+  tx(db, () => {
+    for (const w of works) indexTags(db, w.id, JSON.parse(w.meta));
+  });
 }
 
 /** Run `fn` in one transaction; roll back if it throws. */

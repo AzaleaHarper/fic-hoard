@@ -98,6 +98,19 @@ Statuses: `to_read`, `reading`, `finished`, `dropped`, `waiting` (tell me when i
 Each entry carries `newChapters`, `newlyComplete`, `unreadChapters` and, when
 the history allows it, `newWords` and `unreadWords`.
 
+## Discover
+
+| Request | Does |
+|---|---|
+| `GET /v1/discover/search?q=&fandom=&site=&complete=1&sort=&limit=&offset=` | Search the catalogue. `sort`: `updated` (default), `longest`, `shortest`, `title`. Each story carries `shelf` (the reader's, or null). |
+| `GET /v1/discover/fandoms` | Fandoms in the catalogue with story counts. |
+| `GET /v1/discover/recommendations?limit=&complete=1` | Suggestions, each with up to three `reasons` (`kind`, `tag`, `because`, `explicit`), and `catalogue` (how many stories there were to choose from). |
+| `PUT /v1/signals/:site/:id` `{signal?, aspects?, hidden?}` | Steer suggestions. `signal`: `more`, `less`, `exclude` (do not learn from it) or `null`. `aspects` narrows more / less to any of `pairing`, `tropes`, `fandom`, `author`, `length`. `hidden: true` = never suggest it. |
+| `GET /v1/signals` · `DELETE /v1/signals/:site/:id` | Everything the reader has said; take one back. |
+| `GET /v1/exclusions` · `PUT /v1/exclusions` `{tags}` | Tags never to suggest. |
+
+Signals and exclusions are private and affect only that reader's suggestions.
+
 ## Observations: `POST /v1/observations`
 
 `{"works": [meta, …]}` (up to 100). A client reports what it can see for works

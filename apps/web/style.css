@@ -132,3 +132,22 @@ dialog input, dialog select { width: 100%; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; z-index: 10; background: var(--brand); color: #ffffff; padding: 12px 18px; border-radius: 12px; box-shadow: 0 6px 24px #0006; max-width: calc(100vw - 32px); border: 1px solid #ffffff33; }
 ol.steps { margin: 10px 0 0; padding-left: 22px; display: grid; gap: 6px; }
 ol.steps a { display: inline-block; padding: 3px 0; font-weight: 600; }
+
+/* --- discover --- */
+p.why { margin: 8px 0 0; font-size: 14px; color: var(--muted); }
+.badge.on-shelf { align-self: center; border-color: var(--accent); color: var(--accent); font-weight: 600; padding: 6px 12px; }
+.button.small { min-height: 40px; padding: 6px 12px; font-size: 14px; }
+.actions.steer { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); flex-wrap: nowrap; }
+.actions.steer .button { flex: 1 1 0; min-width: 0; padding: 6px 4px; font-size: 13px; white-space: nowrap; }
+details.steering { margin-top: 4px; }
+details.steering .sub { margin-top: 6px; }
+form.browse { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 14px; }
+form.browse .search { flex: 1 1 200px; width: auto; }
+form.browse .field { margin-top: 0; flex: 1 1 220px; }
+form.browse .field select { flex: 1; min-width: 0; }
+label.check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+label.check input, fieldset.aspects input { width: 24px; height: 24px; min-height: 0; padding: 0; flex: none; }
+fieldset.aspects { border: 1px solid var(--line); border-radius: 10px; margin: 10px 0 0; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+fieldset.aspects legend { font-size: 14px; font-weight: 600; padding: 0 4px; }
+fieldset.aspects label { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; }
+@media (max-width: 719px) { nav.main a { font-size: 12px; } }

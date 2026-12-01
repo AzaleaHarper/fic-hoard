@@ -131,7 +131,7 @@ try {
   // A new reader lands on a screen that says what to do first.
   text = await page.text();
   check('a new reader is told how to start', text.includes('Your hoard is empty') && text.includes('Add your first story'), text);
-  check('the three destinations and Add are always visible', ['Home', 'Library', 'Account', 'Add story'].every((s) => text.includes(s)), text);
+  check('the four destinations and Add are always visible', ['Home', 'Discover', 'Library', 'Account', 'Add story'].every((s) => text.includes(s)), text);
   await audit(page, 'home (empty)');
 
   // Add a story by link, from the dialog.
@@ -230,6 +230,61 @@ try {
   await page.goto(`${main.url}/library`);
   check('shelf and sort order are remembered', (await page.eval(`document.querySelector('#filter-sort').value`)) === 'stale' && (await page.eval<string>(`document.querySelector('.chip[aria-pressed=true]').textContent`)).startsWith('To read'));
 
+  // --- Discover: suggestions with reasons, steering them, browsing the catalogue -----------
+  await api(page, 'POST', '/observations', { works: [
+    work(910001, 'Delta Echo', 'Fandom One', true, '2025-11-02', 15_000),
+    work(910002, 'Epsilon Drift', 'Fandom One', false, daysAgo(10), 42_000),
+    { ...work(910003, 'Zeta Unrelated', 'Fandom Nine', true, '2023-01-01', 2000), authors: [{ name: 'nobody else' }], relationships: [], tags: ['Crack'] },
+  ] });
+  await page.click('Discover', 'a');
+  await page.waitFor(`document.querySelector('p.why')`, 'suggestions on the Discover screen');
+  text = await page.text();
+  check('Discover suggests stories that share something with the shelves, and says why', (await page.path()) === '/discover' && text.includes('Suggested for you') && text.includes('Delta Echo') && text.includes('Shares the pairing Ada Example/Bea Sample'), text);
+  check('a story with nothing in common is not suggested, but can be browsed', text.indexOf('Zeta Unrelated') > text.indexOf('Browse'), text);
+  await audit(page, 'discover');
+  const suggested = () => page.eval<string[]>(`[...document.querySelectorAll('section')].find((s) => s.textContent.startsWith('Suggested for you')) ? [...[...document.querySelectorAll('section')].find((s) => s.textContent.startsWith('Suggested for you')).querySelectorAll('article h3')].map((e) => e.textContent) : []`);
+  const before = await suggested();
+  await page.click('Not interested');
+  await page.waitFor(`document.querySelector('.toast')`, 'a confirmation');
+  check('"Not interested" removes that suggestion and confirms', !(await suggested()).includes(before[0]!) && (await page.text()).includes('will not be shown this one again'), [before, await suggested()]);
+  const second = (await suggested())[0]!;
+  await page.click('More like this');
+  await page.waitFor(`document.querySelector('details.steering summary').textContent.includes('2 said')`, 'the count of what the reader has said');
+  await page.clickSelector('details.steering summary');
+  text = await page.text();
+  check('"More like this" is recorded where the reader can see and clear it', text.includes('What steers your suggestions') && text.includes(second) && text.includes('More like this') && text.includes('Not interested'), text);
+
+  await page.type('input[aria-label="Search the catalogue"]', 'zeta');
+  await page.click('Search');
+  await page.waitFor(`[...document.querySelectorAll('article h3')].some((e) => e.textContent === 'Zeta Unrelated') && !document.body.innerText.includes('Looking')`, 'search results');
+  text = await page.text();
+  check('browsing finds a catalogued story and offers the sites\' own search too', text.includes('1 story from every site') && text.includes('Not here? Search for it on Archive of Our Own or FanFiction.net'), text);
+  await page.click('Add to my hoard');
+  await page.waitFor(`document.querySelector('.on-shelf')`, 'the shelf mark after adding');
+  check('adding from Discover puts it on a shelf and says which', (await page.text()).includes('On your To read shelf') && (await api(page, 'GET', '/library/ao3/910003')).status === 'to_read');
+  await audit(page, 'discover (search)');
+
+  await page.type('#never-tags', 'Found Family');
+  await page.click('Save');
+  await page.waitFor(`document.body.innerText.includes('Nothing to suggest yet')`, 'suggestions to disappear once their tag is excluded');
+  check('a tag on the never-suggest list removes every suggestion carrying it', (await api(page, 'GET', '/exclusions')).tags.join() === 'Found Family');
+  await api(page, 'PUT', '/exclusions', { tags: [] });
+  await api(page, 'DELETE', '/library/ao3/910003');
+
+  // Steering from a story already in the library.
+  await page.click('Library', 'a');
+  await page.click('To read', 'button.chip');
+  await page.clickSelector('article summary');
+  await page.choose('Suggestions', 'less');
+  await page.waitFor(`document.querySelector('fieldset.aspects')`, 'the choice of which part');
+  await page.clickSelector('fieldset.aspects input');
+  await page.settle();
+  const steered = (await api(page, 'GET', '/library')).entries.find((e: { signal: string | null }) => e.signal);
+  check('a library story can be marked "less like this", narrowed to one part', steered?.signal === 'less' && steered?.aspects.join() === 'pairing' && (await page.eval(`document.querySelector('article details').open`)), steered);
+  await audit(page, 'card (suggestions control)');
+  await page.choose('Suggestions', '');
+  await page.clickSelector('article summary');
+
   // Private rating and note, inside "More".
   await page.clickSelector('article summary');
   await audit(page, 'card (more open)');
@@ -280,6 +335,9 @@ try {
     await audit(closedPage, 'sign-in (closed server)');
     await page.goto(main.url);
     await audit(page, 'home');
+    await page.click('Discover', 'a');
+    await page.waitFor(`!document.body.innerText.includes('Looking')`, 'the Discover screen');
+    await audit(page, 'discover');
     await page.clickSelector('header .add');
     await audit(page, 'add dialog');
     await page.click('Cancel');

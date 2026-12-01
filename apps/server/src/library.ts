@@ -53,6 +53,10 @@ export interface Entry {
   newlyComplete: boolean;
   rating: number | null;
   note: string | null;
+  /** What the reader has told the recommender about this story: more | less | exclude, or null. */
+  signal: string | null;
+  /** Parts of the story a more / less signal is narrowed to; empty = all of it. */
+  aspects: string[];
   addedAt: string;
   startedAt: string | null;
   finishedAt: string | null;
@@ -61,6 +65,7 @@ export interface Entry {
 
 function toEntry(db: Db, lib: LibraryRow, work: WorkRow): Entry {
   const posted = work.chapters_posted ?? 0;
+  const sig = db.prepare('SELECT signal, aspects FROM signals WHERE user_id = ? AND work_id = ?').get(lib.user_id, work.id) as { signal: string | null; aspects: string | null } | undefined;
   return {
     work: {
       site: work.site,
@@ -85,6 +90,8 @@ function toEntry(db: Db, lib: LibraryRow, work: WorkRow): Entry {
     newlyComplete: work.complete === 1 && lib.seen_complete === 0,
     rating: lib.rating,
     note: lib.note,
+    signal: sig?.signal ?? null,
+    aspects: sig?.aspects ? JSON.parse(sig.aspects) : [],
     addedAt: lib.added_at,
     startedAt: lib.started_at,
     finishedAt: lib.finished_at,
@@ -274,11 +281,15 @@ export function markSeen(db: Db, userId: number, refs?: WorkRef[]): void {
 export function exportAccount(db: Db, userId: number): unknown {
   const user = db.prepare('SELECT username, email, rec_opt_in AS recOptIn, created_at AS createdAt FROM users WHERE id = ?').get(userId);
   const tokens = db.prepare('SELECT kind, name, created_at AS createdAt, last_used_at AS lastUsedAt FROM tokens WHERE user_id = ?').all(userId);
+  const signals = db
+    .prepare('SELECT w.site, w.site_work_id AS siteWorkId, s.signal, s.aspects, s.hidden, s.updated_at AS updatedAt FROM signals s JOIN works w ON w.id = s.work_id WHERE s.user_id = ?')
+    .all(userId);
+  const exclusions = (db.prepare('SELECT tag FROM exclusions WHERE user_id = ?').all(userId) as { tag: string }[]).map((r) => r.tag);
   const reads = db
     .prepare(
       `SELECT w.site, w.site_work_id AS siteWorkId, r.at, r.from_chapter AS fromChapter, r.to_chapter AS toChapter, r.client
        FROM reads r JOIN works w ON w.id = r.work_id WHERE r.user_id = ? ORDER BY r.id`,
     )
     .all(userId);
-  return { user, tokens, library: listLibrary(db, userId), reads };
+  return { user, tokens, library: listLibrary(db, userId), reads, signals, exclusions };
 }

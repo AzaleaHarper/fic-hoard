@@ -23,13 +23,14 @@ tap; things done rarely are one level in, grouped with their own kind.
 | Place | Holds | Why there |
 |---|---|---|
 | **Home** | "New since you last looked", then "Continue reading" | Tasks 1 and 2: the answer to "what should I read now?" |
+| **Discover** | "Suggested for you" with the reason for each and the buttons that steer it; what steers your suggestions, folded beneath; then "Browse": search of everything the server knows | Finding something new is its own task, between "what now?" (Home) and "what do I have?" (Library). Steering sits with the suggestions it changes. |
 | **Library** | Every story. Shelves are a filter (All, Reading, To read, Waiting, Finished, Dropped), with search, filters and sorting | Task 3. A story is found without knowing which shelf it is on. |
 | **Add story** | A button in the header on every screen, opening a small dialog | Task 4 is needed from anywhere, but is not a place to visit. |
 | **A story's card** | Title, state, position; one prominent action (read it); "More" for shelf, chapter, rating, note, remove | Task 5 belongs with the story it changes. |
 | **On the story sites** (browser script) | A small panel in the corner of a story page: whether it is in your hoard, your position, Track / Undo. On listings: your shelf beside each title, or "+ Hoard" | Progress is recorded where reading happens, and stories are added where they are found, without leaving the site. |
 | **Account** | Sign out, devices and bridges, your data, privacy, delete account | Task 6. About the person, not about stories, so it is never mixed in with shelves. |
 
-Navigation: Home, Library and Account are the only destinations. On a phone
+Navigation: Home, Discover, Library and Account are the only destinations. On a phone
 they sit at the bottom, under the thumb; on a wide screen, in the header.
 Each has its own address, so the browser's Back button and bookmarks work.
 
@@ -137,6 +138,18 @@ Found in the first version and changed:
   with Undo.
 - Field hints that were cut off on a phone ("Who it is for (optiona") became
   full labels above the field.
+
+### 2026-12-02: Discover
+
+- Each suggestion's reasons were three wrapped bullets. Now one sentence
+  ("Shares the pairing X and the tag Y with Z").
+- "What steers your suggestions" was below the whole browse list. Now it is
+  folded directly under the suggestions, showing how many things have been
+  said.
+- The three steering buttons wrapped on a phone. Now they share one row.
+- On a library story, steering is a labelled choice under "More"; choosing
+  more or less reveals "all of it, or only its…" so narrowing is offered
+  only when it means something.
 
 Known and left for later:
 

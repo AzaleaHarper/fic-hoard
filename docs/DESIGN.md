@@ -142,6 +142,11 @@ extension's panel on the story page.
   anyone else (principle 4). Only positive signals from opted-in readers feed
   reader-based suggestions.
 
+**Built so far (0.3):** suggestions from tags, the explicit actions with
+narrowing, the never-suggest list, the page listing every signal, and
+catalogue search. Not built: published lists, and suggestions from other
+readers (which waits for pooling, see "Many instances").
+
 ## Feature 3: stats
 
 Words read, time, fandoms, pairings, tropes, finished vs dropped, re-reads,

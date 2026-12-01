@@ -7,9 +7,10 @@ alerts when stories update or finish, recommendations, and reading stats.
 Free, donation-funded, open source. Stores metadata and links only, never
 story text.
 
-Status: version 0.2. The server, the web app and the browser script work and
-can be self-hosted; see [CHANGELOG.md](CHANGELOG.md) for what is in and what
-is not yet (the browser extension, the Android app, recommendations, stats).
+Status: version 0.3. The server, the web app (with recommendations and
+catalogue search) and the browser script work and can be self-hosted; see
+[CHANGELOG.md](CHANGELOG.md) for what is in and what is not yet (the browser
+extension, the Android app, stats).
 
 See [docs/DESIGN.md](docs/DESIGN.md), [docs/API.md](docs/API.md) and [docs/UX.md](docs/UX.md).
 

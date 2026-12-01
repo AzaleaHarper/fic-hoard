@@ -2,6 +2,7 @@ import type { WorkRef } from '@fic-hoard/core';
 import { authenticate, createInvite, deleteInvite, hashPassword, issueToken, listInvites, useInvite, verifyPassword } from './auth.ts';
 import type { User } from './auth.ts';
 import { observe } from './catalogue.ts';
+import { ASPECTS, SIGNALS, clearSignal, getExclusions, listFandoms, listSignals, recommend, searchCatalogue, setExclusions, setSignal } from './discover.ts';
 import { tx } from './db.ts';
 import type { Db } from './db.ts';
 import { HttpError, RateLimiter, Router, bad, json, notFound } from './http.ts';
@@ -114,6 +115,7 @@ export function createApp(opts: AppOptions) {
     if (!verifyPassword(str(body.password, 'password', 200), row.pw_hash)) throw new HttpError(401, 'bad_credentials', 'Wrong password.');
     // Cascades to tokens, library and reads. Catalogue rows are shared and stay.
     tx(db, () => {
+      db.prepare('DELETE FROM signals WHERE user_id = ?').run(user.id);
       db.prepare('DELETE FROM library WHERE user_id = ?').run(user.id);
       db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
     });
@@ -206,6 +208,55 @@ export function createApp(opts: AppOptions) {
       for (const m of metas) observe(db, m, at);
     });
     return { accepted: metas.length };
+  });
+
+  // --- Discover: search the catalogue, recommendations, and what steers them ---------
+
+  router.on('GET', '/v1/discover/search', ({ user, url }) => {
+    const q = url.searchParams;
+    const complete = q.get('complete');
+    const sort = q.get('sort');
+    return searchCatalogue(db, user.id, {
+      q: q.get('q') ?? undefined,
+      fandom: q.get('fandom') || undefined,
+      site: q.get('site') || undefined,
+      complete: complete === null || complete === '' ? undefined : complete === '1',
+      sort: sort ? oneOf(sort, 'sort', ['updated', 'longest', 'shortest', 'title'] as const) : undefined,
+      limit: Math.min(50, Math.max(1, Number(q.get('limit')) || 20)),
+      offset: Math.max(0, Number(q.get('offset')) || 0),
+    });
+  });
+
+  router.on('GET', '/v1/discover/fandoms', () => ({ fandoms: listFandoms(db) }));
+
+  router.on('GET', '/v1/discover/recommendations', ({ user, url }) => {
+    const complete = url.searchParams.get('complete');
+    return recommend(db, user.id, { limit: Math.min(50, Math.max(1, Number(url.searchParams.get('limit')) || 20)), complete: complete === null || complete === '' ? undefined : complete === '1' });
+  });
+
+  router.on('GET', '/v1/signals', ({ user }) => ({ signals: listSignals(db, user.id) }));
+
+  router.on('PUT', '/v1/signals/:site/:id', ({ user, params, body }) => {
+    const change: Parameters<typeof setSignal>[3] = {};
+    if (body.signal !== undefined) change.signal = body.signal === null ? null : oneOf(body.signal, 'signal', SIGNALS);
+    if (body.aspects !== undefined) {
+      if (!Array.isArray(body.aspects)) throw bad('"aspects" must be a list.');
+      change.aspects = body.aspects.map((a) => oneOf(a, 'aspects', ASPECTS));
+    }
+    if (body.hidden !== undefined) change.hidden = body.hidden === true;
+    return tx(db, () => setSignal(db, user.id, refFromParams(params), change, now()));
+  });
+
+  router.on('DELETE', '/v1/signals/:site/:id', ({ user, params }) => {
+    tx(db, () => clearSignal(db, user.id, refFromParams(params)));
+  });
+
+  router.on('GET', '/v1/exclusions', ({ user }) => ({ tags: getExclusions(db, user.id) }));
+
+  router.on('PUT', '/v1/exclusions', ({ user, body }) => {
+    if (!Array.isArray(body.tags) || body.tags.length > 500) throw bad('"tags" must be a list of at most 500 tags.');
+    const tags = body.tags.map((t, i) => str(t, `tags[${i}]`, 200));
+    return { tags: tx(db, () => setExclusions(db, user.id, tags)) };
   });
 
   // --- Updates --------------------------------------------------------------------

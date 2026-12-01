@@ -1,4 +1,5 @@
 import type { WorkMeta, WorkRef } from '@fic-hoard/core';
+import { indexTags } from './db.ts';
 import type { Db } from './db.ts';
 
 export interface WorkRow {
@@ -51,6 +52,8 @@ export function observe(db: Db, meta: WorkMeta, now: string): WorkRow {
     // by link before anything was known should not be told every chapter is new.
     db.prepare('UPDATE library SET seen_chapters = MAX(seen_chapters, ?), seen_complete = ? WHERE work_id = ?').run(chapters ?? 0, complete, before.id);
   }
+
+  indexTags(db, before.id, meta);
 
   const changed = before.observed_at === null || before.chapters_posted !== chapters || before.words !== words || before.complete !== complete;
   if (changed) {

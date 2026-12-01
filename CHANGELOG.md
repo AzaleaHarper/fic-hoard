@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.3.0
+
+**Discover** (a new screen)
+- **Suggested for you**: stories from the catalogue that share a pairing,
+  fandom, author or tags with your shelves, each with the reason it was
+  chosen. Rare tags count for more than common ones.
+- **Steer it yourself**: "More like this", "Less like this" and "Not
+  interested" on any suggestion; "More like this", "Less like this" or "Do
+  not learn from this one" on any story in your library, optionally only for
+  its pairing, tropes, fandom, author or length. What you say outweighs your
+  ratings, which outweigh your shelves.
+- **Never suggest**: a list of tags that removes any story carrying them.
+- **See and undo all of it** in one place.
+- **Browse**: search everything the server has seen, from every site, by
+  title, author, fandom, pairing or tag, with links to search the sites
+  themselves.
+- All of this is private: nothing you say counts for or against a story for
+  anyone else.
+
+**API**: `/v1/discover/search`, `/v1/discover/fandoms`,
+`/v1/discover/recommendations`, `/v1/signals`, `/v1/exclusions`. Library
+entries carry `signal` and `aspects`; exports include signals and exclusions.
+
 ## 0.2.0
 
 **The browser script** (`fic-hoard.user.js`, attached to each release; needs a
