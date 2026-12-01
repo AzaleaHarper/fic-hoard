@@ -24,6 +24,7 @@ Needs Node 22.18 or newer.
     npm install
     npm test
     npm run typecheck
+    npm run test:ui       # the UI and UX check; see docs/RELEASING.md
     npm run server        # web app + API on http://127.0.0.1:8787, data in ./fic-hoard.db
 
 Or with Docker: `docker build -t fic-hoard . && docker run -p 8787:8787 -v fic-hoard-data:/data fic-hoard`.

@@ -8,8 +8,9 @@
   ],
   "scripts": {
     "test": "node --test \"packages/*/test/*.test.ts\" \"apps/*/test/*.test.ts\"",
-    "typecheck": "tsc -p packages/core --noEmit && tsc -p apps/server --noEmit",
-    "server": "node apps/server/src/main.ts"
+    "typecheck": "tsc -p packages/core --noEmit && tsc -p apps/server --noEmit && tsc -p tests/ui --noEmit",
+    "server": "node apps/server/src/main.ts",
+    "test:ui": "node tests/ui/run.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

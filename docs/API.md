@@ -90,7 +90,7 @@ Statuses: `to_read`, `reading`, `finished`, `dropped`, `waiting` (tell me when i
 | `POST /v1/updates/seen` `{works?}` | Acknowledge the listed works, or everything. |
 
 Each entry carries `newChapters`, `newlyComplete`, `unreadChapters` and, when
-the history allows it, `unreadWords`.
+the history allows it, `newWords` and `unreadWords`.
 
 ## Observations: `POST /v1/observations`
 

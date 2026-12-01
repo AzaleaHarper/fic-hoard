@@ -85,11 +85,11 @@ const longDate = (isoDate) => new Date(`${isoDate}T00:00:00`).toLocaleDateString
 const FILTER_KEY = 'fichoard.filter';
 const SORTS = [
   ['recent', 'Recently read'],
-  ['updated', 'Recently updated'],
-  ['stale', 'Least recently updated'],
+  ['updated', 'Newest update'],
+  ['stale', 'Oldest update'],
   ['unread', 'Most unread'],
-  ['shortest', 'Shortest first'],
-  ['longest', 'Longest first'],
+  ['shortest', 'Shortest'],
+  ['longest', 'Longest'],
   ['title', 'Title'],
 ];
 const defaultFilter = () => ({ q: '', done: 'all', fandom: '', site: '', sort: 'recent' });
@@ -171,9 +171,9 @@ function authView() {
   let mode = 'in';
   const box = h('div', { class: 'auth' });
   const draw = () => {
-    const user = h('input', { name: 'username', placeholder: 'Username', autocomplete: 'username', required: true, autocapitalize: 'none' });
-    const pass = h('input', { name: 'password', type: 'password', placeholder: mode === 'in' ? 'Password' : 'Password (10 or more characters)', autocomplete: mode === 'in' ? 'current-password' : 'new-password', required: true });
-    const invite = mode === 'up' && state.signup === 'invite' ? h('input', { name: 'invite', placeholder: 'Invite code', required: true, autocapitalize: 'none', autocomplete: 'off' }) : null;
+    const user = h('input', { name: 'username', placeholder: 'Username', 'aria-label': 'Username', autocomplete: 'username', required: true, autocapitalize: 'none' });
+    const pass = h('input', { name: 'password', type: 'password', 'aria-label': 'Password', placeholder: mode === 'in' ? 'Password' : 'Password (10 or more characters)', autocomplete: mode === 'in' ? 'current-password' : 'new-password', required: true });
+    const invite = mode === 'up' && state.signup === 'invite' ? h('input', { name: 'invite', placeholder: 'Invite code', 'aria-label': 'Invite code', required: true, autocapitalize: 'none', autocomplete: 'off' }) : null;
     const submit = async (ev) => {
       ev.preventDefault();
       await act(
@@ -193,7 +193,7 @@ function authView() {
       h('form', { onsubmit: submit }, user, pass, invite, h('button', { class: 'primary' }, mode === 'in' ? 'Sign in' : 'Create account')),
       mode === 'up' && state.signup === 'invite' && h('p', { class: 'sub', style: 'margin-top:10px' }, 'This server is invite-only for now.'),
       state.signup !== 'closed' && h('div', { class: 'switch' }, h('button', { type: 'button', onclick: () => { mode = mode === 'in' ? 'up' : 'in'; state.flash = null; draw(); } }, mode === 'in' ? 'New here? Create an account' : 'Have an account? Sign in')),
-      h('div', { class: 'switch' }, h('a', { class: 'sub', href: '/privacy' }, 'Privacy')),
+      h('div', { class: 'switch' }, h('a', { class: 'link', href: '/privacy' }, 'Privacy')),
     );
   };
   draw();
@@ -250,12 +250,14 @@ function entryCard(e) {
         ? ['Complete', w.updatedAt && h('span', {}, ` · finished ${longDate(w.updatedAt)}`)]
         : ['In progress', w.updatedAt ? h('span', {}, ` · updated ${ago(w.updatedAt)} (${longDate(w.updatedAt)})`) : h('span', {}, ' · last update unknown'), stale && h('span', {}, ' · may be abandoned')]),
     h('div', { class: 'badges' },
-      e.newChapters > 0 && hasUpdate(e) && h('span', { class: 'badge new' }, `${plural(e.newChapters, 'new chapter')}`),
+      e.newChapters > 0 && hasUpdate(e) && h('span', { class: 'badge new' }, `${plural(e.newChapters, 'new chapter')}${e.newWords ? ` · ${fmt(e.newWords)} words` : ''}`),
       e.newlyComplete && hasUpdate(e) && h('span', { class: 'badge new' }, 'Now complete'),
 
-      known && h('span', { class: 'badge' }, `Chapter ${e.lastChapter} of ${fmt(w.chaptersPosted)}${w.complete || w.chaptersPlanned ? '' : '+'}`),
-      e.unreadChapters > 0 && h('span', { class: 'badge' }, `${plural(e.unreadChapters, 'chapter')} unread${e.unreadWords ? ` · ${fmt(e.unreadWords)} words` : ''}`),
-      w.words != null && e.unreadWords !== w.words && h('span', { class: 'badge' }, `${fmt(w.words)} words`),
+      known && e.lastChapter === 0 && h('span', { class: 'badge' }, 'Not started'),
+      known && e.lastChapter === 0 && w.chaptersPosted != null && h('span', { class: 'badge' }, `${plural(w.chaptersPosted, 'chapter')}${w.complete ? '' : ' so far'}`),
+      known && e.lastChapter > 0 && h('span', { class: 'badge' }, `Chapter ${e.lastChapter} of ${fmt(w.chaptersPosted)}${w.complete || w.chaptersPlanned ? '' : '+'}`),
+      e.lastChapter > 0 && e.unreadChapters > 0 && h('span', { class: 'badge' }, `${plural(e.unreadChapters, 'chapter')} unread${e.unreadWords ? ` · ${fmt(e.unreadWords)} words` : ''}`),
+      w.words != null && h('span', { class: 'badge' }, `${fmt(w.words)} words`),
     ),
     posted > 0 && h('div', { class: 'bar', role: 'progressbar', 'aria-valuenow': pct, 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('div', { style: `width:${pct}%` })),
     h('div', { class: 'row' },
@@ -273,7 +275,7 @@ function entryCard(e) {
       h('summary', {}, 'Rating, note, tags'),
       h('div', { class: 'row' },
         h('span', { class: 'stars', title: 'Your rating. Only you can see it.' },
-          [1, 2, 3, 4, 5].map((n) => h('button', { class: e.rating >= n ? 'on' : '', 'aria-label': `${n} star${n > 1 ? 's' : ''}`, onclick: () => act(() => api('PATCH', entryPath(e), { rating: e.rating === n ? null : n }), replaceEntry) }, '★'))),
+          [1, 2, 3, 4, 5].map((n) => h('button', { class: e.rating >= n ? 'on' : '', 'aria-label': `${n} star${n > 1 ? 's' : ''}`, onclick: () => act(() => api('PATCH', entryPath(e), { rating: e.rating === n ? null : n }), replaceEntry) }, e.rating >= n ? '★' : '☆'))),
         h('span', { class: 'sub' }, 'Private to you'),
       ),
       noteBox(e),
@@ -284,7 +286,7 @@ function entryCard(e) {
 }
 
 function noteBox(e) {
-  const area = h('textarea', { placeholder: 'A private note', value: e.note ?? '' });
+  const area = h('textarea', { placeholder: 'A private note', 'aria-label': 'Private note', value: e.note ?? '' });
   return h('div', { class: 'row' }, area, h('button', { class: 'plain', onclick: () => act(() => api('PATCH', entryPath(e), { note: area.value.trim() || null }), replaceEntry) }, 'Save note'));
 }
 
@@ -297,7 +299,7 @@ function settingsView() {
     } catch {
       return;
     }
-    const name = h('input', { placeholder: 'Name, e.g. Kobo bridge', required: true });
+    const name = h('input', { placeholder: 'Name, e.g. Kobo bridge', 'aria-label': 'Name for the new token', required: true });
     // Kept in state so it survives the redraw that follows creating it; cleared on leaving Settings.
     const fresh = state.newToken && h('div', { class: 'msg' }, `Copy the token for "${state.newToken.name}" now. It is not shown again.`, h('div', { class: 'token' }, state.newToken.token));
     fill(box,
@@ -313,7 +315,7 @@ function settingsView() {
       fresh,
       h('ul', { class: 'plain' }, tokens.map((t) => h('li', {}, h('span', {}, t.name, h('div', { class: 'sub' }, t.lastUsedAt ? `Last used ${t.lastUsedAt.slice(0, 10)}` : 'Never used')),
         h('button', { class: 'plain danger', onclick: () => confirm(`Remove the token "${t.name}"?`) && act(() => api('DELETE', `/tokens/${t.id}`), draw) }, 'Remove')))),
-      h('p', { class: 'sub' }, h('a', { href: '/privacy' }, 'What this server keeps about you')),
+      h('p', {}, h('a', { class: 'link', href: '/privacy' }, 'What this server keeps about you')),
       h('h3', {}, 'Delete account'),
       h('p', { class: 'sub' }, 'Removes your account, library and reading log from this server. This cannot be undone.'),
       h('button', { class: 'plain danger', onclick: () => { const p = prompt('Type your password to delete your account.'); if (p) act(() => api('DELETE', '/account', { password: p }), () => { signedOut(); flash('Your account has been deleted.'); }); } }, 'Delete my account'),
@@ -332,7 +334,7 @@ function download(data) {
 function mainView() {
   const updates = state.entries.filter(hasUpdate);
   const tabs = [['updates', 'Updates', updates.length], ...STATUSES.map(([v, label]) => [v, label, state.entries.filter((e) => e.status === v).length]), ['settings', 'Settings', null]];
-  const link = h('input', { type: 'url', placeholder: 'Paste a story link to add it', required: true, inputmode: 'url' });
+  const link = h('input', { type: 'url', placeholder: 'Paste a story link to add it', 'aria-label': 'Story link', required: true, inputmode: 'url' });
   const inTab = state.tab === 'updates' ? updates : state.entries.filter((e) => e.status === state.tab);
   const f = state.filter;
 
@@ -366,7 +368,7 @@ function mainView() {
     select('done', 'Completion', [['all', 'Complete or not'], ['complete', 'Complete only'], ['wip', 'In progress only']]),
     fandoms.length > 1 && select('fandom', 'Fandom', [['', 'All fandoms'], ...fandoms.map((x) => [x, x])]),
     sites.length > 1 && select('site', 'Site', [['', 'All sites'], ...sites.map((x) => [x, SITE_NAMES[x] ?? x])]),
-    select('sort', 'Sort by', SORTS.map(([v, text]) => [v, `Sort: ${text}`])),
+    select('sort', 'Sort by', SORTS),
     clear,
     count,
   );

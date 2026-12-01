@@ -170,7 +170,7 @@ test('updates: new chapters and completion are announced once, with unread words
   await s.call('POST', '/v1/observations', { works: [meta({ chaptersPosted: 7, words: 16_000, updatedAt: '2026-01-02' })] }, other);
   const up = (await s.call('GET', '/v1/updates', undefined, t)).body.updates;
   assert.equal(up.length, 1);
-  assert.deepEqual([up[0].newChapters, up[0].unreadChapters, up[0].unreadWords, up[0].newlyComplete], [2, 2, 6000, false]);
+  assert.deepEqual([up[0].newChapters, up[0].newWords, up[0].unreadChapters, up[0].unreadWords, up[0].newlyComplete], [2, 6000, 2, 6000, false]);
 
   assert.equal((await s.call('POST', '/v1/updates/seen', { works: [AO3] }, t)).status, 204);
   assert.equal((await s.call('GET', '/v1/updates', undefined, t)).body.updates.length, 0);

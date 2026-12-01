@@ -44,6 +44,8 @@ export interface Entry {
   unreadWords?: number;
   /** Chapters posted since the reader last acknowledged updates. */
   newChapters: number;
+  /** Words in those new chapters, when the catalogue's history allows it. */
+  newWords?: number;
   /** True when the work finished since the reader last acknowledged updates. */
   newlyComplete: boolean;
   rating: number | null;
@@ -75,6 +77,7 @@ function toEntry(db: Db, lib: LibraryRow, work: WorkRow): Entry {
     unreadChapters: Math.max(0, posted - lib.last_chapter),
     unreadWords: unreadWords(db, work, lib.last_chapter),
     newChapters: Math.max(0, posted - lib.seen_chapters),
+    newWords: posted > lib.seen_chapters && lib.seen_chapters > 0 ? unreadWords(db, work, lib.seen_chapters) : undefined,
     newlyComplete: work.complete === 1 && lib.seen_complete === 0,
     rating: lib.rating,
     note: lib.note,
