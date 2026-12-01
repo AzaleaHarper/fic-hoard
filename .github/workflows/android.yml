@@ -43,6 +43,11 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: app-debug
+      # Also try the app people actually install: the newest released, signed copy.
+      - name: Fetch the latest released app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download --pattern '*.apk' --dir released || echo "no released app yet"
       - name: Let the emulator use hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -54,7 +59,9 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: bash apps/android/ci-smoke.sh app-debug.apk
+          script: |
+            bash apps/android/ci-smoke.sh app-debug.apk
+            if [ -n "$(ls released/*.apk 2>/dev/null)" ]; then MODE=release bash apps/android/ci-smoke.sh released/*.apk; fi
       - name: Keep the screenshots for review
         if: always()
         uses: actions/upload-artifact@v4
