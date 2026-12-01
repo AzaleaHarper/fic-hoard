@@ -1,0 +1,76 @@
+/**
+ * Shared types. Everything here is METADATA ONLY: this project never stores
+ * or transmits story text, summaries or author notes.
+ */
+
+export type SiteId = 'ao3' | 'ffn';
+
+/** Identifies one work on one site. */
+export interface WorkRef {
+  site: SiteId;
+  /** The site's own id for the work, as a string. */
+  siteWorkId: string;
+  /** Canonical URL of the work's first page. */
+  url: string;
+}
+
+export interface Author {
+  name: string;
+  url?: string;
+}
+
+export interface SeriesRef {
+  name: string;
+  url?: string;
+  /** Position of the work in the series, when the site states it. */
+  position?: number;
+}
+
+/** What a site says about a work right now. */
+export interface WorkMeta extends WorkRef {
+  title: string;
+  authors: Author[];
+  fandoms: string[];
+  relationships: string[];
+  characters: string[];
+  /** Free-form tags / genres. */
+  tags: string[];
+  warnings: string[];
+  categories: string[];
+  rating?: string;
+  language?: string;
+  words?: number;
+  chaptersPosted?: number;
+  /** null = the author has not said how many chapters there will be. */
+  chaptersPlanned?: number | null;
+  complete: boolean;
+  /** ISO date (YYYY-MM-DD). */
+  publishedAt?: string;
+  /** ISO date (YYYY-MM-DD) of the latest chapter. */
+  updatedAt?: string;
+  series: SeriesRef[];
+}
+
+/** Result of reading a page the user is looking at. */
+export interface PageRead {
+  work: WorkMeta;
+  /** 1-based chapter the reader is on; undefined when the whole work is shown. */
+  chapterIndex?: number;
+  /** True when the page shows every chapter at once. */
+  entireWork: boolean;
+}
+
+/**
+ * One module per site. Adapters are pure: they take a parsed document and a
+ * URL and return data. They run unchanged in the browser extension (on the
+ * page the reader has open) and on the server (on a fetched public page).
+ */
+export interface SiteAdapter {
+  site: SiteId;
+  /** Recognise a work URL on this site. */
+  matchUrl(url: string): WorkRef | null;
+  /** Read a work / chapter page. Null when the page is not a readable work. */
+  parseWorkPage(doc: Document, url: string): PageRead | null;
+  /** Read every work shown on a listing page (search, tag, bookmarks, history). */
+  parseListing(doc: Document, url: string): WorkMeta[];
+}

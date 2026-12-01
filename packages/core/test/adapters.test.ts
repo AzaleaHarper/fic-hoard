@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { parseHTML } from 'linkedom';
+import { ao3, ffn, resolve, summariseUpdate } from '../src/index.ts';
+import { parseInfoLine } from '../src/adapters/ffn.ts';
+
+function doc(name: string): Document {
+  const html = readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
+  return parseHTML(html).document as unknown as Document;
+}
+
+test('resolve: recognises work URLs and ignores the rest', () => {
+  assert.deepEqual(resolve('https://archiveofourown.org/works/1234567/chapters/89?view_adult=true')?.ref, {
+    site: 'ao3', siteWorkId: '1234567', url: 'https://archiveofourown.org/works/1234567',
+  });
+  assert.equal(resolve('https://archiveofourown.org/collections/x/works/55')?.ref.siteWorkId, '55');
+  assert.equal(resolve('https://m.fanfiction.net/s/9876543/4/Some-Title')?.ref.url, 'https://www.fanfiction.net/s/9876543/1/');
+  assert.equal(resolve('https://archiveofourown.org/tags/Fluff/works'), null);
+  assert.equal(resolve('https://example.org/works/1'), null);
+  assert.equal(resolve('not a url'), null);
+});
+
+test('ao3: chapter page of a work in progress', () => {
+  const r = ao3.parseWorkPage(doc('ao3-work.html'), 'https://archiveofourown.org/works/1234567/chapters/333');
+  assert.ok(r);
+  assert.equal(r.chapterIndex, 3);
+  assert.equal(r.entireWork, false);
+  assert.deepEqual(r.work, {
+    site: 'ao3', siteWorkId: '1234567', url: 'https://archiveofourown.org/works/1234567',
+    title: 'An Invented Title',
+    authors: [{ name: 'someone', url: 'https://archiveofourown.org/users/someone/pseuds/someone' }],
+    fandoms: ['Example Fandom'],
+    relationships: ['Ada Example/Bea Sample'],
+    characters: ['Ada Example', 'Bea Sample'],
+    tags: ['Slow Burn', 'Hurt/Comfort'],
+    warnings: ['No Archive Warnings Apply'],
+    categories: ['F/F', 'Gen'],
+    rating: 'Teen And Up Audiences',
+    language: 'English',
+    words: 12345,
+    chaptersPosted: 3,
+    chaptersPlanned: null,
+    complete: false,
+    publishedAt: '2024-01-02',
+    updatedAt: '2024-03-04',
+    series: [{ name: 'Example Series', url: 'https://archiveofourown.org/series/777', position: 2 }],
+  });
+});
+
+test('ao3: work id comes from the page when the URL is /chapters/N', () => {
+  const r = ao3.parseWorkPage(doc('ao3-work.html'), 'https://archiveofourown.org/chapters/333');
+  assert.equal(r?.work.siteWorkId, '1234567');
+});
+
+test('ao3: anonymous single-chapter work', () => {
+  const r = ao3.parseWorkPage(doc('ao3-oneshot.html'), 'https://archiveofourown.org/works/42');
+  assert.ok(r);
+  assert.equal(r.chapterIndex, 1);
+  assert.equal(r.work.complete, true);
+  assert.deepEqual(r.work.authors, []);
+  assert.deepEqual(r.work.fandoms, ['Example Fandom', 'Second Fandom']);
+  assert.equal(r.work.updatedAt, '2023-12-25');
+  assert.equal(r.work.chaptersPlanned, 1);
+});
+
+test('ao3: a page without work metadata is not a work', () => {
+  assert.equal(ao3.parseWorkPage(doc('ao3-listing.html'), 'https://archiveofourown.org/works/1'), null);
+});
+
+test('ao3: listing page', () => {
+  const works = ao3.parseListing(doc('ao3-listing.html'), 'https://archiveofourown.org/tags/x/works');
+  assert.equal(works.length, 2, 'series bookmarks are skipped');
+  const [a, b] = works;
+  assert.equal(a!.siteWorkId, '111');
+  assert.deepEqual(a!.authors.map((x) => x.name), ['aa', 'bb']);
+  assert.equal(a!.rating, 'Mature');
+  assert.deepEqual(a!.categories, ['F/M', 'Gen']);
+  assert.deepEqual(a!.tags, ['Angst', 'Fluff']);
+  assert.deepEqual(a!.relationships, ['Ada Example/Cy Other']);
+  assert.equal(a!.words, 88001);
+  assert.equal(a!.chaptersPosted, 20);
+  assert.equal(a!.chaptersPlanned, 25);
+  assert.equal(a!.complete, false);
+  assert.equal(a!.updatedAt, '2024-03-04');
+  assert.deepEqual(a!.series, [{ name: 'Listed Series', url: 'https://archiveofourown.org/series/42', position: 3 }]);
+  assert.equal(b!.complete, true);
+  assert.deepEqual(b!.authors, []);
+  assert.equal(b!.updatedAt, '2023-12-31');
+});
+
+test('ffn: info line variants', () => {
+  assert.deepEqual(parseInfoLine('Rated: Fiction K - English - Chapters: 2 - Words: 10 - Status: Complete - id: 1'), {
+    rating: 'K', language: 'English', genres: [], characters: [], relationships: [], chapters: 2, words: 10, complete: true,
+  });
+  // No genre: the third field is characters, not a genre.
+  assert.deepEqual(parseInfoLine('Rated: Fiction M - French - Ada E., Bea S. - Words: 500').characters, ['Ada E.', 'Bea S.']);
+  assert.deepEqual(parseInfoLine('Rated: T - English - Hurt/Comfort - Words: 5').genres, ['Hurt/Comfort']);
+  assert.deepEqual(parseInfoLine('Rated: T - English - Romance/Hurt/Comfort - Words: 5').genres, ['Romance', 'Hurt/Comfort']);
+});
+
+test('ffn: story page', () => {
+  const r = ffn.parseWorkPage(doc('ffn-work.html'), 'https://www.fanfiction.net/s/9876543/4/An-Invented-Story');
+  assert.ok(r);
+  assert.equal(r.chapterIndex, 4);
+  assert.deepEqual(r.work, {
+    site: 'ffn', siteWorkId: '9876543', url: 'https://www.fanfiction.net/s/9876543/1/',
+    title: 'An Invented Story',
+    authors: [{ name: 'penname', url: 'https://www.fanfiction.net/u/4242/penname' }],
+    fandoms: ['Example Fandom'],
+    relationships: ['Ada E./Bea S.'],
+    characters: ['Ada E.', 'Bea S.', 'Cy O.'],
+    tags: ['Hurt/Comfort', 'Romance'],
+    warnings: [],
+    categories: [],
+    rating: 'T',
+    language: 'English',
+    words: 34567,
+    chaptersPosted: 12,
+    chaptersPlanned: null,
+    complete: false,
+    updatedAt: '2024-03-04',
+    publishedAt: '2023-01-02',
+    series: [],
+  });
+});
+
+test('ffn: listing page', () => {
+  const works = ffn.parseListing(doc('ffn-listing.html'), 'https://www.fanfiction.net/u/1/x');
+  assert.equal(works.length, 2);
+  const [a, b] = works;
+  assert.equal(a!.siteWorkId, '555');
+  assert.deepEqual(a!.fandoms, ['Example Fandom']);
+  assert.equal(a!.rating, 'K+');
+  assert.equal(a!.language, 'English');
+  assert.deepEqual(a!.tags, ['Adventure']);
+  assert.deepEqual(a!.characters, ['Ada E.']);
+  assert.equal(a!.chaptersPosted, 9);
+  assert.equal(a!.chaptersPlanned, 9);
+  assert.equal(a!.complete, true);
+  assert.equal(a!.words, 20100);
+  assert.equal(b!.language, 'Spanish');
+  assert.equal(b!.chaptersPosted, 1);
+  assert.equal(b!.complete, false);
+  assert.equal(b!.publishedAt, b!.updatedAt);
+});
+
+test('summariseUpdate: what a reader is told', () => {
+  assert.deepEqual(
+    summariseUpdate({ chaptersPosted: 14, words: 50000, complete: false }, { chaptersPosted: 20, words: 81000, complete: true }, 14),
+    { newChapters: 6, unreadChapters: 6, wordsAdded: 31000, becameComplete: true },
+  );
+  assert.deepEqual(
+    summariseUpdate({ chaptersPosted: 3, complete: false }, { chaptersPosted: 3, complete: false }, 1),
+    { newChapters: 0, unreadChapters: 2, wordsAdded: undefined, becameComplete: false },
+  );
+});

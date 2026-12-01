@@ -1,0 +1,143 @@
+import type { Author, PageRead, SeriesRef, SiteAdapter, WorkMeta, WorkRef } from '../types.ts';
+import { absUrl, clean, parseChapters, parseCount, texts, toIsoDate } from '../util.ts';
+
+const HOSTS = /(^|\.)(archiveofourown\.org|archiveofourown\.gay|ao3\.org)$/;
+const ORIGIN = 'https://archiveofourown.org';
+
+function workIdFromPath(path: string): string | null {
+  // /works/123, /works/123/chapters/456, /collections/x/works/123, /chapters/456 has no work id.
+  const m = /\/works\/(\d+)/.exec(path);
+  return m ? m[1]! : null;
+}
+
+function ref(id: string): WorkRef {
+  return { site: 'ao3', siteWorkId: id, url: `${ORIGIN}/works/${id}` };
+}
+
+function authorsFrom(root: ParentNode, base: string): Author[] {
+  const out: Author[] = [];
+  for (const a of root.querySelectorAll('a[rel="author"]')) {
+    const name = clean(a.textContent);
+    if (name && !out.some((x) => x.name === name)) out.push({ name, url: absUrl(a.getAttribute('href'), base) });
+  }
+  // Anonymous and orphaned works have no author link.
+  return out;
+}
+
+function isComplete(posted: number | undefined, planned: number | null | undefined): boolean {
+  return planned != null && posted != null && posted >= planned;
+}
+
+export const ao3: SiteAdapter = {
+  site: 'ao3',
+
+  matchUrl(url) {
+    let u: URL;
+    try {
+      u = new URL(url);
+    } catch {
+      return null;
+    }
+    if (!HOSTS.test(u.hostname)) return null;
+    const id = workIdFromPath(u.pathname);
+    return id ? ref(id) : null;
+  },
+
+  parseWorkPage(doc, url): PageRead | null {
+    const meta = doc.querySelector('dl.work.meta');
+    if (!meta) return null; // adult-content gate, error page, restricted work while signed out
+
+    // On /chapters/456 URLs the work id is only in the page (kudos form / share link).
+    const id =
+      workIdFromPath(new URL(url).pathname) ??
+      workIdFromPath(doc.querySelector('li.share a, a[href*="/works/"][href$="/navigate"]')?.getAttribute('href') ?? '') ??
+      workIdFromPath(doc.querySelector('form#new_kudo, form#kudo-form')?.getAttribute('action') ?? '') ??
+      doc.querySelector('#kudo_commentable_id')?.getAttribute('value') ??
+      null;
+    if (!id) return null;
+
+    const stats = meta.querySelector('dl.stats') ?? meta;
+    const { posted, planned } = parseChapters(stats.querySelector('dd.chapters')?.textContent);
+
+    const series: SeriesRef[] = [];
+    for (const s of meta.querySelectorAll('dd.series span.position')) {
+      const a = s.querySelector('a');
+      const pos = /Part\s+([\d,]+)/i.exec(clean(s.textContent));
+      if (a) series.push({ name: clean(a.textContent), url: absUrl(a.getAttribute('href'), url), position: pos ? parseCount(pos[1]) : undefined });
+    }
+
+    const preface = doc.querySelector('#workskin .preface') ?? doc;
+    const work: WorkMeta = {
+      ...ref(id),
+      title: clean(preface.querySelector('h2.title')?.textContent),
+      authors: authorsFrom(preface.querySelector('h3.byline') ?? preface, url),
+      fandoms: texts(meta, 'dd.fandom a.tag'),
+      relationships: texts(meta, 'dd.relationship a.tag'),
+      characters: texts(meta, 'dd.character a.tag'),
+      tags: texts(meta, 'dd.freeform a.tag'),
+      warnings: texts(meta, 'dd.warning a.tag'),
+      categories: texts(meta, 'dd.category a.tag'),
+      rating: texts(meta, 'dd.rating a.tag')[0],
+      language: clean(meta.querySelector('dd.language')?.textContent) || undefined,
+      words: parseCount(stats.querySelector('dd.words')?.textContent),
+      chaptersPosted: posted,
+      chaptersPlanned: planned,
+      complete: isComplete(posted, planned),
+      publishedAt: toIsoDate(stats.querySelector('dd.published')?.textContent),
+      // dd.status is "Updated" or "Completed"; single-chapter works have only "Published".
+      updatedAt: toIsoDate(stats.querySelector('dd.status')?.textContent) ?? toIsoDate(stats.querySelector('dd.published')?.textContent),
+      series,
+    };
+
+    // Chapter position: each chapter is div.chapter#chapter-N inside #chapters.
+    const chapters = [...doc.querySelectorAll('#chapters > div.chapter[id^="chapter-"]')];
+    let chapterIndex: number | undefined;
+    let entireWork = false;
+    if (chapters.length > 1) {
+      entireWork = true;
+    } else if (chapters.length === 1) {
+      chapterIndex = parseCount(chapters[0]!.id);
+    } else if (posted === 1) {
+      chapterIndex = 1; // single-chapter works have no div.chapter wrapper
+    }
+    return { work, chapterIndex, entireWork };
+  },
+
+  parseListing(doc, url): WorkMeta[] {
+    const out: WorkMeta[] = [];
+    // Works appear as li.work.blurb (searches, tags) and li.bookmark.blurb / li.reading.blurb.
+    for (const li of doc.querySelectorAll('li.blurb')) {
+      const link = li.querySelector('.header h4.heading a[href*="/works/"]');
+      const id = workIdFromPath(link?.getAttribute('href') ?? '');
+      if (!link || !id) continue; // series and external-work bookmarks
+      const stats = li.querySelector('dl.stats');
+      const { posted, planned } = parseChapters(stats?.querySelector('dd.chapters')?.textContent);
+      out.push({
+        ...ref(id),
+        title: clean(link.textContent),
+        authors: authorsFrom(li.querySelector('.header h4.heading') ?? li, url),
+        fandoms: texts(li, '.header h5.fandoms a.tag'),
+        relationships: texts(li, 'ul.tags li.relationships a.tag'),
+        characters: texts(li, 'ul.tags li.characters a.tag'),
+        tags: texts(li, 'ul.tags li.freeforms a.tag'),
+        warnings: texts(li, 'ul.tags li.warnings a.tag'),
+        categories: (li.querySelector('ul.required-tags span.category')?.getAttribute('title') ?? '')
+          .split(',')
+          .map(clean)
+          .filter(Boolean),
+        rating: clean(li.querySelector('ul.required-tags span.rating')?.getAttribute('title')) || undefined,
+        language: clean(stats?.querySelector('dd.language')?.textContent) || undefined,
+        words: parseCount(stats?.querySelector('dd.words')?.textContent),
+        chaptersPosted: posted,
+        chaptersPlanned: planned,
+        complete: isComplete(posted, planned),
+        updatedAt: toIsoDate(li.querySelector('.header p.datetime')?.textContent),
+        series: [...li.querySelectorAll('ul.series li')].flatMap((s) => {
+          const a = s.querySelector('a');
+          return a ? [{ name: clean(a.textContent), url: absUrl(a.getAttribute('href'), url), position: parseCount(s.querySelector('strong')?.textContent) }] : [];
+        }),
+      });
+    }
+    return out;
+  },
+};
