@@ -1,0 +1,51 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The version comes from the repository's package.json, passed as -PappVersion=1.2.3.
+def appVersion = (project.findProperty('appVersion') ?: '0.0.0').toString()
+def parts = appVersion.tokenize('.').collect { it.replaceAll(/\D.*/, '').toInteger() }
+def code = parts[0] * 10000 + parts[1] * 100 + parts[2]
+
+// Release signing comes from the environment (CI secrets). Without it, only debug builds are signed.
+def keystore = System.getenv('ANDROID_KEYSTORE_FILE')
+
+android {
+    namespace 'app.fichoard'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'app.fichoard'
+        minSdk 26
+        targetSdk 35
+        versionCode code
+        versionName appVersion
+    }
+
+    signingConfigs {
+        release {
+            if (keystore) {
+                storeFile file(keystore)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keystore ? signingConfigs.release : null
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+}

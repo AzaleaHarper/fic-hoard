@@ -611,6 +611,12 @@ function accountScreen() {
           h('a', { class: 'button', href: '/privacy', onclick: (ev) => { ev.preventDefault(); go('/privacy'); } }, 'What is kept about me'),
         ),
       ),
+      // Inside the Android app: which server it is using, and the way to point it at another.
+      window.FicHoardApp && h('section', { class: 'card' },
+        h('h3', {}, 'This app'),
+        h('p', { class: 'sub' }, `Fic Hoard for Android ${window.FicHoardApp.version()}, connected to ${window.FicHoardApp.server()}.`),
+        h('div', { class: 'actions' }, h('button', { class: 'button', onclick: () => confirm('Disconnect this app from this server and choose another? Your account here is not affected.') && window.FicHoardApp.changeServer() }, 'Use a different server')),
+      ),
       h('section', { class: 'card' },
         h('h3', {}, 'Delete account'),
         h('p', { class: 'sub' }, 'Removes your account, library and reading log from this server. This cannot be undone.'),
