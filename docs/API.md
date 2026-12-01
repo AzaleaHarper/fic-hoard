@@ -133,9 +133,24 @@ new chapters. `meta` is the `WorkMeta` shape from `packages/core`
 | `DELETE /v1/account` `{password}` | Delete the account and all its data. |
 | `GET /v1/tokens` · `POST /v1/tokens` `{name}` · `DELETE /v1/tokens/:id` | Device / bridge tokens. A token is shown once, when created. |
 
-For the people who run an instance (usernames in `FICHOARD_ADMINS`):
-`GET /v1/invites`, `POST /v1/invites` `{note?}` (returns the code once),
-`DELETE /v1/invites/:id` (unused invites only).
+`DELETE /v1/sessions/others` signs out every other browser.
+
+**Invites.** `GET /v1/invites`, `POST /v1/invites` `{note?}` (returns the code
+once), `DELETE /v1/invites/:id` (unused only). The people who run the instance
+(usernames in `FICHOARD_ADMINS`) invite without limit and see every invite;
+other accounts may make `FICHOARD_INVITES_PER_USER` invites (default 0) and
+see their own. `GET /v1/account` reports `admin` and `invitesLeft`.
+
+**People** (admins only; never exposes a library):
+
+| Request | Does |
+|---|---|
+| `GET /v1/admin/people` | Accounts: `username`, `createdAt`, `lastActiveAt`, `invitedBy`, `invited` (everyone let in through them), `suspended`, `admin`. |
+| `POST /v1/admin/people/:username/sign-out` | End all their sessions and tokens. |
+| `POST /v1/admin/people/:username/suspend` `{suspended?}` | Suspend (default) or restore. Suspending also signs them out. |
+| `DELETE /v1/admin/people/:username` | Erase the account and its data. `?invited=1` also erases everyone it let in. |
+
+An admin cannot act on themselves or on another admin.
 
 ## Writing a bridge
 

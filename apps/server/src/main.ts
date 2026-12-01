@@ -21,7 +21,7 @@ if (signup !== 'open' && signup !== 'invite' && signup !== 'closed') throw new E
 
 const admins = (process.env.FICHOARD_ADMINS ?? '').split(',').map((a) => a.trim()).filter(Boolean);
 
-const app = createApp({ db: openDb(dbPath), signup, web, contact: process.env.FICHOARD_CONTACT, admins });
+const app = createApp({ db: openDb(dbPath), signup, web, contact: process.env.FICHOARD_CONTACT, admins, invitesPerUser: Number(process.env.FICHOARD_INVITES_PER_USER ?? 0) || 0 });
 
 await listen(app, port, host, trustProxy);
 console.log(`fic-hoard server on http://${host}:${port} (db: ${dbPath})`);

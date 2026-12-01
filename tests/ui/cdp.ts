@@ -83,6 +83,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export class Page {
   /** Uncaught exceptions and console errors seen since the page was created. */
   errors: string[] = [];
+  /** The text of every confirmation the page has asked. */
+  dialogs: string[] = [];
   private browser: Browser;
   private session: string;
 
@@ -102,6 +104,11 @@ export class Page {
     this.browser.on(this.session, 'Runtime.exceptionThrown', (p) => this.errors.push(`exception: ${p.exceptionDetails?.exception?.description ?? p.exceptionDetails?.text}`));
     this.browser.on(this.session, 'Runtime.consoleAPICalled', (p) => {
       if (p.type === 'error') this.errors.push(`console.error: ${p.args.map((a: any) => a.value ?? a.description).join(' ')}`);
+    });
+    // Confirmations ("Delete this account?") are answered yes, and remembered for the test to check.
+    this.browser.on(this.session, 'Page.javascriptDialogOpening', (p) => {
+      this.dialogs.push(p.message);
+      void this.cmd('Page.handleJavaScriptDialog', { accept: true });
     });
     this.browser.on(this.session, 'Log.entryAdded', (p) => {
       // Refused requests (wrong password, bad invite) are part of the tests; script and security errors are not.

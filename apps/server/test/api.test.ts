@@ -7,7 +7,7 @@ import { openDb } from '../src/db.ts';
 import { loadWeb } from '../src/static.ts';
 
 /** A fresh in-memory server with a controllable clock. */
-function setup(opts: { signup?: SignupMode; admins?: string[] } = {}) {
+function setup(opts: { signup?: SignupMode; admins?: string[]; invitesPerUser?: number } = {}) {
   let t = Date.parse('2026-01-01T00:00:00Z');
   const db = openDb(':memory:');
   const app = createApp({ db, now: () => new Date(t), ...opts });
@@ -84,7 +84,7 @@ test('invites: only the people who run the server can create, list and withdraw 
   assert.equal(friend.status, 201);
   assert.equal((await s.call('GET', '/v1/account', undefined, friend.body.token)).body.admin, false);
   assert.equal((await s.call('POST', '/v1/invites', {}, friend.body.token)).status, 403);
-  assert.equal((await s.call('GET', '/v1/invites', undefined, friend.body.token)).status, 403);
+  assert.deepEqual((await s.call('GET', '/v1/invites', undefined, friend.body.token)).body.invites, [], 'others see only invites they made');
 
   const spare = await s.call('POST', '/v1/invites', {}, boss);
   const list = (await s.call('GET', '/v1/invites', undefined, boss)).body.invites;
@@ -93,6 +93,86 @@ test('invites: only the people who run the server can create, list and withdraw 
   assert.equal((await s.call('DELETE', `/v1/invites/${list[1].id}`, undefined, boss)).status, 404, 'a used invite stays on record');
   assert.equal((await s.call('DELETE', `/v1/invites/${list[0].id}`, undefined, boss)).status, 204);
   assert.equal((await s.call('POST', '/v1/accounts', { username: 'late', password: 'correct horse battery', invite: spare.body.code })).status, 403);
+});
+
+test('invites: other accounts can be given a small allowance, and manage only their own', async () => {
+  const s = setup({ signup: 'invite', admins: ['boss'], invitesPerUser: 1 });
+  const boss = (await s.call('POST', '/v1/accounts', { username: 'boss', password: 'correct horse battery', invite: createInvite(s.db, null, '2026-01-01T00:00:00.000Z') })).body.token;
+  const amyCode = (await s.call('POST', '/v1/invites', {}, boss)).body.code;
+  const amy = (await s.call('POST', '/v1/accounts', { username: 'amy', password: 'correct horse battery', invite: amyCode })).body.token;
+  assert.equal((await s.call('GET', '/v1/account', undefined, amy)).body.invitesLeft, 1);
+  assert.equal((await s.call('GET', '/v1/account', undefined, boss)).body.invitesLeft, null);
+  const mine = await s.call('POST', '/v1/invites', { note: 'for ben' }, amy);
+  assert.equal(mine.status, 201);
+  assert.equal((await s.call('POST', '/v1/invites', {}, amy)).status, 403, 'the allowance is used up');
+  assert.deepEqual((await s.call('GET', '/v1/invites', undefined, amy)).body.invites.map((i: { note: string; by: string }) => [i.note, i.by]), [['for ben', 'amy']]);
+  const bossList = (await s.call('GET', '/v1/invites', undefined, boss)).body.invites;
+  assert.equal(bossList.length, 3, 'the people who run the server see every invite');
+  assert.equal((await s.call('DELETE', `/v1/invites/${bossList.find((i: { by: string | null }) => i.by === 'boss').id}`, undefined, amy)).status, 404, 'nobody can withdraw an invite they did not make');
+});
+
+test('people: suspending ends access at once and can be undone; signing out everywhere', async () => {
+  const s = setup({ admins: ['boss'] });
+  const boss = await s.signUp('boss');
+  const amy = await s.signUp('amy');
+  const device = (await s.call('POST', '/v1/tokens', { name: 'bridge' }, amy)).body.token;
+  await s.call('POST', '/v1/progress', { work: AO3, chapter: 1, meta: meta() }, amy);
+
+  assert.equal((await s.call('GET', '/v1/admin/people', undefined, amy)).status, 403);
+  const people = (await s.call('GET', '/v1/admin/people', undefined, boss)).body.people;
+  assert.deepEqual(people.map((p: { username: string; admin: boolean; suspended: boolean; invited: number }) => [p.username, p.admin, p.suspended, p.invited]), [['boss', true, false, 0], ['amy', false, false, 0]]);
+  assert.equal(JSON.stringify(people).includes('Invented Title'), false, 'the list says nothing about what anyone reads');
+
+  assert.equal((await s.call('POST', '/v1/admin/people/amy/suspend', {}, boss)).body.suspended, true);
+  assert.equal((await s.call('GET', '/v1/library', undefined, amy)).status, 401);
+  assert.equal((await s.call('GET', '/v1/library', undefined, device)).status, 401, 'device tokens stop too');
+  const refused = await s.call('POST', '/v1/sessions', { username: 'amy', password: 'correct horse battery' });
+  assert.deepEqual([refused.status, refused.body.error.code], [403, 'suspended']);
+
+  await s.call('POST', '/v1/admin/people/amy/suspend', { suspended: false }, boss);
+  const back = (await s.call('POST', '/v1/sessions', { username: 'amy', password: 'correct horse battery' })).body.token;
+  assert.equal((await s.call('GET', '/v1/library', undefined, back)).body.entries.length, 1, 'nothing was lost while suspended');
+
+  const second = (await s.call('POST', '/v1/sessions', { username: 'amy', password: 'correct horse battery' })).body.token;
+  assert.deepEqual((await s.call('DELETE', '/v1/sessions/others', undefined, second)).body, { ended: 1 });
+  assert.equal((await s.call('GET', '/v1/account', undefined, back)).status, 401);
+  assert.equal((await s.call('GET', '/v1/account', undefined, second)).status, 200);
+  assert.equal((await s.call('POST', '/v1/admin/people/amy/sign-out', {}, boss)).body.ended, 1);
+  assert.equal((await s.call('GET', '/v1/account', undefined, second)).status, 401);
+
+  assert.equal((await s.call('POST', '/v1/admin/people/boss/suspend', {}, boss)).status, 403, 'not on yourself');
+  assert.equal((await s.call('DELETE', '/v1/admin/people/nobody', undefined, boss)).status, 404);
+});
+
+test('people: an account can be erased alone, or with everyone it let in', async () => {
+  const s = setup({ signup: 'invite', admins: ['boss'], invitesPerUser: 5 });
+  const join = async (username: string, inviter: string | null) => {
+    const code = inviter ? (await s.call('POST', '/v1/invites', {}, inviter)).body.code : createInvite(s.db, null, '2026-01-01T00:00:00.000Z');
+    return (await s.call('POST', '/v1/accounts', { username, password: 'correct horse battery', invite: code })).body.token as string;
+  };
+  const boss = await join('boss', null);
+  const amy = await join('amy', boss);
+  const ben = await join('ben', amy);
+  const cat = await join('cat', ben);
+  const dan = await join('dan', boss);
+  await s.call('POST', '/v1/invites', { note: 'spare' }, amy);
+  await s.call('POST', '/v1/progress', { work: AO3, chapter: 1, meta: meta() }, cat);
+
+  const tree = (await s.call('GET', '/v1/admin/people', undefined, boss)).body.people;
+  assert.deepEqual(tree.map((p: { username: string; invitedBy: string | null; invited: number }) => [p.username, p.invitedBy, p.invited]),
+    [['boss', null, 4], ['amy', 'boss', 2], ['ben', 'amy', 1], ['cat', 'ben', 0], ['dan', 'boss', 0]]);
+
+  // Alone: the people they invited stay.
+  assert.deepEqual((await s.call('DELETE', '/v1/admin/people/cat', undefined, boss)).body.deleted, ['cat']);
+  assert.equal((await s.call('GET', '/v1/account', undefined, cat)).status, 401);
+  assert.equal((await s.call('GET', '/v1/account', undefined, ben)).status, 200);
+
+  // With everyone they let in: amy, ben, and amy's unused invite; dan and the catalogue are untouched.
+  assert.deepEqual((await s.call('DELETE', '/v1/admin/people/amy?invited=1', undefined, boss)).body.deleted, ['amy', 'ben']);
+  assert.equal((await s.call('GET', '/v1/account', undefined, ben)).status, 401);
+  assert.equal((await s.call('GET', '/v1/account', undefined, dan)).status, 200);
+  assert.deepEqual((await s.call('GET', '/v1/invites', undefined, boss)).body.invites.filter((i: { used: boolean }) => !i.used), [], 'unused invites they made are withdrawn');
+  assert.equal((await s.call('PUT', '/v1/library', { work: AO3 }, dan)).body.work.title, 'An Invented Title', 'story details are not personal data and stay');
 });
 
 test('api tokens: a device token works and can be revoked', async () => {
@@ -137,6 +217,16 @@ test('library lookup: which of the works on a page are mine', async () => {
   const r = await s.call('POST', '/v1/library/lookup', { works: [AO3, { site: 'ao3', siteWorkId: '999' }, { url: 'https://www.fanfiction.net/s/5/1/' }] }, t);
   assert.deepEqual(r.body.entries.map((e: { work: { siteWorkId: string }; lastChapter: number }) => [e.work.siteWorkId, e.lastChapter]), [['1234', 2]]);
   assert.equal((await s.call('POST', '/v1/library/lookup', { works: 'x' }, t)).status, 400);
+});
+
+test('library: the Finished shelf means all of it has been read', async () => {
+  const s = setup();
+  const t = await s.signUp();
+  await s.call('PUT', '/v1/library', { work: AO3, status: 'to_read', meta: meta() }, t);
+  const done = await s.call('PATCH', '/v1/library/ao3/1234', { status: 'finished' }, t);
+  assert.deepEqual([done.body.lastChapter, done.body.unreadChapters, done.body.finishedAt !== null], [5, 0, true]);
+  const again = await s.call('PATCH', '/v1/library/ao3/1234', { status: 'reading' }, t);
+  assert.deepEqual([again.body.lastChapter, again.body.finishedAt], [5, null], 'moving it back keeps the position');
 });
 
 test('progress: forward only, idempotent, adds the work, finishes a complete work', async () => {

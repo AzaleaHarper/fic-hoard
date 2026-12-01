@@ -308,6 +308,21 @@ try {
   const rated = (await api(page, 'GET', '/library')).entries.find((e: { rating: number | null }) => e.rating);
   check('rating and note are saved, with a confirmation', rated?.rating === 4 && rated?.note === 'a note of my own' && (await page.text()).includes('Note saved'), rated);
 
+  // A story just finished: Home asks whether to suggest more like it; the answer shows on its card.
+  await api(page, 'PATCH', '/library/ao3/900002', { status: 'finished' });
+  await page.goto(main.url);
+  text = await page.text();
+  check('Home asks about a story just finished', text.includes('Just finished: want more like it?') && text.includes('Beta Tale'), text);
+  await audit(page, 'home (just finished)');
+  await page.click('More like this');
+  await page.waitFor(`document.querySelector('.toast')`, 'a confirmation');
+  check('answering records it and stops asking', (await api(page, 'GET', '/library/ao3/900002')).signal === 'more' && !(await page.text()).includes('Just finished'), await page.text());
+  await page.click('Library', 'a');
+  await page.click('Finished', 'button.chip');
+  check('a finished story shows the answer on its card, and it can be changed there', (await page.eval<string>(`[...document.querySelectorAll('article .steer button[aria-pressed]')].map((b) => b.textContent + '=' + b.getAttribute('aria-pressed')).join()`)) === 'More like this=true,Less like this=false');
+  await audit(page, 'library (finished shelf)');
+  await page.click('To read', 'button.chip');
+
   // The browser's own Back button moves between screens.
   await page.click('Account', 'a');
   check('Account opens at its own address', (await page.path()) === '/account' && (await page.text()).includes('Signed in as tester'));
@@ -332,9 +347,35 @@ try {
   text = await closedPage.text();
   check('an invite link opens on "Create account" with the code filled in', text.includes('You have been invited') && (await closedPage.eval<string>(`document.querySelector('input[name=invite]')?.value ?? ''`)).startsWith('hoard-'), text);
   await audit(closedPage, 'sign-up from an invite link');
+  // --- Running the server: a second person joins with that invite, and is managed ----------
+  const joined = await closedPage.eval<number>(`fetch('/v1/accounts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'friend', password: 'correct horse battery', invite: new URLSearchParams(location.search).get('invite') }) }).then((r) => r.status)`);
+  const signIn = () => closedPage.eval<number>(`fetch('/v1/sessions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'friend', password: 'correct horse battery' }) }).then((r) => r.status)`);
+  await page.goto(`${main.url}/account`);
+  await page.click('People on this server', 'a');
+  await page.waitFor(`document.body.innerText.includes('invited by tester')`, 'the list of people');
+  text = await page.text();
+  check('People lists accounts with who invited them, and nothing about their reading', joined === 201 && (await page.path()) === '/people' && text.includes('friend') && text.includes('invited by tester') && text.includes('never anyone\'s library'), text);
+  await audit(page, 'people');
+  const manage = async (label: string) => {
+    await page.clickSelector('main details summary');
+    await page.click(label);
+    await page.waitFor(`document.querySelector('.toast')`, 'a confirmation');
+  };
+  await manage('Suspend');
+  check('suspending asks first, says what it does, and locks the account out', page.dialogs.at(-1)!.includes('Nothing of theirs is deleted') && (await page.text()).includes('Suspended') && (await signIn()) === 403, [page.dialogs.at(-1), await page.text()]);
+  await page.clickSelector('main details summary');
+  await audit(page, 'people (manage open)');
+  await page.clickSelector('main details summary');
+  await manage('Lift suspension');
+  check('lifting the suspension lets them back in', (await signIn()) === 201);
+  await manage('Delete account');
+  await page.waitFor(`!document.body.innerText.includes('invited by tester')`, 'the deleted account to leave the list');
+  check('deleting asks first, says what is erased, and removes the account', page.dialogs.at(-1)!.includes('cannot be undone') && (await page.text()).includes('friend has been deleted') && (await signIn()) === 401, [page.dialogs.at(-1), await page.text()]);
+
+  await page.goto(`${main.url}/account`);
   await page.click('What is kept about me', 'a');
   text = await page.text();
-  check('the privacy screen shows what is kept and who to contact', (await page.path()) === '/privacy' && text.includes('What is never kept') && text.includes('the project page'), text);
+  check('the privacy screen shows what is kept, what the server\'s operators can see, and who to contact', (await page.path()) === '/privacy' && text.includes('What is never kept') && text.includes('It does not show your library') && text.includes('the project page'), text);
   await audit(page, 'privacy');
 
   // The same screens in dark mode and at desktop size.
@@ -362,6 +403,9 @@ try {
     await page.clickSelector('article summary');
     await page.click('Account', 'a');
     await audit(page, 'account');
+    await page.goto(`${main.url}/people`);
+    await page.waitFor(`document.querySelector('main section.card')`, 'the People screen');
+    await audit(page, 'people');
     await page.goto(`${main.url}/privacy`);
     await audit(page, 'privacy');
   };

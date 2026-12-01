@@ -5,6 +5,7 @@
 const API = '/v1';
 const TOKEN_KEY = 'fichoard.token';
 const PREFS_KEY = 'fichoard.prefs';
+const ASKED_KEY = 'fichoard.asked';
 
 /** Shelves, in the order a story usually moves through them: [id, short name, full name]. */
 const SHELVES = [
@@ -261,6 +262,10 @@ function storyCard(e) {
 
   const position = !known
     ? null
+    : e.status === 'finished'
+      ? `Finished${e.finishedAt ? ` ${longDate(e.finishedAt.slice(0, 10))}` : ''} · ${plural(posted, 'chapter')}${words}${e.unreadChapters > 0 ? ` · ${plural(e.unreadChapters, 'chapter')} added since` : ''}`
+    : e.status === 'dropped'
+      ? `Dropped at chapter ${e.lastChapter} of ${fmt(posted)}${words}`
     : e.lastChapter === 0
       ? `Not started · ${plural(posted, 'chapter')}${w.complete ? '' : ' so far'}${words}`
       : e.unreadChapters === 0
@@ -286,9 +291,13 @@ function storyCard(e) {
     h('div', { class: 'actions' },
       // The main thing a reader does with a story is read it: that is the prominent action.
       h('a', { class: 'button primary', href: w.readUrl ?? w.url, target: '_blank', rel: 'noopener noreferrer' },
-        e.lastChapter === 0 ? 'Start reading' : e.unreadChapters > 0 ? `Continue at chapter ${e.lastChapter + 1}` : 'Open story'),
-      (!known || e.unreadChapters > 0) && h('button', { class: 'button', onclick: () => setChapter(e.lastChapter + 1) }, `Mark chapter ${e.lastChapter + 1} read`),
+        e.status === 'finished' || e.status === 'dropped' ? 'Open story' : e.lastChapter === 0 ? 'Start reading' : e.unreadChapters > 0 ? `Continue at chapter ${e.lastChapter + 1}` : 'Open story'),
+      e.status !== 'dropped' && (!known || e.unreadChapters > 0) && h('button', { class: 'button', onclick: () => setChapter(e.lastChapter + 1) }, `Mark chapter ${e.lastChapter + 1} read`),
     ),
+    // A story that has been read (or given up on) is the natural moment to say what to suggest next.
+    known && (e.status === 'finished' || e.status === 'dropped') && h('div', { class: 'actions steer', role: 'group', 'aria-label': 'Steer your suggestions' },
+      [['more', 'More like this'], ['less', 'Less like this']].map(([v, label]) =>
+        h('button', { class: 'button small', 'aria-pressed': String(e.signal === v), onclick: () => setSignal(e, { signal: e.signal === v ? null : v }) }, label))),
     h('details', { open: state.open.has(key), ontoggle: (ev) => (ev.target.open ? state.open.add(key) : state.open.delete(key)) },
       h('summary', {}, 'More: shelf, chapter, rating, note'),
       h('div', { class: 'field' },
@@ -445,6 +454,9 @@ function discoverScreen() {
 function homeScreen() {
   const updates = state.entries.filter(hasUpdate).sort(byRecent);
   const next = state.entries.filter((e) => e.status === 'reading' && e.unreadChapters > 0 && !hasUpdate(e)).sort(byRecent);
+  // Finished in the last month and nothing said about it yet: ask once, where it will be seen.
+  const asked = new Set(JSON.parse(localStorage.getItem(ASKED_KEY) ?? '[]'));
+  const done = state.entries.filter((e) => e.status === 'finished' && !e.signal && e.finishedAt && (daysSince(e.finishedAt.slice(0, 10)) ?? 99) <= 30 && !asked.has(keyOf(e)));
   if (!state.entries.length) {
     return h('div', { class: 'empty' },
       h('img', { src: '/icons/icon-192.png', alt: '', width: 96, height: 96 }),
@@ -464,6 +476,12 @@ function homeScreen() {
       h('div', { class: 'heading' }, h('h2', {}, 'Continue reading')),
       next.length ? next.map(storyCard) : h('p', { class: 'quiet' }, 'You are caught up on everything you are reading. ',
         h('a', { href: '/library', onclick: (ev) => { ev.preventDefault(); state.prefs.shelf = 'to_read'; savePrefs(); go('/library'); } }, 'Pick something from To read')),
+    ),
+    done.length > 0 && h('section', {},
+      h('div', { class: 'heading' }, h('h2', {}, 'Just finished: want more like it?'),
+        h('button', { class: 'button', onclick: () => { localStorage.setItem(ASKED_KEY, JSON.stringify([...asked, ...done.map(keyOf)].slice(-500))); render(); } }, 'Not now')),
+      h('p', { class: 'quiet' }, 'Your answer shapes what Discover suggests. Only you can see it.'),
+      done.map(storyCard),
     ),
   ];
 }
@@ -524,9 +542,12 @@ function accountScreen() {
   const draw = async () => {
     let tokens = [];
     let invites = [];
+    // The people who run the server invite freely; others may have a small allowance.
+    const left = state.user?.invitesLeft;
+    const canInvite = Boolean(state.user?.admin) || left > 0;
     try {
       tokens = (await api('GET', '/tokens')).tokens;
-      if (state.user?.admin) invites = (await api('GET', '/invites')).invites;
+      if (canInvite) invites = (await api('GET', '/invites')).invites;
     } catch {
       return;
     }
@@ -537,7 +558,14 @@ function accountScreen() {
       h('h2', {}, 'Account'),
       h('section', { class: 'card' },
         h('h3', {}, `Signed in as ${state.user?.username ?? ''}`),
-        h('div', { class: 'actions' }, h('button', { class: 'button', onclick: () => act(() => api('DELETE', '/sessions/current'), signedOut) }, 'Sign out')),
+        h('div', { class: 'actions' },
+          h('button', { class: 'button', onclick: () => act(() => api('DELETE', '/sessions/current'), signedOut) }, 'Sign out'),
+          h('button', { class: 'button', onclick: () => act(() => api('DELETE', '/sessions/others'), (r) => toast(r.ended ? `Signed out of ${plural(r.ended, 'other browser')}.` : 'You are not signed in anywhere else.')) }, 'Sign out everywhere else')),
+      ),
+      state.user?.admin && h('section', { class: 'card' },
+        h('h3', {}, 'Run this server'),
+        h('p', { class: 'sub' }, 'See who has an account, suspend or remove accounts, and withdraw access someone has given.'),
+        h('div', { class: 'actions' }, h('a', { class: 'button', href: '/people', onclick: (ev) => { ev.preventDefault(); go('/people'); } }, 'People on this server')),
       ),
       h('section', { class: 'card' },
         h('h3', {}, 'Track reading in your browser'),
@@ -561,16 +589,18 @@ function accountScreen() {
         tokens.length ? h('ul', { class: 'plain' }, tokens.map((t) => h('li', {}, h('span', {}, t.name, h('div', { class: 'sub' }, t.lastUsedAt ? `Last used ${longDate(t.lastUsedAt.slice(0, 10))}` : 'Never used')),
           h('button', { class: 'button danger', onclick: () => confirm(`Remove the token "${t.name}"? The device using it will stop syncing.`) && act(() => api('DELETE', `/tokens/${t.id}`), () => toast('Token removed.')) }, 'Remove')))) : null,
       ),
-      state.user?.admin && h('section', { class: 'card' },
+      (canInvite || invites.length > 0) && h('section', { class: 'card' },
         h('h3', {}, 'Invite people'),
-        h('p', { class: 'sub' }, state.signup === 'invite' ? 'This server takes new accounts by invite only. Each invite works once.' : 'Invites are only needed while sign-up is by invite. Right now sign-up is ' + state.signup + '.'),
+        h('p', { class: 'sub' }, state.signup === 'invite' ? 'This server takes new accounts by invite only. Each invite works once.' : 'Invites are only needed while sign-up is by invite. Right now sign-up is ' + state.signup + '.',
+          left != null && ` You can make ${plural(left, 'more invite')}.`,
+          ' You answer for the people you invite: if you are removed for misuse, they can be too.'),
         state.newInvite && h('div', { class: 'notice' }, 'Send this link. It is not shown again.',
           h('div', { class: 'token' }, inviteLink),
           h('div', { class: 'sub' }, `Or the code by itself: ${state.newInvite.code}`),
           navigator.clipboard && h('button', { class: 'button', onclick: () => navigator.clipboard.writeText(inviteLink).then(() => { toast('Link copied.'); render(); }) }, 'Copy link')),
         h('form', { class: 'inline', onsubmit: (ev) => { ev.preventDefault(); act(() => api('POST', '/invites', { note: inviteNote.value.trim() || undefined }), (r) => { state.newInvite = r; }); } },
           h('label', { for: 'invite-note' }, 'New invite: who is it for? (optional)'), inviteNote, h('button', { class: 'button primary' }, 'Create invite')),
-        invites.length ? h('ul', { class: 'plain' }, invites.map((i) => h('li', {}, h('span', {}, i.note || 'No note', h('div', { class: 'sub' }, `${i.used ? 'Used' : 'Not used yet'} · made ${longDate(i.createdAt.slice(0, 10))}`)),
+        invites.length ? h('ul', { class: 'plain' }, invites.map((i) => h('li', {}, h('span', {}, i.note || 'No note', h('div', { class: 'sub' }, `${i.used ? (i.usedBy ? `Used by ${i.usedBy}` : 'Used') : 'Not used yet'} · made ${longDate(i.createdAt.slice(0, 10))}${state.user?.admin && i.by && i.by !== state.user.username ? ` by ${i.by}` : ''}`)),
           !i.used && h('button', { class: 'button danger', onclick: () => act(() => api('DELETE', `/invites/${i.id}`), () => toast('Invite withdrawn.')) }, 'Withdraw')))) : null,
       ),
       h('section', { class: 'card' },
@@ -586,6 +616,47 @@ function accountScreen() {
         h('p', { class: 'sub' }, 'Removes your account, library and reading log from this server. This cannot be undone.'),
         h('div', { class: 'actions' }, h('button', { class: 'button danger', onclick: () => { const pw = prompt('Type your password to delete your account.'); if (pw) act(() => api('DELETE', '/account', { password: pw }), () => { signedOut(); toast('Your account has been deleted.'); }); } }, 'Delete my account')),
       ),
+    );
+  };
+  draw();
+  return box;
+}
+
+function peopleScreen() {
+  const box = h('div', {}, h('h2', {}, 'People on this server'), h('p', { class: 'quiet' }, 'Looking…'));
+  const draw = async () => {
+    let people;
+    try {
+      people = (await api('GET', '/admin/people')).people;
+    } catch (e) {
+      return fill(box, h('h2', {}, 'People on this server'), h('p', { class: 'quiet' }, e.message));
+    }
+    const path = (p) => `/admin/people/${encodeURIComponent(p.username)}`;
+    const doIt = (question, request, said) => confirm(question) && act(request, (r) => toast(said(r)));
+    fill(box,
+      h('h2', {}, 'People on this server'),
+      h('p', { class: 'quiet' }, `${plural(people.length, 'account')}. You see account facts only: never anyone's library, ratings or notes.`),
+      people.map((p) => {
+        const mine = p.username === state.user.username;
+        return h('section', { class: 'card' },
+          h('h3', {}, p.username, mine && h('span', { class: 'badge' }, 'You'), p.admin && !mine && h('span', { class: 'badge' }, 'Runs this server'), p.suspended && h('span', { class: 'badge warn' }, 'Suspended')),
+          h('div', { class: 'sub' }, [`Joined ${longDate(p.createdAt.slice(0, 10))}`, p.lastActiveAt ? `last active ${longDate(p.lastActiveAt)}` : 'not active yet',
+            p.invitedBy && `invited by ${p.invitedBy}`, p.invited > 0 && `has let in ${plural(p.invited, 'person', 'people')}`].filter(Boolean).join(' · ')),
+          !mine && !p.admin && h('details', {},
+            h('summary', {}, `Manage ${p.username}`),
+            h('div', { class: 'actions' },
+              h('button', { class: 'button', onclick: () => doIt(`Sign ${p.username} out of every browser and device? They can sign in again with their password.`, () => api('POST', `${path(p)}/sign-out`), (r) => `Signed ${p.username} out of ${plural(r.ended, 'place')}.`) }, 'Sign out everywhere'),
+              p.suspended
+                ? h('button', { class: 'button', onclick: () => act(() => api('POST', `${path(p)}/suspend`, { suspended: false }), () => toast(`${p.username} can sign in again.`)) }, 'Lift suspension')
+                : h('button', { class: 'button', onclick: () => doIt(`Suspend ${p.username}? They are signed out everywhere and cannot sign in until you lift it. Nothing of theirs is deleted.`, () => api('POST', `${path(p)}/suspend`, {}), () => `${p.username} is suspended.`) }, 'Suspend'),
+            ),
+            h('div', { class: 'actions' },
+              h('button', { class: 'button danger', onclick: () => doIt(`Delete ${p.username}'s account? Their library, reading log and unused invites are erased. This cannot be undone.`, () => api('DELETE', path(p)), () => `${p.username} has been deleted.`) }, 'Delete account'),
+              p.invited > 0 && h('button', { class: 'button danger', onclick: () => doIt(`Delete ${p.username} AND the ${plural(p.invited, 'person', 'people')} they let in (directly or through others)? All of their data is erased. This cannot be undone.`, () => api('DELETE', `${path(p)}?invited=1`), (r) => `Deleted ${r.deleted.join(', ')}.`) }, `Delete with the ${plural(p.invited, 'person', 'people')} they let in`),
+            ),
+          ),
+        );
+      }),
     );
   };
   draw();
@@ -619,6 +690,9 @@ function privacyScreen() {
       )),
     h('section', { class: 'card' }, h('h3', {}, 'Who can see it'),
       h('p', {}, 'Only you. Your library, ratings and notes are private. Nothing is sold or shared. Details about stories themselves (title, tags, chapter counts) go into a catalogue shared by everyone on this server, without any link to who reads them.')),
+    h('section', { class: 'card' }, h('h3', {}, 'What the people running this server can see and do'),
+      h('p', {}, 'Their screen shows your username, when you joined and were last active, and who invited you. It does not show your library, ratings or notes. They can sign you out, suspend your account, or delete it with everything in it.'),
+      h('p', {}, 'Whoever runs a server also controls the computer it is on. Use a server run by someone you trust, or run your own.')),
     h('section', { class: 'card' }, h('h3', {}, 'Your controls'),
       h('p', {}, 'On the Account screen you can download everything held about you, and delete your account, which removes your library and reading log from this server.')),
     state.contact && h('section', { class: 'card' }, h('h3', {}, 'Contact'), h('p', {}, `The person running this server can be reached at: ${state.contact}`)),
@@ -732,10 +806,11 @@ function render() {
     document.title = 'Fic Hoard';
     return;
   }
-  const screens = { '/discover': discoverScreen, '/library': libraryScreen, '/account': accountScreen, '/privacy': privacyScreen };
+  const screens = { '/discover': discoverScreen, '/library': libraryScreen, '/account': accountScreen, '/privacy': privacyScreen, '/people': peopleScreen };
   const known = path in screens ? path : '/';
-  fill(root, frame(known === '/privacy' ? '/account' : known, (screens[known] ?? homeScreen)()));
-  document.title = `${{ '/': 'Home', '/discover': 'Discover', '/library': 'Library', '/account': 'Account', '/privacy': 'Privacy' }[known]} · Fic Hoard`;
+  // Privacy and People are reached from Account, so Account stays lit in the navigation.
+  fill(root, frame(known === '/privacy' || known === '/people' ? '/account' : known, (screens[known] ?? homeScreen)()));
+  document.title = `${{ '/': 'Home', '/discover': 'Discover', '/library': 'Library', '/account': 'Account', '/privacy': 'Privacy', '/people': 'People' }[known]} · Fic Hoard`;
 }
 
 async function start() {

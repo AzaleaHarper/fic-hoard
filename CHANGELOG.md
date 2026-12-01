@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.4.0
+
+**Running a server: People** (for the usernames in `FICHOARD_ADMINS`, from the
+Account screen)
+- See every account: when it joined and was last active, who invited it, and
+  how many people it has let in. Never anyone's library, ratings or notes.
+- Sign an account out everywhere, suspend it (reversible; nothing deleted), or
+  delete it with all its data.
+- Delete an account together with everyone it let in, directly or through
+  others, and withdraw its unused invites: for when one account turns out to
+  be a way in for misuse.
+- Optional invite allowance for everyone else (`FICHOARD_INVITES_PER_USER`,
+  default 0). Every invite records who made it.
+
+**Steering suggestions from what you have read**
+- Finished and dropped stories show "More like this" and "Less like this" on
+  the card, not only under "More".
+- Home asks once about stories finished in the last month.
+- Putting a story on the Finished shelf now means all of it has been read.
+
+**Account**: "Sign out everywhere else".
+
+**Fixed**
+- One long fandom name made the Discover screen twice as wide as a phone,
+  pushing the navigation bar off the screen. Drop-downs and long words can no
+  longer widen a page; shelves wrap instead of scrolling sideways.
+- The privacy screen now says what the people running a server can see and do.
+
 ## 0.3.1
 
 - Suggestions need more than one common tag: a shared fandom, pairing or

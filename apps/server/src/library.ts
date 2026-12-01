@@ -159,6 +159,11 @@ function applyStatus(db: Db, userId: number, work: WorkRow, status: Status, now:
        finished_at = CASE WHEN ? = 'finished' THEN COALESCE(finished_at, ?) ELSE NULL END
      WHERE user_id = ? AND work_id = ?`,
   ).run(status, status, now, status, now, userId, work.id);
+  // Putting a story on the Finished shelf says "I have read all of it": everything posted counts as read.
+  if (status === 'finished' && work.chapters_posted != null) {
+    db.prepare('UPDATE library SET last_chapter = MAX(last_chapter, ?), seen_chapters = MAX(seen_chapters, ?), seen_complete = ?, progress_at = COALESCE(progress_at, ?) WHERE user_id = ? AND work_id = ?')
+      .run(work.chapters_posted, work.chapters_posted, work.complete, now, userId, work.id);
+  }
 }
 
 export interface ProgressInput {

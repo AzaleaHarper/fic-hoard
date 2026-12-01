@@ -1,11 +1,12 @@
 import type { WorkRef } from '@fic-hoard/core';
-import { authenticate, createInvite, deleteInvite, hashPassword, issueToken, listInvites, useInvite, verifyPassword } from './auth.ts';
+import { authenticate, countInvitesBy, createInvite, deleteInvite, hashPassword, issueToken, listInvites, useInvite, verifyPassword } from './auth.ts';
 import type { User } from './auth.ts';
 import { observe } from './catalogue.ts';
 import { ASPECTS, SIGNALS, clearSignal, getExclusions, listFandoms, listSignals, recommend, searchCatalogue, setExclusions, setSignal } from './discover.ts';
 import { tx } from './db.ts';
 import type { Db } from './db.ts';
 import { HttpError, RateLimiter, Router, bad, json, notFound } from './http.ts';
+import { deleteAccount, downstream, findUser, listPeople, setSuspended, signOutEverywhere } from './people.ts';
 import { serveStatic } from './static.ts';
 import type { WebFiles } from './static.ts';
 import { STATUSES, exportAccount, getEntry, listLibrary, listUpdates, lookupEntries, markSeen, patchEntry, removeEntry, reportProgress, upsertEntry } from './library.ts';
@@ -19,8 +20,10 @@ export interface AppOptions {
   signup?: SignupMode;
   /** How to reach whoever runs this instance; shown on the privacy page. */
   contact?: string;
-  /** Usernames who run this instance: they can create invite codes. */
+  /** Usernames who run this instance: they can invite without limit and manage accounts. */
   admins?: string[];
+  /** How many invites every other account may make. Default 0: only admins invite. */
+  invitesPerUser?: number;
   /** The web app's files; when given, every path outside /v1 serves it. */
   web?: WebFiles;
 }
@@ -39,6 +42,7 @@ export function createApp(opts: AppOptions) {
 
   const admins = new Set((opts.admins ?? []).map((a) => a.toLowerCase()));
   const isAdmin = (user: User) => admins.has(user.username.toLowerCase());
+  const invitesPerUser = Math.max(0, Math.floor(opts.invitesPerUser ?? 0));
   const requireAdmin = (user: User) => {
     if (!isAdmin(user)) throw new HttpError(403, 'not_allowed', 'Only the people who run this server can do that.');
   };
@@ -75,8 +79,9 @@ export function createApp(opts: AppOptions) {
     const username = str(body.username, 'username', 30);
     const password = str(body.password, 'password', 200);
     loginLimit.hit(`${ip}|${username.toLowerCase()}`, clock().getTime());
-    const row = db.prepare('SELECT id, username, pw_hash FROM users WHERE username = ?').get(username) as { id: number; username: string; pw_hash: string } | undefined;
+    const row = db.prepare('SELECT id, username, pw_hash, disabled_at FROM users WHERE username = ?').get(username) as { id: number; username: string; pw_hash: string; disabled_at: string | null } | undefined;
     if (!row || !verifyPassword(password, row.pw_hash)) throw new HttpError(401, 'bad_credentials', 'Wrong username or password.');
+    if (row.disabled_at) throw new HttpError(403, 'suspended', 'This account has been suspended by the people who run this server.');
     const { token } = issueToken(db, row.id, 'session', optStr(body.device, 'device', 100) ?? 'sign-in', now());
     return json({ username: row.username, token }, 201);
   }, { auth: false });
@@ -85,27 +90,68 @@ export function createApp(opts: AppOptions) {
     db.prepare('DELETE FROM tokens WHERE id = ?').run(user.tokenId);
   });
 
+  router.on('DELETE', '/v1/sessions/others', ({ user }) => ({ ended: signOutEverywhere(db, user.id, user.tokenId) }));
+
   router.on('GET', '/v1/account', ({ user }) => ({
     ...(db.prepare('SELECT username, email, rec_opt_in AS recOptIn, created_at AS createdAt FROM users WHERE id = ?').get(user.id) as object),
     admin: isAdmin(user),
+    // How many more invites this account may make: null = no limit.
+    invitesLeft: isAdmin(user) ? null : Math.max(0, invitesPerUser - countInvitesBy(db, user.id)),
   }));
 
   // --- Invites (for the people who run the instance) -------------------------------
 
-  router.on('GET', '/v1/invites', ({ user }) => {
-    requireAdmin(user);
-    return { invites: listInvites(db) };
-  });
+  router.on('GET', '/v1/invites', ({ user }) => ({ invites: listInvites(db, isAdmin(user) ? undefined : user.id) }));
 
   router.on('POST', '/v1/invites', ({ user, body }) => {
-    requireAdmin(user);
+    if (!isAdmin(user) && countInvitesBy(db, user.id) >= invitesPerUser) throw new HttpError(403, 'not_allowed', invitesPerUser ? 'You have used all your invites.' : 'Only the people who run this server can invite.');
     const note = optStr(body.note, 'note', 100) ?? null;
-    return json({ code: createInvite(db, note, now()), note }, 201);
+    return json({ code: createInvite(db, note, now(), user.id), note }, 201);
   });
 
   router.on('DELETE', '/v1/invites/:id', ({ user, params }) => {
+    if (!deleteInvite(db, Number(params.id) || 0, isAdmin(user) ? undefined : user.id)) throw notFound('No unused invite with that id.');
+  });
+
+  // --- Running the instance: people -----------------------------------------------
+  // Shows account facts only (never a library). Admins cannot act on themselves or each other.
+
+  const target = (user: User, username: string) => {
     requireAdmin(user);
-    if (!deleteInvite(db, Number(params.id) || 0)) throw notFound('No unused invite with that id.');
+    const found = findUser(db, username ?? '');
+    if (!found) throw notFound('No such account.');
+    if (found.id === user.id) throw new HttpError(403, 'not_allowed', 'Use the Account screen for your own account.');
+    if (admins.has(found.username.toLowerCase())) throw new HttpError(403, 'not_allowed', 'That account helps run this server. Remove it from the admin list first.');
+    return found;
+  };
+
+  router.on('GET', '/v1/admin/people', ({ user }) => {
+    requireAdmin(user);
+    return { people: listPeople(db, (name) => admins.has(name.toLowerCase())) };
+  });
+
+  router.on('POST', '/v1/admin/people/:username/suspend', ({ user, params, body }) => {
+    const who = target(user, params.username!);
+    tx(db, () => setSuspended(db, who.id, body.suspended !== false, now()));
+    return { username: who.username, suspended: body.suspended !== false };
+  });
+
+  router.on('POST', '/v1/admin/people/:username/sign-out', ({ user, params }) => {
+    const who = target(user, params.username!);
+    return { username: who.username, ended: signOutEverywhere(db, who.id) };
+  });
+
+  // ?invited=1 also removes everyone this account let in, and everyone they let in.
+  router.on('DELETE', '/v1/admin/people/:username', ({ user, params, url }) => {
+    const who = target(user, params.username!);
+    return tx(db, () => {
+      const ids = [who.id, ...(url.searchParams.get('invited') === '1' ? downstream(db, who.id) : [])];
+      const names = ids.map((id) => (db.prepare('SELECT username FROM users WHERE id = ?').get(id) as { username: string }).username);
+      const kept = names.filter((n) => admins.has(n.toLowerCase()) || n.toLowerCase() === user.username.toLowerCase());
+      if (kept.length) throw new HttpError(403, 'not_allowed', `That would remove ${kept.join(', ')}, who helps run this server.`);
+      for (const id of ids) deleteAccount(db, id);
+      return { deleted: names };
+    });
   });
 
   router.on('GET', '/v1/account/export', ({ user }) => exportAccount(db, user.id));
@@ -113,12 +159,7 @@ export function createApp(opts: AppOptions) {
   router.on('DELETE', '/v1/account', ({ user, body }) => {
     const row = db.prepare('SELECT pw_hash FROM users WHERE id = ?').get(user.id) as { pw_hash: string };
     if (!verifyPassword(str(body.password, 'password', 200), row.pw_hash)) throw new HttpError(401, 'bad_credentials', 'Wrong password.');
-    // Cascades to tokens, library and reads. Catalogue rows are shared and stay.
-    tx(db, () => {
-      db.prepare('DELETE FROM signals WHERE user_id = ?').run(user.id);
-      db.prepare('DELETE FROM library WHERE user_id = ?').run(user.id);
-      db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
-    });
+    tx(db, () => deleteAccount(db, user.id));
   });
 
   // --- API tokens for devices and bridges -------------------------------------

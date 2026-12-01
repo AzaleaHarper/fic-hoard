@@ -129,6 +129,13 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (user_id, tag)
   ) WITHOUT ROWID;
   `,
+  `
+  -- Who let whom in, so that access given by one account can be traced and withdrawn;
+  -- and a way to suspend an account without deleting it.
+  ALTER TABLE invites ADD COLUMN created_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+  ALTER TABLE users ADD COLUMN invited_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
+  ALTER TABLE users ADD COLUMN disabled_at TEXT;
+  `,
 ];
 
 export function openDb(path: string): Db {
