@@ -109,7 +109,8 @@ export class Page {
     });
   }
 
-  private size = { width: 1280, height: 800, mobile: false };
+  /** The screen this page is pretending to have. */
+  size = { width: 1280, height: 800, mobile: false };
 
   async viewport(width: number, height: number, mobile: boolean): Promise<void> {
     this.size = { width, height, mobile };

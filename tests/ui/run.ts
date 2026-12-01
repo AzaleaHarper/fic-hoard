@@ -46,6 +46,13 @@ let mode = 'phone-light';
 async function audit(page: Page, screen: string): Promise<void> {
   await page.settle();
   const issues = await page.eval<string[]>(AUDIT);
+  // A phone browser widens its whole layout when one thing refuses to fit, which shrinks or
+  // hides everything fixed to the screen. Measured against the screen we asked for, not the
+  // one the page ended up with.
+  const laidOut = await page.eval<number>('window.innerWidth');
+  if (laidOut !== page.size.width) issues.push(`the page laid itself out ${laidOut}px wide on a ${page.size.width}px screen: something does not fit`);
+  const nav = await page.eval<{ top: number; bottom: number } | null>(`(() => { const n = document.querySelector('nav.main'); if (!n) return null; const r = n.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; })()`);
+  if (nav && (nav.top < 0 || nav.bottom > page.size.height + 1)) issues.push(`the navigation bar is off the screen (at ${Math.round(nav.top)}-${Math.round(nav.bottom)} of ${page.size.height})`);
   check(`UX audit [${mode}] ${screen}`, issues.length === 0, issues.join('\n       '));
   writeFileSync(`${OUT}${mode}--${screen.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png`, await page.screenshot());
 }
@@ -83,6 +90,9 @@ const api = (page: Page, method: string, path: string, body?: unknown) =>
   );
 const titles = (page: Page) => page.eval<string[]>(`[...document.querySelectorAll('article h3')].map((e) => e.textContent)`);
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+// Real catalogues hold names like these; a layout that only works with short ones is broken.
+const LONG_FANDOM = 'A Very Long Fandom Name (Animated Series 2005) - All Media Types & Related Fandoms';
+const LONG_TAG = 'Alternate_Universe_Canon_Divergence_After_The_Finale_But_Everyone_Lives_And_Nobody_Dies';
 const work = (id: number, title: string, fandom: string, complete: boolean, updatedAt: string, words: number, chapters = 4) => ({
   site: 'ao3', siteWorkId: String(id), title, authors: [{ name: 'someone' }], fandoms: [fandom], relationships: ['Ada Example/Bea Sample'], tags: ['Slow Burn', 'Found Family'],
   words, chaptersPosted: chapters, chaptersPlanned: complete ? chapters : null, complete, updatedAt,
@@ -234,7 +244,8 @@ try {
   await api(page, 'POST', '/observations', { works: [
     work(910001, 'Delta Echo', 'Fandom One', true, '2025-11-02', 15_000),
     work(910002, 'Epsilon Drift', 'Fandom One', false, daysAgo(10), 42_000),
-    { ...work(910003, 'Zeta Unrelated', 'Fandom Nine', true, '2023-01-01', 2000), authors: [{ name: 'nobody else' }], relationships: [], tags: ['Crack'] },
+    { ...work(910003, 'Zeta Unrelated', LONG_FANDOM, true, '2023-01-01', 2000), authors: [{ name: 'nobody else' }], relationships: [], tags: ['Crack', LONG_TAG] },
+    work(910004, 'Eta: A Story With A Rather Long Title That Goes On And On, Or: How I Learned To Stop Worrying', LONG_FANDOM, false, daysAgo(40), 7000),
   ] });
   await page.click('Discover', 'a');
   await page.waitFor(`document.querySelector('p.why')`, 'suggestions on the Discover screen');
@@ -259,9 +270,10 @@ try {
   await page.waitFor(`[...document.querySelectorAll('article h3')].some((e) => e.textContent === 'Zeta Unrelated') && !document.body.innerText.includes('Looking')`, 'search results');
   text = await page.text();
   check('browsing finds a catalogued story and offers the sites\' own search too', text.includes('1 story from every site') && text.includes('Not here? Search for it on Archive of Our Own or FanFiction.net'), text);
-  await page.click('Add to my hoard');
+  await page.eval(`[...document.querySelectorAll('article')].find((a) => a.querySelector('h3').textContent === 'Zeta Unrelated').querySelector('button.primary').click()`);
   await page.waitFor(`document.querySelector('.on-shelf')`, 'the shelf mark after adding');
   check('adding from Discover puts it on a shelf and says which', (await page.text()).includes('On your To read shelf') && (await api(page, 'GET', '/library/ao3/910003')).status === 'to_read');
+  check('a very long fandom name and tag do not widen the page', (await page.eval<number>('window.innerWidth')) === 390 && (await page.text()).includes(LONG_TAG));
   await audit(page, 'discover (search)');
 
   await page.type('#never-tags', 'Found Family');
@@ -269,7 +281,8 @@ try {
   await page.waitFor(`document.body.innerText.includes('Nothing to suggest yet')`, 'suggestions to disappear once their tag is excluded');
   check('a tag on the never-suggest list removes every suggestion carrying it', (await api(page, 'GET', '/exclusions')).tags.join() === 'Found Family');
   await api(page, 'PUT', '/exclusions', { tags: [] });
-  await api(page, 'DELETE', '/library/ao3/910003');
+  // The awkwardly named stories stay in the library, so every later screen is checked with them.
+  await api(page, 'PUT', '/library', { work: { site: 'ao3', siteWorkId: '910004' }, status: 'to_read' });
 
   // Steering from a story already in the library.
   await page.click('Library', 'a');
