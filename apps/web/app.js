@@ -11,7 +11,7 @@ const STATUSES = [
   ['dropped', 'Dropped'],
 ];
 
-const state = { token: localStorage.getItem(TOKEN_KEY), tab: 'reading', entries: [], user: null, signup: 'open', contact: null, flash: null, newToken: null };
+const state = { token: localStorage.getItem(TOKEN_KEY), tab: 'reading', entries: [], user: null, signup: 'open', contact: null, flash: null, newToken: null, filter: null };
 const root = document.getElementById('app');
 
 // --- helpers ---------------------------------------------------------------
@@ -67,6 +67,65 @@ function signedOut() {
 }
 
 const fmt = (n) => (n == null ? '?' : n.toLocaleString());
+
+/** "2026-03-04" -> "3 days ago". Dates only, so anything inside a day is "today". */
+function ago(isoDate) {
+  const days = Math.floor((Date.now() - Date.parse(isoDate)) / 86_400_000);
+  if (!Number.isFinite(days)) return '';
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 14) return `${days} days ago`;
+  if (days < 60) return `${Math.floor(days / 7)} weeks ago`;
+  if (days < 730) return `${Math.floor(days / 30.44)} months ago`;
+  return `${Math.floor(days / 365.25)} years ago`;
+}
+const daysSince = (isoDate) => (isoDate ? Math.floor((Date.now() - Date.parse(isoDate)) / 86_400_000) : null);
+const longDate = (isoDate) => new Date(`${isoDate}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
+const FILTER_KEY = 'fichoard.filter';
+const SORTS = [
+  ['recent', 'Recently read'],
+  ['updated', 'Recently updated'],
+  ['stale', 'Least recently updated'],
+  ['unread', 'Most unread'],
+  ['shortest', 'Shortest first'],
+  ['longest', 'Longest first'],
+  ['title', 'Title'],
+];
+const defaultFilter = () => ({ q: '', done: 'all', fandom: '', site: '', sort: 'recent' });
+function loadFilter() {
+  try {
+    return { ...defaultFilter(), ...JSON.parse(localStorage.getItem(FILTER_KEY) ?? '{}'), q: '' };
+  } catch {
+    return defaultFilter();
+  }
+}
+
+state.filter = loadFilter();
+
+/** Apply the search box, filters and sort order to a list of entries. */
+function applyFilter(entries, f) {
+  const q = f.q.trim().toLowerCase();
+  const text = (e) => {
+    const m = e.work.meta ?? {};
+    return [e.work.title, e.work.url, e.note, ...(m.authors ?? []).map((a) => a.name), ...(m.fandoms ?? []), ...(m.relationships ?? []), ...(m.characters ?? []), ...(m.tags ?? [])].filter(Boolean).join('\n').toLowerCase();
+  };
+  const out = entries.filter((e) =>
+    (f.done === 'all' || (f.done === 'complete') === e.work.complete) &&
+    (!f.fandom || (e.work.meta?.fandoms ?? []).includes(f.fandom)) &&
+    (!f.site || e.work.site === f.site) &&
+    (!q || q.split(/\s+/).every((word) => text(e).includes(word))));
+  const by = {
+    recent: (a, b) => (b.progressAt ?? b.addedAt).localeCompare(a.progressAt ?? a.addedAt),
+    updated: (a, b) => (b.work.updatedAt ?? '').localeCompare(a.work.updatedAt ?? ''),
+    stale: (a, b) => (a.work.updatedAt ?? '9999').localeCompare(b.work.updatedAt ?? '9999'),
+    unread: (a, b) => b.unreadChapters - a.unreadChapters,
+    shortest: (a, b) => (a.work.words ?? Infinity) - (b.work.words ?? Infinity),
+    longest: (a, b) => (b.work.words ?? -1) - (a.work.words ?? -1),
+    title: (a, b) => (a.work.title || a.work.url).localeCompare(b.work.title || b.work.url, undefined, { sensitivity: 'base' }),
+  };
+  return out.sort(by[f.sort] ?? by.recent);
+}
 const plural = (n, word) => `${fmt(n)} ${word}${n === 1 ? '' : 's'}`;
 
 /** Find a story link in whatever a share sheet sent (the URL may be inside the text). */
@@ -177,6 +236,8 @@ function entryCard(e) {
   const meta = w.meta ?? {};
   const posted = w.chaptersPosted ?? 0;
   const pct = posted ? Math.min(100, Math.round((e.lastChapter / posted) * 100)) : 0;
+  // An unfinished story with no update for over a year is flagged, not hidden.
+  const stale = !w.complete && (daysSince(w.updatedAt) ?? 0) > 365;
   const setChapter = (chapter, reread = false) => act(() => api('POST', '/progress', { work: w, chapter, reread, client: 'web' }), replaceEntry);
 
   return h('article', { class: 'card' },
@@ -184,13 +245,17 @@ function entryCard(e) {
     known
       ? h('div', { class: 'sub' }, [(meta.authors ?? []).map((a) => a.name).join(', ') || 'Anonymous', (meta.fandoms ?? []).slice(0, 2).join(', ')].filter(Boolean).join(' · '))
       : h('div', { class: 'sub' }, 'Details appear once this story has been read with the extension or a bridge.'),
+    known && h('div', { class: `state ${w.complete ? 'done' : stale ? 'stale' : 'wip'}`, title: w.updatedAt ? `Last updated ${longDate(w.updatedAt)}` : '' },
+      w.complete
+        ? ['Complete', w.updatedAt && h('span', {}, ` · finished ${longDate(w.updatedAt)}`)]
+        : ['In progress', w.updatedAt ? h('span', {}, ` · updated ${ago(w.updatedAt)} (${longDate(w.updatedAt)})`) : h('span', {}, ' · last update unknown'), stale && h('span', {}, ' · may be abandoned')]),
     h('div', { class: 'badges' },
       e.newChapters > 0 && hasUpdate(e) && h('span', { class: 'badge new' }, `${plural(e.newChapters, 'new chapter')}`),
       e.newlyComplete && hasUpdate(e) && h('span', { class: 'badge new' }, 'Now complete'),
-      known && h('span', { class: `badge ${w.complete ? '' : 'wip'}` }, w.complete ? 'Complete' : 'In progress'),
+
       known && h('span', { class: 'badge' }, `Chapter ${e.lastChapter} of ${fmt(w.chaptersPosted)}${w.complete || w.chaptersPlanned ? '' : '+'}`),
       e.unreadChapters > 0 && h('span', { class: 'badge' }, `${plural(e.unreadChapters, 'chapter')} unread${e.unreadWords ? ` · ${fmt(e.unreadWords)} words` : ''}`),
-      w.words != null && h('span', { class: 'badge' }, `${fmt(w.words)} words`),
+      w.words != null && e.unreadWords !== w.words && h('span', { class: 'badge' }, `${fmt(w.words)} words`),
     ),
     posted > 0 && h('div', { class: 'bar', role: 'progressbar', 'aria-valuenow': pct, 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('div', { style: `width:${pct}%` })),
     h('div', { class: 'row' },
@@ -268,11 +333,48 @@ function mainView() {
   const updates = state.entries.filter(hasUpdate);
   const tabs = [['updates', 'Updates', updates.length], ...STATUSES.map(([v, label]) => [v, label, state.entries.filter((e) => e.status === v).length]), ['settings', 'Settings', null]];
   const link = h('input', { type: 'url', placeholder: 'Paste a story link to add it', required: true, inputmode: 'url' });
-  const shown = state.tab === 'updates' ? updates : state.entries.filter((e) => e.status === state.tab);
+  const inTab = state.tab === 'updates' ? updates : state.entries.filter((e) => e.status === state.tab);
+  const f = state.filter;
+
+  const list = h('div', {});
+  const count = h('span', { class: 'sub' });
+  const clear = h('button', { class: 'plain', onclick: () => { Object.assign(f, { ...defaultFilter(), sort: f.sort }); localStorage.setItem(FILTER_KEY, JSON.stringify(f)); render(); } }, 'Clear filters');
+  const drawList = () => {
+    clear.hidden = !(f.q || f.done !== 'all' || f.fandom || f.site);
+    const shown = applyFilter(inTab, f);
+    const filtered = shown.length !== inTab.length;
+    count.textContent = filtered ? `Showing ${shown.length} of ${inTab.length}` : '';
+    fill(list, shown.length
+      ? shown.map(entryCard)
+      : h('div', { class: 'empty' }, inTab.length ? 'No stories match these filters.' : state.tab === 'updates' ? 'Nothing new. Stories you follow will show up here when they update or finish.' : 'Nothing here yet.'));
+  };
+  const set = (key) => (ev) => {
+    f[key] = ev.target.value;
+    localStorage.setItem(FILTER_KEY, JSON.stringify({ ...f, q: '' }));
+    drawList();
+  };
+  const fandoms = [...new Set(inTab.flatMap((e) => e.work.meta?.fandoms ?? []))].sort((x, y) => x.localeCompare(y));
+  const sites = [...new Set(inTab.map((e) => e.work.site))];
+  // A saved fandom or site filter that no longer applies in this tab is ignored, not left hiding everything.
+  if (f.fandom && !fandoms.includes(f.fandom)) f.fandom = '';
+  if (f.site && !sites.includes(f.site)) f.site = '';
+  const select = (key, label, options) => h('select', { 'aria-label': label, onchange: set(key) }, options.map(([v, text]) => h('option', { value: v, selected: f[key] === v }, text)));
+  const SITE_NAMES = { ao3: 'Archive of Our Own', ffn: 'FanFiction.net' };
+
+  const filters = inTab.length > 1 && h('div', { class: 'filters' },
+    h('input', { type: 'search', placeholder: 'Search title, author, fandom, tag', value: f.q, 'aria-label': 'Search', oninput: set('q') }),
+    select('done', 'Completion', [['all', 'Complete or not'], ['complete', 'Complete only'], ['wip', 'In progress only']]),
+    fandoms.length > 1 && select('fandom', 'Fandom', [['', 'All fandoms'], ...fandoms.map((x) => [x, x])]),
+    sites.length > 1 && select('site', 'Site', [['', 'All sites'], ...sites.map((x) => [x, SITE_NAMES[x] ?? x])]),
+    select('sort', 'Sort by', SORTS.map(([v, text]) => [v, `Sort: ${text}`])),
+    clear,
+    count,
+  );
+  drawList();
 
   return [
     h('header', { class: 'top' }, h('img', { src: '/icons/icon-48.png', alt: '' }), h('h1', {}, 'Fic Hoard')),
-    h('nav', { class: 'tabs' }, tabs.map(([id, label, count]) => h('button', { 'aria-current': String(state.tab === id), onclick: () => { state.tab = id; state.flash = null; state.newToken = null; render(); } }, label, count ? h('span', { class: 'count' }, count) : null))),
+    h('nav', { class: 'tabs' }, tabs.map(([id, label, n]) => h('button', { 'aria-current': String(state.tab === id), onclick: () => { state.tab = id; state.flash = null; state.newToken = null; f.q = ''; render(); } }, label, n ? h('span', { class: 'count' }, n) : null))),
     h('main', {},
       state.flash && h('div', { class: `msg ${state.flash.isError ? 'err' : ''}` }, state.flash.text),
       state.tab === 'settings'
@@ -280,7 +382,8 @@ function mainView() {
         : [
             h('form', { class: 'add', onsubmit: (ev) => { ev.preventDefault(); addLink(link.value); } }, link, h('button', { class: 'primary' }, 'Add')),
             state.tab === 'updates' && updates.length > 0 && h('div', { class: 'row', style: 'margin:0 0 12px' }, h('button', { class: 'plain', onclick: () => act(() => api('POST', '/updates/seen', {}).then(load)) }, 'Mark all as seen')),
-            shown.length ? shown.map(entryCard) : h('div', { class: 'empty' }, state.tab === 'updates' ? 'Nothing new. Stories you follow will show up here when they update or finish.' : 'Nothing here yet.'),
+            filters,
+            list,
           ],
     ),
   ];

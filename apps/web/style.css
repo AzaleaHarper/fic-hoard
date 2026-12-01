@@ -60,3 +60,12 @@ h3 { margin: 22px 0 8px; font-size: 16px; }
 ul.plain { list-style: none; padding: 0; margin: 0; }
 ul.plain li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 ul.plain li span { flex: 1; overflow-wrap: anywhere; }
+
+.state { font-size: 14px; font-weight: 600; margin: 8px 0 2px; padding-left: 10px; border-left: 4px solid currentColor; }
+.state span { font-weight: 400; }
+.state.done { color: var(--accent); }
+.state.wip { color: var(--warn); }
+.state.stale { color: var(--danger); }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.filters input[type=search] { flex: 1 1 100%; }
+.filters select { flex: 1 1 150px; min-width: 0; }

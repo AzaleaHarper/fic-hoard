@@ -9,8 +9,9 @@ story text.
 
 Status: early. Built so far: the site adapters for Archive of Our Own and
 FanFiction.net; the server (accounts, library, the progress API, the shared
-catalogue, update lists); and the web app (library, updates, add by link or
-from a phone's share sheet, device tokens, export, account deletion). Not
+catalogue, update lists); and the web app (library with search, filters and sorting, last-updated
+at a glance, updates, add by link or from a phone's share sheet, device
+tokens, export, account deletion). Not
 built yet: the browser extension, the Android app, and the server's own
 update checks.
 
