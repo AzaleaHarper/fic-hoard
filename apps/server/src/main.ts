@@ -1,6 +1,8 @@
 import { createServer } from 'node:http';
 import { createApp } from './app.ts';
+import { fileURLToPath } from 'node:url';
 import { openDb } from './db.ts';
+import { loadWeb } from './static.ts';
 
 const port = Number(process.env.PORT ?? 8787);
 const host = process.env.HOST ?? '127.0.0.1';
@@ -8,7 +10,12 @@ const dbPath = process.env.FICHOARD_DB ?? 'fic-hoard.db';
 // Behind a reverse proxy the client address is in X-Forwarded-For; trust it only when told to.
 const trustProxy = process.env.TRUST_PROXY === '1';
 
-const app = createApp({ db: openDb(dbPath), allowSignup: process.env.ALLOW_SIGNUP !== '0' });
+const web = loadWeb(
+  process.env.FICHOARD_WEB ?? fileURLToPath(new URL('../../web', import.meta.url)),
+  process.env.FICHOARD_ICONS ?? fileURLToPath(new URL('../../../assets', import.meta.url)),
+);
+
+const app = createApp({ db: openDb(dbPath), allowSignup: process.env.ALLOW_SIGNUP !== '0', web });
 
 createServer(async (req, res) => {
   const chunks: Buffer[] = [];

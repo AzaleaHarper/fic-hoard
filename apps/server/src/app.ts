@@ -5,6 +5,8 @@ import { observe } from './catalogue.ts';
 import { tx } from './db.ts';
 import type { Db } from './db.ts';
 import { HttpError, RateLimiter, Router, bad, json, notFound } from './http.ts';
+import { serveStatic } from './static.ts';
+import type { WebFiles } from './static.ts';
 import { STATUSES, exportAccount, getEntry, listLibrary, listUpdates, markSeen, patchEntry, removeEntry, reportProgress, upsertEntry } from './library.ts';
 import { eventTime, oneOf, optInt, optStr, str, workMeta, workRef } from './validate.ts';
 
@@ -14,6 +16,8 @@ export interface AppOptions {
   now?: () => Date;
   /** Set false to close public sign-up (a private or single-user instance). */
   allowSignup?: boolean;
+  /** The web app's files; when given, every path outside /v1 serves it. */
+  web?: WebFiles;
 }
 
 const USERNAME = /^[A-Za-z0-9_-]{3,30}$/;
@@ -28,7 +32,7 @@ export function createApp(opts: AppOptions) {
 
   const refFromParams = (p: Record<string, string>): WorkRef => workRef({ site: p.site, siteWorkId: p.id });
 
-  router.on('GET', '/v1/health', () => ({ ok: true }), { auth: false });
+  router.on('GET', '/v1/health', () => ({ ok: true, signup: opts.allowSignup !== false }), { auth: false });
 
   // --- Accounts -------------------------------------------------------------
 
@@ -175,7 +179,13 @@ export function createApp(opts: AppOptions) {
     tx(db, () => markSeen(db, user.id, refs));
   });
 
-  return { handle: (req: Request, ip = '') => router.handle(req, ip) };
+  return {
+    handle(req: Request, ip = ''): Promise<Response> {
+      const path = new URL(req.url).pathname;
+      if (opts.web && !path.startsWith('/v1/') && (req.method === 'GET' || req.method === 'HEAD')) return Promise.resolve(serveStatic(opts.web, path));
+      return router.handle(req, ip);
+    },
+  };
 }
 
 /** Metadata attached to a request must describe the work the request is about. */

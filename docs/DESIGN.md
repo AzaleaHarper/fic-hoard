@@ -39,7 +39,7 @@ finish, recommends what to read next, and shows you your reading in numbers.
 packages/core        Site adapters and shared types (TypeScript, no dependencies).
 packages/extension   Browser extension (Chrome, Edge, Firefox) + userscript build.   [not built yet]
 apps/server          Accounts, libraries, the shared catalogue, the API.            [built; update checks by the server itself not yet]
-apps/web             Web app, installable on a phone (PWA).                         [not built yet]
+apps/web             Web app, installable on a phone (PWA). No build step.          [built]
 ```
 
 ### Site adapters (`packages/core`)

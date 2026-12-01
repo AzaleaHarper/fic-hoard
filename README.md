@@ -8,9 +8,11 @@ Free, donation-funded, open source. Stores metadata and links only, never
 story text.
 
 Status: early. Built so far: the site adapters for Archive of Our Own and
-FanFiction.net, and the server (accounts, library, the progress API, the
-shared catalogue, update lists). Not built yet: the extension, the web app,
-and the server's own update checks.
+FanFiction.net; the server (accounts, library, the progress API, the shared
+catalogue, update lists); and the web app (library, updates, add by link or
+from a phone's share sheet, device tokens, export, account deletion). Not
+built yet: the browser extension, the Android app, and the server's own
+update checks.
 
 See [docs/DESIGN.md](docs/DESIGN.md) and [docs/API.md](docs/API.md).
 
@@ -21,7 +23,7 @@ Needs Node 22.18 or newer.
     npm install
     npm test
     npm run typecheck
-    npm run server        # http://127.0.0.1:8787, data in ./fic-hoard.db
+    npm run server        # web app + API on http://127.0.0.1:8787, data in ./fic-hoard.db
 
 Or with Docker: `docker build -t fic-hoard . && docker run -p 8787:8787 -v fic-hoard-data:/data fic-hoard`.
 

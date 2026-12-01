@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createApp } from '../src/app.ts';
 import { openDb } from '../src/db.ts';
+import { loadWeb } from '../src/static.ts';
 
 /** A fresh in-memory server with a controllable clock. */
 function setup(opts: { allowSignup?: boolean } = {}) {
@@ -170,6 +171,17 @@ test('updates: new chapters and completion are announced once, with unread words
   assert.equal((await s.call('GET', '/v1/updates', undefined, t)).body.updates.length, 0);
 });
 
+test('updates: first details for a story added by link are not announced as new chapters', async () => {
+  const s = setup();
+  const t = await s.signUp();
+  await s.call('PUT', '/v1/library', { work: AO3, status: 'waiting' }, t);
+  await s.call('POST', '/v1/observations', { works: [meta()] }, t);
+  assert.equal((await s.call('GET', '/v1/updates', undefined, t)).body.updates.length, 0);
+  await s.call('POST', '/v1/observations', { works: [meta({ chaptersPosted: 6, updatedAt: '2026-01-02' })] }, t);
+  const up = (await s.call('GET', '/v1/updates', undefined, t)).body.updates;
+  assert.deepEqual([up.length, up[0].newChapters], [1, 1]);
+});
+
 test('catalogue: a stale cached page does not overwrite newer data; deleted chapters are accepted', async () => {
   const s = setup();
   const t = await s.signUp();
@@ -219,4 +231,21 @@ test('http: unknown routes, wrong methods, bad JSON, preflight', async () => {
   const app = createApp({ db: openDb(':memory:') });
   const res = await app.handle(new Request('http://test/v1/accounts', { method: 'POST', body: '{not json' }));
   assert.equal(res.status, 400);
+});
+
+test('web app: served outside /v1 with a strict content policy; unknown paths open the app', async () => {
+  const web = loadWeb(new URL('../../web', import.meta.url).pathname, new URL('../../../assets', import.meta.url).pathname);
+  const app = createApp({ db: openDb(':memory:'), web });
+  const get = (path: string) => app.handle(new Request(`http://test${path}`));
+  const index = await get('/');
+  assert.equal(index.status, 200);
+  assert.match(index.headers.get('content-type') ?? '', /text\/html/);
+  assert.match(index.headers.get('content-security-policy') ?? '', /default-src 'self'/);
+  assert.match(await index.text(), /<div id="app">/);
+  assert.match((await get('/app.js')).headers.get('content-type') ?? '', /javascript/);
+  assert.equal((await get('/icons/icon-192.png')).headers.get('content-type'), 'image/png');
+  assert.match(await (await get('/share?url=x')).text(), /<div id="app">/);
+  assert.match(await (await get('/../../etc/passwd')).text(), /<div id="app">/, 'paths never reach the file system');
+  assert.equal((await get('/v1/nope')).status, 404);
+  assert.deepEqual(await (await get('/v1/health')).json(), { ok: true, signup: true });
 });

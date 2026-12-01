@@ -1,0 +1,286 @@
+// Fic Hoard web app. Plain modules, no build step. All text reaches the page
+// through textContent, never as HTML: titles and tags come from a shared catalogue.
+
+const API = '/v1';
+const TOKEN_KEY = 'fichoard.token';
+const STATUSES = [
+  ['reading', 'Reading'],
+  ['to_read', 'To read'],
+  ['waiting', 'Waiting for the end'],
+  ['finished', 'Finished'],
+  ['dropped', 'Dropped'],
+];
+
+const state = { token: localStorage.getItem(TOKEN_KEY), tab: 'reading', entries: [], user: null, signup: true, flash: null, newToken: null };
+const root = document.getElementById('app');
+
+// --- helpers ---------------------------------------------------------------
+
+/** Build an element. Children may be nodes, strings, arrays or null. */
+function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else if (k in el && k !== 'list') el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat(Infinity)) if (c != null && c !== false) el.append(c.nodeType ? c : String(c));
+  return el;
+}
+
+class ApiError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function api(method, path, body) {
+  const res = await fetch(API + path, {
+    method,
+    headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(state.token ? { authorization: `Bearer ${state.token}` } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = res.status === 204 ? null : await res.json().catch(() => null);
+  if (!res.ok) {
+    if (res.status === 401 && state.token && path !== '/sessions') signedOut();
+    throw new ApiError(res.status, data?.error?.message ?? `Request failed (${res.status}).`);
+  }
+  return data;
+}
+
+function flash(text, isError = false) {
+  state.flash = { text, isError };
+  render();
+}
+
+function signedOut() {
+  localStorage.removeItem(TOKEN_KEY);
+  Object.assign(state, { token: null, user: null, entries: [], newToken: null });
+}
+
+const fmt = (n) => (n == null ? '?' : n.toLocaleString());
+const plural = (n, word) => `${fmt(n)} ${word}${n === 1 ? '' : 's'}`;
+
+/** Find a story link in whatever a share sheet sent (the URL may be inside the text). */
+function sharedUrl(params) {
+  const direct = params.get('url');
+  if (direct) return direct;
+  const m = /https?:\/\/\S+/.exec(`${params.get('text') ?? ''} ${params.get('title') ?? ''}`);
+  return m ? m[0] : null;
+}
+
+// --- data --------------------------------------------------------------------
+
+async function load() {
+  const [account, library] = await Promise.all([api('GET', '/account'), api('GET', '/library')]);
+  state.user = account;
+  state.entries = library.entries;
+}
+
+function replaceEntry(entry) {
+  const i = state.entries.findIndex((e) => e.work.site === entry.work.site && e.work.siteWorkId === entry.work.siteWorkId);
+  if (i >= 0) state.entries[i] = entry;
+  else state.entries.unshift(entry);
+}
+
+const entryPath = (e) => `/library/${e.work.site}/${encodeURIComponent(e.work.siteWorkId)}`;
+
+async function act(fn, done) {
+  try {
+    state.flash = null;
+    const out = await fn();
+    if (done) done(out);
+    render();
+  } catch (e) {
+    flash(e.message, true);
+  }
+}
+
+const hasUpdate = (e) => e.status !== 'dropped' && e.status !== 'finished' && (e.newChapters > 0 || e.newlyComplete);
+
+// --- views -------------------------------------------------------------------
+
+function authView() {
+  let mode = 'in';
+  const box = h('div', { class: 'auth' });
+  const draw = () => {
+    const user = h('input', { name: 'username', placeholder: 'Username', autocomplete: 'username', required: true, autocapitalize: 'none' });
+    const pass = h('input', { name: 'password', type: 'password', placeholder: mode === 'in' ? 'Password' : 'Password (10 or more characters)', autocomplete: mode === 'in' ? 'current-password' : 'new-password', required: true });
+    const submit = async (ev) => {
+      ev.preventDefault();
+      await act(
+        () => api('POST', mode === 'in' ? '/sessions' : '/accounts', { username: user.value, password: pass.value }),
+        (r) => {
+          state.token = r.token;
+          localStorage.setItem(TOKEN_KEY, r.token);
+          start();
+        },
+      );
+    };
+    box.replaceChildren(
+      h('img', { src: '/icons/icon-192.png', alt: '' }),
+      h('h1', {}, 'Fic Hoard'),
+      h('p', {}, 'Keep track of the stories you are reading.'),
+      state.flash && h('div', { class: `msg ${state.flash.isError ? 'err' : ''}` }, state.flash.text),
+      h('form', { onsubmit: submit }, user, pass, h('button', { class: 'primary' }, mode === 'in' ? 'Sign in' : 'Create account')),
+      state.signup && h('div', { class: 'switch' }, h('button', { type: 'button', onclick: () => { mode = mode === 'in' ? 'up' : 'in'; state.flash = null; draw(); } }, mode === 'in' ? 'New here? Create an account' : 'Have an account? Sign in')),
+    );
+  };
+  draw();
+  return box;
+}
+
+function entryCard(e) {
+  const w = e.work;
+  const known = w.observedAt !== null;
+  const meta = w.meta ?? {};
+  const posted = w.chaptersPosted ?? 0;
+  const pct = posted ? Math.min(100, Math.round((e.lastChapter / posted) * 100)) : 0;
+  const setChapter = (chapter, reread = false) => act(() => api('POST', '/progress', { work: w, chapter, reread, client: 'web' }), replaceEntry);
+
+  return h('article', { class: 'card' },
+    h('h2', {}, h('a', { href: w.url, target: '_blank', rel: 'noopener noreferrer' }, known && w.title ? w.title : w.url)),
+    known
+      ? h('div', { class: 'sub' }, [(meta.authors ?? []).map((a) => a.name).join(', ') || 'Anonymous', (meta.fandoms ?? []).slice(0, 2).join(', ')].filter(Boolean).join(' · '))
+      : h('div', { class: 'sub' }, 'Details appear once this story has been read with the extension or a bridge.'),
+    h('div', { class: 'badges' },
+      e.newChapters > 0 && hasUpdate(e) && h('span', { class: 'badge new' }, `${plural(e.newChapters, 'new chapter')}`),
+      e.newlyComplete && hasUpdate(e) && h('span', { class: 'badge new' }, 'Now complete'),
+      known && h('span', { class: `badge ${w.complete ? '' : 'wip'}` }, w.complete ? 'Complete' : 'In progress'),
+      known && h('span', { class: 'badge' }, `Chapter ${e.lastChapter} of ${fmt(w.chaptersPosted)}${w.complete || w.chaptersPlanned ? '' : '+'}`),
+      e.unreadChapters > 0 && h('span', { class: 'badge' }, `${plural(e.unreadChapters, 'chapter')} unread${e.unreadWords ? ` · ${fmt(e.unreadWords)} words` : ''}`),
+      w.words != null && h('span', { class: 'badge' }, `${fmt(w.words)} words`),
+    ),
+    posted > 0 && h('div', { class: 'bar', role: 'progressbar', 'aria-valuenow': pct, 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('div', { style: `width:${pct}%` })),
+    h('div', { class: 'row' },
+      h('span', { class: 'stepper' },
+        h('button', { title: 'Back one chapter', 'aria-label': 'Back one chapter', disabled: e.lastChapter <= 0, onclick: () => setChapter(e.lastChapter - 1, true) }, '−'),
+        h('span', {}, `Ch ${e.lastChapter}`),
+        h('button', { title: 'Read one more chapter', 'aria-label': 'Read one more chapter', onclick: () => setChapter(e.lastChapter + 1) }, '+'),
+      ),
+      e.unreadChapters > 1 && h('button', { class: 'plain', onclick: () => setChapter(posted) }, 'Caught up'),
+      h('span', { class: 'grow' }),
+      h('select', { 'aria-label': 'Status', onchange: (ev) => act(() => api('PATCH', entryPath(e), { status: ev.target.value }), replaceEntry) },
+        STATUSES.map(([v, label]) => h('option', { value: v, selected: v === e.status }, label))),
+    ),
+    h('details', {},
+      h('summary', {}, 'Rating, note, tags'),
+      h('div', { class: 'row' },
+        h('span', { class: 'stars', title: 'Your rating. Only you can see it.' },
+          [1, 2, 3, 4, 5].map((n) => h('button', { class: e.rating >= n ? 'on' : '', 'aria-label': `${n} star${n > 1 ? 's' : ''}`, onclick: () => act(() => api('PATCH', entryPath(e), { rating: e.rating === n ? null : n }), replaceEntry) }, '★'))),
+        h('span', { class: 'sub' }, 'Private to you'),
+      ),
+      noteBox(e),
+      known && h('div', { class: 'badges' }, [...(meta.relationships ?? []), ...(meta.tags ?? [])].slice(0, 24).map((t) => h('span', { class: 'badge' }, t))),
+      h('div', { class: 'row' }, h('button', { class: 'plain danger', onclick: () => confirm('Remove this story and its reading log from your library?') && act(() => api('DELETE', entryPath(e)), () => { state.entries = state.entries.filter((x) => x !== e); }) }, 'Remove')),
+    ),
+  );
+}
+
+function noteBox(e) {
+  const area = h('textarea', { placeholder: 'A private note', value: e.note ?? '' });
+  return h('div', { class: 'row' }, area, h('button', { class: 'plain', onclick: () => act(() => api('PATCH', entryPath(e), { note: area.value.trim() || null }), replaceEntry) }, 'Save note'));
+}
+
+function settingsView() {
+  const box = h('div', {});
+  const draw = async () => {
+    let tokens = [];
+    try {
+      tokens = (await api('GET', '/tokens')).tokens;
+    } catch {
+      return;
+    }
+    const name = h('input', { placeholder: 'Name, e.g. Kobo bridge', required: true });
+    // Kept in state so it survives the redraw that follows creating it; cleared on leaving Settings.
+    const fresh = state.newToken && h('div', { class: 'msg' }, `Copy the token for "${state.newToken.name}" now. It is not shown again.`, h('div', { class: 'token' }, state.newToken.token));
+    box.replaceChildren(
+      h('h3', {}, `Signed in as ${state.user?.username ?? ''}`),
+      h('div', { class: 'row' },
+        h('button', { class: 'plain', onclick: () => act(() => api('DELETE', '/sessions/current'), () => { signedOut(); }) }, 'Sign out'),
+        h('button', { class: 'plain', onclick: () => act(() => api('GET', '/account/export'), download) }, 'Download my data'),
+      ),
+      h('h3', {}, 'Device and bridge tokens'),
+      h('p', { class: 'sub' }, 'A token lets one device or script report your reading. Each can be removed on its own.'),
+      h('form', { class: 'add', onsubmit: (ev) => { ev.preventDefault(); act(() => api('POST', '/tokens', { name: name.value }), (r) => { state.newToken = { name: r.name, token: r.token }; }); } },
+        name, h('button', { class: 'primary' }, 'Create')),
+      fresh,
+      h('ul', { class: 'plain' }, tokens.map((t) => h('li', {}, h('span', {}, t.name, h('div', { class: 'sub' }, t.lastUsedAt ? `Last used ${t.lastUsedAt.slice(0, 10)}` : 'Never used')),
+        h('button', { class: 'plain danger', onclick: () => confirm(`Remove the token "${t.name}"?`) && act(() => api('DELETE', `/tokens/${t.id}`), draw) }, 'Remove')))),
+      h('h3', {}, 'Delete account'),
+      h('p', { class: 'sub' }, 'Removes your account, library and reading log from this server. This cannot be undone.'),
+      h('button', { class: 'plain danger', onclick: () => { const p = prompt('Type your password to delete your account.'); if (p) act(() => api('DELETE', '/account', { password: p }), () => { signedOut(); flash('Your account has been deleted.'); }); } }, 'Delete my account'),
+    );
+  };
+  draw();
+  return box;
+}
+
+function download(data) {
+  const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })), download: 'fic-hoard-export.json' });
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function mainView() {
+  const updates = state.entries.filter(hasUpdate);
+  const tabs = [['updates', 'Updates', updates.length], ...STATUSES.map(([v, label]) => [v, label, state.entries.filter((e) => e.status === v).length]), ['settings', 'Settings', null]];
+  const link = h('input', { type: 'url', placeholder: 'Paste a story link to add it', required: true, inputmode: 'url' });
+  const shown = state.tab === 'updates' ? updates : state.entries.filter((e) => e.status === state.tab);
+
+  return [
+    h('header', { class: 'top' }, h('img', { src: '/icons/icon-48.png', alt: '' }), h('h1', {}, 'Fic Hoard')),
+    h('nav', { class: 'tabs' }, tabs.map(([id, label, count]) => h('button', { 'aria-current': String(state.tab === id), onclick: () => { state.tab = id; state.flash = null; state.newToken = null; render(); } }, label, count ? h('span', { class: 'count' }, count) : null))),
+    h('main', {},
+      state.flash && h('div', { class: `msg ${state.flash.isError ? 'err' : ''}` }, state.flash.text),
+      state.tab === 'settings'
+        ? settingsView()
+        : [
+            h('form', { class: 'add', onsubmit: (ev) => { ev.preventDefault(); addLink(link.value); } }, link, h('button', { class: 'primary' }, 'Add')),
+            state.tab === 'updates' && updates.length > 0 && h('div', { class: 'row', style: 'margin:0 0 12px' }, h('button', { class: 'plain', onclick: () => act(() => api('POST', '/updates/seen', {}).then(load)) }, 'Mark all as seen')),
+            shown.length ? shown.map(entryCard) : h('div', { class: 'empty' }, state.tab === 'updates' ? 'Nothing new. Stories you follow will show up here when they update or finish.' : 'Nothing here yet.'),
+          ],
+    ),
+  ];
+}
+
+function addLink(url, status) {
+  return act(() => api('PUT', '/library', { work: { url }, ...(status ? { status } : {}) }), (entry) => {
+    replaceEntry(entry);
+    state.tab = entry.status;
+    state.flash = { text: `Added to "${STATUSES.find(([v]) => v === entry.status)[1]}".`, isError: false };
+  });
+}
+
+function render() {
+  root.replaceChildren(...[state.token && state.user ? mainView() : authView()].flat());
+}
+
+async function start() {
+  try {
+    state.signup = (await api('GET', '/health')).signup !== false;
+  } catch {
+    /* offline or server down: the sign-in form still shows */
+  }
+  if (state.token) {
+    try {
+      await load();
+    } catch (e) {
+      if (state.token) state.flash = { text: e.message, isError: true };
+    }
+  }
+  // Opened from a phone's share sheet (see manifest share_target).
+  if (location.pathname === '/share') {
+    const url = sharedUrl(new URLSearchParams(location.search));
+    history.replaceState(null, '', '/');
+    if (url && state.token && state.user) await addLink(url);
+    else if (url) state.flash = { text: 'Sign in, then share the link again.', isError: false };
+  }
+  render();
+}
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+start();

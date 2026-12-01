@@ -46,6 +46,12 @@ export function observe(db: Db, meta: WorkMeta, now: string): WorkRow {
        site_updated_at = COALESCE(?, site_updated_at), observed_at = ? WHERE id = ?`,
   ).run(meta.title, JSON.stringify(meta), chapters, meta.chaptersPlanned ?? null, words, complete, meta.updatedAt ?? null, now, before.id);
 
+  if (before.observed_at === null) {
+    // Learning about a work for the first time is not an update: people who added it
+    // by link before anything was known should not be told every chapter is new.
+    db.prepare('UPDATE library SET seen_chapters = MAX(seen_chapters, ?), seen_complete = ? WHERE work_id = ?').run(chapters ?? 0, complete, before.id);
+  }
+
   const changed = before.observed_at === null || before.chapters_posted !== chapters || before.words !== words || before.complete !== complete;
   if (changed) {
     db.prepare('INSERT INTO work_events (work_id, at, chapters_posted, words, complete) VALUES (?, ?, ?, ?, ?)').run(before.id, now, chapters, words, complete);

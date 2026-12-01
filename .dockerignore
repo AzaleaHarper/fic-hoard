@@ -2,5 +2,4 @@ node_modules
 .git
 *.db
 *.db-*
-assets
 docs
