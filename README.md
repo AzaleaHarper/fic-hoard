@@ -23,6 +23,8 @@ Needs Node 22.18 or newer.
     npm run typecheck
     npm run server        # http://127.0.0.1:8787, data in ./fic-hoard.db
 
+Or with Docker: `docker build -t fic-hoard . && docker run -p 8787:8787 -v fic-hoard-data:/data fic-hoard`.
+
 The server uses Node's built-in SQLite, which prints an "experimental"
 warning on Node 22.
 
