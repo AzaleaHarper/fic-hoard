@@ -15,7 +15,11 @@ const web = loadWeb(
   process.env.FICHOARD_ICONS ?? fileURLToPath(new URL('../../../assets', import.meta.url)),
 );
 
-const app = createApp({ db: openDb(dbPath), allowSignup: process.env.ALLOW_SIGNUP !== '0', web });
+// SIGNUP = open | invite | closed. (ALLOW_SIGNUP=0 is the older spelling of "closed".)
+const signup = process.env.ALLOW_SIGNUP === '0' ? 'closed' : (process.env.SIGNUP ?? 'open');
+if (signup !== 'open' && signup !== 'invite' && signup !== 'closed') throw new Error(`SIGNUP must be open, invite or closed (got "${signup}")`);
+
+const app = createApp({ db: openDb(dbPath), signup, web, contact: process.env.FICHOARD_CONTACT });
 
 createServer(async (req, res) => {
   const chunks: Buffer[] = [];

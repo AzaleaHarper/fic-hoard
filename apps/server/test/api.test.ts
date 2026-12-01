@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createApp } from '../src/app.ts';
+import type { SignupMode } from '../src/app.ts';
+import { createInvite } from '../src/auth.ts';
 import { openDb } from '../src/db.ts';
 import { loadWeb } from '../src/static.ts';
 
 /** A fresh in-memory server with a controllable clock. */
-function setup(opts: { allowSignup?: boolean } = {}) {
+function setup(opts: { signup?: SignupMode } = {}) {
   let t = Date.parse('2026-01-01T00:00:00Z');
-  const app = createApp({ db: openDb(':memory:'), now: () => new Date(t), ...opts });
+  const db = openDb(':memory:');
+  const app = createApp({ db, now: () => new Date(t), ...opts });
   const call = async (method: string, path: string, body?: unknown, token?: string, ip = '10.0.0.1') => {
     const res = await app.handle(
       new Request(`http://test${path}`, {
@@ -21,7 +24,7 @@ function setup(opts: { allowSignup?: boolean } = {}) {
     return { status: res.status, body: text ? JSON.parse(text) : undefined };
   };
   const signUp = async (username = 'reader') => (await call('POST', '/v1/accounts', { username, password: 'correct horse battery' })).body.token as string;
-  return { call, signUp, advance: (ms: number) => { t += ms; } };
+  return { call, signUp, db, advance: (ms: number) => { t += ms; } };
 }
 
 const AO3 = { site: 'ao3', siteWorkId: '1234' };
@@ -54,7 +57,19 @@ test('accounts: sign-in attempts are rate limited; sign-up can be closed', async
   let last = 0;
   for (let i = 0; i < 12; i++) last = (await s.call('POST', '/v1/sessions', { username: 'reader', password: 'nope nope nope' })).status;
   assert.equal(last, 429);
-  assert.equal((await setup({ allowSignup: false }).call('POST', '/v1/accounts', { username: 'reader', password: 'correct horse battery' })).status, 403);
+  assert.equal((await setup({ signup: 'closed' }).call('POST', '/v1/accounts', { username: 'reader', password: 'correct horse battery' })).status, 403);
+});
+
+test('accounts: invite-only sign-up takes each code once and keeps nothing on a bad code', async () => {
+  const s = setup({ signup: 'invite' });
+  const code = createInvite(s.db, 'test', '2026-01-01T00:00:00.000Z');
+  const acct = (invite?: string) => s.call('POST', '/v1/accounts', { username: 'reader', password: 'correct horse battery', invite });
+  assert.equal((await acct()).status, 400, 'a code is required');
+  assert.equal((await acct('hoard-not-a-code')).status, 403);
+  assert.equal((await acct(` ${code} `)).status, 201, 'the bad attempts did not take the username');
+  const second = await s.call('POST', '/v1/accounts', { username: 'other', password: 'correct horse battery', invite: code });
+  assert.equal(second.status, 403, 'a code works once');
+  assert.equal((await s.call('GET', '/v1/health')).body.signup, 'invite');
 });
 
 test('api tokens: a device token works and can be revoked', async () => {
@@ -247,5 +262,5 @@ test('web app: served outside /v1 with a strict content policy; unknown paths op
   assert.match(await (await get('/share?url=x')).text(), /<div id="app">/);
   assert.match(await (await get('/../../etc/passwd')).text(), /<div id="app">/, 'paths never reach the file system');
   assert.equal((await get('/v1/nope')).status, 404);
-  assert.deepEqual(await (await get('/v1/health')).json(), { ok: true, signup: true });
+  assert.deepEqual(await (await get('/v1/health')).json(), { ok: true, signup: 'open', contact: null });
 });

@@ -27,6 +27,11 @@ Needs Node 22.18 or newer.
 
 Or with Docker: `docker build -t fic-hoard . && docker run -p 8787:8787 -v fic-hoard-data:/data fic-hoard`.
 
+Settings (environment variables): `PORT`, `HOST`, `FICHOARD_DB`, `SIGNUP`
+(`open`, `invite` or `closed`), `FICHOARD_CONTACT` (shown on the privacy page),
+`TRUST_PROXY=1` behind a reverse proxy. Invite codes:
+`node apps/server/src/invite.ts 3 "for friends"`.
+
 The server uses Node's built-in SQLite, which prints an "experimental"
 warning on Node 22.
 

@@ -1,5 +1,5 @@
 import type { WorkRef } from '@fic-hoard/core';
-import { authenticate, hashPassword, issueToken, verifyPassword } from './auth.ts';
+import { authenticate, hashPassword, issueToken, useInvite, verifyPassword } from './auth.ts';
 import type { User } from './auth.ts';
 import { observe } from './catalogue.ts';
 import { tx } from './db.ts';
@@ -14,11 +14,15 @@ export interface AppOptions {
   db: Db;
   /** Clock, injectable for tests. */
   now?: () => Date;
-  /** Set false to close public sign-up (a private or single-user instance). */
-  allowSignup?: boolean;
+  /** Who may create an account: anyone, holders of an invite code, or nobody. Default "open". */
+  signup?: SignupMode;
+  /** How to reach whoever runs this instance; shown on the privacy page. */
+  contact?: string;
   /** The web app's files; when given, every path outside /v1 serves it. */
   web?: WebFiles;
 }
+
+export type SignupMode = 'open' | 'invite' | 'closed';
 
 const USERNAME = /^[A-Za-z0-9_-]{3,30}$/;
 
@@ -32,13 +36,16 @@ export function createApp(opts: AppOptions) {
 
   const refFromParams = (p: Record<string, string>): WorkRef => workRef({ site: p.site, siteWorkId: p.id });
 
-  router.on('GET', '/v1/health', () => ({ ok: true, signup: opts.allowSignup !== false }), { auth: false });
+  const signup: SignupMode = opts.signup ?? 'open';
+
+  router.on('GET', '/v1/health', () => ({ ok: true, signup, contact: opts.contact ?? null }), { auth: false });
 
   // --- Accounts -------------------------------------------------------------
 
   router.on('POST', '/v1/accounts', ({ body, ip }) => {
-    if (opts.allowSignup === false) throw new HttpError(403, 'signup_closed', 'This server is not accepting new accounts.');
+    if (signup === 'closed') throw new HttpError(403, 'signup_closed', 'This server is not accepting new accounts.');
     signupLimit.hit(ip, clock().getTime());
+    const invite = signup === 'invite' ? str(body.invite, 'invite', 100) : undefined;
     const username = str(body.username, 'username', 30, 3);
     if (!USERNAME.test(username)) throw bad('"username" may use letters, digits, "_" and "-".');
     const password = str(body.password, 'password', 200, 10);
@@ -48,6 +55,8 @@ export function createApp(opts: AppOptions) {
     return tx(db, () => {
       if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) throw new HttpError(409, 'username_taken', 'That username is taken.');
       const r = db.prepare('INSERT INTO users (username, pw_hash, email, created_at) VALUES (?, ?, ?, ?)').run(username, hashPassword(password), email ?? null, at);
+      // Inside the transaction: a bad code rolls the new account back.
+      if (invite !== undefined && !useInvite(db, invite, Number(r.lastInsertRowid), at)) throw new HttpError(403, 'bad_invite', 'That invite code is not valid, or has been used.');
       const { token } = issueToken(db, Number(r.lastInsertRowid), 'session', 'sign-up', at);
       return json({ username, token }, 201);
     });

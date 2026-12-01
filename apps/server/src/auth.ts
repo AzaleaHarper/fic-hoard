@@ -46,3 +46,16 @@ export function authenticate(db: Db, req: Request, now: string): User | null {
   if (row.lastUsed?.slice(0, 10) !== now.slice(0, 10)) db.prepare('UPDATE tokens SET last_used_at = ? WHERE id = ?').run(now, row.tokenId);
   return { id: row.id, username: row.username, tokenId: row.tokenId };
 }
+
+/** Create a single-use invite code and return it (shown once; only its hash is stored). */
+export function createInvite(db: Db, note: string | null, now: string): string {
+  const code = `hoard-${randomBytes(9).toString('base64url')}`;
+  db.prepare('INSERT INTO invites (hash, note, created_at) VALUES (?, ?, ?)').run(hashToken(code), note, now);
+  return code;
+}
+
+/** Spend an invite code for a new account. Returns false when it is unknown or already used. */
+export function useInvite(db: Db, code: string, userId: number, now: string): boolean {
+  const r = db.prepare('UPDATE invites SET used_at = ?, used_by = ? WHERE hash = ? AND used_at IS NULL').run(now, userId, hashToken(code.trim()));
+  return r.changes === 1;
+}

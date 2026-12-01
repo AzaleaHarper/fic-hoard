@@ -86,6 +86,17 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX reads_user ON reads (user_id, at);
   `,
+  `
+  -- Invite codes for instances that are not open to everyone. Only a hash is kept.
+  CREATE TABLE invites (
+    id          INTEGER PRIMARY KEY,
+    hash        TEXT NOT NULL UNIQUE,
+    note        TEXT,
+    created_at  TEXT NOT NULL,
+    used_at     TEXT,
+    used_by     INTEGER REFERENCES users(id) ON DELETE SET NULL
+  );
+  `,
 ];
 
 export function openDb(path: string): Db {

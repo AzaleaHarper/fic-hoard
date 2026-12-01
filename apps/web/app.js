@@ -11,7 +11,7 @@ const STATUSES = [
   ['dropped', 'Dropped'],
 ];
 
-const state = { token: localStorage.getItem(TOKEN_KEY), tab: 'reading', entries: [], user: null, signup: true, flash: null, newToken: null };
+const state = { token: localStorage.getItem(TOKEN_KEY), tab: 'reading', entries: [], user: null, signup: 'open', contact: null, flash: null, newToken: null };
 const root = document.getElementById('app');
 
 // --- helpers ---------------------------------------------------------------
@@ -28,6 +28,11 @@ function h(tag, props = {}, ...children) {
   }
   for (const c of children.flat(Infinity)) if (c != null && c !== false) el.append(c.nodeType ? c : String(c));
   return el;
+}
+
+/** Replace an element's content. Empty slots (null / false) are skipped, not printed. */
+function fill(el, ...children) {
+  el.replaceChildren(...children.flat(Infinity).filter((c) => c != null && c !== false));
 }
 
 class ApiError extends Error {
@@ -109,10 +114,11 @@ function authView() {
   const draw = () => {
     const user = h('input', { name: 'username', placeholder: 'Username', autocomplete: 'username', required: true, autocapitalize: 'none' });
     const pass = h('input', { name: 'password', type: 'password', placeholder: mode === 'in' ? 'Password' : 'Password (10 or more characters)', autocomplete: mode === 'in' ? 'current-password' : 'new-password', required: true });
+    const invite = mode === 'up' && state.signup === 'invite' ? h('input', { name: 'invite', placeholder: 'Invite code', required: true, autocapitalize: 'none', autocomplete: 'off' }) : null;
     const submit = async (ev) => {
       ev.preventDefault();
       await act(
-        () => api('POST', mode === 'in' ? '/sessions' : '/accounts', { username: user.value, password: pass.value }),
+        () => api('POST', mode === 'in' ? '/sessions' : '/accounts', { username: user.value, password: pass.value, ...(invite ? { invite: invite.value } : {}) }),
         (r) => {
           state.token = r.token;
           localStorage.setItem(TOKEN_KEY, r.token);
@@ -120,17 +126,49 @@ function authView() {
         },
       );
     };
-    box.replaceChildren(
+    fill(box,
       h('img', { src: '/icons/icon-192.png', alt: '' }),
       h('h1', {}, 'Fic Hoard'),
       h('p', {}, 'Keep track of the stories you are reading.'),
       state.flash && h('div', { class: `msg ${state.flash.isError ? 'err' : ''}` }, state.flash.text),
-      h('form', { onsubmit: submit }, user, pass, h('button', { class: 'primary' }, mode === 'in' ? 'Sign in' : 'Create account')),
-      state.signup && h('div', { class: 'switch' }, h('button', { type: 'button', onclick: () => { mode = mode === 'in' ? 'up' : 'in'; state.flash = null; draw(); } }, mode === 'in' ? 'New here? Create an account' : 'Have an account? Sign in')),
+      h('form', { onsubmit: submit }, user, pass, invite, h('button', { class: 'primary' }, mode === 'in' ? 'Sign in' : 'Create account')),
+      mode === 'up' && state.signup === 'invite' && h('p', { class: 'sub', style: 'margin-top:10px' }, 'This server is invite-only for now.'),
+      state.signup !== 'closed' && h('div', { class: 'switch' }, h('button', { type: 'button', onclick: () => { mode = mode === 'in' ? 'up' : 'in'; state.flash = null; draw(); } }, mode === 'in' ? 'New here? Create an account' : 'Have an account? Sign in')),
+      h('div', { class: 'switch' }, h('a', { class: 'sub', href: '/privacy' }, 'Privacy')),
     );
   };
   draw();
   return box;
+}
+
+function privacyView() {
+  const item = (label, text) => h('li', {}, h('span', {}, h('strong', {}, label), h('div', { class: 'sub' }, text)));
+  return [
+    h('header', { class: 'top' }, h('img', { src: '/icons/icon-48.png', alt: '' }), h('h1', {}, 'Fic Hoard'), h('button', { onclick: () => { history.replaceState(null, '', '/'); render(); } }, 'Back')),
+    h('main', {},
+      h('h2', {}, 'Privacy'),
+      h('p', {}, 'This page describes what this Fic Hoard server keeps about you. It keeps as little as the features need.'),
+      h('h3', {}, 'What is kept'),
+      h('ul', { class: 'plain' },
+        item('Your account', 'A username and a scrambled form of your password that cannot be turned back into the password. An email address only if you choose to give one.'),
+        item('Your library', 'For each story: its status, the chapter you have reached, the dates you added, started and finished it, and your own rating and note.'),
+        item('Your reading log', 'When your position in a story moved, and which app or device reported it.'),
+        item('Device tokens', 'The names you gave them and when each was last used.'),
+      ),
+      h('h3', {}, 'What is never kept'),
+      h('ul', { class: 'plain' },
+        item('Story text', 'No chapters, summaries or author notes. Only titles, authors, tags, counts and dates, with a link back to the site.'),
+        item('Passwords for other sites', 'This server never asks for or sees your sign-in for any fanfiction site.'),
+        item('Tracking', 'No adverts, no analytics, no third-party scripts. Your address is used briefly to limit sign-in attempts and is not stored.'),
+      ),
+      h('h3', {}, 'Who can see it'),
+      h('p', {}, 'Only you. Your library, ratings and notes are private. Nothing is sold or shared. Details about stories themselves (title, tags, chapter counts) go into a catalogue shared by everyone on this server, without any link to who reads them.'),
+      h('h3', {}, 'Your controls'),
+      h('p', {}, 'In Settings you can download everything held about you, and delete your account, which removes your library and reading log from this server.'),
+      state.contact && [h('h3', {}, 'Contact'), h('p', {}, `The person running this server can be reached at: ${state.contact}`)],
+      h('p', { class: 'sub' }, 'Fic Hoard is free, open-source software. Each server is run independently.'),
+    ),
+  ];
 }
 
 function entryCard(e) {
@@ -197,7 +235,7 @@ function settingsView() {
     const name = h('input', { placeholder: 'Name, e.g. Kobo bridge', required: true });
     // Kept in state so it survives the redraw that follows creating it; cleared on leaving Settings.
     const fresh = state.newToken && h('div', { class: 'msg' }, `Copy the token for "${state.newToken.name}" now. It is not shown again.`, h('div', { class: 'token' }, state.newToken.token));
-    box.replaceChildren(
+    fill(box,
       h('h3', {}, `Signed in as ${state.user?.username ?? ''}`),
       h('div', { class: 'row' },
         h('button', { class: 'plain', onclick: () => act(() => api('DELETE', '/sessions/current'), () => { signedOut(); }) }, 'Sign out'),
@@ -210,6 +248,7 @@ function settingsView() {
       fresh,
       h('ul', { class: 'plain' }, tokens.map((t) => h('li', {}, h('span', {}, t.name, h('div', { class: 'sub' }, t.lastUsedAt ? `Last used ${t.lastUsedAt.slice(0, 10)}` : 'Never used')),
         h('button', { class: 'plain danger', onclick: () => confirm(`Remove the token "${t.name}"?`) && act(() => api('DELETE', `/tokens/${t.id}`), draw) }, 'Remove')))),
+      h('p', { class: 'sub' }, h('a', { href: '/privacy' }, 'What this server keeps about you')),
       h('h3', {}, 'Delete account'),
       h('p', { class: 'sub' }, 'Removes your account, library and reading log from this server. This cannot be undone.'),
       h('button', { class: 'plain danger', onclick: () => { const p = prompt('Type your password to delete your account.'); if (p) act(() => api('DELETE', '/account', { password: p }), () => { signedOut(); flash('Your account has been deleted.'); }); } }, 'Delete my account'),
@@ -256,12 +295,15 @@ function addLink(url, status) {
 }
 
 function render() {
-  root.replaceChildren(...[state.token && state.user ? mainView() : authView()].flat());
+  const view = location.pathname === '/privacy' ? privacyView() : state.token && state.user ? mainView() : authView();
+  fill(root, view);
 }
 
 async function start() {
   try {
-    state.signup = (await api('GET', '/health')).signup !== false;
+    const health = await api('GET', '/health');
+    state.signup = health.signup ?? 'open';
+    state.contact = health.contact ?? null;
   } catch {
     /* offline or server down: the sign-in form still shows */
   }

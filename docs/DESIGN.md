@@ -146,6 +146,41 @@ Words read, time, fandoms, pairings, tropes, finished vs dropped, re-reads,
 mood over time (from tags such as Angst, Fluff, Slow Burn), and a year in
 review that can be shared as an image.
 
+## Many instances
+
+Anyone can run their own server, so there will be instances with one reader
+and instances with many. Three things keep that workable:
+
+1. **Clients take a server address.** The web app is served by its instance;
+   the extension, the Android app and bridges ask which server to use.
+2. **Moving is easy.** Export from one instance, import into another.
+3. **Pooling, opt-in, between instances that trust each other.** A small
+   instance has too few readers for reader-based suggestions, and its catalogue
+   learns slowly. An instance may therefore publish, and fetch from named peers:
+   - catalogue observations (public story details only);
+   - reader-based signals as counts only: "N readers finished both A and B",
+     published only above a minimum N, so that a one-reader instance never
+     publishes something that is really one person's library.
+
+   A small instance can fetch a large instance's published table and compute
+   suggestions locally, without sending anything about its own readers.
+
+   Pooling can be abused: an instance can invent readers to push a story. So
+   each admin chooses which peers to listen to, every peer's influence is
+   capped, and nothing from peers ever outranks a reader's own explicit signals.
+   Libraries, ratings, notes and negative signals never leave an instance.
+
+This is not general federation (no accounts or timelines across servers), and
+it is not built yet. It belongs with reader-based suggestions in release 2.
+
+## Running a public instance
+
+- Sign-up can be open, by invite code, or closed (`SIGNUP` setting).
+- Every instance serves a privacy page stating what is kept and how to
+  export or delete it.
+- The project's own instance starts small, by invite, and can move hosts by
+  copying one database file.
+
 ## Data kept per person
 
 | Kept | Why |
