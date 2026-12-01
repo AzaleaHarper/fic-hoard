@@ -340,6 +340,8 @@ try {
 
   // A story page, in a browser that is not connected yet.
   await site.goto(`${fixtureUrl}/ao3-work.html`);
+  // Make the chapter long, whatever fonts this browser has, so its end starts off below the screen.
+  await site.eval(`document.querySelector('#chapters .userstuff').style.minHeight = '2400px'`);
   await inject('https://archiveofourown.org/works/1234567/chapters/333', false);
   check('on a story page, an unconnected browser is invited to connect', (await panelText()).includes('Track your reading here'), await panelText());
   await panelClick('Connect');
