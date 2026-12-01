@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1
+
+The first release that carries the Android app: 0.5.0's own release step
+stopped before attaching it. Nothing else changed. See 0.5.0 below for what
+the app does.
+
 ## 0.5.0
 
 **The Android app** (`fic-hoard-<version>.apk`, attached to each release and
