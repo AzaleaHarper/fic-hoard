@@ -55,7 +55,7 @@ async function audit(page: Page, screen: string): Promise<void> {
 const web = loadWeb(fileURLToPath(new URL('../../apps/web', import.meta.url)), fileURLToPath(new URL('../../assets', import.meta.url)));
 async function startServer(signup: SignupMode) {
   const db = openDb(':memory:');
-  const server = await listen(createApp({ db, signup, web, contact: 'the project page' }), 0, '127.0.0.1');
+  const server = await listen(createApp({ db, signup, web, contact: 'the project page', admins: ['tester'] }), 0, '127.0.0.1');
   return { db, server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
 }
 
@@ -241,7 +241,17 @@ try {
   await page.click('Create token');
   text = await page.text();
   check('a device token is created and shown', text.includes('fh_') && text.includes('Test bridge'), text);
+  // Inviting someone: the link opens a second browser straight on sign-up with the code filled in.
+  await page.type('#invite-note', 'a friend');
+  await page.click('Create invite');
+  const inviteUrl = await page.eval<string>(`[...document.querySelectorAll('.token')].map((e) => e.textContent).find((t) => t.includes('?invite=')) ?? ''`);
+  check('an invite link is created and listed as not used yet', inviteUrl.startsWith(main.url) && (await page.text()).includes('a friend') && (await page.text()).includes('Not used yet'), await page.text());
   await audit(page, 'account');
+  // Same server under another name = another origin, so this tab is not signed in.
+  await closedPage.goto(inviteUrl.replace('127.0.0.1', 'localhost'));
+  text = await closedPage.text();
+  check('an invite link opens on "Create account" with the code filled in', text.includes('You have been invited') && (await closedPage.eval<string>(`document.querySelector('input[name=invite]')?.value ?? ''`)).startsWith('hoard-'), text);
+  await audit(closedPage, 'sign-up from an invite link');
   await page.click('What is kept about me', 'a');
   text = await page.text();
   check('the privacy screen shows what is kept and who to contact', (await page.path()) === '/privacy' && text.includes('What is never kept') && text.includes('the project page'), text);

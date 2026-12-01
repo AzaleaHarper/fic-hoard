@@ -21,5 +21,6 @@
   "engines": {
     "node": ">=22.18"
   },
-  "license": "AGPL-3.0-only"
+  "license": "AGPL-3.0-only",
+  "version": "0.1.0"
 }

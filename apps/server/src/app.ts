@@ -1,5 +1,5 @@
 import type { WorkRef } from '@fic-hoard/core';
-import { authenticate, hashPassword, issueToken, useInvite, verifyPassword } from './auth.ts';
+import { authenticate, createInvite, deleteInvite, hashPassword, issueToken, listInvites, useInvite, verifyPassword } from './auth.ts';
 import type { User } from './auth.ts';
 import { observe } from './catalogue.ts';
 import { tx } from './db.ts';
@@ -18,6 +18,8 @@ export interface AppOptions {
   signup?: SignupMode;
   /** How to reach whoever runs this instance; shown on the privacy page. */
   contact?: string;
+  /** Usernames who run this instance: they can create invite codes. */
+  admins?: string[];
   /** The web app's files; when given, every path outside /v1 serves it. */
   web?: WebFiles;
 }
@@ -33,6 +35,12 @@ export function createApp(opts: AppOptions) {
   const router = new Router<User>((req) => authenticate(db, req, now()));
   const signupLimit = new RateLimiter(10, 60 * 60_000);
   const loginLimit = new RateLimiter(10, 15 * 60_000);
+
+  const admins = new Set((opts.admins ?? []).map((a) => a.toLowerCase()));
+  const isAdmin = (user: User) => admins.has(user.username.toLowerCase());
+  const requireAdmin = (user: User) => {
+    if (!isAdmin(user)) throw new HttpError(403, 'not_allowed', 'Only the people who run this server can do that.');
+  };
 
   const refFromParams = (p: Record<string, string>): WorkRef => workRef({ site: p.site, siteWorkId: p.id });
 
@@ -76,8 +84,28 @@ export function createApp(opts: AppOptions) {
     db.prepare('DELETE FROM tokens WHERE id = ?').run(user.tokenId);
   });
 
-  router.on('GET', '/v1/account', ({ user }) =>
-    db.prepare('SELECT username, email, rec_opt_in AS recOptIn, created_at AS createdAt FROM users WHERE id = ?').get(user.id));
+  router.on('GET', '/v1/account', ({ user }) => ({
+    ...(db.prepare('SELECT username, email, rec_opt_in AS recOptIn, created_at AS createdAt FROM users WHERE id = ?').get(user.id) as object),
+    admin: isAdmin(user),
+  }));
+
+  // --- Invites (for the people who run the instance) -------------------------------
+
+  router.on('GET', '/v1/invites', ({ user }) => {
+    requireAdmin(user);
+    return { invites: listInvites(db) };
+  });
+
+  router.on('POST', '/v1/invites', ({ user, body }) => {
+    requireAdmin(user);
+    const note = optStr(body.note, 'note', 100) ?? null;
+    return json({ code: createInvite(db, note, now()), note }, 201);
+  });
+
+  router.on('DELETE', '/v1/invites/:id', ({ user, params }) => {
+    requireAdmin(user);
+    if (!deleteInvite(db, Number(params.id) || 0)) throw notFound('No unused invite with that id.');
+  });
 
   router.on('GET', '/v1/account/export', ({ user }) => exportAccount(db, user.id));
 

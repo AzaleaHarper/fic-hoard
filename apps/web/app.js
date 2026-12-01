@@ -48,6 +48,7 @@ const state = {
   toast: null,
   error: null,
   newToken: null,
+  newInvite: null,
 };
 const root = document.getElementById('app');
 const savePrefs = () => localStorage.setItem(PREFS_KEY, JSON.stringify(state.prefs));
@@ -137,12 +138,12 @@ async function act(fn, done) {
 
 function signedOut() {
   localStorage.removeItem(TOKEN_KEY);
-  Object.assign(state, { token: null, user: null, entries: [], newToken: null, open: new Set() });
+  Object.assign(state, { token: null, user: null, entries: [], newToken: null, newInvite: null, open: new Set() });
 }
 
 function go(path) {
   if (location.pathname !== path) history.pushState(null, '', path);
-  Object.assign(state, { error: null, newToken: null });
+  Object.assign(state, { error: null, newToken: null, newInvite: null });
   render();
   window.scrollTo(0, 0);
 }
@@ -377,11 +378,15 @@ function accountScreen() {
   const box = h('div', {});
   const draw = async () => {
     let tokens = [];
+    let invites = [];
     try {
       tokens = (await api('GET', '/tokens')).tokens;
+      if (state.user?.admin) invites = (await api('GET', '/invites')).invites;
     } catch {
       return;
     }
+    const inviteNote = h('input', { id: 'invite-note', placeholder: 'A friend' });
+    const inviteLink = state.newInvite && `${location.origin}/?invite=${encodeURIComponent(state.newInvite.code)}`;
     const name = h('input', { id: 'token-name', placeholder: 'Kobo bridge', required: true });
     fill(box,
       h('h2', {}, 'Account'),
@@ -392,11 +397,24 @@ function accountScreen() {
       h('section', { class: 'card' },
         h('h3', {}, 'Devices and bridges'),
         h('p', { class: 'sub' }, 'A token lets one device or script (an e-reader bridge, a browser extension) report your reading. Each can be removed by itself.'),
-        state.newToken && h('div', { class: 'notice' }, `Copy the token for "${state.newToken.name}" now. It is not shown again.`, h('div', { class: 'token' }, state.newToken.token)),
+        state.newToken && h('div', { class: 'notice' }, `Copy the token for "${state.newToken.name}" now. It is not shown again.`, h('div', { class: 'token' }, state.newToken.token),
+          navigator.clipboard && h('button', { class: 'button', onclick: () => navigator.clipboard.writeText(state.newToken.token).then(() => { toast('Token copied.'); render(); }) }, 'Copy token')),
         h('form', { class: 'inline', onsubmit: (ev) => { ev.preventDefault(); act(() => api('POST', '/tokens', { name: name.value }), (r) => { state.newToken = { name: r.name, token: r.token }; }); } },
           h('label', { for: 'token-name' }, 'Name for a new token'), name, h('button', { class: 'button primary' }, 'Create token')),
         tokens.length ? h('ul', { class: 'plain' }, tokens.map((t) => h('li', {}, h('span', {}, t.name, h('div', { class: 'sub' }, t.lastUsedAt ? `Last used ${longDate(t.lastUsedAt.slice(0, 10))}` : 'Never used')),
           h('button', { class: 'button danger', onclick: () => confirm(`Remove the token "${t.name}"? The device using it will stop syncing.`) && act(() => api('DELETE', `/tokens/${t.id}`), () => toast('Token removed.')) }, 'Remove')))) : null,
+      ),
+      state.user?.admin && h('section', { class: 'card' },
+        h('h3', {}, 'Invite people'),
+        h('p', { class: 'sub' }, state.signup === 'invite' ? 'This server takes new accounts by invite only. Each invite works once.' : 'Invites are only needed while sign-up is by invite. Right now sign-up is ' + state.signup + '.'),
+        state.newInvite && h('div', { class: 'notice' }, 'Send this link. It is not shown again.',
+          h('div', { class: 'token' }, inviteLink),
+          h('div', { class: 'sub' }, `Or the code by itself: ${state.newInvite.code}`),
+          navigator.clipboard && h('button', { class: 'button', onclick: () => navigator.clipboard.writeText(inviteLink).then(() => { toast('Link copied.'); render(); }) }, 'Copy link')),
+        h('form', { class: 'inline', onsubmit: (ev) => { ev.preventDefault(); act(() => api('POST', '/invites', { note: inviteNote.value.trim() || undefined }), (r) => { state.newInvite = r; }); } },
+          h('label', { for: 'invite-note' }, 'New invite: who is it for? (optional)'), inviteNote, h('button', { class: 'button primary' }, 'Create invite')),
+        invites.length ? h('ul', { class: 'plain' }, invites.map((i) => h('li', {}, h('span', {}, i.note || 'No note', h('div', { class: 'sub' }, `${i.used ? 'Used' : 'Not used yet'} · made ${longDate(i.createdAt.slice(0, 10))}`)),
+          !i.used && h('button', { class: 'button danger', onclick: () => act(() => api('DELETE', `/invites/${i.id}`), () => toast('Invite withdrawn.')) }, 'Withdraw')))) : null,
       ),
       h('section', { class: 'card' },
         h('h3', {}, 'Your data'),
@@ -452,9 +470,11 @@ function privacyScreen() {
 }
 
 function authScreen() {
-  let mode = 'in';
+  // An invite link (/?invite=CODE) opens straight on "Create account" with the code filled in.
+  const invited = new URLSearchParams(location.search).get('invite') ?? '';
+  let mode = invited && state.signup !== 'closed' ? 'up' : 'in';
   // What has been typed survives a refused attempt and switching between the two forms.
-  const typed = { username: '', password: '', invite: '' };
+  const typed = { username: '', password: '', invite: invited };
   const keep = (key) => (ev) => { typed[key] = ev.target.value; };
   const box = h('div', { class: 'auth' });
   const draw = () => {
@@ -478,6 +498,7 @@ function authScreen() {
       h('img', { src: '/icons/icon-192.png', alt: '' }),
       h('h1', {}, 'Fic Hoard'),
       h('p', {}, 'Keep track of the stories you are reading.'),
+      invited && mode === 'up' && h('div', { class: 'notice' }, 'You have been invited. Choose a username and password to start.'),
       state.error && h('div', { class: 'notice err', role: 'alert' }, state.error),
       h('form', { onsubmit: submit }, user, pass, invite, h('button', { class: 'button primary' }, mode === 'in' ? 'Sign in' : 'Create account')),
       mode === 'up' && state.signup === 'invite' && h('p', { class: 'sub' }, 'This server is invite-only for now.'),

@@ -113,6 +113,7 @@ ul.plain li > span { flex: 1; overflow-wrap: anywhere; }
 .notice { border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; background: var(--card); border: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .notice.err { color: var(--danger); border-color: currentColor; }
 .card .notice { margin-top: 12px; display: block; }
+.card .notice .button { margin-top: 10px; }
 
 /* --- empty states, sign-in, dialog, toast --- */
 .empty { text-align: center; padding: 36px 12px; display: grid; gap: 14px; justify-items: center; }

@@ -7,7 +7,7 @@ import { openDb } from '../src/db.ts';
 import { loadWeb } from '../src/static.ts';
 
 /** A fresh in-memory server with a controllable clock. */
-function setup(opts: { signup?: SignupMode } = {}) {
+function setup(opts: { signup?: SignupMode; admins?: string[] } = {}) {
   let t = Date.parse('2026-01-01T00:00:00Z');
   const db = openDb(':memory:');
   const app = createApp({ db, now: () => new Date(t), ...opts });
@@ -70,6 +70,29 @@ test('accounts: invite-only sign-up takes each code once and keeps nothing on a 
   const second = await s.call('POST', '/v1/accounts', { username: 'other', password: 'correct horse battery', invite: code });
   assert.equal(second.status, 403, 'a code works once');
   assert.equal((await s.call('GET', '/v1/health')).body.signup, 'invite');
+});
+
+test('invites: only the people who run the server can create, list and withdraw them', async () => {
+  const s = setup({ signup: 'invite', admins: ['Boss'] });
+  const first = createInvite(s.db, null, '2026-01-01T00:00:00.000Z');
+  const boss = (await s.call('POST', '/v1/accounts', { username: 'boss', password: 'correct horse battery', invite: first })).body.token;
+  assert.equal((await s.call('GET', '/v1/account', undefined, boss)).body.admin, true);
+
+  const made = await s.call('POST', '/v1/invites', { note: 'for a friend' }, boss);
+  assert.equal(made.status, 201);
+  const friend = await s.call('POST', '/v1/accounts', { username: 'friend', password: 'correct horse battery', invite: made.body.code });
+  assert.equal(friend.status, 201);
+  assert.equal((await s.call('GET', '/v1/account', undefined, friend.body.token)).body.admin, false);
+  assert.equal((await s.call('POST', '/v1/invites', {}, friend.body.token)).status, 403);
+  assert.equal((await s.call('GET', '/v1/invites', undefined, friend.body.token)).status, 403);
+
+  const spare = await s.call('POST', '/v1/invites', {}, boss);
+  const list = (await s.call('GET', '/v1/invites', undefined, boss)).body.invites;
+  assert.deepEqual(list.map((i: { note: string | null; used: boolean }) => [i.note, i.used]), [[null, false], ['for a friend', true], [null, true]]);
+  assert.equal(JSON.stringify(list).includes(spare.body.code), false, 'codes are shown once');
+  assert.equal((await s.call('DELETE', `/v1/invites/${list[1].id}`, undefined, boss)).status, 404, 'a used invite stays on record');
+  assert.equal((await s.call('DELETE', `/v1/invites/${list[0].id}`, undefined, boss)).status, 204);
+  assert.equal((await s.call('POST', '/v1/accounts', { username: 'late', password: 'correct horse battery', invite: spare.body.code })).status, 403);
 });
 
 test('api tokens: a device token works and can be revoked', async () => {

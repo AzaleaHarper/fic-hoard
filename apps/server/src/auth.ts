@@ -54,6 +54,23 @@ export function createInvite(db: Db, note: string | null, now: string): string {
   return code;
 }
 
+export interface InviteRow {
+  id: number;
+  note: string | null;
+  createdAt: string;
+  used: boolean;
+}
+
+export function listInvites(db: Db): InviteRow[] {
+  const rows = db.prepare('SELECT id, note, created_at AS createdAt, used_at AS usedAt FROM invites ORDER BY id DESC').all() as unknown as { id: number; note: string | null; createdAt: string; usedAt: string | null }[];
+  return rows.map((r) => ({ id: r.id, note: r.note, createdAt: r.createdAt, used: r.usedAt !== null }));
+}
+
+/** Withdraw an invite that nobody has used. Returns false when there is none. */
+export function deleteInvite(db: Db, id: number): boolean {
+  return db.prepare('DELETE FROM invites WHERE id = ? AND used_at IS NULL').run(id).changes === 1;
+}
+
 /** Spend an invite code for a new account. Returns false when it is unknown or already used. */
 export function useInvite(db: Db, code: string, userId: number, now: string): boolean {
   const r = db.prepare('UPDATE invites SET used_at = ?, used_by = ? WHERE hash = ? AND used_at IS NULL').run(now, userId, hashToken(code.trim()));

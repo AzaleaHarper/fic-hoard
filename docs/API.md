@@ -119,6 +119,10 @@ new chapters. `meta` is the `WorkMeta` shape from `packages/core`
 | `DELETE /v1/account` `{password}` | Delete the account and all its data. |
 | `GET /v1/tokens` · `POST /v1/tokens` `{name}` · `DELETE /v1/tokens/:id` | Device / bridge tokens. A token is shown once, when created. |
 
+For the people who run an instance (usernames in `FICHOARD_ADMINS`):
+`GET /v1/invites`, `POST /v1/invites` `{note?}` (returns the code once),
+`DELETE /v1/invites/:id` (unused invites only).
+
 ## Writing a bridge
 
 A bridge for a device or app needs only: a token from `POST /v1/tokens`, a way
