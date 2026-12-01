@@ -31,6 +31,10 @@ function isComplete(posted: number | undefined, planned: number | null | undefin
 export const ao3: SiteAdapter = {
   site: 'ao3',
 
+  workUrl(siteWorkId) {
+    return /^\d{1,12}$/.test(siteWorkId) ? ref(siteWorkId).url : null;
+  },
+
   matchUrl(url) {
     let u: URL;
     try {

@@ -1,0 +1,265 @@
+import type { WorkRef } from '@fic-hoard/core';
+import { ensureWork, unreadWords } from './catalogue.ts';
+import type { WorkRow } from './catalogue.ts';
+import type { Db } from './db.ts';
+import { bad, notFound } from './http.ts';
+
+export const STATUSES = ['to_read', 'reading', 'finished', 'dropped', 'waiting'] as const;
+export type Status = (typeof STATUSES)[number];
+
+interface LibraryRow {
+  user_id: number;
+  work_id: number;
+  status: Status;
+  last_chapter: number;
+  progress_at: string | null;
+  added_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  rating: number | null;
+  note: string | null;
+  seen_chapters: number;
+  seen_complete: number;
+}
+
+/** What the API returns for one work in someone's library. */
+export interface Entry {
+  work: {
+    site: string;
+    siteWorkId: string;
+    url: string;
+    title: string;
+    chaptersPosted: number | null;
+    chaptersPlanned: number | null;
+    words: number | null;
+    complete: boolean;
+    updatedAt: string | null;
+    /** When the catalogue last heard about this work; null = never observed. */
+    observedAt: string | null;
+    meta: unknown;
+  };
+  status: Status;
+  lastChapter: number;
+  unreadChapters: number;
+  unreadWords?: number;
+  /** Chapters posted since the reader last acknowledged updates. */
+  newChapters: number;
+  /** True when the work finished since the reader last acknowledged updates. */
+  newlyComplete: boolean;
+  rating: number | null;
+  note: string | null;
+  addedAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  progressAt: string | null;
+}
+
+function toEntry(db: Db, lib: LibraryRow, work: WorkRow): Entry {
+  const posted = work.chapters_posted ?? 0;
+  return {
+    work: {
+      site: work.site,
+      siteWorkId: work.site_work_id,
+      url: work.url,
+      title: work.title,
+      chaptersPosted: work.chapters_posted,
+      chaptersPlanned: work.chapters_planned,
+      words: work.words,
+      complete: work.complete === 1,
+      updatedAt: work.site_updated_at,
+      observedAt: work.observed_at,
+      meta: JSON.parse(work.meta),
+    },
+    status: lib.status,
+    lastChapter: lib.last_chapter,
+    unreadChapters: Math.max(0, posted - lib.last_chapter),
+    unreadWords: unreadWords(db, work, lib.last_chapter),
+    newChapters: Math.max(0, posted - lib.seen_chapters),
+    newlyComplete: work.complete === 1 && lib.seen_complete === 0,
+    rating: lib.rating,
+    note: lib.note,
+    addedAt: lib.added_at,
+    startedAt: lib.started_at,
+    finishedAt: lib.finished_at,
+    progressAt: lib.progress_at,
+  };
+}
+
+function getRow(db: Db, userId: number, workId: number): LibraryRow | undefined {
+  return db.prepare('SELECT * FROM library WHERE user_id = ? AND work_id = ?').get(userId, workId) as LibraryRow | undefined;
+}
+
+function workById(db: Db, id: number): WorkRow {
+  return db.prepare('SELECT * FROM works WHERE id = ?').get(id) as unknown as WorkRow;
+}
+
+export function getEntry(db: Db, userId: number, ref: WorkRef): Entry {
+  const work = db.prepare('SELECT * FROM works WHERE site = ? AND site_work_id = ?').get(ref.site, ref.siteWorkId) as WorkRow | undefined;
+  const lib = work && getRow(db, userId, work.id);
+  if (!work || !lib) throw notFound('That work is not in your library.');
+  return toEntry(db, lib, work);
+}
+
+export function listLibrary(db: Db, userId: number, status?: Status): Entry[] {
+  const rows = db
+    .prepare(`SELECT * FROM library WHERE user_id = ? ${status ? 'AND status = ?' : ''} ORDER BY COALESCE(progress_at, added_at) DESC`)
+    .all(...(status ? [userId, status] : [userId])) as unknown as LibraryRow[];
+  return rows.map((lib) => toEntry(db, lib, workById(db, lib.work_id)));
+}
+
+/**
+ * Add a work, or change the status of one already there. Adding marks everything
+ * currently posted as "seen", so a new entry does not announce itself as an update.
+ */
+export function upsertEntry(db: Db, userId: number, ref: WorkRef, status: Status | undefined, now: string): Entry {
+  const work = ensureWork(db, ref);
+  const existing = getRow(db, userId, work.id);
+  if (!existing) {
+    db.prepare('INSERT INTO library (user_id, work_id, status, added_at, seen_chapters, seen_complete) VALUES (?, ?, ?, ?, ?, ?)').run(
+      userId, work.id, status ?? 'to_read', now, work.chapters_posted ?? 0, work.complete,
+    );
+    if (status) applyStatus(db, userId, work, status, now);
+  } else if (status && status !== existing.status) {
+    applyStatus(db, userId, work, status, now);
+  }
+  return toEntry(db, getRow(db, userId, work.id)!, work);
+}
+
+/** Set a status and the dates that go with it. */
+function applyStatus(db: Db, userId: number, work: WorkRow, status: Status, now: string): void {
+  db.prepare(
+    `UPDATE library SET status = ?,
+       started_at  = CASE WHEN ? IN ('reading', 'finished') THEN COALESCE(started_at, ?) ELSE started_at END,
+       finished_at = CASE WHEN ? = 'finished' THEN COALESCE(finished_at, ?) ELSE NULL END
+     WHERE user_id = ? AND work_id = ?`,
+  ).run(status, status, now, status, now, userId, work.id);
+}
+
+export interface ProgressInput {
+  ref: WorkRef;
+  /** Chapter the reader has reached (1-based; 0 = not started). */
+  chapter?: number;
+  /** Position through the reader's copy, 0..1. Used when the client cannot name a chapter. */
+  fraction?: number;
+  /** How many chapters the reader's copy holds (an e-reader file may be behind the site). */
+  chaptersInCopy?: number;
+  /** The reader reached the end of what they have. */
+  finished?: boolean;
+  /** Allow moving backwards (a deliberate re-read). */
+  reread?: boolean;
+  at: string;
+  client?: string;
+}
+
+export interface ProgressResult extends Entry {
+  /** False when the report changed nothing (already at or past that point). */
+  moved: boolean;
+}
+
+/**
+ * The single way reading progress enters the system. Every client reports
+ * here: the website, the browser extension, e-reader bridges, imports.
+ *
+ * Rules:
+ *  - Progress only moves forward unless `reread` is set, so a device that syncs
+ *    late cannot rewind a position reached elsewhere.
+ *  - Reports are idempotent: sending the same one twice changes nothing.
+ *  - A work not yet in the library is added as "reading".
+ *  - Reaching the last posted chapter of a complete work marks it finished.
+ */
+export function reportProgress(db: Db, userId: number, input: ProgressInput): ProgressResult {
+  const work = ensureWork(db, input.ref);
+  const posted = work.chapters_posted;
+
+  let chapter = input.chapter;
+  if (chapter === undefined && input.fraction !== undefined) {
+    const base = input.chaptersInCopy ?? posted;
+    if (!base) throw bad('Send "chapter", or send "chaptersInCopy" with "fraction": this work\'s chapter count is not known yet.');
+    // 99.5% counts as the end: e-readers rarely report exactly 100%.
+    chapter = input.fraction >= 0.995 ? base : Math.floor(input.fraction * base + 1e-9);
+  }
+  if (chapter === undefined && input.finished) chapter = input.chaptersInCopy ?? posted ?? undefined;
+  if (chapter === undefined) throw bad('Send "chapter", "fraction" or "finished".');
+  if (input.chaptersInCopy !== undefined && chapter > input.chaptersInCopy) throw bad('"chapter" is beyond "chaptersInCopy".');
+  // A position beyond what the catalogue knows is kept: the catalogue may simply be behind.
+
+  let lib = getRow(db, userId, work.id);
+  if (!lib) {
+    upsertEntry(db, userId, input.ref, chapter > 0 ? 'reading' : 'to_read', input.at);
+    lib = getRow(db, userId, work.id)!;
+  }
+
+  const forward = chapter > lib.last_chapter;
+  const back = chapter < lib.last_chapter && input.reread === true;
+  const moved = forward || back;
+  if (moved) {
+    db.prepare('UPDATE library SET last_chapter = ?, progress_at = ? WHERE user_id = ? AND work_id = ?').run(chapter, input.at, userId, work.id);
+    db.prepare('INSERT INTO reads (user_id, work_id, at, from_chapter, to_chapter, client) VALUES (?, ?, ?, ?, ?, ?)').run(
+      userId, work.id, input.at, lib.last_chapter, chapter, input.client ?? null,
+    );
+    // Reading past a chapter means the reader has seen that it exists.
+    db.prepare('UPDATE library SET seen_chapters = MAX(seen_chapters, ?) WHERE user_id = ? AND work_id = ?').run(chapter, userId, work.id);
+  }
+
+  const atEnd = posted != null && chapter >= posted;
+  let status: Status | undefined;
+  if (work.complete === 1 && atEnd && (moved || input.finished)) status = 'finished';
+  else if (back && lib.status === 'finished') status = 'reading';
+  else if (forward && (lib.status === 'to_read' || lib.status === 'dropped')) status = 'reading';
+  if (status && status !== lib.status) applyStatus(db, userId, work, status, input.at);
+  if (status === 'finished') db.prepare('UPDATE library SET seen_complete = 1 WHERE user_id = ? AND work_id = ?').run(userId, work.id);
+
+  return { ...toEntry(db, getRow(db, userId, work.id)!, work), moved };
+}
+
+export function patchEntry(
+  db: Db, userId: number, ref: WorkRef,
+  patch: { status?: Status; rating?: number | null; note?: string | null }, now: string,
+): Entry {
+  const work = db.prepare('SELECT * FROM works WHERE site = ? AND site_work_id = ?').get(ref.site, ref.siteWorkId) as WorkRow | undefined;
+  if (!work || !getRow(db, userId, work.id)) throw notFound('That work is not in your library.');
+  if (patch.status) applyStatus(db, userId, work, patch.status, now);
+  if (patch.rating !== undefined) db.prepare('UPDATE library SET rating = ? WHERE user_id = ? AND work_id = ?').run(patch.rating, userId, work.id);
+  if (patch.note !== undefined) db.prepare('UPDATE library SET note = ? WHERE user_id = ? AND work_id = ?').run(patch.note, userId, work.id);
+  return toEntry(db, getRow(db, userId, work.id)!, work);
+}
+
+export function removeEntry(db: Db, userId: number, ref: WorkRef): void {
+  const work = db.prepare('SELECT id FROM works WHERE site = ? AND site_work_id = ?').get(ref.site, ref.siteWorkId) as { id: number } | undefined;
+  if (!work) throw notFound('That work is not in your library.');
+  const r = db.prepare('DELETE FROM library WHERE user_id = ? AND work_id = ?').run(userId, work.id);
+  if (r.changes === 0) throw notFound('That work is not in your library.');
+  db.prepare('DELETE FROM reads WHERE user_id = ? AND work_id = ?').run(userId, work.id);
+}
+
+/** Works with something new since the reader last acknowledged: new chapters, or newly finished. */
+export function listUpdates(db: Db, userId: number): Entry[] {
+  return listLibrary(db, userId).filter((e) => e.status !== 'dropped' && e.status !== 'finished' && (e.newChapters > 0 || e.newlyComplete));
+}
+
+/** Acknowledge updates for the given works, or for everything when `refs` is omitted. */
+export function markSeen(db: Db, userId: number, refs?: WorkRef[]): void {
+  const sql = `UPDATE library SET
+      seen_chapters = COALESCE((SELECT chapters_posted FROM works w WHERE w.id = library.work_id), seen_chapters),
+      seen_complete = (SELECT complete FROM works w WHERE w.id = library.work_id)
+    WHERE user_id = ?`;
+  if (!refs) {
+    db.prepare(sql).run(userId);
+    return;
+  }
+  const one = db.prepare(`${sql} AND work_id = (SELECT id FROM works WHERE site = ? AND site_work_id = ?)`);
+  for (const r of refs) one.run(userId, r.site, r.siteWorkId);
+}
+
+/** Everything held about one person, for export. */
+export function exportAccount(db: Db, userId: number): unknown {
+  const user = db.prepare('SELECT username, email, rec_opt_in AS recOptIn, created_at AS createdAt FROM users WHERE id = ?').get(userId);
+  const tokens = db.prepare('SELECT kind, name, created_at AS createdAt, last_used_at AS lastUsedAt FROM tokens WHERE user_id = ?').all(userId);
+  const reads = db
+    .prepare(
+      `SELECT w.site, w.site_work_id AS siteWorkId, r.at, r.from_chapter AS fromChapter, r.to_chapter AS toChapter, r.client
+       FROM reads r JOIN works w ON w.id = r.work_id WHERE r.user_id = ? ORDER BY r.id`,
+    )
+    .all(userId);
+  return { user, tokens, library: listLibrary(db, userId), reads };
+}

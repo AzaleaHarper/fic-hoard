@@ -38,7 +38,7 @@ finish, recommends what to read next, and shows you your reading in numbers.
 ```
 packages/core        Site adapters and shared types (TypeScript, no dependencies).
 packages/extension   Browser extension (Chrome, Edge, Firefox) + userscript build.   [not built yet]
-apps/server          Accounts, libraries, the shared catalogue, update checks.      [not built yet]
+apps/server          Accounts, libraries, the shared catalogue, the API.            [built; update checks by the server itself not yet]
 apps/web             Web app, installable on a phone (PWA).                         [not built yet]
 ```
 
@@ -57,6 +57,14 @@ server (on a fetched public page). Adding a site means adding one adapter.
 Built: Archive of Our Own, FanFiction.net. Next: sites with per-story feeds
 (Royal Road, Scribble Hub, SpaceBattles / Sufficient Velocity), then Wattpad.
 
+### One API for everything
+
+Every client talks to the same public HTTP API ([API.md](API.md)): the web
+app, the extension, and bridges for e-readers or other tools. Reading progress
+has a single entry point, `POST /v1/progress`, which accepts a chapter number
+or a fraction of the reader's own copy. Device-specific formats stay inside
+the bridge that understands them; the server has no per-device code.
+
 ### Ways to add a story
 
 1. **Extension**: reading a story adds it and keeps the chapter position current.
@@ -64,7 +72,7 @@ Built: Archive of Our Own, FanFiction.net. Next: sites with per-story feeds
 3. **Import**: AO3 history, bookmarks, subscriptions and "marked for later";
    FanFiction.net favourites and follows. Done by the extension walking the
    reader's own pages slowly.
-4. Later: e-reader progress (Kobo, KOReader), Calibre / FanFicFare libraries.
+4. Bridges: anything that can call the API (an e-reader sync script, a Calibre plugin).
 
 ## Feature 1: tracking updates
 
@@ -189,5 +197,8 @@ Later: more sites, Android APK, e-reader progress.
 - Which name and email appear on public commits (the repositories will live
   under the owner's personal GitHub account).
 - Where the official server runs, and what pays for it before donations do.
+- Trust in observations: any signed-in client can report metadata for a work.
+  Before public launch the catalogue needs protection against false reports
+  (server confirmation for public works, agreement between several readers).
 - Asking the Organization for Transformative Works (AO3) for their view of
   the update-check approach before launch.

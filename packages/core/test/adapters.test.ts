@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parseHTML } from 'linkedom';
-import { ao3, ffn, resolve, summariseUpdate } from '../src/index.ts';
+import { adapterFor, ao3, ffn, resolve, summariseUpdate } from '../src/index.ts';
 import { parseInfoLine } from '../src/adapters/ffn.ts';
 
 function doc(name: string): Document {
@@ -19,6 +19,13 @@ test('resolve: recognises work URLs and ignores the rest', () => {
   assert.equal(resolve('https://archiveofourown.org/tags/Fluff/works'), null);
   assert.equal(resolve('https://example.org/works/1'), null);
   assert.equal(resolve('not a url'), null);
+});
+
+test('workUrl: canonical URLs, and ids that cannot be real are refused', () => {
+  assert.equal(adapterFor('ao3')?.workUrl('42'), 'https://archiveofourown.org/works/42');
+  assert.equal(adapterFor('ffn')?.workUrl('7'), 'https://www.fanfiction.net/s/7/1/');
+  assert.equal(ao3.workUrl('42/../x'), null);
+  assert.equal(adapterFor('nope'), null);
 });
 
 test('ao3: chapter page of a work in progress', () => {

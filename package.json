@@ -3,11 +3,13 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "scripts": {
-    "test": "node --test packages/*/test/*.test.ts",
-    "typecheck": "tsc -p packages/core --noEmit"
+    "test": "node --test \"packages/*/test/*.test.ts\" \"apps/*/test/*.test.ts\"",
+    "typecheck": "tsc -p packages/core --noEmit && tsc -p apps/server --noEmit",
+    "server": "node apps/server/src/main.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

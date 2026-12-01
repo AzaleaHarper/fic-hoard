@@ -1,0 +1,186 @@
+import type { WorkRef } from '@fic-hoard/core';
+import { authenticate, hashPassword, issueToken, verifyPassword } from './auth.ts';
+import type { User } from './auth.ts';
+import { observe } from './catalogue.ts';
+import { tx } from './db.ts';
+import type { Db } from './db.ts';
+import { HttpError, RateLimiter, Router, bad, json, notFound } from './http.ts';
+import { STATUSES, exportAccount, getEntry, listLibrary, listUpdates, markSeen, patchEntry, removeEntry, reportProgress, upsertEntry } from './library.ts';
+import { eventTime, oneOf, optInt, optStr, str, workMeta, workRef } from './validate.ts';
+
+export interface AppOptions {
+  db: Db;
+  /** Clock, injectable for tests. */
+  now?: () => Date;
+  /** Set false to close public sign-up (a private or single-user instance). */
+  allowSignup?: boolean;
+}
+
+const USERNAME = /^[A-Za-z0-9_-]{3,30}$/;
+
+export function createApp(opts: AppOptions) {
+  const { db } = opts;
+  const clock = opts.now ?? (() => new Date());
+  const now = () => clock().toISOString();
+  const router = new Router<User>((req) => authenticate(db, req, now()));
+  const signupLimit = new RateLimiter(10, 60 * 60_000);
+  const loginLimit = new RateLimiter(10, 15 * 60_000);
+
+  const refFromParams = (p: Record<string, string>): WorkRef => workRef({ site: p.site, siteWorkId: p.id });
+
+  router.on('GET', '/v1/health', () => ({ ok: true }), { auth: false });
+
+  // --- Accounts -------------------------------------------------------------
+
+  router.on('POST', '/v1/accounts', ({ body, ip }) => {
+    if (opts.allowSignup === false) throw new HttpError(403, 'signup_closed', 'This server is not accepting new accounts.');
+    signupLimit.hit(ip, clock().getTime());
+    const username = str(body.username, 'username', 30, 3);
+    if (!USERNAME.test(username)) throw bad('"username" may use letters, digits, "_" and "-".');
+    const password = str(body.password, 'password', 200, 10);
+    const email = optStr(body.email, 'email', 254);
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw bad('"email" does not look like an email address.');
+    const at = now();
+    return tx(db, () => {
+      if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) throw new HttpError(409, 'username_taken', 'That username is taken.');
+      const r = db.prepare('INSERT INTO users (username, pw_hash, email, created_at) VALUES (?, ?, ?, ?)').run(username, hashPassword(password), email ?? null, at);
+      const { token } = issueToken(db, Number(r.lastInsertRowid), 'session', 'sign-up', at);
+      return json({ username, token }, 201);
+    });
+  }, { auth: false });
+
+  router.on('POST', '/v1/sessions', ({ body, ip }) => {
+    const username = str(body.username, 'username', 30);
+    const password = str(body.password, 'password', 200);
+    loginLimit.hit(`${ip}|${username.toLowerCase()}`, clock().getTime());
+    const row = db.prepare('SELECT id, username, pw_hash FROM users WHERE username = ?').get(username) as { id: number; username: string; pw_hash: string } | undefined;
+    if (!row || !verifyPassword(password, row.pw_hash)) throw new HttpError(401, 'bad_credentials', 'Wrong username or password.');
+    const { token } = issueToken(db, row.id, 'session', optStr(body.device, 'device', 100) ?? 'sign-in', now());
+    return json({ username: row.username, token }, 201);
+  }, { auth: false });
+
+  router.on('DELETE', '/v1/sessions/current', ({ user }) => {
+    db.prepare('DELETE FROM tokens WHERE id = ?').run(user.tokenId);
+  });
+
+  router.on('GET', '/v1/account', ({ user }) =>
+    db.prepare('SELECT username, email, rec_opt_in AS recOptIn, created_at AS createdAt FROM users WHERE id = ?').get(user.id));
+
+  router.on('GET', '/v1/account/export', ({ user }) => exportAccount(db, user.id));
+
+  router.on('DELETE', '/v1/account', ({ user, body }) => {
+    const row = db.prepare('SELECT pw_hash FROM users WHERE id = ?').get(user.id) as { pw_hash: string };
+    if (!verifyPassword(str(body.password, 'password', 200), row.pw_hash)) throw new HttpError(401, 'bad_credentials', 'Wrong password.');
+    // Cascades to tokens, library and reads. Catalogue rows are shared and stay.
+    tx(db, () => {
+      db.prepare('DELETE FROM library WHERE user_id = ?').run(user.id);
+      db.prepare('DELETE FROM users WHERE id = ?').run(user.id);
+    });
+  });
+
+  // --- API tokens for devices and bridges -------------------------------------
+
+  router.on('GET', '/v1/tokens', ({ user }) => ({
+    tokens: db.prepare("SELECT id, name, created_at AS createdAt, last_used_at AS lastUsedAt FROM tokens WHERE user_id = ? AND kind = 'api' ORDER BY id").all(user.id),
+  }));
+
+  router.on('POST', '/v1/tokens', ({ user, body }) => {
+    const name = str(body.name, 'name', 100);
+    const { id, token } = issueToken(db, user.id, 'api', name, now());
+    return json({ id, name, token }, 201);
+  });
+
+  router.on('DELETE', '/v1/tokens/:id', ({ user, params }) => {
+    const r = db.prepare("DELETE FROM tokens WHERE id = ? AND user_id = ? AND kind = 'api'").run(Number(params.id) || 0, user.id);
+    if (r.changes === 0) throw notFound('No such token.');
+  });
+
+  // --- Library ------------------------------------------------------------------
+
+  router.on('GET', '/v1/library', ({ user, url }) => {
+    const status = url.searchParams.get('status');
+    return { entries: listLibrary(db, user.id, status ? oneOf(status, 'status', STATUSES) : undefined) };
+  });
+
+  router.on('PUT', '/v1/library', ({ user, body }) => {
+    const ref = workRef(body.work);
+    const status = body.status === undefined ? undefined : oneOf(body.status, 'status', STATUSES);
+    const at = now();
+    return tx(db, () => {
+      if (body.meta !== undefined) observe(db, sameWork(workMeta(body.meta), ref), at);
+      return upsertEntry(db, user.id, ref, status, at);
+    });
+  });
+
+  router.on('GET', '/v1/library/:site/:id', ({ user, params }) => getEntry(db, user.id, refFromParams(params)));
+
+  router.on('PATCH', '/v1/library/:site/:id', ({ user, params, body }) => {
+    const patch = {
+      status: body.status === undefined ? undefined : oneOf(body.status, 'status', STATUSES),
+      rating: body.rating === null ? null : optInt(body.rating, 'rating', 1, 5),
+      note: body.note === null ? null : optStr(body.note, 'note', 5000),
+    };
+    return tx(db, () => patchEntry(db, user.id, refFromParams(params), patch, now()));
+  });
+
+  router.on('DELETE', '/v1/library/:site/:id', ({ user, params }) => {
+    tx(db, () => removeEntry(db, user.id, refFromParams(params)));
+  });
+
+  // --- Progress: the one entry point for every client ---------------------------
+
+  router.on('POST', '/v1/progress', ({ user, body }) => {
+    const ref = workRef(body.work);
+    const fraction = body.fraction;
+    if (fraction !== undefined && (typeof fraction !== 'number' || !(fraction >= 0 && fraction <= 1))) throw bad('"fraction" must be a number from 0 to 1.');
+    const input = {
+      ref,
+      chapter: optInt(body.chapter, 'chapter', 0, 100_000),
+      fraction: fraction as number | undefined,
+      chaptersInCopy: optInt(body.chaptersInCopy, 'chaptersInCopy', 1, 100_000),
+      finished: body.finished === true,
+      reread: body.reread === true,
+      at: eventTime(body.at, clock()),
+      client: optStr(body.client, 'client', 60),
+    };
+    const at = now();
+    return tx(db, () => {
+      if (body.meta !== undefined) observe(db, sameWork(workMeta(body.meta), ref), at);
+      return reportProgress(db, user.id, input);
+    });
+  });
+
+  // --- Observations: what clients saw while browsing ------------------------------
+
+  router.on('POST', '/v1/observations', ({ body }) => {
+    if (!Array.isArray(body.works) || body.works.length === 0 || body.works.length > 100) throw bad('"works" must be a list of 1-100 works.');
+    const metas = body.works.map((w, i) => workMeta(w, `works[${i}]`));
+    const at = now();
+    tx(db, () => {
+      for (const m of metas) observe(db, m, at);
+    });
+    return { accepted: metas.length };
+  });
+
+  // --- Updates --------------------------------------------------------------------
+
+  router.on('GET', '/v1/updates', ({ user }) => ({ updates: listUpdates(db, user.id) }));
+
+  router.on('POST', '/v1/updates/seen', ({ user, body }) => {
+    let refs: WorkRef[] | undefined;
+    if (body.works !== undefined) {
+      if (!Array.isArray(body.works) || body.works.length > 1000) throw bad('"works" must be a list.');
+      refs = body.works.map((w, i) => workRef(w, `works[${i}]`));
+    }
+    tx(db, () => markSeen(db, user.id, refs));
+  });
+
+  return { handle: (req: Request, ip = '') => router.handle(req, ip) };
+}
+
+/** Metadata attached to a request must describe the work the request is about. */
+function sameWork<T extends WorkRef>(meta: T, ref: WorkRef): T {
+  if (meta.site !== ref.site || meta.siteWorkId !== ref.siteWorkId) throw bad('"meta" describes a different work.');
+  return meta;
+}
+

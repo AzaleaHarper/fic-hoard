@@ -8,6 +8,11 @@ export { ao3, ffn };
 /** Every supported site. Adding a site = adding one adapter here. */
 export const adapters: readonly SiteAdapter[] = [ao3, ffn];
 
+/** The adapter for a site id, if that site is supported. */
+export function adapterFor(site: string): SiteAdapter | null {
+  return adapters.find((a) => a.site === site) ?? null;
+}
+
 /** Find the adapter for a URL, and the work it points at. */
 export function resolve(url: string): { adapter: SiteAdapter; ref: WorkRef } | null {
   for (const adapter of adapters) {

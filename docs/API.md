@@ -1,0 +1,122 @@
+# API
+
+Everything a client can do goes through this HTTP API: the web app, the
+browser extension, and any bridge someone writes for an e-reader or another
+tool. There is no second, private interface.
+
+- Base path: `/v1`. Requests and responses are JSON.
+- Authentication: `Authorization: Bearer <token>`. A token comes from signing
+  in, or from `POST /v1/tokens` (a named token for one device or bridge, which
+  can be revoked without changing the password).
+- Errors: `{"error": {"code": "...", "message": "..."}}` with a 4xx status.
+- Only metadata is accepted. Unknown fields are dropped, so story text or
+  summaries cannot be stored even by mistake.
+
+## Identifying a work
+
+Anywhere a work is named, send either form:
+
+```json
+{ "url": "https://archiveofourown.org/works/1234/chapters/5678" }
+{ "site": "ao3", "siteWorkId": "1234" }
+```
+
+Any URL of the work is fine (a chapter page, a mobile address). Supported
+sites: `ao3`, `ffn`.
+
+## Reporting progress: `POST /v1/progress`
+
+The one way reading progress enters the system, whatever the client.
+
+| Field | Meaning |
+|---|---|
+| `work` | Required. See above. |
+| `chapter` | Chapter reached, counting from 1 (`0` = not started). |
+| `fraction` | Position through the reader's copy, `0` to `1`. For clients that know a percentage but not a chapter. |
+| `chaptersInCopy` | How many chapters the reader's copy holds. Send it with `fraction` from an e-reader: a downloaded file can be behind the site. |
+| `finished` | `true` when the reader reached the end of what they have. |
+| `reread` | `true` to allow moving backwards. |
+| `at` | When it happened (ISO timestamp). Defaults to now; future times are pulled back to now. |
+| `client` | Free-text name of the client, kept in the reading log (`"extension"`, `"kobo-bridge"`). |
+| `meta` | Optional metadata the client can see for this work (see Observations). |
+
+Send one of `chapter`, `fraction` or `finished`.
+
+Rules a client can rely on:
+
+1. **Forward only.** A report at or behind the stored position changes
+   nothing, so a device that syncs late cannot rewind progress made elsewhere.
+   Set `reread` to go back deliberately.
+2. **Idempotent.** Sending the same report twice is harmless. A bridge can
+   resend its whole state on every sync.
+3. **Adds the work.** Reporting on a work not in the library adds it as `reading`.
+4. **Finishing.** Reaching the last posted chapter of a complete work marks
+   it `finished`. Finishing an older copy that is missing later chapters does
+   not: the response shows the unread chapters instead.
+
+Example, from an e-reader bridge:
+
+```json
+POST /v1/progress
+{ "work": { "url": "https://archiveofourown.org/works/1234" },
+  "fraction": 0.62, "chaptersInCopy": 18, "client": "kobo-bridge" }
+```
+
+The response is the library entry, plus `"moved": true|false`:
+
+```json
+{ "moved": true, "status": "reading", "lastChapter": 11,
+  "unreadChapters": 9, "unreadWords": 31000,
+  "work": { "site": "ao3", "siteWorkId": "1234", "title": "…", "chaptersPosted": 20, "complete": false, … } }
+```
+
+## Library
+
+| Request | Does |
+|---|---|
+| `GET /v1/library?status=reading` | List entries (`status` optional). |
+| `PUT /v1/library` `{work, status?, meta?}` | Add a work, or change its status. |
+| `GET /v1/library/:site/:id` | One entry. |
+| `PATCH /v1/library/:site/:id` `{status?, rating?, note?}` | Change status, private 1–5 rating (`null` clears), private note. |
+| `DELETE /v1/library/:site/:id` | Remove the entry and its reading log. |
+
+Statuses: `to_read`, `reading`, `finished`, `dropped`, `waiting` (tell me when it is complete).
+
+## Updates
+
+| Request | Does |
+|---|---|
+| `GET /v1/updates` | Entries with chapters posted, or completion, since the reader last acknowledged. |
+| `POST /v1/updates/seen` `{works?}` | Acknowledge the listed works, or everything. |
+
+Each entry carries `newChapters`, `newlyComplete`, `unreadChapters` and, when
+the history allows it, `unreadWords`.
+
+## Observations: `POST /v1/observations`
+
+`{"works": [meta, …]}` (up to 100). A client reports what it can see for works
+on a page the reader has open: this is how the shared catalogue learns about
+new chapters. `meta` is the `WorkMeta` shape from `packages/core`
+(`site`, `siteWorkId`, `title`, `authors`, `fandoms`, `relationships`,
+`characters`, `tags`, `warnings`, `categories`, `rating`, `language`, `words`,
+`chaptersPosted`, `chaptersPlanned`, `complete`, `publishedAt`, `updatedAt`,
+`series`).
+
+## Accounts and tokens
+
+| Request | Does |
+|---|---|
+| `POST /v1/accounts` `{username, password, email?}` | Create an account; returns a token. |
+| `POST /v1/sessions` `{username, password, device?}` | Sign in; returns a token. |
+| `DELETE /v1/sessions/current` | Sign out (revokes the token used). |
+| `GET /v1/account` | Username, optional email, settings. |
+| `GET /v1/account/export` | Everything held about the account. |
+| `DELETE /v1/account` `{password}` | Delete the account and all its data. |
+| `GET /v1/tokens` · `POST /v1/tokens` `{name}` · `DELETE /v1/tokens/:id` | Device / bridge tokens. A token is shown once, when created. |
+
+## Writing a bridge
+
+A bridge for a device or app needs only: a token from `POST /v1/tokens`, a way
+to know which work each of its books is (the source URL), and
+`POST /v1/progress`. How the device stores positions is the bridge's own
+business and never reaches the server.

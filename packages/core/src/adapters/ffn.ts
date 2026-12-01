@@ -134,6 +134,10 @@ function build(id: string, title: string, author: { name: string; url?: string }
 export const ffn: SiteAdapter = {
   site: 'ffn',
 
+  workUrl(siteWorkId) {
+    return /^\d{1,12}$/.test(siteWorkId) ? ref(siteWorkId).url : null;
+  },
+
   matchUrl(url) {
     const p = parseUrl(url);
     return p ? ref(p.id) : null;

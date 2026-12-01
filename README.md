@@ -7,10 +7,12 @@ alerts when stories update or finish, recommendations, and reading stats.
 Free, donation-funded, open source. Stores metadata and links only, never
 story text.
 
-Status: early. The site adapters for Archive of Our Own and FanFiction.net
-exist; the extension, server and web app do not yet.
+Status: early. Built so far: the site adapters for Archive of Our Own and
+FanFiction.net, and the server (accounts, library, the progress API, the
+shared catalogue, update lists). Not built yet: the extension, the web app,
+and the server's own update checks.
 
-See [docs/DESIGN.md](docs/DESIGN.md).
+See [docs/DESIGN.md](docs/DESIGN.md) and [docs/API.md](docs/API.md).
 
 ## Develop
 
@@ -19,6 +21,10 @@ Needs Node 22.18 or newer.
     npm install
     npm test
     npm run typecheck
+    npm run server        # http://127.0.0.1:8787, data in ./fic-hoard.db
+
+The server uses Node's built-in SQLite, which prints an "experimental"
+warning on Node 22.
 
 ## Licence
 
