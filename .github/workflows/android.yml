@@ -2,9 +2,15 @@ name: Android
 
 on:
   push:
+    branches: [main]
     paths: ['apps/android/**', 'apps/web/**', 'apps/server/**', 'packages/**', '.github/workflows/android.yml']
   pull_request:
     paths: ['apps/android/**', 'apps/web/**', 'apps/server/**', 'packages/**', '.github/workflows/android.yml']
+
+# Only the newest commit of a branch matters: a newer push stops the run of an older one.
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

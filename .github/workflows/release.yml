@@ -6,6 +6,11 @@ on:
   push:
     tags: ['v*']
 
+# One release run per tag: pushing the tag again replaces a run still going.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
