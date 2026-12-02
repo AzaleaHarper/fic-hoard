@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:fic_hoard/core/api/api_failure.dart';
@@ -14,11 +15,22 @@ import 'package:fic_hoard/core/api/models.dart';
 /// which puts the same questions to this and to the real server and expects
 /// the same answers: what is not asked there is not promised here.
 class FakeHoard {
-  new({this.signup = Signup.open, this.contact, DateTime? now})
-    : now = now ?? DateTime.utc(2026, 6, 15, 12);
+  new({
+    this.signup = Signup.open,
+    this.contact,
+    this.admins = const {},
+    this.invitesPerUser = 0,
+    DateTime? now,
+  }) : now = now ?? DateTime.utc(2026, 6, 15, 12);
 
   final Signup signup;
   final String? contact;
+
+  /// The usernames (in small letters) of the people who run this server.
+  final Set<String> admins;
+
+  /// How many invites someone who does not run the server may make.
+  final int invitesPerUser;
 
   /// What time it is on this server. A test moves it; nothing else does.
   DateTime now;
@@ -31,11 +43,9 @@ class FakeHoard {
   /// it does with an answer that arrives late.
   Completer<void>? holding;
 
-  /// Invite codes that have not been used yet.
-  final Set<String> invites = {};
-
-  final _passwords = <String, String>{};
-  final _tokens = <String, String>{};
+  final _users = <String, _User>{};
+  final _tokens = <String, _Token>{};
+  final _invites = <_Invite>[];
   final _hoards = <String, Map<String, _Held>>{};
   final _catalogue = <String, _Known>{};
   final _said = <String, Map<String, _Said>>{};
@@ -53,9 +63,69 @@ class FakeHoard {
 
   /// Makes an account without going through the app, and signs it in.
   String join(String username, {String password = 'correct horse battery'}) {
-    _passwords[username] = password;
+    _enrol(username, password);
+    return _issue(username, name: 'sign-up');
+  }
+
+  /// Makes an invite as the server's command line does: nobody's, and not
+  /// counted against anyone. Answers its code.
+  String invite({String? code, String? note}) => _invite(null, note, code);
+
+  void _enrol(String username, String password, {String? invitedBy}) {
+    _users[username] = _User(
+      password: password,
+      createdAt: _stamp,
+      invitedBy: invitedBy,
+    );
     _hoards[username] = {};
-    return _issue(username);
+  }
+
+  String _invite(String? by, String? note, [String? code]) {
+    final made = _Invite(
+      id: ++_made,
+      code: code ?? 'hoard-invite-${_made.toRadixString(36)}',
+      note: note,
+      createdAt: _stamp,
+      by: by,
+    );
+    _invites.add(made);
+    return made.code;
+  }
+
+  bool _isAdmin(String username) => admins.contains(username.toLowerCase());
+
+  /// Everyone let in by [username], directly or through those they
+  /// invited.
+  List<String> _downstream(String username) {
+    final found = <String>[];
+    var from = [username];
+    while (from.isNotEmpty) {
+      from = [
+        for (final MapEntry(key: name, value: user) in _users.entries)
+          if (from.contains(user.invitedBy) && !found.contains(name)) name,
+      ];
+      found.addAll(from);
+    }
+    return found;
+  }
+
+  /// Erases an account: the person, their hoard, what they said, their
+  /// tokens and the invites of theirs nobody has used.
+  void _erase(String username) {
+    final gone = _users.remove(username);
+    // Those they let in answer to whoever let them in.
+    for (final user in _users.values) {
+      if (user.invitedBy == username) user.invitedBy = gone?.invitedBy;
+    }
+    _invites.removeWhere((invite) => invite.by == username && !invite.used);
+    for (final invite in _invites) {
+      if (invite.by == username) invite.by = null;
+      if (invite.usedBy == username) invite.usedBy = null;
+    }
+    _tokens.removeWhere((_, token) => token.username == username);
+    _hoards.remove(username);
+    _said.remove(username);
+    _never.remove(username);
   }
 
   /// What a reader app reports when a fic's page is open: the catalogue
@@ -92,11 +162,70 @@ class FakeHoard {
 
   String get _stamp => now.toIso8601String();
 
-  String _issue(String username) {
-    final token = 'token-${++_made}';
-    _tokens[token] = username;
+  String _issue(String username, {required String name, bool api = false}) {
+    final id = ++_made;
+    // The shape of a real one: a connection code is built from it.
+    final token = 'fh_${'stand-in-token-$id'.padRight(32, 'x')}';
+    _tokens[token] = _Token(
+      id: id,
+      username: username,
+      name: name,
+      api: api,
+      createdAt: _stamp,
+    );
     return token;
   }
+}
+
+/// Someone with an account.
+class _User {
+  new({required this.password, required this.createdAt, this.invitedBy});
+
+  String password;
+  final String createdAt;
+  String? invitedBy;
+  bool suspended = false;
+}
+
+/// A sign-in, or a token made for a device.
+class _Token {
+  new({
+    required this.id,
+    required this.username,
+    required this.name,
+    required this.api,
+    required this.createdAt,
+  });
+
+  final int id;
+  final String username;
+  final String name;
+
+  /// True for a device token: it works in the hoard only.
+  final bool api;
+  final String createdAt;
+  String? lastUsedAt;
+}
+
+/// An invite, used or not.
+class _Invite {
+  new({
+    required this.id,
+    required this.code,
+    required this.createdAt,
+    this.note,
+    this.by,
+  });
+
+  final int id;
+  final String code;
+  final String? note;
+  final String createdAt;
+
+  /// Who made it. Null: the command line, or an account that has gone.
+  String? by;
+  String? usedBy;
+  bool used = false;
 }
 
 final Uri _origin = Uri.parse('http://fake.hoard');
@@ -188,17 +317,116 @@ class _FakeApi implements HoardApi {
     return result;
   }
 
-  String get _reader {
-    final reader = _at._tokens[token];
-    if (reader == null) {
+  _Token get _with {
+    final held = _at._tokens[token];
+    if (held == null) {
       throw const ApiError(
         status: 401,
         code: 'unauthorized',
         message: 'Sign in, or send a valid API token.',
       );
     }
+    // To the day: enough to say when it was last used.
+    final now = _at._stamp;
+    if (held.lastUsedAt?.substring(0, 10) != now.substring(0, 10)) {
+      held.lastUsedAt = now;
+    }
+    return held;
+  }
+
+  String get _reader => _with.username;
+
+  /// The reader, signed in with their password: a device token works in
+  /// the hoard only.
+  String get _signedIn {
+    final held = _with;
+    if (held.api) {
+      throw const ApiError(
+        status: 403,
+        code: 'not_allowed',
+        message: 'A device token cannot do that. Sign in with your password.',
+      );
+    }
+    return held.username;
+  }
+
+  /// The reader, who must be one of the people who run the server.
+  String get _admin {
+    final reader = _signedIn;
+    if (!_at._isAdmin(reader)) {
+      throw const ApiError(
+        status: 403,
+        code: 'not_allowed',
+        message: 'Only the people who run this server can do that.',
+      );
+    }
     return reader;
   }
+
+  /// The account an admin means to act on: not their own, not another
+  /// admin's.
+  String _target(String username) {
+    final admin = _admin;
+    if (!_at._users.containsKey(username)) {
+      throw const ApiError(
+        status: 404,
+        code: 'not_found',
+        message: 'No such account.',
+      );
+    }
+    if (username == admin) {
+      throw const ApiError(
+        status: 403,
+        code: 'not_allowed',
+        message: 'Use the Account screen for your own account.',
+      );
+    }
+    if (_at._isAdmin(username)) {
+      throw const ApiError(
+        status: 403,
+        code: 'not_allowed',
+        message:
+            'That account helps run this server. Remove it from the admin '
+            'list first.',
+      );
+    }
+    return username;
+  }
+
+  void _checkPassword(String reader, String given) {
+    if (_at._users[reader]!.password != given) {
+      throw const ApiError(
+        status: 401,
+        code: 'bad_credentials',
+        message: 'Wrong password.',
+      );
+    }
+  }
+
+  static String _text(String value, String name, int max, {int min = 1}) {
+    final text = value.trim();
+    if (text.length < min || text.length > max) {
+      throw ApiError(
+        status: 400,
+        code: 'invalid',
+        message: '"$name" must be $min-$max characters.',
+      );
+    }
+    return text;
+  }
+
+  int _signOutEverywhere(String username, {_Token? except}) {
+    final before = _at._tokens.length;
+    _at._tokens.removeWhere(
+      (_, held) =>
+          held.username == username &&
+          (except == null || (held.id != except.id && !held.api)),
+    );
+    return before - _at._tokens.length;
+  }
+
+  int _invitesBy(String username) =>
+      _at._invites.where((invite) => invite.by == username).length;
 
   Map<String, _Held> get _hoard => _at._hoards[_reader]!;
 
@@ -212,14 +440,27 @@ class _FakeApi implements HoardApi {
     required String password,
     String? device,
   }) => _answer(() {
-    if (_at._passwords[username] != password) {
+    final user = _at._users[username];
+    if (user == null || user.password != password) {
       throw const ApiError(
         status: 401,
         code: 'bad_credentials',
         message: 'Wrong username or password.',
       );
     }
-    return SignedIn(username: username, token: _at._issue(username));
+    if (user.suspended) {
+      throw const ApiError(
+        status: 403,
+        code: 'suspended',
+        message:
+            'This account has been suspended by the people who run this '
+            'server.',
+      );
+    }
+    return SignedIn(
+      username: username,
+      token: _at._issue(username, name: device ?? 'sign-in'),
+    );
   });
 
   @override
@@ -235,29 +476,60 @@ class _FakeApi implements HoardApi {
         message: 'This server is not accepting new accounts.',
       );
     }
-    if (password.length < 10) {
+    if (_at.signup == Signup.invite) {
+      if (invite == null) {
+        throw const ApiError(
+          status: 400,
+          code: 'invalid',
+          message: '"invite" must be text.',
+        );
+      }
+      _text(invite, 'invite', 100);
+    }
+    if (!RegExp(r'^[A-Za-z0-9_-]+$')
+        .hasMatch(_text(username, 'username', 30, min: 3))) {
       throw const ApiError(
         status: 400,
         code: 'invalid',
-        message: '"password" must be 10-200 characters.',
+        message: '"username" may use letters, digits, "_" and "-".',
       );
     }
-    if (_at.signup == Signup.invite && !_at.invites.contains(invite)) {
+    _text(password, 'password', 200, min: 10);
+    // Only a server that asks for invites looks at one.
+    final invited = _at.signup != Signup.invite
+        ? null
+        : _at._invites
+              .where((held) => held.code == invite?.trim() && !held.used)
+              .firstOrNull;
+    if (_at.signup == Signup.invite && invited == null) {
       throw const ApiError(
         status: 403,
         code: 'bad_invite',
         message: 'That invite code is not valid, or has been used.',
       );
     }
-    if (_at._passwords.containsKey(username)) {
+    // A name on the admin list carries the running of the server with it:
+    // it goes to the first account of a new server, or to an invite made
+    // from the command line, not to whoever asks first.
+    final reserved =
+        _at._isAdmin(username) &&
+        (invited == null || invited.by != null) &&
+        _at._users.isNotEmpty;
+    if (_at._users.containsKey(username) || reserved) {
       throw const ApiError(
         status: 409,
         code: 'username_taken',
         message: 'That username is taken.',
       );
     }
-    _at.invites.remove(invite);
-    return SignedIn(username: username, token: _at.join(username));
+    _at._enrol(username, password, invitedBy: invited?.by);
+    invited
+      ?..used = true
+      ..usedBy = username;
+    return SignedIn(
+      username: username,
+      token: _at._issue(username, name: 'sign-up'),
+    );
   });
 
   @override
@@ -267,8 +539,262 @@ class _FakeApi implements HoardApi {
   });
 
   @override
-  Future<Account> account() =>
-      _answer(() => Account(username: _reader, admin: false, invitesLeft: 0));
+  Future<Account> account() => _answer(() {
+    final reader = _reader;
+    return Account(
+      username: reader,
+      admin: _at._isAdmin(reader),
+      createdAt: _at._users[reader]!.createdAt,
+      invitesLeft: _at._isAdmin(reader)
+          ? null
+          : math.max(0, _at.invitesPerUser - _invitesBy(reader)),
+    );
+  });
+
+  @override
+  Future<Access> access() => _answer(() {
+    final reader = _signedIn;
+    final mine = _at._tokens.values.where((held) => held.username == reader);
+    return Access(
+      tokens: [
+        for (final held in mine)
+          if (held.api)
+            DeviceToken(
+              id: held.id,
+              name: held.name,
+              createdAt: held.createdAt,
+              lastUsedAt: held.lastUsedAt,
+            ),
+      ],
+      sessions: [
+        for (final held in mine)
+          if (!held.api)
+            OpenSignIn(
+              id: held.id,
+              name: held.name,
+              createdAt: held.createdAt,
+              lastUsedAt: held.lastUsedAt,
+              current: identical(held, _at._tokens[token]),
+            ),
+      ],
+    );
+  });
+
+  @override
+  Future<NewToken> createToken(String name) => _answer(() {
+    final reader = _signedIn;
+    final named = _text(name, 'name', 100);
+    final made = _at._issue(reader, name: named, api: true);
+    return NewToken(id: _at._tokens[made]!.id, name: named, token: made);
+  });
+
+  @override
+  Future<void> removeToken(int id) => _answer(() {
+    final reader = _signedIn;
+    final before = _at._tokens.length;
+    _at._tokens.removeWhere(
+      (_, held) => held.id == id && held.username == reader && held.api,
+    );
+    if (_at._tokens.length == before) {
+      throw const ApiError(
+        status: 404,
+        code: 'not_found',
+        message: 'No such token.',
+      );
+    }
+  });
+
+  @override
+  Future<int> signOutElsewhere() =>
+      _answer(() => _signOutEverywhere(_signedIn, except: _with));
+
+  @override
+  Future<int> changePassword({
+    required String current,
+    required String password,
+  }) => _answer(() {
+    final reader = _signedIn;
+    _checkPassword(reader, _text(current, 'current', 200));
+    _at._users[reader]!.password = _text(password, 'password', 200, min: 10);
+    return _signOutEverywhere(reader, except: _with);
+  });
+
+  @override
+  Future<List<Invite>> invites() => _answer(() {
+    final reader = _signedIn;
+    return [
+      for (final held in _at._invites.reversed)
+        if (_at._isAdmin(reader) || held.by == reader)
+          Invite(
+            id: held.id,
+            note: held.note,
+            createdAt: held.createdAt,
+            used: held.used,
+            by: held.by,
+            usedBy: held.usedBy,
+          ),
+    ];
+  });
+
+  @override
+  Future<NewInvite> createInvite({String? note}) => _answer(() {
+    final reader = _signedIn;
+    if (!_at._isAdmin(reader) && _invitesBy(reader) >= _at.invitesPerUser) {
+      throw ApiError(
+        status: 403,
+        code: 'not_allowed',
+        message: _at.invitesPerUser > 0
+            ? 'You have used all your invites.'
+            : 'Only the people who run this server can invite.',
+      );
+    }
+    final kept = note == null || note.isEmpty ? null : _text(note, 'note', 100);
+    return NewInvite(code: _at._invite(reader, kept), note: kept);
+  });
+
+  @override
+  Future<void> withdrawInvite(int id) => _answer(() {
+    final reader = _signedIn;
+    final before = _at._invites.length;
+    _at._invites.removeWhere(
+      (held) =>
+          held.id == id &&
+          !held.used &&
+          (_at._isAdmin(reader) || held.by == reader),
+    );
+    if (_at._invites.length == before) {
+      throw const ApiError(
+        status: 404,
+        code: 'not_found',
+        message: 'No unused invite with that id.',
+      );
+    }
+  });
+
+  @override
+  Future<Map<String, dynamic>> exportData() => _answer(() {
+    final reader = _reader;
+    final user = _at._users[reader]!;
+    // As it comes off the wire: lists and maps of plain values.
+    return jsonDecode(
+      jsonEncode({
+        'user': {
+          'username': reader,
+          'email': null,
+          'recOptIn': 0,
+          'createdAt': user.createdAt,
+          'invitedBy': user.invitedBy,
+        },
+        'tokens': [
+          for (final held in _at._tokens.values)
+            if (held.username == reader)
+              {
+                'kind': held.api ? 'api' : 'session',
+                'name': held.name,
+                'createdAt': held.createdAt,
+                'lastUsedAt': held.lastUsedAt,
+              },
+        ],
+        'invites': [
+          for (final held in _at._invites)
+            if (held.by == reader)
+              {
+                'note': held.note,
+                'createdAt': held.createdAt,
+                'usedAt': held.used ? held.createdAt : null,
+                'usedBy': held.usedBy,
+              },
+        ],
+        'library': [
+          for (final MapEntry(:key, value: held) in _hoard.entries)
+            _entry(key, held).toJson(),
+        ],
+        'reads': <Object?>[],
+        'signals': <Object?>[],
+        'exclusions': _at._never[reader] ?? <String>[],
+      }),
+    ) as Map<String, dynamic>;
+  });
+
+  @override
+  Future<void> deleteAccount(String password) => _answer(() {
+    final reader = _signedIn;
+    _checkPassword(reader, _text(password, 'password', 200));
+    if (_at._isAdmin(reader)) {
+      throw const ApiError(
+        status: 403,
+        code: 'not_allowed',
+        message:
+            'This account helps run this server. Take it off the admin list '
+            'first.',
+      );
+    }
+    _at._erase(reader);
+  });
+
+  @override
+  Future<List<Person>> people() => _answer(() {
+    _admin;
+    return [
+      for (final MapEntry(key: name, value: user) in _at._users.entries)
+        Person(
+          username: name,
+          createdAt: user.createdAt,
+          lastActiveAt: _at._tokens.values
+              .where((held) => held.username == name)
+              .map((held) => held.lastUsedAt)
+              .nonNulls
+              .fold<String?>(
+                null,
+                (last, at) =>
+                    last == null || at.compareTo(last) > 0 ? at : last,
+              )
+              ?.substring(0, 10),
+          invitedBy: user.invitedBy,
+          invited: _at._downstream(name).length,
+          suspended: user.suspended,
+          admin: _at._isAdmin(name),
+        ),
+    ];
+  });
+
+  @override
+  Future<void> suspend(String username, {required bool suspended}) =>
+      _answer(() {
+        final who = _target(username);
+        _at._users[who]!.suspended = suspended;
+        if (!suspended) return;
+        _signOutEverywhere(who);
+        // An invite already handed out would be their way back in.
+        _at._invites.removeWhere((held) => held.by == who && !held.used);
+      });
+
+  @override
+  Future<int> signOutPerson(String username) =>
+      _answer(() => _signOutEverywhere(_target(username)));
+
+  @override
+  Future<List<String>> deletePerson(String username, {bool invited = false}) =>
+      _answer(() {
+        final admin = _admin;
+        final who = _target(username);
+        final names = [who, if (invited) ..._at._downstream(who)];
+        final kept = [
+          for (final name in names)
+            if (_at._isAdmin(name) || name == admin) name,
+        ];
+        if (kept.isNotEmpty) {
+          throw ApiError(
+            status: 403,
+            code: 'not_allowed',
+            message:
+                'That would remove ${kept.join(', ')}, who helps run this '
+                'server.',
+          );
+        }
+        names.forEach(_at._erase);
+        return names;
+      });
 
   @override
   Future<List<Entry>> library({Shelf? shelf}) => _answer(() {

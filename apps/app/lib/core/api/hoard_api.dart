@@ -114,6 +114,67 @@ abstract interface class HoardApi {
   /// left exactly as it is.
   Future<ImportDone> importWorks(List<ImportWork> works, {Shelf? shelf});
 
+  // --- the account -----------------------------------------------------------
+  // All but [exportData] need a sign-in made with the password: a device
+  // token is refused (`not_allowed`).
+
+  /// The reader's device tokens, and the places they are signed in.
+  Future<Access> access();
+
+  /// Makes a token for a device or program, called [name] (1 to 100
+  /// characters).
+  Future<NewToken> createToken(String name);
+
+  /// Removes the device token [id]: what used it stops working.
+  Future<void> removeToken(int id);
+
+  /// Ends every sign-in but this one. Answers how many were ended. Device
+  /// tokens keep working.
+  Future<int> signOutElsewhere();
+
+  /// Changes the password, which also ends every other sign-in. Answers
+  /// how many were ended.
+  Future<int> changePassword({
+    required String current,
+    required String password,
+  });
+
+  /// The invites the reader has made, newest first. The people who run the
+  /// server see everyone's.
+  Future<List<Invite>> invites();
+
+  /// Makes an invite. [note] is a reminder of who it is for.
+  Future<NewInvite> createInvite({String? note});
+
+  /// Withdraws the invite [id], which nobody has used: its code stops
+  /// working.
+  Future<void> withdrawInvite(int id);
+
+  /// Everything the server holds about the reader, as it sends it.
+  Future<Map<String, dynamic>> exportData();
+
+  /// Deletes the reader's account, hoard and reading log. It cannot be
+  /// undone.
+  Future<void> deleteAccount(String password);
+
+  // --- running the server ----------------------------------------------------
+  // For the people on the server's admin list. They cannot act on
+  // themselves or on each other.
+
+  /// Everyone with an account, in the order they joined.
+  Future<List<Person>> people();
+
+  /// Suspends [username] (signed out everywhere, cannot sign in, unused
+  /// invites withdrawn), or lifts it.
+  Future<void> suspend(String username, {required bool suspended});
+
+  /// Ends every sign-in and device token of [username]. Answers how many.
+  Future<int> signOutPerson(String username);
+
+  /// Deletes the account of [username]; with [invited], also everyone they
+  /// let in, directly or through others. Answers who was deleted.
+  Future<List<String>> deletePerson(String username, {bool invited = false});
+
   /// Lets go of what is held underneath. The client is not used after.
   void close();
 }

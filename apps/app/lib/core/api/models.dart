@@ -48,6 +48,118 @@ abstract class Account with _$Account {
   factory fromJson(Map<String, dynamic> json) => _$AccountFromJson(json);
 }
 
+/// A token made for one device or program (an e-reader bridge, the browser
+/// script): it works in the reader's hoard only, and cannot change their
+/// account.
+@freezed
+abstract class DeviceToken with _$DeviceToken {
+  const factory({
+    required int id,
+    required String name,
+    required String createdAt,
+
+    /// The moment of its first use on the last day it was used. Null: never.
+    String? lastUsedAt,
+  }) = _DeviceToken;
+
+  factory fromJson(Map<String, dynamic> json) => _$DeviceTokenFromJson(json);
+}
+
+/// One place the reader is signed in with their password: a browser, an
+/// app.
+@freezed
+abstract class OpenSignIn with _$OpenSignIn {
+  const factory({
+    required int id,
+
+    /// What signed in said it was: the device's name, or how it came to be.
+    required String name,
+    required String createdAt,
+    String? lastUsedAt,
+
+    /// True for the sign-in that asked.
+    @Default(false) bool current,
+  }) = _OpenSignIn;
+
+  factory fromJson(Map<String, dynamic> json) => _$OpenSignInFromJson(json);
+}
+
+/// Everything that can act as the reader (`GET /v1/tokens`).
+@freezed
+abstract class Access with _$Access {
+  const factory({
+    @Default(<DeviceToken>[]) List<DeviceToken> tokens,
+    @Default(<OpenSignIn>[]) List<OpenSignIn> sessions,
+  }) = _Access;
+
+  factory fromJson(Map<String, dynamic> json) => _$AccessFromJson(json);
+}
+
+/// A device token just made. [token] is said this once and never again.
+@freezed
+abstract class NewToken with _$NewToken {
+  const factory({
+    required int id,
+    required String name,
+    required String token,
+  }) = _NewToken;
+
+  factory fromJson(Map<String, dynamic> json) => _$NewTokenFromJson(json);
+}
+
+/// An invite to make an account on this server. It works once.
+@freezed
+abstract class Invite with _$Invite {
+  const factory({
+    required int id,
+    required String createdAt,
+    required bool used,
+
+    /// The reminder its maker wrote on it.
+    String? note,
+
+    /// Who made it. Null: made from the server's command line.
+    String? by,
+
+    /// Who used it. Null when unused, or when that account has gone.
+    String? usedBy,
+  }) = _Invite;
+
+  factory fromJson(Map<String, dynamic> json) => _$InviteFromJson(json);
+}
+
+/// An invite just made. [code] is said this once and never again.
+@freezed
+abstract class NewInvite with _$NewInvite {
+  const factory({required String code, String? note}) = _NewInvite;
+
+  factory fromJson(Map<String, dynamic> json) => _$NewInviteFromJson(json);
+}
+
+/// What the people who run a server see of an account: never its hoard,
+/// ratings, notes or reading log.
+@freezed
+abstract class Person with _$Person {
+  const factory({
+    required String username,
+    required String createdAt,
+
+    /// The day of their last request. Null: never active.
+    String? lastActiveAt,
+    String? invitedBy,
+
+    /// How many accounts exist because of this one: the people they
+    /// invited, and the people those invited.
+    @Default(0) int invited,
+    @Default(false) bool suspended,
+
+    /// True when they help run the server.
+    @Default(false) bool admin,
+  }) = _Person;
+
+  factory fromJson(Map<String, dynamic> json) => _$PersonFromJson(json);
+}
+
 /// A fic as the catalogue knows it.
 @freezed
 abstract class Work with _$Work {

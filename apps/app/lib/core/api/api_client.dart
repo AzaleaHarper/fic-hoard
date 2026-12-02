@@ -76,6 +76,92 @@ class ApiClient implements HoardApi {
       Account.fromJson(await _object('GET', '/account'));
 
   @override
+  Future<Access> access() async =>
+      Access.fromJson(await _object('GET', '/tokens'));
+
+  @override
+  Future<NewToken> createToken(String name) async =>
+      NewToken.fromJson(await _object('POST', '/tokens', body: {'name': name}));
+
+  @override
+  Future<void> removeToken(int id) => _send('DELETE', '/tokens/$id');
+
+  @override
+  Future<int> signOutElsewhere() async =>
+      (await _object('DELETE', '/sessions/others'))['ended'] as int;
+
+  @override
+  Future<int> changePassword({
+    required String current,
+    required String password,
+  }) async =>
+      (await _object(
+            'POST',
+            '/account/password',
+            body: {'current': current, 'password': password},
+          ))['ended']
+          as int;
+
+  @override
+  Future<List<Invite>> invites() async => [
+    for (final invite
+        in (await _object('GET', '/invites'))['invites'] as List<dynamic>)
+      Invite.fromJson(invite as Map<String, dynamic>),
+  ];
+
+  @override
+  Future<NewInvite> createInvite({String? note}) async => NewInvite.fromJson(
+    await _object('POST', '/invites', body: {'note': ?note}),
+  );
+
+  @override
+  Future<void> withdrawInvite(int id) => _send('DELETE', '/invites/$id');
+
+  @override
+  Future<Map<String, dynamic>> exportData() =>
+      _object('GET', '/account/export');
+
+  @override
+  Future<void> deleteAccount(String password) =>
+      _send('DELETE', '/account', body: {'password': password});
+
+  @override
+  Future<List<Person>> people() async => [
+    for (final person
+        in (await _object('GET', '/admin/people'))['people'] as List<dynamic>)
+      Person.fromJson(person as Map<String, dynamic>),
+  ];
+
+  static String _person(String username) =>
+      '/admin/people/${Uri.encodeComponent(username)}';
+
+  @override
+  Future<void> suspend(String username, {required bool suspended}) => _send(
+    'POST',
+    '${_person(username)}/suspend',
+    body: {'suspended': suspended},
+  );
+
+  @override
+  Future<int> signOutPerson(String username) async =>
+      (await _object('POST', '${_person(username)}/sign-out'))['ended'] as int;
+
+  @override
+  Future<List<String>> deletePerson(
+    String username, {
+    bool invited = false,
+  }) async => [
+    for (final name
+        in (await _object(
+              'DELETE',
+              _person(username),
+              query: {if (invited) 'invited': '1'},
+            ))['deleted']
+            as List<dynamic>)
+      name as String,
+  ];
+
+  @override
   Future<List<Entry>> library({Shelf? shelf}) async {
     final answer = await _object(
       'GET',

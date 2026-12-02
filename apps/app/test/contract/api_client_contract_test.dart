@@ -27,6 +27,22 @@ void main() {
 
     _contract(() => ApiClient(server: server.address));
 
+    group('run by invite', () {
+      late HoardServer kept;
+
+      setUp(
+        () async => kept = await HoardServer.start(
+          signup: 'invite',
+          admins: ['keeper'],
+          invitesPerUser: 2,
+          onDisk: true,
+        ),
+      );
+      tearDown(() => kept.stop());
+
+      _keeping(() => ApiClient(server: kept.address), () => kept.invite());
+    });
+
     test('an address with nothing behind it is unreachable', () async {
       final nowhere = ApiClient(server: Uri.parse('http://127.0.0.1:1'));
       addTearDown(nowhere.close);
@@ -41,6 +57,20 @@ void main() {
     setUp(() => server = FakeHoard());
 
     _contract(() => server.client());
+
+    group('run by invite', () {
+      late FakeHoard kept;
+
+      setUp(
+        () => kept = FakeHoard(
+          signup: Signup.invite,
+          admins: {'keeper'},
+          invitesPerUser: 2,
+        ),
+      );
+
+      _keeping(() => kept.client(), () async => kept.invite());
+    });
 
     test('a server that cannot be reached says nothing', () async {
       final api = server.client();
@@ -90,6 +120,32 @@ void _contract(HoardApi Function() connect) {
 
     expect(account.username, 'reader');
     expect(account.admin, isFalse);
+  });
+
+  test('a username is 3 to 30 letters, digits, "_" or "-"', () async {
+    for (final (name, why) in [
+      ('ab', '"username" must be 3-30 characters.'),
+      ('a' * 31, '"username" must be 3-30 characters.'),
+      ('ada lovelace', '"username" may use letters, digits, "_" and "-".'),
+      ('ada@home', '"username" may use letters, digits, "_" and "-".'),
+    ]) {
+      await expectLater(
+        api.createAccount(username: name, password: _password),
+        throwsA(
+          isA<ApiError>()
+              .having((e) => e.code, 'code', 'invalid')
+              .having((e) => e.message, 'message', why),
+        ),
+        reason: name,
+      );
+    }
+    expect(
+      (await api.createAccount(
+        username: 'Ada_L-1',
+        password: _password,
+      )).username,
+      'Ada_L-1',
+    );
   });
 
   test('a wrong password is refused, and says so', () async {
@@ -150,6 +206,321 @@ void _contract(HoardApi Function() connect) {
       api.entry(_fic),
       throwsA(isA<ApiError>().having((e) => e.status, 'status', 404)),
     );
+  });
+
+  group('the account', () {
+    setUp(() => join('reader'));
+
+    /// Another device, signed in to the same account.
+    Future<HoardApi> another({String? device}) async {
+      final other = connect();
+      addTearDown(other.close);
+      final signedIn = await other.signIn(
+        username: 'reader',
+        password: _password,
+        device: device,
+      );
+      return other..token = signedIn.token;
+    }
+
+    /// A program holding a device token of the account.
+    Future<HoardApi> bridge(String name) async {
+      final made = await api.createToken(name);
+      final program = connect();
+      addTearDown(program.close);
+      return program..token = made.token;
+    }
+
+    test('says where it is signed in, and which of them is asking', () async {
+      await another(device: 'phone');
+      await another();
+
+      final access = await api.access();
+
+      expect(
+        [for (final each in access.sessions) (each.name, each.current)],
+        [('sign-up', true), ('phone', false), ('sign-in', false)],
+      );
+      expect(access.tokens, isEmpty);
+      // The one asking has been used today; the others, never.
+      expect(access.sessions.first.lastUsedAt, isNotNull);
+      expect(access.sessions.last.lastUsedAt, isNull);
+    });
+
+    test('a device token is made once, listed by name, and works in the '
+        'hoard', () async {
+      final made = await api.createToken(' Kobo bridge ');
+      expect(made.name, 'Kobo bridge');
+      expect(made.token, matches(RegExp(r'^fh_[A-Za-z0-9_-]{20,}$')));
+      final program = connect()..token = made.token;
+      addTearDown(program.close);
+
+      expect(await program.library(), isEmpty);
+      expect((await program.account()).username, 'reader');
+
+      final listed = (await api.access()).tokens.single;
+      expect(listed.id, made.id);
+      expect(listed.name, 'Kobo bridge');
+      expect(listed.lastUsedAt, isNotNull);
+    });
+
+    test('a device token cannot touch the account', () async {
+      final program = await bridge('Kobo bridge');
+
+      for (final ask in <Future<Object?> Function()>[
+        program.access,
+        () => program.createToken('another'),
+        program.signOutElsewhere,
+        () => program.changePassword(
+          current: _password,
+          password: 'a different password',
+        ),
+        program.invites,
+        program.createInvite,
+        () => program.deleteAccount(_password),
+        program.people,
+      ]) {
+        await expectLater(
+          ask(),
+          throwsA(
+            isA<ApiError>()
+                .having((e) => e.status, 'status', 403)
+                .having((e) => e.code, 'code', 'not_allowed')
+                .having(
+                  (e) => e.message,
+                  'message',
+                  'A device token cannot do that. Sign in with your password.',
+                ),
+          ),
+        );
+      }
+      // It can still say what is held about the reader.
+      expect((await program.exportData())['user'], isNotNull);
+    });
+
+    test('a token needs a name', () async {
+      await expectLater(
+        api.createToken('   '),
+        throwsA(
+          isA<ApiError>()
+              .having((e) => e.code, 'code', 'invalid')
+              .having(
+                (e) => e.message,
+                'message',
+                '"name" must be 1-100 characters.',
+              ),
+        ),
+      );
+    });
+
+    test('a token removed stops working; one that is not there cannot be '
+        'removed', () async {
+      final made = await api.createToken('Kobo bridge');
+      final program = connect()..token = made.token;
+      addTearDown(program.close);
+
+      await api.removeToken(made.id);
+
+      await expectLater(
+        program.library(),
+        throwsA(isA<ApiError>().having((e) => e.signedOut, 'signedOut', true)),
+      );
+      expect((await api.access()).tokens, isEmpty);
+      await expectLater(
+        api.removeToken(made.id),
+        throwsA(
+          isA<ApiError>()
+              .having((e) => e.status, 'status', 404)
+              .having((e) => e.message, 'message', 'No such token.'),
+        ),
+      );
+    });
+
+    test('a sign-in is not a token: it cannot be removed as one', () async {
+      final mine = (await api.access()).sessions.single;
+
+      await expectLater(
+        api.removeToken(mine.id),
+        throwsA(isA<ApiError>().having((e) => e.status, 'status', 404)),
+      );
+      expect((await api.account()).username, 'reader');
+    });
+
+    test('signing out everywhere else ends the other sign-ins, and '
+        'nothing else', () async {
+      final phone = await another(device: 'phone');
+      final program = await bridge('Kobo bridge');
+
+      expect(await api.signOutElsewhere(), 1);
+
+      await expectLater(
+        phone.account(),
+        throwsA(isA<ApiError>().having((e) => e.signedOut, 'signedOut', true)),
+      );
+      expect((await api.account()).username, 'reader');
+      expect(await program.library(), isEmpty);
+      // With nowhere else to sign out of, it says so.
+      expect(await api.signOutElsewhere(), 0);
+    });
+
+    test('the password is changed only by who knows it, and to one long '
+        'enough', () async {
+      await expectLater(
+        api.changePassword(current: 'not the password', password: 'x' * 12),
+        throwsA(
+          isA<ApiError>()
+              .having((e) => e.status, 'status', 401)
+              .having((e) => e.code, 'code', 'bad_credentials')
+              .having((e) => e.message, 'message', 'Wrong password.')
+              .having((e) => e.signedOut, 'signedOut', isFalse),
+        ),
+      );
+      await expectLater(
+        api.changePassword(current: _password, password: 'too short'),
+        throwsA(
+          isA<ApiError>()
+              .having((e) => e.code, 'code', 'invalid')
+              .having(
+                (e) => e.message,
+                'message',
+                '"password" must be 10-200 characters.',
+              ),
+        ),
+      );
+      // Neither changed it.
+      await another();
+    });
+
+    test('a new password ends every other sign-in, keeps device tokens, '
+        'and is the one that works', () async {
+      final phone = await another(device: 'phone');
+      final program = await bridge('Kobo bridge');
+
+      final ended = await api.changePassword(
+        current: _password,
+        password: 'a much better password',
+      );
+
+      expect(ended, 1);
+      await expectLater(
+        phone.account(),
+        throwsA(isA<ApiError>().having((e) => e.signedOut, 'signedOut', true)),
+      );
+      expect((await api.account()).username, 'reader');
+      expect(await program.library(), isEmpty);
+      await expectLater(
+        phone.signIn(username: 'reader', password: _password),
+        throwsA(isA<ApiError>().having((e) => e.status, 'status', 401)),
+      );
+      final again = await phone.signIn(
+        username: 'reader',
+        password: 'a much better password',
+      );
+      expect(again.username, 'reader');
+    });
+
+    test('where anyone may join, only who runs the server invites', () async {
+      expect((await api.account()).invitesLeft, 0);
+      expect(await api.invites(), isEmpty);
+      await expectLater(
+        api.createInvite(note: 'a friend'),
+        throwsA(
+          isA<ApiError>()
+              .having((e) => e.status, 'status', 403)
+              .having(
+                (e) => e.message,
+                'message',
+                'Only the people who run this server can invite.',
+              ),
+        ),
+      );
+    });
+
+    test('everything held about the reader can be taken away as one '
+        'answer', () async {
+      await api.observe([longWay]);
+      await api.hoard(idOf(longWay), shelf: Shelf.reading);
+      await api.exclude(['Angst']);
+
+      final held = await api.exportData();
+
+      expect(held.keys.toSet(), {
+        'user',
+        'tokens',
+        'invites',
+        'library',
+        'reads',
+        'signals',
+        'exclusions',
+      });
+      expect((held['user'] as Map<String, dynamic>)['username'], 'reader');
+      final library = held['library'] as List<dynamic>;
+      final entry = library.single as Map<String, dynamic>;
+      expect(entry['status'], 'reading');
+      expect(
+        (entry['work'] as Map<String, dynamic>)['title'],
+        'The Long Way Round',
+      );
+      expect(held['exclusions'], ['Angst']);
+      expect(
+        (held['tokens'] as List<dynamic>).single,
+        containsPair('kind', 'session'),
+      );
+    });
+
+    test('the account is deleted only by who knows the password', () async {
+      await expectLater(
+        api.deleteAccount('not the password'),
+        throwsA(
+          isA<ApiError>()
+              .having((e) => e.code, 'code', 'bad_credentials')
+              .having((e) => e.signedOut, 'signedOut', isFalse),
+        ),
+      );
+
+      expect((await api.account()).username, 'reader');
+    });
+
+    test('an account deleted is gone: its sign-ins, its hoard, its '
+        'name', () async {
+      final phone = await another(device: 'phone');
+      await api.hoard(_fic);
+
+      await api.deleteAccount(_password);
+
+      for (final device in [api, phone]) {
+        await expectLater(
+          device.account(),
+          throwsA(
+            isA<ApiError>().having((e) => e.signedOut, 'signedOut', true),
+          ),
+        );
+      }
+      await expectLater(
+        phone.signIn(username: 'reader', password: _password),
+        throwsA(
+          isA<ApiError>().having((e) => e.code, 'code', 'bad_credentials'),
+        ),
+      );
+      // The name is free again, and whoever takes it starts with nothing.
+      await join('reader');
+      expect(await api.library(), isEmpty);
+    });
+
+    test('who does not run the server cannot see who is on it', () async {
+      await expectLater(
+        api.people(),
+        throwsA(
+          isA<ApiError>()
+              .having((e) => e.status, 'status', 403)
+              .having(
+                (e) => e.message,
+                'message',
+                'Only the people who run this server can do that.',
+              ),
+        ),
+      );
+    });
   });
 
   group('a list of fics', () {
@@ -903,5 +1274,375 @@ void _contract(HoardApi Function() connect) {
     await api.progress(idOf(first), chapter: 1);
 
     expect((await api.library()).map((e) => e.work.title), ['First', 'Second']);
+  });
+}
+
+/// What a server run by invite answers: one whose admin list names
+/// "keeper", and where everyone else may make two invites. [connect] makes a
+/// client of it; [invite] makes an invite from its command line.
+void _keeping(HoardApi Function() connect, Future<String> Function() invite) {
+  late HoardApi keeper;
+
+  setUp(() async {
+    keeper = connect();
+    final made = await keeper.createAccount(
+      username: 'keeper',
+      password: _password,
+      invite: await invite(),
+    );
+    keeper.token = made.token;
+  });
+  tearDown(() => keeper.close());
+
+  /// Someone new, let in by [by] and signed in.
+  Future<HoardApi> joined(
+    String username, {
+    required HoardApi by,
+    String? note,
+  }) async {
+    final code = (await by.createInvite(note: note)).code;
+    final device = connect();
+    addTearDown(device.close);
+    final made = await device.createAccount(
+      username: username,
+      password: _password,
+      invite: code,
+    );
+    return device..token = made.token;
+  }
+
+  Matcher refused(int status, String message) => throwsA(
+    isA<ApiError>()
+        .having((e) => e.status, 'status', status)
+        .having((e) => e.message, 'message', message),
+  );
+
+  final signedOut = throwsA(
+    isA<ApiError>().having((e) => e.signedOut, 'signedOut', true),
+  );
+
+  test('nobody joins without an invite', () async {
+    final stranger = connect();
+    addTearDown(stranger.close);
+
+    await expectLater(
+      stranger.createAccount(username: 'stranger', password: _password),
+      throwsA(isA<ApiError>().having((e) => e.code, 'code', 'invalid')),
+    );
+    await expectLater(
+      stranger.createAccount(
+        username: 'stranger',
+        password: _password,
+        invite: 'hoard-made-up',
+      ),
+      throwsA(isA<ApiError>().having((e) => e.code, 'code', 'bad_invite')),
+    );
+  });
+
+  test('the name on the admin list runs the server, and invites without '
+      'limit', () async {
+    final account = await keeper.account();
+
+    expect(account.admin, isTrue);
+    expect(account.invitesLeft, isNull);
+  });
+
+  test('an invite is made with a reminder, listed, and works once', () async {
+    final made = await keeper.createInvite(note: ' for ada ');
+    expect(made.note, 'for ada');
+    expect(made.code, isNotEmpty);
+
+    final unused = (await keeper.invites()).first;
+    expect(
+      (unused.note, unused.used, unused.by, unused.usedBy),
+      ('for ada', false, 'keeper', null),
+    );
+
+    final ada = connect();
+    addTearDown(ada.close);
+    await ada.createAccount(
+      username: 'ada',
+      password: _password,
+      invite: made.code,
+    );
+
+    final used = (await keeper.invites()).first;
+    expect((used.id, used.used, used.usedBy), (unused.id, true, 'ada'));
+    await expectLater(
+      ada.createAccount(
+        username: 'bob',
+        password: _password,
+        invite: made.code,
+      ),
+      throwsA(isA<ApiError>().having((e) => e.code, 'code', 'bad_invite')),
+    );
+  });
+
+  test('invites are listed newest first; the one from the command line is '
+      "nobody's", () async {
+    await keeper.createInvite(note: 'first');
+    await keeper.createInvite();
+
+    final listed = await keeper.invites();
+
+    expect(
+      [for (final each in listed) (each.note, each.by, each.usedBy)],
+      [
+        (null, 'keeper', null),
+        ('first', 'keeper', null),
+        (null, null, 'keeper'),
+      ],
+    );
+  });
+
+  test('who does not run the server has an allowance, and sees only their '
+      'own invites', () async {
+    final ada = await joined('ada', by: keeper);
+    expect((await ada.account()).invitesLeft, 2);
+    expect(await ada.invites(), isEmpty);
+
+    await ada.createInvite(note: 'one');
+    await ada.createInvite(note: 'two');
+
+    expect((await ada.account()).invitesLeft, 0);
+    expect([for (final each in await ada.invites()) each.note], ['two', 'one']);
+    await expectLater(
+      ada.createInvite(note: 'three'),
+      refused(403, 'You have used all your invites.'),
+    );
+    // Whoever runs the server sees everyone's, and whose each is.
+    expect(
+      [for (final each in await keeper.invites()) each.by],
+      ['ada', 'ada', 'keeper', null],
+    );
+  });
+
+  test('withdrawing an invite nobody has used gives it back, and its code '
+      'stops working', () async {
+    final ada = await joined('ada', by: keeper);
+    final made = await ada.createInvite(note: 'one');
+    await ada.createInvite(note: 'two');
+    final one = (await ada.invites()).last;
+
+    await ada.withdrawInvite(one.id);
+
+    expect((await ada.account()).invitesLeft, 1);
+    expect([for (final each in await ada.invites()) each.note], ['two']);
+    final bob = connect();
+    addTearDown(bob.close);
+    await expectLater(
+      bob.createAccount(
+        username: 'bob',
+        password: _password,
+        invite: made.code,
+      ),
+      throwsA(isA<ApiError>().having((e) => e.code, 'code', 'bad_invite')),
+    );
+  });
+
+  test("an invite that was used, or is someone else's, cannot be "
+      'withdrawn; whoever runs the server can withdraw any', () async {
+    final ada = await joined('ada', by: keeper);
+    final bob = await joined('bob', by: ada);
+    await ada.createInvite(note: 'spare');
+    final [spare, used] = await ada.invites();
+    expect(used.usedBy, 'bob');
+
+    await expectLater(
+      ada.withdrawInvite(used.id),
+      refused(404, 'No unused invite with that id.'),
+    );
+    await expectLater(
+      bob.withdrawInvite(spare.id),
+      refused(404, 'No unused invite with that id.'),
+    );
+
+    await keeper.withdrawInvite(spare.id);
+
+    expect([for (final each in await ada.invites()) each.id], [used.id]);
+  });
+
+  test('the people on the server: who let each in, and how many came '
+      'through them', () async {
+    final ada = await joined('ada', by: keeper);
+    await joined('bob', by: ada);
+
+    final people = await keeper.people();
+
+    expect(
+      [
+        for (final each in people)
+          (each.username, each.admin, each.invitedBy, each.invited),
+      ],
+      [
+        ('keeper', true, null, 2),
+        ('ada', false, 'keeper', 1),
+        ('bob', false, 'ada', 0),
+      ],
+    );
+    expect(people.every((each) => !each.suspended), isTrue);
+    // Active is to the day; someone who joined and did nothing more has
+    // not been.
+    expect(people[0].lastActiveAt, matches(RegExp(r'^\d{4}-\d\d-\d\d$')));
+    expect(people[1].lastActiveAt, people[0].lastActiveAt);
+    expect(people[2].lastActiveAt, isNull);
+  });
+
+  test('only who runs the server acts on people; not on themselves, and '
+      'not on nobody', () async {
+    final ada = await joined('ada', by: keeper);
+    await joined('bob', by: ada);
+    const notYours = 'Only the people who run this server can do that.';
+
+    await expectLater(ada.people(), refused(403, notYours));
+    await expectLater(
+      ada.suspend('bob', suspended: true),
+      refused(403, notYours),
+    );
+    await expectLater(ada.signOutPerson('bob'), refused(403, notYours));
+    await expectLater(ada.deletePerson('bob'), refused(403, notYours));
+    await expectLater(
+      keeper.suspend('keeper', suspended: true),
+      refused(403, 'Use the Account screen for your own account.'),
+    );
+    await expectLater(
+      keeper.deletePerson('nobody'),
+      refused(404, 'No such account.'),
+    );
+  });
+
+  test('suspending signs someone out everywhere, shuts them out, and '
+      'withdraws the invites they have not handed out', () async {
+    final ada = await joined('ada', by: keeper);
+    final token = await ada.createToken('Kobo bridge');
+    final program = connect()..token = token.token;
+    addTearDown(program.close);
+    await joined('bob', by: ada);
+    await ada.createInvite(note: 'spare');
+
+    await keeper.suspend('ada', suspended: true);
+
+    await expectLater(ada.account(), signedOut);
+    await expectLater(program.library(), signedOut);
+    await expectLater(
+      ada.signIn(username: 'ada', password: _password),
+      throwsA(
+        isA<ApiError>()
+            .having((e) => e.status, 'status', 403)
+            .having((e) => e.code, 'code', 'suspended')
+            .having((e) => e.signedOut, 'signedOut', isFalse),
+      ),
+    );
+    final people = await keeper.people();
+    expect(
+      [for (final each in people) (each.username, each.suspended)],
+      [('keeper', false), ('ada', true), ('bob', false)],
+    );
+    // The invite bob used stays on record; the spare is gone.
+    expect(
+      [for (final each in await keeper.invites()) (each.by, each.usedBy)],
+      [('ada', 'bob'), ('keeper', 'ada'), (null, 'keeper')],
+    );
+  });
+
+  test('lifting a suspension lets them sign in again, with what they '
+      'had', () async {
+    final ada = await joined('ada', by: keeper);
+    await ada.hoard(_fic);
+    await keeper.suspend('ada', suspended: true);
+
+    await keeper.suspend('ada', suspended: false);
+
+    final again = await ada.signIn(username: 'ada', password: _password);
+    ada.token = again.token;
+    expect(await ada.library(), hasLength(1));
+    expect((await keeper.people())[1].suspended, isFalse);
+  });
+
+  test('signing someone out ends every sign-in and device token of '
+      'theirs, and they can sign in again', () async {
+    final ada = await joined('ada', by: keeper);
+    final token = await ada.createToken('Kobo bridge');
+    final program = connect()..token = token.token;
+    addTearDown(program.close);
+
+    expect(await keeper.signOutPerson('ada'), 2);
+
+    await expectLater(ada.account(), signedOut);
+    await expectLater(program.library(), signedOut);
+    final again = await ada.signIn(username: 'ada', password: _password);
+    expect(again.username, 'ada');
+  });
+
+  test('deleting someone leaves the people they let in answering to '
+      'whoever let them in', () async {
+    final ada = await joined('ada', by: keeper);
+    final bob = await joined('bob', by: ada);
+    await ada.createInvite(note: 'spare');
+
+    expect(await keeper.deletePerson('ada'), ['ada']);
+
+    await expectLater(ada.account(), signedOut);
+    expect(
+      [
+        for (final each in await keeper.people())
+          (each.username, each.invitedBy, each.invited),
+      ],
+      [('keeper', null, 1), ('bob', 'keeper', 0)],
+    );
+    expect((await bob.account()).username, 'bob');
+    // The invites that were used stay on record, without the name that has
+    // gone; the spare went with its maker.
+    expect(
+      [for (final each in await keeper.invites()) (each.by, each.usedBy)],
+      [(null, 'bob'), ('keeper', null), (null, 'keeper')],
+    );
+  });
+
+  test('deleting someone and everyone they let in removes them all', () async {
+    final ada = await joined('ada', by: keeper);
+    final bob = await joined('bob', by: ada);
+    await joined('cyd', by: bob);
+    await joined('dee', by: keeper);
+
+    expect(await keeper.deletePerson('ada', invited: true), [
+      'ada',
+      'bob',
+      'cyd',
+    ]);
+
+    expect(
+      [for (final each in await keeper.people()) each.username],
+      ['keeper', 'dee'],
+    );
+    await expectLater(bob.account(), signedOut);
+  });
+
+  test('an account that runs the server cannot delete itself', () async {
+    await expectLater(
+      keeper.deleteAccount(_password),
+      refused(
+        403,
+        'This account helps run this server. Take it off the admin list '
+        'first.',
+      ),
+    );
+    expect((await keeper.account()).username, 'keeper');
+  });
+
+  test('the name that runs the server is not to be had in another '
+      'spelling by someone invited', () async {
+    final code = (await keeper.createInvite()).code;
+    final other = connect();
+    addTearDown(other.close);
+
+    await expectLater(
+      other.createAccount(
+        username: 'Keeper',
+        password: _password,
+        invite: code,
+      ),
+      refused(409, 'That username is taken.'),
+    );
   });
 }

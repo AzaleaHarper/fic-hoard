@@ -223,7 +223,7 @@ void main() {
 
     testWidgets('on an invite-only server: the code is asked for, and a '
         'wrong one refused', (tester) async {
-      final hoard = FakeHoard(signup: Signup.invite)..invites.add('welcome');
+      final hoard = FakeHoard(signup: Signup.invite)..invite(code: 'welcome');
       final session = await pumpApp(
         tester,
         hoard: hoard,
@@ -251,7 +251,7 @@ void main() {
     testWidgets('an invite link opens on the form with its code filled in', (
       tester,
     ) async {
-      final hoard = FakeHoard(signup: Signup.invite)..invites.add('welcome');
+      final hoard = FakeHoard(signup: Signup.invite)..invite(code: 'welcome');
       final session = await pumpApp(
         tester,
         hoard: hoard,
