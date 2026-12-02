@@ -26,7 +26,8 @@ curl -sf -X POST "$API/progress" -H "authorization: Bearer $TOKEN" -H 'content-t
 
 shot() { sleep "$2"; adb exec-out screencap -p > "$OUT/$1.png"; echo "screenshot $MODE/$1"; }
 # The words on screen, native or inside the web view, as an accessibility service would read them.
-screen_text() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml | tr '>' '>\n' | grep -o -E '(text|content-desc)="[^"]+"' | cut -d'"' -f2 | tr '\n' '|'; }
+# Empty when nothing can be read (a web view does not always expose its text).
+screen_text() { { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb shell cat /sdcard/ui.xml | tr '>' '>\n' | grep -o -E '(text|content-desc)="[^"]+"' | cut -d'"' -f2 | tr '\n' '|'; } || true; }
 fail() { echo "FAIL: $1"; echo "on screen: $(screen_text)"; exit 1; }
 
 adb uninstall app.fichoard >/dev/null 2>&1 || true   # a copy signed with another key cannot be replaced in place
