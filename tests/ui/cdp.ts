@@ -87,6 +87,9 @@ export class Page {
   dialogs: string[] = [];
   private browser: Browser;
   private session: string;
+  /** Requests this page has sent and not yet had the end of, as the browser reports them. */
+  private inFlight = new Map<string, string>();
+  private whenQuiet: (() => void)[] = [];
 
   constructor(browser: Browser, session: string) {
     this.browser = browser;
@@ -101,6 +104,26 @@ export class Page {
     await this.cmd('Page.enable');
     await this.cmd('Runtime.enable');
     await this.cmd('Log.enable');
+    // The browser says when each request starts and ends: `settle` waits on that, not on a guess.
+    await this.cmd('Network.enable');
+    this.browser.on(this.session, 'Network.requestWillBeSent', (p) => {
+      // Not what stays open by design, and not what the page hands itself (a file made in the page
+      // and saved as a download is a "request" for a blob: address that the browser never reports the end of).
+      if (p.type !== 'EventSource' && p.type !== 'WebSocket' && !/^(blob|data):/.test(p.request.url)) this.inFlight.set(p.requestId, `${p.request.method} ${p.request.url}`);
+    });
+    // Chrome does not report the end of every request made by a script (seen: answers to `fetch`
+    // that arrive, are read by the page, and never get a "finished"). For those the answer's
+    // arrival is the last word from the browser, and the app's own mark (`data-busy`, see `settle`)
+    // covers the reading of it.
+    this.browser.on(this.session, 'Network.responseReceived', (p) => {
+      if (p.type === 'Fetch' || p.type === 'XHR') ended(p);
+    });
+    const ended = (p: any) => {
+      this.inFlight.delete(p.requestId);
+      if (this.inFlight.size === 0) for (const tell of this.whenQuiet.splice(0)) tell();
+    };
+    this.browser.on(this.session, 'Network.loadingFinished', ended);
+    this.browser.on(this.session, 'Network.loadingFailed', ended);
     this.browser.on(this.session, 'Runtime.exceptionThrown', (p) => this.errors.push(`exception: ${p.exceptionDetails?.exception?.description ?? p.exceptionDetails?.text}`));
     this.browser.on(this.session, 'Runtime.consoleAPICalled', (p) => {
       if (p.type === 'error') this.errors.push(`console.error: ${p.args.map((a: any) => a.value ?? a.description).join(' ')}`);
@@ -142,15 +165,36 @@ export class Page {
     return r.result.value as T;
   }
 
-  /** Wait until the page stops changing (two identical snapshots of its text and size). */
+  /** Wait until no request of this page is in flight, or until `deadline`. */
+  private quiet(deadline: number): Promise<void> {
+    if (this.inFlight.size === 0) return Promise.resolve();
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, Math.max(0, deadline - Date.now()));
+      this.whenQuiet.push(() => { clearTimeout(timer); resolve(); });
+    });
+  }
+
+  /**
+   * Wait until the page has finished what it was doing: every request it sent has ended (the
+   * browser reports each one), the app no longer says it awaits the server (`data-busy` on its
+   * root element), the page has had two turns to act on the answers, and nothing it shows
+   * changed over those turns. No step of this waits a set time; `timeoutMs` only
+   * bounds the whole.
+   */
   async settle(timeoutMs = 4000): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
+    // Two turns of the page's own task queue (not a timer: a background tab's timers are slowed), then what it shows.
+    const look = `new Promise((done) => { const turn = new MessageChannel(); let turns = 0; turn.port1.onmessage = () => { if (++turns < 2) turn.port2.postMessage(0); else done(document.body && !document.documentElement.hasAttribute("data-busy") ? document.body.innerText.length + ":" + document.body.scrollHeight + ":" + document.querySelectorAll("*").length : ""); }; turn.port2.postMessage(0); })`;
     let last = '';
-    for (const start = Date.now(); Date.now() - start < timeoutMs; ) {
-      await sleep(120);
-      const now = await this.eval<string>('document.body ? document.body.innerText.length + ":" + document.body.scrollHeight + ":" + document.querySelectorAll("*").length : ""');
-      if (now && now === last) return;
+    while (Date.now() < deadline) {
+      await this.quiet(deadline);
+      // A page that is being replaced cannot answer: look again at the one that replaces it.
+      const now = await this.eval<string>(look).catch(() => '');
+      if (now && now === last && this.inFlight.size === 0) return;
       last = now;
     }
+    // Giving up is said aloud: a request that never ends would otherwise only make every step slow.
+    if (this.inFlight.size) console.error(`note: the page had not settled after ${timeoutMs} ms; still in flight: ${[...this.inFlight.values()].slice(0, 5).join(', ')}`);
   }
 
   async waitFor(expression: string, what: string, timeoutMs = 5000): Promise<void> {
@@ -201,7 +245,6 @@ export class Page {
 
   /** Cut this tab off from the network, or put it back: what a phone in a tunnel does to the app. */
   async offline(off: boolean): Promise<void> {
-    await this.cmd('Network.enable');
     await this.cmd('Network.emulateNetworkConditions', { offline: off, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   }
 
@@ -241,7 +284,9 @@ export class Page {
     const full = Math.min(8000, Math.max(height, await this.eval<number>('document.documentElement.scrollHeight')));
     const metrics = { width, deviceScaleFactor: mobile ? 2 : 1, mobile };
     await this.cmd('Emulation.setDeviceMetricsOverride', { ...metrics, height: full });
-    await sleep(150);
+    // The page has taken the new height once it says so and has drawn two frames at it.
+    await this.waitFor(`innerHeight === ${full}`, 'the page to take its full height', 3000).catch(() => {});
+    await this.eval('new Promise((done) => { const bound = setTimeout(() => done(0), 1000); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(bound); done(1); })); })');
     const { data } = await this.cmd('Page.captureScreenshot', { format: 'png' });
     await this.cmd('Emulation.setDeviceMetricsOverride', { ...metrics, height });
     return Buffer.from(data, 'base64');

@@ -158,7 +158,6 @@ try {
     // Firefox lets a test do neither in an extension's page, so there the page is given time to read the
     // script and its own shortcut is typed ("Install (Ctrl-Enter)"); the screenshots show what happened, and
     // the checks that follow fail if the script was not installed.
-    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
     const readable = await driver.text('body').then(() => true, () => false);
     if (readable) {
       await driver.waitFor('the script to be read by the manager', async () => /Fic Hoard/.test(await driver.text('body')));
@@ -171,12 +170,9 @@ try {
       await shot('02-installed');
       check('the script can be installed from that page', button && installed, (await driver.text('body')).slice(0, 300));
     } else {
-      await sleep(4000);
-      await shot('01-manager-install-page');
-      const typed = await driver.chord(KEY.control, KEY.enter).then(() => true, (e) => String(e.message));
-      await sleep(3000);
-      await shot('02-installed');
-      check("the manager's install shortcut can be typed on its page", typed === true, typed);
+      // A page that cannot be read gives nothing to wait on, and a test that waits a set time
+      // and hopes is not a test: say so. (Firefox needs --allow-system-access for these pages.)
+      check("the manager's install page can be read by the test", false, 'the page gave no text');
     }
     // Some managers close their install page themselves.
     if ((await driver.tabs()).includes(confirm) && (await driver.tabs()).length > 1) await driver.closeTab().catch(() => {});

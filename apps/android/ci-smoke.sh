@@ -35,7 +35,12 @@ curl -sf -X POST "$API/progress" -H "authorization: Bearer $TOKEN" -H 'content-t
   "meta": {"site": "ao3", "siteWorkId": "700001", "title": "An Invented Title", "authors": [{"name": "someone"}], "fandoms": ["Example Fandom"],
            "tags": ["Slow Burn"], "words": 12000, "chaptersPosted": 5, "chaptersPlanned": null, "complete": false, "updatedAt": "2026-01-01"}}' >/dev/null
 
-shot() { sleep "$2"; adb exec-out screencap -p > "$OUT/$1.png"; echo "screenshot $MODE/$1"; }
+# HOW THIS SCRIPT WAITS. No step waits a set time and hopes: each waits for something the app or the
+# server shows (words on the screen, the bar under a chapter, what the server holds), and a press is
+# followed by a look at what it did, and made again if it did nothing. The pauses below are only the
+# gaps between two looks. The one wait by the clock is marked where it is: showing that something
+# does NOT happen needs a stretch of time to not happen in.
+shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "screenshot $MODE/$1"; }
 # The words on screen, native or inside the web view, as an accessibility service would read them.
 # Empty when nothing can be read (a web view does not always expose its text).
 screen_text() { { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb shell cat /sdcard/ui.xml | tr '>' '>\n' | grep -o -E '(text|content-desc)="[^"]+"' | cut -d'"' -f2 | tr '\n' '|'; } || true; }
@@ -69,6 +74,41 @@ appears() {
   done
   return 1
 }
+# Wait until these words are no longer on screen.
+gone() {
+  for _ in $(seq 1 "${2:-10}"); do
+    screen_text | grep -q "$1" || return 0
+    sleep 1
+  done
+  return 1
+}
+# Wait until a command succeeds: `until_ok 20 curl ...`.
+until_ok() {
+  local tries=$1; shift
+  for _ in $(seq 1 "$tries"); do
+    "$@" >/dev/null 2>&1 && return 0
+    sleep 1
+  done
+  return 1
+}
+# Press what shows the first words until the second words are on screen.
+press_for() {
+  for _ in 1 2 3 4; do
+    screen_text | grep -q "$2" && return 0
+    tap_text "$1" || true
+    appears "$2" 3 && return 0
+  done
+  return 1
+}
+hoarded() { curl -s -H "authorization: Bearer $TOKEN" "$API/library" | grep -o '"siteWorkId"' | wc -l; }
+# Scroll on, as a reader does, until the server says this chapter of this fic has been read.
+read_to_the_end() {
+  for _ in $(seq 1 20); do
+    adb shell input swipe 540 1500 540 400 300
+    chapter_is "$1" "$2" 1 && return 0
+  done
+  return 1
+}
 # Wait until the server says the reader has reached this chapter of this fic.
 chapter_is() {
   for _ in $(seq 1 "${3:-20}"); do
@@ -85,16 +125,16 @@ adb install "$APK"
 calm
 adb shell am start -W -n app.fichoard/.MainActivity
 appears 'Server address' || fail "the first-start screen did not appear"
-shot 01-setup 2
+shot 01-setup
 
 # 2. Type the address as a person would and press Go. (The emulator reaches this machine at 10.0.2.2.)
 adb shell input tap 540 650
-sleep 1
+field_ready() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb shell cat /sdcard/ui.xml | tr '>' '>\n' | grep 'EditText' | grep -q 'focused="true"'; }
+until_ok 10 field_ready || fail "the address field could not be typed in"
 adb shell input text 'http://10.0.2.2:8787'
+appears '10.0.2.2:8787' 5 || fail "the address could not be typed into the first-start screen"
 adb shell input keyevent 66
-shot 02-sign-in 15
-text="$(screen_text)"
-case "$text" in *'Server address'*) fail "typing the address and pressing Go did not leave the first-start screen";; esac
+gone 'Server address' 20 || fail "typing the address and pressing Go did not leave the first-start screen"
 # The web app has to have come up: its sign-in screen, not the app's own "could not reach your server".
 # (A web view's text takes a moment to be readable from outside; an app that never shows it fails here.)
 up=""
@@ -107,79 +147,84 @@ for _ in $(seq 1 15); do
   sleep 2
 done
 [ -n "$up" ] || fail "the server's sign-in screen never appeared"
+shot 02-sign-in
 echo "PASS: the server's sign-in screen is showing"
 
 if [ "$MODE" != debug ]; then exit 0; fi
 
 # 3. Signed in: Home, with the fic seeded above. (Debug builds accept a sign-in from the test.)
 adb shell am start -W -n app.fichoard/.MainActivity --es token "$TOKEN"
-shot 03-home 12
+appears 'Continue at chapter 3' 20 || fail "Home did not show the fic being read"
+shot 03-home
 
 # 4. "Share" from a browser on a fic page.
 adb shell "am start -W -a android.intent.action.SEND -t text/plain -n app.fichoard/.MainActivity --es android.intent.extra.TEXT 'Look at this https://archiveofourown.org/works/424242/chapters/1'"
-shot 04-shared 12
-status=$(curl -s -o /dev/null -w '%{http_code}' -H "authorization: Bearer $TOKEN" "$API/library/ao3/424242")
-[ "$status" = 200 ] || fail "the shared fic did not reach the library (HTTP $status)"
+until_ok 20 curl -sf -H "authorization: Bearer $TOKEN" "$API/library/ao3/424242" || fail "the shared fic did not reach the library"
+appears 'works/424242' 20 || fail "the app did not show the shared fic on its shelf"
+shot 04-shared
 echo "PASS: the shared fic is in the library"
 
 # 5. Reading in the app: a fic page (chapter 3 of an unhoarded fic), with Fic Hoard's bar under it.
 adb shell am start -W -n app.fichoard/.MainActivity --es read 'http://10.0.2.2:8788/ao3-work.html' --es pretend 'https://archiveofourown.org/works/1234567/chapters/333'
-shot 05-reader-unhoarded 12
-screen_text | grep -q 'Unhoarded: this fic is not in your hoard' || fail "the reader did not say the fic is unhoarded"
+appears 'Unhoarded: this fic is not in your hoard' 20 || fail "the reader did not say the fic is unhoarded"
+shot 05-reader-unhoarded
 screen_text | grep -q 'View site page' || fail "the fic did not open in the reader view"
 tap_text 'Hoard it' || fail "there was no Hoard it button to press"
 chapter_is ao3/1234567 2 || fail "Hoard it did not put the fic in the hoard, read up to the chapter before this one"
 echo "PASS: Hoard it adds the fic, read up to the chapter before the one on screen"
 # The end of the chapter is below the bottom of the screen: nothing is marked while it stays there.
+# BY THE CLOCK, the one place: a chapter counts as read 4 seconds after its end is on screen, so this
+# has to outlast that to show it does not happen.
 sleep 6
 chapter_is ao3/1234567 2 1 || fail "the chapter was marked read before its end had been reached"
 echo "PASS: nothing is marked read before the end of the chapter is reached"
 # Scroll to the end, as a reader would. A few seconds after it comes into view, the chapter counts as read.
-for _ in 1 2 3 4 5 6; do adb shell input swipe 540 1500 540 400 300; sleep 1; done
-chapter_is ao3/1234567 3 || fail "the chapter was not marked read after its end had been on screen"
-shot 06-reader-marked 2
-screen_text | grep -q 'Chapter 3 of 3 marked read' || fail "the reader did not say the chapter was marked read"
+read_to_the_end ao3/1234567 3 || fail "the chapter was not marked read after its end had been on screen"
+appears 'Chapter 3 of 3 marked read' 10 || fail "the reader did not say the chapter was marked read"
+shot 06-reader-marked
 echo "PASS: the chapter is marked read by itself, and the bar says so"
 tap_text 'Undo' || fail "there was no Undo to press"
 chapter_is ao3/1234567 2 || fail "Undo did not take the chapter back"
 echo "PASS: Undo takes it back"
 
 # 5b. The reader view: how the text looks, and the site's own page.
-tap_text 'Adjust text' || fail "there was no Adjust text button over the reader view"
-shot 06b-text-settings 2
-screen_text | grep -q 'How the text looks' || fail "Adjust text did not open the settings for the reader view"
+press_for 'Adjust text' 'How the text looks' || fail "Adjust text did not open the settings for the reader view"
+shot 06b-text-settings
 tap_text 'Dusk' || fail "the settings had no Dusk colours"
 tap_text 'Sans' || fail "the settings had no Sans typeface"
 tap_text 'Larger text' || tap_text '+' || fail "the settings had no way to make the text larger"
-shot 06c-text-dusk-sans 2
+shot 06c-text-dusk-sans
 tap_text 'Done' || fail "the settings had no Done"
-shot 06d-reader-restyled 2
-tap_text 'View site page' || fail "there was no way to the site's own page"
-shot 06e-site-page 3
-screen_text | grep -q 'Use reader view' || fail "the site's page had no way back to the reader view"
+gone 'How the text looks' || fail "Done did not close the settings"
+shot 06d-reader-restyled
+press_for 'View site page' 'Use reader view' || fail "there was no way to the site's own page, or no way back from it"
+shot 06e-site-page
 screen_text | grep -q 'Open in browser' || fail "the site's page had no Open in browser"
-tap_text 'Use reader view' || fail "Use reader view could not be pressed"
-sleep 2
-screen_text | grep -q 'View site page' || fail "the reader view did not come back"
+press_for 'Use reader view' 'View site page' || fail "the reader view did not come back"
 echo "PASS: the reader view can be restyled, left for the site's page, and come back to"
 
 # 5c. "Continue at chapter 3" on Archive of Our Own leads to the fic's chapter list, with the chapter
 # named in the address: the site has no address for "chapter 3" itself. The app goes on to the chapter.
+# (Leave the reader first, so that what is waited for below can only be the page opened here.)
+adb shell input keyevent 4
+gone 'View site page' 10 || fail "Back did not leave the reader"
 adb shell am start -W -n app.fichoard/.MainActivity --es read 'http://10.0.2.2:8788/ao3-navigate.html' --es pretend 'https://archiveofourown.org/works/1234567/navigate#chapter-3'
-shot 06f-continue-at-chapter 12
+# The bar speaks of the fic's chapters only once a chapter of it is on screen: the list has none to speak of.
+appears 'Hoarded: Reading · chapter 2 of 3' 20 || fail "the chapter did not open from the fic's chapter list"
 screen_text | grep -q 'View site page' || fail "the chapter did not open in the reader view from the fic's chapter list"
 screen_text | grep -q 'Chapter Index' && fail "the app stayed on the fic's chapter list"
-for _ in 1 2 3 4 5 6; do adb shell input swipe 540 1500 540 400 300; sleep 1; done
-chapter_is ao3/1234567 3 || fail "the chapter reached from the chapter list was not read as chapter 3 of the fic"
+shot 06f-continue-at-chapter
+read_to_the_end ao3/1234567 3 || fail "the chapter reached from the chapter list was not read as chapter 3 of the fic"
 tap_text 'Undo' || fail "there was no Undo to press after the chapter list"
 chapter_is ao3/1234567 2 || fail "Undo did not take the chapter back after the chapter list"
 echo "PASS: a chapter list opened for one chapter goes on to that chapter"
 
 # 6. Reading in the app: a listing. Every fic on it is reported, and the bar counts the hoarded ones.
 adb shell am start -W -n app.fichoard/.MainActivity --es read 'http://10.0.2.2:8788/ao3-listing.html' --es pretend 'https://archiveofourown.org/tags/Example/works'
-shot 07-reader-listing 12
-screen_text | grep -q '0 of the 2 fics on this page are hoarded' || fail "the reader did not count the listing"
-curl -s -H "authorization: Bearer $TOKEN" "$API/discover/search?q=listed" | grep -q '"siteWorkId":"111"' || fail "the listing's fics did not reach the catalogue"
+appears '0 of the 2 fics on this page are hoarded' 20 || fail "the reader did not count the listing"
+shot 07-reader-listing
+in_catalogue() { curl -s -H "authorization: Bearer $TOKEN" "$API/discover/search?q=listed" | grep -q '"siteWorkId":"111"'; }
+until_ok 10 in_catalogue || fail "the listing's fics did not reach the catalogue"
 echo "PASS: a listing is counted and its fics reach the catalogue"
 if tap_text '+ Hoard'; then
   # One press is not always felt: the web view tells the test where a button is a moment before the
@@ -190,7 +235,8 @@ if tap_text '+ Hoard'; then
     tap_text '+ Hoard' || true
   done
   [ "$added" = yes ] || chapter_is ao3/111 0 6 || fail "+ Hoard on a listing did not add the fic"
-  shot 08-reader-listing-hoarded 3
+  appears '1 of the 2 fics on this page are hoarded' 10 || fail "the bar did not count the fic just hoarded"
+  shot 08-reader-listing-hoarded
   echo "PASS: + Hoard on a listing adds the fic"
 else
   echo "note: the web view did not expose its buttons to the test; + Hoard on a listing is covered by the browser suite"
@@ -202,41 +248,31 @@ adb shell am start -W -n app.fichoard/.MainActivity
 # Whichever screen the app comes back on (the system may have put it away while the reader was in
 # front, and then it starts again at Home): wait for a card, open its "Manage", and see that it opened.
 appears 'Manage: shelf, chapter, rating, note, unhoard' 20 || fail "there was no card to open"
-sleep 3
-opened=no
-for _ in 1 2 3 4; do
-  if screen_text | grep -q 'Chapter reached'; then opened=yes; break; fi
-  tap_text 'Manage: shelf, chapter, rating, note, unhoard' || true
-  sleep 3
-done
-[ "$opened" = yes ] || fail "a card's Manage did not open"
+press_for 'Manage: shelf, chapter, rating, note, unhoard' 'Chapter reached' || fail "a card's Manage did not open"
 # The button is at the foot of the open card: scroll to it. (A web view reports places for things
 # that are off the screen too, so press, look for the question, and scroll further if it is not there.)
 asked=no
 for _ in 1 2 3 4; do
-  adb shell input swipe 540 1700 540 900 400; sleep 2
+  adb shell input swipe 540 1700 540 900 400
   tap_text 'Unhoard' || true
-  sleep 2
-  if screen_text | grep -q 'Unhoard this fic'; then asked=yes; break; fi
+  if appears 'Unhoard this fic' 2; then asked=yes; break; fi
 done
-shot 08b-unhoard-asks 3
-screen_text | grep -q 'Unhoard this fic' || fail "Unhoard did not ask first"
-before=$(curl -s -H "authorization: Bearer $TOKEN" "$API/library" | grep -o '"siteWorkId"' | wc -l)
+[ "$asked" = yes ] || fail "Unhoard did not ask first"
+shot 08b-unhoard-asks
+before=$(hoarded)
 { tap_text 'Cancel' || tap_text 'CANCEL'; } || fail "the question had no Cancel"
-sleep 2
-[ "$(curl -s -H "authorization: Bearer $TOKEN" "$API/library" | grep -o '"siteWorkId"' | wc -l)" = "$before" ] || fail "Cancel unhoarded the fic anyway"
-tap_text 'Unhoard' || fail "Unhoard was gone after Cancel"
-sleep 2
-screen_text | grep -q 'Unhoard this fic' || fail "Unhoard did not ask the second time"
+gone 'Unhoard this fic' || fail "Cancel did not close the question"
+[ "$(hoarded)" = "$before" ] || fail "Cancel unhoarded the fic anyway"
+press_for 'Unhoard' 'Unhoard this fic' || fail "Unhoard did not ask the second time"
 { tap_text 'Yes, go ahead' || tap_text 'YES, GO AHEAD'; } || fail "the question had no way to say yes"
-sleep 4
-[ "$(curl -s -H "authorization: Bearer $TOKEN" "$API/library" | grep -o '"siteWorkId"' | wc -l)" -lt "$before" ] || fail "saying yes did not unhoard the fic"
+one_fewer() { [ "$(hoarded)" -lt "$before" ]; }
+until_ok 15 one_fewer || fail "saying yes did not unhoard the fic"
 echo "PASS: Unhoard asks first, Cancel keeps the fic, yes removes it"
 
 # 7. The server goes away: the app says so and offers a way forward.
 kill "$SERVER_PID"
 adb shell am force-stop app.fichoard
 adb shell am start -W -n app.fichoard/.MainActivity
-shot 09-server-unreachable 15
-screen_text | grep -q 'could not reach your server' || fail "an unreachable server was not explained"
+appears 'could not reach your server' 20 || fail "an unreachable server was not explained"
+shot 09-server-unreachable
 echo "PASS: an unreachable server is explained"

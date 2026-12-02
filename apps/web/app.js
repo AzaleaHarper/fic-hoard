@@ -122,7 +122,24 @@ class ApiError extends Error {
   }
 }
 
+// How many answers from the server are awaited. The page says so on its root element, for whatever
+// watches it from outside: the tests wait on this instead of guessing how long an answer takes.
+let awaited = 0;
+function awaiting(change) {
+  awaited += change;
+  document.documentElement.toggleAttribute('data-busy', awaited > 0);
+}
+
 async function api(method, path, body) {
+  awaiting(+1);
+  try {
+    return await ask(method, path, body);
+  } finally {
+    awaiting(-1);
+  }
+}
+
+async function ask(method, path, body) {
   let res;
   try {
     res = await fetch(API + path, {
