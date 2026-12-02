@@ -1,5 +1,123 @@
 package app.fichoard
 
+import android.content.Intent
+import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity()
+/**
+ * The app is drawn by Flutter. What is here is the little that only Android can do for it:
+ * taking what another app shares to it, and saving a file where the reader chooses.
+ */
+class MainActivity : FlutterActivity() {
+    /** What was shared and the app has not taken yet. */
+    private var shared: String? = null
+    private var shares: MethodChannel? = null
+
+    /** A save the reader is being asked about: what to write, and who to tell. */
+    private var saving: MethodChannel.Result? = null
+    private var toSave: ByteArray? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        val again = savedInstanceState != null ||
+            (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+        shared = take(intent, again)
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        val messenger = flutterEngine.dartExecutor.binaryMessenger
+
+        // The app asks ("take") when it starts and each time it is told ("shared") that there
+        // is something: what was shared is kept here until it has been taken, so nothing is
+        // lost if it arrives before the app is listening, and nothing is given twice.
+        shares = MethodChannel(messenger, "app.fichoard/share").also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                if (call.method == "take") {
+                    result.success(shared)
+                    shared = null
+                } else {
+                    result.notImplemented()
+                }
+            }
+        }
+
+        MethodChannel(messenger, "app.fichoard/files").setMethodCallHandler { call, result ->
+            val name = call.argument<String>("name")
+            val text = call.argument<String>("text")
+            when {
+                call.method != "save" -> result.notImplemented()
+                name == null || text == null -> result.error("bad_request", "name and text are needed", null)
+                saving != null -> result.error("busy", "another file is being saved", null)
+                else -> {
+                    saving = result
+                    toSave = text.toByteArray(Charsets.UTF_8)
+                    // Android's own "save to" screen: the reader chooses where, and under what name.
+                    startActivityForResult(
+                        Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "application/json"
+                            putExtra(Intent.EXTRA_TITLE, name)
+                        },
+                        SAVE,
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val text = take(intent, again = false) ?: return
+        shared = text
+        shares?.invokeMethod("shared", null)
+    }
+
+    /** The text [intent] shares, taken out of it: a share is used once. */
+    private fun take(intent: Intent?, again: Boolean): String? {
+        if (intent == null) return null
+        val text = Shared.textOf(intent.action, intent.type, intent.getStringExtra(Intent.EXTRA_TEXT), again)
+        intent.removeExtra(Intent.EXTRA_TEXT)
+        return text
+    }
+
+    @Deprecated("Deprecated in the platform; FlutterActivity still delivers results here.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != SAVE) {
+            super.onActivityResult(requestCode, resultCode, data)
+            return
+        }
+        val result = saving
+        val bytes = toSave
+        saving = null
+        toSave = null
+        if (result == null || bytes == null) return
+        val where = data?.data
+        if (resultCode != RESULT_OK || where == null) {
+            // The reader closed the screen without choosing.
+            result.success(false)
+            return
+        }
+        // Not on the thread that draws: a hoard of years is a large file.
+        Thread {
+            val failure = try {
+                val out = contentResolver.openOutputStream(where, "wt")
+                    ?: throw java.io.IOException("the place chosen cannot be written to")
+                out.use { it.write(bytes) }
+                null
+            } catch (e: Exception) {
+                e
+            }
+            runOnUiThread {
+                if (failure == null) result.success(true) else result.error("not_saved", failure.message, null)
+            }
+        }.start()
+    }
+
+    private companion object {
+        const val SAVE = 4101
+    }
+}

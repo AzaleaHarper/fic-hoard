@@ -112,9 +112,14 @@ class _AccountPageState extends State<AccountPage> with Visits {
     final words = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     await attempt(context, () async {
-      final saved = await save(name: exportName, text: await _mine.export());
-      if (saved) say(messenger, words.dataSaved);
-      return saved;
+      try {
+        final saved = await save(name: exportName, text: await _mine.export());
+        if (saved) say(messenger, words.dataSaved);
+        return saved;
+      } on FileNotSaved {
+        say(messenger, words.dataNotSaved, bad: true);
+        return false;
+      }
     });
   }
 

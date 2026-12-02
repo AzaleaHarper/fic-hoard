@@ -2260,6 +2260,12 @@ abstract class AppLocalizations {
   /// **'Saved.'**
   String get dataSaved;
 
+  /// No description provided for @dataNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The file could not be saved there. Choose another place.'**
+  String get dataNotSaved;
+
   /// No description provided for @privacyRead.
   ///
   /// In en, this message translates to:

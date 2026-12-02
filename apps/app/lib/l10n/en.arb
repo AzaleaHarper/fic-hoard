@@ -1001,6 +1001,7 @@
   "dataHelpNoSave": "Everything this server holds about you, as one file. To download it, open your server in a browser: this app cannot save files.",
   "dataDownload": "Download my data",
   "dataSaved": "Saved.",
+  "dataNotSaved": "The file could not be saved there. Choose another place.",
   "privacyRead": "Read the privacy page",
   "thisAppTitle": "This app",
   "thisAppChange": "Use another server",

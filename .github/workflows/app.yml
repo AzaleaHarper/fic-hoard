@@ -124,3 +124,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
       - run: flutter build apk --debug
+      # The little that only Android can do for the app (taking what is shared to it, saving a
+      # file where the reader chooses) is the app's own code: its tests.
+      - name: The app's own Android code
+        run: ./gradlew :app:testDebugUnitTest
+        working-directory: apps/app/android

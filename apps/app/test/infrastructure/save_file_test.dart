@@ -6,9 +6,11 @@ library;
 
 import 'dart:io';
 
+import 'package:fic_hoard/application/files.dart';
 import 'package:fic_hoard/infrastructure/save_file.dart';
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
@@ -77,12 +79,68 @@ void main() {
       });
     }
 
-    for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
-      test('on ${platform.name} there is none', () {
-        debugDefaultTargetPlatformOverride = platform;
+    test('on android is the phone\'s own "save to" screen', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
 
-        expect(saveFileHere(), isNull);
-      });
+      expect(saveFileHere(), saveWithDevice);
+    });
+
+    test('on iOS there is none yet', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+
+      expect(saveFileHere(), isNull);
+    });
+  });
+
+  group('the phone\'s own "save to" screen', () {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel('app.fichoard/files');
+    late List<MethodCall> asked;
+
+    /// The phone, with a reader who does [what] on the screen.
+    void phone(Future<Object?> Function() what) {
+      asked = [];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) {
+            asked.add(call);
+            return what();
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null),
+      );
     }
+
+    test(
+      'is given the name and what to write, and says it was saved',
+      () async {
+        phone(() async => true);
+
+        expect(
+          await saveWithDevice(name: 'mine.json', text: '{"a":1}'),
+          isTrue,
+        );
+        expect(asked.single.method, 'save');
+        expect(asked.single.arguments, {
+          'name': 'mine.json',
+          'text': '{"a":1}',
+        });
+      },
+    );
+
+    test('closed without choosing a place: not saved, and no error', () async {
+      phone(() async => false);
+
+      expect(await saveWithDevice(name: 'mine.json', text: '{}'), isFalse);
+    });
+
+    test('a place that could not be written to is a file not saved', () async {
+      phone(() async => throw PlatformException(code: 'not_saved'));
+
+      await expectLater(
+        saveWithDevice(name: 'mine.json', text: '{}'),
+        throwsA(isA<FileNotSaved>()),
+      );
+    });
   });
 }

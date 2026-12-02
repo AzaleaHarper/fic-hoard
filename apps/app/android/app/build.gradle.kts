@@ -48,3 +48,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // For the tests of the app's own Android code (src/test).
+    testImplementation("junit:junit:4.13.2")
+}

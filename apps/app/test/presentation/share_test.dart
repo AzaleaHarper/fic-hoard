@@ -213,6 +213,92 @@ void main() {
     });
   });
 
+  group('a fic shared from another app on a phone', () {
+    const said = 'A Study in Rain - Chapter 1 $_link';
+
+    Future<Iterable<String>> hoarded() async =>
+        (await library()).map((entry) => entry.work.title);
+
+    testWidgets('to open the app is hoarded, and the reader is shown their '
+        'hoard and told', (tester) async {
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phone,
+        shares: FakeShares(said),
+      );
+
+      expectOpenPlace(tester, 'Hoard');
+      expect(find.text('Hoarded: To read.'), findsOneWidget);
+      expect(await hoarded(), contains('A Study in Rain'));
+    });
+
+    testWidgets('while the app is open, wherever the reader is in it, is '
+        'hoarded then', (tester) async {
+      final shares = FakeShares();
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phone,
+        location: '/account',
+        shares: shares,
+      );
+      expectOpenPlace(tester, 'Account');
+      expect(await hoarded(), isNot(contains('A Study in Rain')));
+
+      shares.share(said);
+      await tester.pumpAndSettle();
+
+      expectOpenPlace(tester, 'Hoard');
+      expect(find.text('Hoarded: To read.'), findsOneWidget);
+      expect(await hoarded(), contains('A Study in Rain'));
+    });
+
+    testWidgets('is taken once: a second share is a second fic, and nothing '
+        'is hoarded twice', (tester) async {
+      final shares = FakeShares(said);
+      await pumpApp(tester, hoard: hoard, store: phone, shares: shares);
+      final after = (await library()).length;
+      expect(await shares.take(), isNull);
+
+      shares.share(
+        'https://archiveofourown.org/works/${barricadeDays['siteWorkId']}',
+      );
+      await tester.pumpAndSettle();
+
+      expect((await library()).length, after + 1);
+      expect(await hoarded(), contains(barricadeDays['title']));
+    });
+
+    testWidgets('by someone not signed in is hoarded once they are', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phoneWithServer(),
+        shares: FakeShares(said),
+      );
+      expect(find.text('Sign in'), findsOneWidget);
+
+      await typeInto(tester, 'Username', 'reader');
+      await typeInto(tester, 'Password', _password);
+      await press(tester, 'Sign in');
+
+      expectOpenPlace(tester, 'Hoard');
+      expect(find.text('Hoarded: To read.'), findsOneWidget);
+      expect(await hoarded(), contains('A Study in Rain'));
+    });
+
+    testWidgets('with nothing shared, the app opens where it always does', (
+      tester,
+    ) async {
+      await pumpApp(tester, hoard: hoard, store: phone, shares: FakeShares());
+
+      expectOpenPlace(tester, 'Home');
+    });
+  });
+
   group('an address asked for before the reader is in', () {
     Future<void> signIn(WidgetTester tester) async {
       await typeInto(tester, 'Username', 'reader');

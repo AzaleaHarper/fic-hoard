@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/app_store.dart';
+import 'package:fic_hoard/application/files.dart';
 import 'package:fic_hoard/application/hoard_api.dart';
 import 'package:fic_hoard/domain/account/account.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
@@ -843,6 +844,29 @@ void main() {
         (data['tokens'] as List).map((each) => (each as Map)['name']),
         contains('Kobo bridge'),
       );
+    });
+
+    testWidgets('a place that cannot be written to is said, and the reader '
+        'can choose another', (tester) async {
+      var asked = 0;
+      await open(
+        tester,
+        saveFile: ({required name, required text}) async {
+          asked++;
+          if (asked == 1) throw const FileNotSaved();
+          return true;
+        },
+      );
+
+      await press(tester, 'Download my data');
+      expect(
+        find.text('The file could not be saved there. Choose another place.'),
+        findsOneWidget,
+      );
+      expect(find.text('Saved.'), findsNothing);
+
+      await press(tester, 'Download my data');
+      await expectShown(tester, 'Saved.');
     });
 
     testWidgets('a reader who chooses not to save is told nothing', (

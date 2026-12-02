@@ -2,6 +2,7 @@ import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/files.dart';
+import 'package:fic_hoard/application/shared_links.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:fic_hoard/presentation/discover/discover_page.dart';
 import 'package:fic_hoard/presentation/discover/found_card.dart';
@@ -91,6 +92,7 @@ Future<Session> pumpApp(
   void Function()? whenStarted,
   PickFile? pickFile,
   SaveFile? saveFile,
+  SharedLinks? shares,
 }) async {
   final server = hoard ?? FakeHoard();
   final session = Session(
@@ -117,6 +119,7 @@ Future<Session> pumpApp(
       pickFile: pickFile ?? () async => null,
       // A phone, which has nowhere to save a file, unless the test says.
       saveFile: saveFile,
+      sharedLinks: shares,
     ),
   );
   await tester.pumpAndSettle();
@@ -359,4 +362,29 @@ List<String> useClipboard(WidgetTester tester, {bool refuses = false}) {
     () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
   );
   return copied;
+}
+
+/// Another app's "Share", with Fic Hoard chosen: what the device then holds
+/// for the app, as the app's Android code keeps it.
+class FakeShares implements SharedLinks {
+  new([this._waiting]);
+
+  String? _waiting;
+  void Function()? _onShared;
+
+  /// Shares [text] to the app while it is open.
+  void share(String text) {
+    _waiting = text;
+    _onShared?.call();
+  }
+
+  @override
+  Future<String?> take() async {
+    final text = _waiting;
+    _waiting = null;
+    return text;
+  }
+
+  @override
+  void listen(void Function() onShared) => _onShared = onShared;
 }

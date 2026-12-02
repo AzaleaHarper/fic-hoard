@@ -6,6 +6,7 @@ import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/infrastructure/api_client.dart';
 import 'package:fic_hoard/infrastructure/browser_kept_stub.dart'
     if (dart.library.js_interop) 'package:fic_hoard/infrastructure/browser_kept_web.dart';
+import 'package:fic_hoard/infrastructure/device_shares.dart';
 import 'package:fic_hoard/infrastructure/device_store.dart';
 import 'package:fic_hoard/infrastructure/pick_file.dart';
 import 'package:fic_hoard/infrastructure/save_file.dart';
@@ -43,6 +44,7 @@ Future<void> main() async {
           launchUrl(address, mode: LaunchMode.externalApplication),
       pickFile: pickListFile,
       saveFile: saveFileHere(),
+      sharedLinks: sharedLinksHere(),
     ),
   );
 }

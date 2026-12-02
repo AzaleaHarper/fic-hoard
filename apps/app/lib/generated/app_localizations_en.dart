@@ -1672,6 +1672,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dataSaved => 'Saved.';
 
   @override
+  String get dataNotSaved =>
+      'The file could not be saved there. Choose another place.';
+
+  @override
   String get privacyRead => 'Read the privacy page';
 
   @override

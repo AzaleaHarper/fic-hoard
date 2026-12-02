@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/discover/discover.dart';
 import 'package:fic_hoard/application/files.dart';
+import 'package:fic_hoard/application/shared_links.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/account/account_page.dart';
 import 'package:fic_hoard/presentation/account/import_page.dart';
@@ -205,6 +208,7 @@ class FicHoardApp extends StatefulWidget {
     required this.openLink,
     required this.pickFile,
     this.saveFile,
+    this.sharedLinks,
     this.now = DateTime.now,
     this.initialLocation = '/',
     super.key,
@@ -223,6 +227,10 @@ class FicHoardApp extends StatefulWidget {
   /// the app cannot.
   final SaveFile? saveFile;
 
+  /// What other apps share to this one. Null on a device that delivers a
+  /// shared link another way (a browser: as the address `/share`).
+  final SharedLinks? sharedLinks;
+
   /// The moment it is.
   final Now now;
 
@@ -239,6 +247,23 @@ class _FicHoardAppState extends State<FicHoardApp> {
     widget.session,
     initialLocation: widget.initialLocation,
   );
+
+  @override
+  void initState() {
+    super.initState();
+    // What was shared to open the app, and whatever is shared while it is
+    // open, goes where a shared link goes: it is hoarded.
+    widget.sharedLinks?.listen(_takeShared);
+    unawaited(_takeShared());
+  }
+
+  Future<void> _takeShared() async {
+    final text = await widget.sharedLinks?.take();
+    if (text == null || !mounted) return;
+    _router.go(
+      Uri(path: sharePath, queryParameters: {'text': text}).toString(),
+    );
+  }
 
   @override
   void dispose() {

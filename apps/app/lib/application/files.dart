@@ -14,8 +14,14 @@ class FileTooLarge implements Exception {
 }
 
 /// Saves [text] as a file called [name] where the reader will find it.
-/// False: they chose not to.
+/// False: they chose not to. Throws [FileNotSaved] when the place they
+/// chose could not be written to.
 typedef SaveFile = Future<bool> Function({
   required String name,
   required String text,
 });
+
+/// The file could not be written where the reader chose.
+class FileNotSaved implements Exception {
+  const new();
+}
