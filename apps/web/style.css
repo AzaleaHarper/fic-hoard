@@ -158,6 +158,7 @@ details.about[open] summary::before { content: '\25BE'; }
 details.about summary > span { min-width: 0; }
 details.about .link { color: var(--ink); text-decoration: underline; }
 details.about[open] summary .closed, details.about:not([open]) summary .opened { display: none; }
+p.summary { margin: 6px 0 8px; font-size: 14px; white-space: pre-line; }
 p.fact { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
 p.fact b { color: var(--ink); font-weight: 600; }
 .badge.on-shelf { border-color: var(--accent); color: var(--accent); font-weight: 600; padding: 6px 12px; }

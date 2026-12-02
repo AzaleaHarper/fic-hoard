@@ -1,0 +1,308 @@
+#!/usr/bin/env python3
+"""An example Fic Hoard bridge: Kobo reading progress, by way of calibre-web.
+
+A bridge is any small program that tells a Fic Hoard server about reading that
+happened somewhere else, using a token made on the Account screen. This one is
+for people who put fanfiction on a Kobo with calibre-web's Kobo sync:
+
+  Kobo  --sync-->  calibre-web  --this script-->  Fic Hoard
+
+It reads two databases on the machine it runs on and calls two API routes
+(POST /v1/progress, PUT /v1/library). Python 3.9 or newer, no packages needed.
+See README.md beside this file for setup, and for exactly what is sent.
+
+  kobo_bridge.py          report what changed since the last run
+  kobo_bridge.py --all    report everything again (harmless: reports are idempotent)
+  kobo_bridge.py --dry    print what would be sent, and send nothing
+
+Settings (environment variables):
+  FICHOARD_URL          your server, e.g. https://fichoard.example.org
+  FICHOARD_TOKEN        a device token from Account > Devices and bridges
+  FICHOARD_TOKEN_FILE   ...or a file holding it (first line)
+  CALIBRE_WEB_DB        calibre-web's app.db
+  CALIBRE_LIBRARY_DB    the calibre library's metadata.db
+  CALIBRE_WEB_USER      the calibre-web user whose Kobo it is
+  FANFICFARE_META       glob of FanFicFare's metadata files, e.g. /books/meta/*.json
+  BRIDGE_STATE          where to remember what was sent (default ./kobo-bridge-state.json)
+  FICHOARD_WANTED_CMD   optional: a command run with a story's address as its one argument,
+                        for each story on your To read or Reading shelf (or on Waiting, once
+                        complete) that calibre does not have yet. Use it to hand the story
+                        to whatever fetches your books.
+
+Exit status 1 when any report failed.
+"""
+import glob
+import json
+import os
+import re
+import shlex
+import sqlite3
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from html.parser import HTMLParser
+from pathlib import Path
+
+SITES = {"archiveofourown.org": "ao3", "fanfiction.net": "ffn"}
+WANTED_PER_RUN = 5          # stories handed over per run
+WANTED_RETRY_S = 24 * 3600  # ask again if one still has not arrived after a day...
+WANTED_TRIES = 3            # ...at most this many times
+
+
+def setting(name, default=None):
+    value = os.environ.get(name, default)
+    if not value:
+        sys.exit(f"{name} is not set. See the top of this file.")
+    return value
+
+
+def log(msg):
+    print(time.strftime("%Y-%m-%dT%H:%M:%S%z"), msg, flush=True)
+
+
+def token():
+    if os.environ.get("FICHOARD_TOKEN"):
+        return os.environ["FICHOARD_TOKEN"].strip()
+    with open(setting("FICHOARD_TOKEN_FILE"), encoding="utf-8") as f:
+        return f.readline().strip()
+
+
+def work_key(url):
+    """(site, id) for a story address on a site Fic Hoard supports, else None."""
+    m = re.match(r"https?://(?:www\.|m\.)?([^/]+)/(?:works|s)/(\d+)", url or "")
+    site = SITES.get(m.group(1)) if m else None
+    return (site, m.group(2)) if site else None
+
+
+def split(v):
+    return [x.strip() for x in (v or "").split(",") if x.strip()]
+
+
+class _Text(HTMLParser):
+    """HTML to plain text: paragraphs become blank lines, line breaks stay."""
+
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "br":
+            self.parts.append("\n")
+        elif tag in ("p", "div", "li", "blockquote"):
+            self.parts.append("\n\n")
+
+    def handle_endtag(self, tag):
+        if tag in ("p", "div", "li", "blockquote"):
+            self.parts.append("\n\n")
+
+    def handle_data(self, data):
+        self.parts.append(re.sub(r"\s+", " ", data))
+
+
+def plain(html, limit=3000):
+    p = _Text()
+    p.feed(html or "")
+    text = re.sub(r"\n{3,}", "\n\n", re.sub(r" *\n *", "\n", "".join(p.parts))).strip()
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def story_details():
+    """{(site, id): (what Fic Hoard may know about the story, chapters in this copy, file time)}.
+
+    Built from FanFicFare's metadata file (`fanficfare --json-meta-file`). ONLY the fields
+    named here are ever sent. FanFicFare's file can also hold things about YOU (whether you
+    bookmarked or marked the story, your bookmark notes): none of that is read.
+    """
+    out = {}
+    for f in glob.glob(setting("FANFICFARE_META")):
+        try:
+            with open(f, encoding="utf-8") as fh:
+                d = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        key = work_key(d.get("storyUrl"))
+        chapters = int(re.sub(r"\D", "", str(d.get("numChapters") or "")) or 0)
+        if not key or not d.get("title") or not chapters:
+            continue
+        complete = d.get("status") == "Completed"
+        meta = {
+            "site": key[0], "siteWorkId": key[1], "title": d["title"][:500],
+            "authors": [{"name": a} for a in split(d.get("author"))][:50],
+            "fandoms": split(d.get("category")),
+            "relationships": split(d.get("ships")),
+            "characters": split(d.get("characters")),
+            # FanFiction.Net has genres only; AO3's "genre" repeats category + ships, so use its free-form tags.
+            "tags": split(d.get("freeformtags") if key[0] == "ao3" else d.get("genre")),
+            "warnings": split(d.get("warnings")),
+            "chaptersPosted": chapters,
+            "chaptersPlanned": chapters if complete else None,
+            "complete": complete,
+        }
+        for k, src in (("rating", "rating"), ("language", "language")):
+            if d.get(src):
+                meta[k] = d[src][:100]
+        summary = plain(d.get("description"))
+        if summary:
+            meta["summary"] = summary
+        words = re.sub(r"\D", "", str(d.get("numWords") or ""))
+        if words:
+            meta["words"] = int(words)
+        for k, src in (("updatedAt", "dateUpdated"), ("publishedAt", "datePublished")):
+            m = re.match(r"\d{4}-\d{2}-\d{2}", d.get(src) or "")
+            if m:
+                meta[k] = m.group(0)
+        out[key] = (meta, chapters, int(os.path.getmtime(f)))
+    return out
+
+
+def calibre_books():
+    """{calibre book id: (site, id)} for every book whose `url` identifier is a story address."""
+    db = sqlite3.connect(f"file:{setting('CALIBRE_LIBRARY_DB')}?mode=ro", uri=True)
+    books = {b: work_key(u) for b, u in db.execute("SELECT book, val FROM identifiers WHERE type = 'url'")}
+    db.close()
+    return {b: k for b, k in books.items() if k}
+
+
+def kobo_rows():
+    """[(site, id), percent or None, last synced, read status] for every such book."""
+    books = calibre_books()
+    if not books:
+        return []
+    app = sqlite3.connect(f"file:{setting('CALIBRE_WEB_DB')}?mode=ro", uri=True)
+    row = app.execute("SELECT id FROM user WHERE name = ?", (setting("CALIBRE_WEB_USER"),)).fetchone()
+    if not row:
+        sys.exit("CALIBRE_WEB_USER: calibre-web has no user of that name.")
+    user = row[0]
+    marks = ",".join("?" * len(books))
+    progress = {
+        b: (pct, mod)
+        for b, pct, mod in app.execute(
+            "SELECT rs.book_id, b.progress_percent, rs.last_modified FROM kobo_reading_state rs "
+            "JOIN kobo_bookmark b ON b.kobo_reading_state_id = rs.id "
+            f"WHERE rs.user_id = ? AND rs.book_id IN ({marks})", (user, *books))
+    }
+    # calibre-web read_status: 0 unread, 1 finished, 2 in progress
+    status = dict(app.execute(f"SELECT book_id, read_status FROM book_read_link WHERE user_id = ? AND book_id IN ({marks})", (user, *books)))
+    app.close()
+    return [(key, *progress.get(b, (None, None)), status.get(b, 0)) for b, key in books.items()]
+
+
+def call(tok, method, path, body=None):
+    req = urllib.request.Request(setting("FICHOARD_URL").rstrip("/") + "/v1" + path, data=None if body is None else json.dumps(body).encode(),
+                                 method=method, headers={"content-type": "application/json", "authorization": f"Bearer {tok}"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"HTTP {e.code}: {e.read().decode(errors='replace')[:200]}") from None
+
+
+def iso(mod):
+    """calibre-web stores UTC as 'YYYY-MM-DD HH:MM:SS.ffffff'."""
+    m = re.match(r"(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})", mod or "")
+    return f"{m.group(1)}T{m.group(2)}Z" if m else None
+
+
+def wants_a_copy(entry):
+    """To read / Reading: yes. Waiting: once the story is complete. Finished / Dropped: no."""
+    return entry["status"] in ("to_read", "reading") or (entry["status"] == "waiting" and entry["work"]["complete"])
+
+
+def hand_over_wanted(tok, state, dry):
+    """Run FICHOARD_WANTED_CMD for hoarded stories that calibre does not have."""
+    cmd = shlex.split(os.environ["FICHOARD_WANTED_CMD"])
+    have = set(calibre_books().values())
+    asked = state.setdefault("pull", {})
+    now = int(time.time())
+    sent = failed = 0
+    for entry in call(tok, "GET", "/library")["entries"]:
+        w = entry["work"]
+        key = (w["site"], w["siteWorkId"])
+        name = f"{key[0]}:{key[1]}"
+        if key in have:
+            asked.pop(name, None)  # it arrived
+            continue
+        if not wants_a_copy(entry) or sent >= WANTED_PER_RUN:
+            continue
+        last = asked.get(name, {"at": 0, "tries": 0})
+        if last["tries"] >= WANTED_TRIES or now - last["at"] < WANTED_RETRY_S:
+            continue
+        if dry:
+            log(f"DRY would hand over {name} ({w['title'] or w['url']})")
+            sent += 1
+            continue
+        r = subprocess.run([*cmd, w["url"]], capture_output=True, text=True)
+        if r.returncode == 0:
+            asked[name] = {"at": now, "tries": last["tries"] + 1}
+            sent += 1
+            log(f"{name}: handed over (try {last['tries'] + 1}) - {w['title'] or w['url']}")
+        else:
+            failed += 1
+            log(f"HAND-OVER FAILED {name}: exit {r.returncode}: {r.stderr.strip()[:160]}")
+    return sent, failed
+
+
+def main():
+    dry = "--dry" in sys.argv
+    state_file = Path(os.environ.get("BRIDGE_STATE", "kobo-bridge-state.json"))
+    state = {} if "--all" in sys.argv or not state_file.exists() else json.loads(state_file.read_text())
+    details = story_details()
+    tok = token()
+    sent = failed = 0
+    for key, pct, mod, read in kobo_rows():
+        known = details.get(key)
+        if not known:
+            continue  # no metadata file: nothing reliable to say about its chapters
+        meta, chapters, mtime = known
+        sig = [pct, read, mtime]
+        name = f"{key[0]}:{key[1]}"
+        if state.get(name) == sig:
+            continue
+        work = {"site": key[0], "siteWorkId": key[1]}
+        if read in (1, 2) or (pct or 0) > 0:
+            # A Kobo knows how far through the BOOK you are, not which chapter: send the fraction
+            # and how many chapters this copy has, and the server works out the chapter.
+            body = {"work": work, "chaptersInCopy": chapters, "client": "kobo-bridge", "meta": meta}
+            if read == 1:
+                body["finished"] = True
+            else:
+                body["fraction"] = max(0.0, min(1.0, (pct or 0) / 100))
+            if iso(mod):
+                body["at"] = iso(mod)
+            method, path = "POST", "/progress"
+        else:
+            body = {"work": work, "meta": meta}  # on the Kobo, unread: make sure it is in the hoard
+            method, path = "PUT", "/library"
+        if dry:
+            log(f"DRY {method} {path} {name} " + json.dumps({k: v for k, v in body.items() if k not in ("meta", "work")}))
+            continue
+        try:
+            r = call(tok, method, path, body)
+            state[name] = sig
+            sent += 1
+            log(f"{name}: {r['status']} ch {r['lastChapter']}/{r['work']['chaptersPosted']}" + (" (moved)" if r.get("moved") else ""))
+        except (RuntimeError, OSError) as e:
+            failed += 1
+            log(f"REPORT FAILED {name}: {e}")
+    if os.environ.get("FICHOARD_WANTED_CMD"):
+        try:
+            handed, not_handed = hand_over_wanted(tok, state, dry)
+            sent += handed
+            failed += not_handed
+        except (RuntimeError, OSError) as e:
+            failed += 1
+            log(f"HAND-OVER FAILED: {e}")
+    if not dry:
+        state_file.parent.mkdir(parents=True, exist_ok=True)
+        tmp = state_file.with_suffix(".tmp")
+        tmp.write_text(json.dumps(state))
+        tmp.replace(state_file)
+        if sent or failed:
+            log(f"done: {sent} sent, {failed} failed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

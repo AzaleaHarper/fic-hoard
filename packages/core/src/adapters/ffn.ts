@@ -1,5 +1,5 @@
 import type { PageRead, SiteAdapter, WorkMeta, WorkRef } from '../types.ts';
-import { absUrl, clean, parseCount, unixToIsoDate } from '../util.ts';
+import { absUrl, clean, parseCount, unixToIsoDate, prose } from '../util.ts';
 
 const HOSTS = /(^|\.)fanfiction\.net$/;
 const ORIGIN = 'https://www.fanfiction.net';
@@ -166,6 +166,7 @@ export const ffn: SiteAdapter = {
     const last = crumbs[crumbs.length - 1];
     const fandoms = last ? last.replace(/\s+Crossover$/i, '').split(' + ').map(clean).filter(Boolean) : [];
     const work = build(p.id, clean(top.querySelector('b.xcontrast_txt')?.textContent), a ? { name: clean(a.textContent), url: absUrl(a.getAttribute('href'), url) } : null, fandoms, infoRoot);
+    work.summary = prose(top.querySelector(':scope > div.xcontrast_txt') ?? [...top.children].find((e) => e.tagName === 'DIV' && e.classList.contains('xcontrast_txt')));
     return { work, chapterIndex: p.chapter, entireWork: false };
   },
 
@@ -207,6 +208,8 @@ export const ffn: SiteAdapter = {
           chaptersPlanned: info.complete ? info.chapters : null, complete: info.complete,
         });
       }
+      // The summary is the loose text of the row's indented box; the info line sits inside it too.
+      work.summary = prose(row.querySelector('div.z-indent'), { skip: 'div.z-padtop2' });
       out.push(work);
     }
     return out;

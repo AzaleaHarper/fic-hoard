@@ -1,5 +1,5 @@
 import type { Author, PageRead, SeriesRef, SiteAdapter, WorkMeta, WorkRef } from '../types.ts';
-import { absUrl, clean, parseChapters, parseCount, texts, toIsoDate } from '../util.ts';
+import { absUrl, clean, parseChapters, parseCount, texts, toIsoDate, prose } from '../util.ts';
 
 const HOSTS = /(^|\.)(archiveofourown\.org|archiveofourown\.gay|ao3\.org)$/;
 const ORIGIN = 'https://archiveofourown.org';
@@ -97,6 +97,8 @@ export const ao3: SiteAdapter = {
       categories: texts(meta, 'dd.category a.tag'),
       rating: texts(meta, 'dd.rating a.tag')[0],
       language: clean(meta.querySelector('dd.language')?.textContent) || undefined,
+      // The work's own summary; each chapter can have one too, inside #chapters.
+      summary: prose(doc.querySelector('#workskin > .preface .summary blockquote.userstuff')),
       words: parseCount(stats.querySelector('dd.words')?.textContent),
       chaptersPosted: posted,
       chaptersPlanned: planned,
@@ -163,6 +165,7 @@ export const ao3: SiteAdapter = {
           .filter(Boolean),
         rating: clean(li.querySelector('ul.required-tags span.rating')?.getAttribute('title')) || undefined,
         language: clean(stats?.querySelector('dd.language')?.textContent) || undefined,
+        summary: prose(li.querySelector('blockquote.userstuff.summary')),
         words: parseCount(stats?.querySelector('dd.words')?.textContent),
         chaptersPosted: posted,
         chaptersPlanned: planned,

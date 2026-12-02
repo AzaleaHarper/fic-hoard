@@ -7,7 +7,8 @@ shows when stories you follow get new chapters or are finished, and suggests
 what to read next. It works with Archive of Our Own (AO3) and FanFiction.Net.
 
 Fic Hoard is free and open source, and you can run your own server. It keeps
-a story's details and a link to it, never the story's text.
+a story's details, the author's summary and a link to it, never the story's
+text.
 
 What there is today:
 
@@ -76,6 +77,10 @@ Invite codes can also be made from the command line:
 - **Browser script**: on the Account screen, "Track reading in your browser"
   explains the three steps. It needs a userscript manager such as
   Violentmonkey or Tampermonkey.
+- **Bridges**: a small program of your own can report reading from
+  somewhere else, with a token made on the Account screen.
+  [examples/kobo-bridge](examples/kobo-bridge) is a working one, for a Kobo
+  synced through calibre-web.
 - **Android app**: add `https://github.com/AzaleaHarper/fic-hoard` in
   [Obtainium](https://github.com/ImranR98/Obtainium), or download
   `fic-hoard-<version>.apk` from the latest release. On first start, enter

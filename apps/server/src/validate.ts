@@ -72,8 +72,9 @@ export function workRef(v: unknown, name = 'work'): WorkRef {
 }
 
 /**
- * Check and trim metadata sent by a client. Anything not listed here is dropped,
- * so story text or summaries cannot be smuggled into the catalogue.
+ * Check and trim what a client says about a story. Anything not listed here is dropped,
+ * so story text cannot be smuggled into the catalogue. The author's summary is kept, as
+ * plain text of limited length.
  */
 export function workMeta(v: unknown, name = 'meta'): WorkMeta {
   if (!isObj(v)) throw bad(`"${name}" must be an object.`);
@@ -108,6 +109,7 @@ export function workMeta(v: unknown, name = 'meta'): WorkMeta {
     categories: strList(v.categories, `${name}.categories`),
     rating: optStr(v.rating, `${name}.rating`, 100),
     language: optStr(v.language, `${name}.language`, 100),
+    summary: optStr(v.summary, `${name}.summary`, 5000),
     words: optInt(v.words, `${name}.words`, 0, 1_000_000_000),
     chaptersPosted,
     chaptersPlanned,

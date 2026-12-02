@@ -55,3 +55,36 @@ export function absUrl(href: string | null | undefined, base: string): string | 
     return undefined;
   }
 }
+
+const BLOCKS = new Set(['p', 'div', 'li', 'blockquote', 'ul', 'ol', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr']);
+
+/**
+ * An author's summary as plain text. Paragraphs become blank lines and line breaks stay;
+ * all markup is dropped. `skip` leaves out matching elements (a site's own additions inside
+ * the same box). Long summaries are cut at `max` characters. Undefined when there is nothing.
+ */
+export function prose(el: Element | null | undefined, opts: { skip?: string; max?: number } = {}): string | undefined {
+  if (!el) return undefined;
+  const parts: string[] = [];
+  const walk = (node: Node): void => {
+    for (const child of node.childNodes) {
+      if (child.nodeType === 3) parts.push((child.textContent ?? '').replace(/\s+/g, ' '));
+      else if (child.nodeType === 1) {
+        const e = child as Element;
+        const tag = e.tagName.toLowerCase();
+        if (opts.skip && e.matches(opts.skip)) continue;
+        if (tag === 'br') parts.push('\n');
+        else {
+          const block = BLOCKS.has(tag);
+          if (block) parts.push('\n\n');
+          walk(e);
+          if (block) parts.push('\n\n');
+        }
+      }
+    }
+  };
+  walk(el);
+  const text = parts.join('').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').replace(/ {2,}/g, ' ').trim();
+  const max = opts.max ?? 3000;
+  return text ? (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text) : undefined;
+}

@@ -39,6 +39,12 @@ export function observe(db: Db, meta: WorkMeta, now: string): WorkRow {
   const before = ensureWork(db, meta);
   if (before.site_updated_at && meta.updatedAt && meta.updatedAt < before.site_updated_at) return before;
 
+  // Not every client sees the summary (an e-reader bridge may not have it): keep the one already held.
+  if (!meta.summary) {
+    const held = (JSON.parse(before.meta || '{}') as Partial<WorkMeta>).summary;
+    if (held) meta = { ...meta, summary: held };
+  }
+
   const chapters = meta.chaptersPosted ?? null;
   const words = meta.words ?? null;
   const complete = meta.complete ? 1 : 0;

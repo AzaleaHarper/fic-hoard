@@ -5,9 +5,10 @@ This describes the software as it is today. For what each release added, see
 
 ## What it keeps to
 
-1. **Details and links only.** Fic Hoard stores a story's title, authors,
-   tags, counts and dates, and a link to it. It never stores or sends story
-   text, summaries or author notes.
+1. **About stories, never the stories.** Fic Hoard stores what describes a
+   story: its title, authors, tags, counts and dates, the author's own
+   summary, and a link to it. It never stores or sends story text or author
+   notes.
 2. **The site stays the place to read.** Every story links back to where it
    was posted.
 3. **Private by default.** A reader's hoard (the stories on their shelves), its ratings and notes, and everything
@@ -32,7 +33,8 @@ named first, calls it the library.
 
 Every client uses the same API. A "bridge" is any small program that reports
 reading from somewhere else, such as an e-reader's sync data, through that
-API.
+API, with a token made on the Account screen. A working example is in
+[examples/kobo-bridge](../examples/kobo-bridge).
 
 ## How a story gets in
 

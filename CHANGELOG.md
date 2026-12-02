@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0
+
+- **Summaries.** Fic Hoard now keeps the author's own summary of a story, as
+  plain text, and shows it when you open a card on Discover or "More" on a
+  hoarded story. The browser script reads it from story and listing pages.
+  Story text and author notes are still never kept.
+- **An example bridge**: `examples/kobo-bridge` reports Kobo reading
+  progress through calibre-web, using a device token. It is the bridge the
+  maintainer's own server runs.
+- API: story details accept `summary` (plain text, at most 5,000
+  characters). A report without one does not erase one already held.
+
 ## 0.7.1
 
 Fic Hoard gets a vocabulary, defined in docs/UX.md.

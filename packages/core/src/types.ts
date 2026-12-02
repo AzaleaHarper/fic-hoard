@@ -1,6 +1,6 @@
 /**
- * Shared types. Everything here is METADATA ONLY: this project never stores
- * or transmits story text, summaries or author notes.
+ * Shared types. Everything here is ABOUT a story: its details and the author's
+ * own summary. This project never stores or transmits story text or author notes.
  */
 
 export type SiteId = 'ao3' | 'ffn';
@@ -44,6 +44,8 @@ export interface WorkMeta extends WorkRef {
   /** null = the author has not said how many chapters there will be. */
   chaptersPlanned?: number | null;
   complete: boolean;
+  /** The author's summary, as plain text: paragraphs separated by a blank line. */
+  summary?: string;
   /** ISO date (YYYY-MM-DD). */
   publishedAt?: string;
   /** ISO date (YYYY-MM-DD) of the latest chapter. */

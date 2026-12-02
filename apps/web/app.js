@@ -334,6 +334,7 @@ function storyCard(e) {
       known && (e.signal === 'more' || e.signal === 'less') && h('fieldset', { class: 'aspects' },
         h('legend', {}, `${SIGNAL_TEXT[e.signal]}: all of it, or only its`),
         ASPECTS.map(([id, label]) => h('label', {}, h('input', { type: 'checkbox', checked: e.aspects.includes(id), onchange: (ev) => setSignal(e, { aspects: ev.target.checked ? [...e.aspects, id] : e.aspects.filter((x) => x !== id) }) }), label))),
+      known && meta.summary ? h('p', { class: 'summary' }, meta.summary) : null,
       known && (meta.relationships?.length || meta.tags?.length) ? h('div', { class: 'tags' }, [...(meta.relationships ?? []), ...(meta.tags ?? [])].slice(0, 30).map((t) => h('span', { class: 'badge' }, t))) : null,
       h('div', { class: 'field' }, h('button', { class: 'button danger', onclick: () => confirm('Unhoard this story? It leaves your hoard, and its reading log goes with it.') && act(() => api('DELETE', entryPath(e)), () => { state.entries = state.entries.filter((x) => keyOf(x) !== key); toast('Unhoarded.'); }) }, 'Unhoard')),
     ),
@@ -457,8 +458,9 @@ function foundCard(item, on = {}) {
   const more = () => h('details', { class: 'about', open, ontoggle: (ev) => { open = ev.target.open; } },
     h('summary', {},
       // The line of tags is the way in: its last words say there is more, and are the thing to press.
-      h('span', { class: 'closed' }, shown.length ? `${shown.join(' · ')} · ` : '', h('span', { class: 'link' }, !shown.length ? 'More about this story' : tags.length > shown.length ? `+${tags.length - shown.length} more` : 'More')),
+      h('span', { class: 'closed' }, shown.length ? `${shown.join(' · ')} · ` : '', h('span', { class: 'link' }, meta.summary ? 'Summary and more' : !shown.length ? 'More about this story' : tags.length > shown.length ? `+${tags.length - shown.length} more` : 'More')),
       h('span', { class: 'opened link' }, 'Less')),
+    meta.summary ? h('p', { class: 'summary' }, meta.summary) : null,
     fact(meta.fandoms?.length > 1 ? 'Fandoms' : 'Fandom', meta.fandoms),
     fact(meta.relationships?.length > 1 ? 'Pairings' : 'Pairing', meta.relationships),
     fact('Characters', meta.characters),
@@ -470,7 +472,7 @@ function foundCard(item, on = {}) {
     fact('First posted', meta.publishedAt && [longDate(meta.publishedAt)]),
     fact('Last updated', f.updatedAt && [longDate(f.updatedAt)]),
     why().length > 1 ? h('p', { class: 'fact' }, h('b', {}, 'Also suggested because: '), why().slice(1).join(' ')) : null,
-    h('p', { class: 'fact' }, 'Fic Hoard does not keep summaries. ', h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer' }, `Read the summary on ${SITE_NAMES[f.site] ?? f.site}`), '.'),
+    h('p', { class: 'fact' }, meta.summary ? 'The summary is the author\'s own, as posted. ' : 'No summary seen yet. ', h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer' }, `Open the story on ${SITE_NAMES[f.site] ?? f.site}`), '.'),
   );
   function draw() {
     fill(el,
@@ -905,7 +907,7 @@ function privacyScreen() {
       )),
     h('section', { class: 'card' }, h('h3', {}, 'What is never kept'),
       h('ul', { class: 'plain' },
-        item('Story text', 'No chapters, summaries or author notes. Only titles, authors, tags, counts and dates, with a link back to the site.'),
+        item('Story text', 'No chapters and no author notes. Only what describes a story: its title, authors, tags, counts and dates, and the author\'s own summary, with a link back to the site.'),
         item('Passwords for other sites', 'This server never asks for or sees your sign-in for any story site.'),
         item('Tracking', 'No adverts, no analytics, no third-party scripts. Fic Hoard uses your network address briefly to limit sign-in attempts and does not store it. The web server it runs behind may keep its own logs: that is up to whoever runs this server.'),
       )),

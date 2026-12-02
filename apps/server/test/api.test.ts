@@ -330,14 +330,18 @@ test('catalogue: a stale cached page does not overwrite newer data; deleted chap
   assert.equal((await s.call('GET', '/v1/library/ao3/1234', undefined, t)).body.work.chaptersPosted, 6);
 });
 
-test('observations: only known metadata fields are kept', async () => {
+test('observations: only known fields are kept; the summary is one of them, story text is not', async () => {
   const s = setup();
   const t = await s.signUp();
   const r = await s.call('POST', '/v1/observations', { works: [{ ...meta(), summary: 'author text', body: 'story text' }] }, t);
   assert.deepEqual(r.body, { accepted: 1 });
   await s.call('PUT', '/v1/library', { work: AO3 }, t);
   const stored = (await s.call('GET', '/v1/library/ao3/1234', undefined, t)).body.work.meta;
-  assert.equal('summary' in stored || 'body' in stored, false);
+  assert.equal('body' in stored, false);
+  assert.equal(stored.summary, 'author text');
+  await s.call('POST', '/v1/observations', { works: [meta()] }, t);
+  assert.equal((await s.call('GET', '/v1/library/ao3/1234', undefined, t)).body.work.meta.summary, 'author text', 'a later report without a summary does not erase it');
+  assert.equal((await s.call('POST', '/v1/observations', { works: [{ ...meta(), summary: 'x'.repeat(5001) }] }, t)).status, 400);
   assert.equal(stored.title, 'An Invented Title');
   assert.equal((await s.call('POST', '/v1/observations', { works: [] }, t)).status, 400);
   assert.equal((await s.call('POST', '/v1/observations', { works: [{ ...meta(), title: '' }] }, t)).status, 400);

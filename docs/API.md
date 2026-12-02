@@ -9,8 +9,10 @@ e-reader or another tool. There is no second, private interface.
   in, or from `POST /v1/tokens` (a named token for one device or bridge, which
   can be revoked without changing the password).
 - Errors: `{"error": {"code": "...", "message": "..."}}` with a 4xx status.
-- Only metadata is accepted. Unknown fields are dropped, so story text or
-  summaries cannot be stored even by mistake.
+- Only what describes a story is accepted: its details and the author's
+  summary (`summary`, plain text, at most 5,000 characters). Unknown fields
+  are dropped, so story text cannot be stored even by mistake. A report
+  without a summary does not erase one already held.
 
 ## Identifying a work
 

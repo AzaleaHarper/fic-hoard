@@ -244,7 +244,7 @@ try {
   // --- Discover: suggestions with reasons, steering them, browsing the catalogue -----------
   await api(page, 'POST', '/observations', { works: [
     work(910001, 'Delta Echo', 'Fandom One', true, '2025-11-02', 15_000),
-    work(910002, 'Epsilon Drift', 'Fandom One', false, daysAgo(10), 42_000),
+    { ...work(910002, 'Epsilon Drift', 'Fandom One', false, daysAgo(10), 42_000), summary: 'An invented summary of two paragraphs.\n\nThis is the second.' },
     { ...work(910003, 'Zeta Unrelated', LONG_FANDOM, true, '2023-01-01', 2000), authors: [{ name: 'nobody else' }], relationships: [], tags: [LONG_TAG, 'Crack'] },
     work(910004, 'Eta: A Story With A Rather Long Title That Goes On And On, Or: How I Learned To Stop Worrying', LONG_FANDOM, false, daysAgo(40), 7000),
   ] });
@@ -270,9 +270,11 @@ try {
   // A card is short until asked: "More about this story" opens everything known about it.
   await page.clickSelector('article.found details.about summary');
   text = await page.eval<string>(`document.querySelector('article.found').innerText`);
-  check('a suggestion opens to show everything known about the story before adding it', text.includes('Fandom: ') && text.includes('Pairing: Ada Example/Bea Sample') && text.includes('Tags: Slow Burn · Found Family') && text.includes('Chapters: 4') && text.includes('Read the summary on Archive of Our Own') && text.includes('Hoard it'), text);
+  check('a suggestion opens to show everything known about the story before adding it', text.includes('Fandom: ') && text.includes('Pairing: Ada Example/Bea Sample') && text.includes('Tags: Slow Burn · Found Family') && text.includes('Chapters: 4') && text.includes('Open the story on Archive of Our Own') && text.includes('Hoard it'), text);
+  check('the author\'s summary is shown in the opened card, with its paragraphs', text.includes('An invented summary of two paragraphs.\n') && text.includes('This is the second.') && (await page.eval<string>(`getComputedStyle(document.querySelector('article.found p.summary')).whiteSpace`)) === 'pre-line', text);
   await audit(page, 'discover (card open)');
   await page.clickSelector('article.found details.about summary');
+  check('a closed card says when there is a summary to open, and an opened one says when there is none', (await page.eval<string>(`document.querySelector('article.found details.about summary').innerText`)).includes('Summary and more') && (await page.eval<string>(`(() => { const d = document.querySelectorAll('article.found details.about')[1]; d.open = true; const t = d.innerText; d.open = false; return t; })()`)).includes('No summary seen yet'));
 
   // Browse: the other half of Discover. Its filters change the list and nothing else.
   await page.front();
@@ -573,7 +575,7 @@ try {
   await site.eval(`window.scrollTo(0, document.documentElement.scrollHeight)`);
   await site.waitFor(`document.querySelector('#fichoard-panel').shadowRoot.querySelector('.box').innerText.includes('marked read')`, 'the FanFiction.Net chapter to be marked read');
   const ffnStory = await api(page, 'GET', '/library/ffn/9876543');
-  check('FanFiction.Net: reaching the end of the chapter marks it read, with the story\'s details', ffnStory.lastChapter === 4 && ffnStory.work.title === 'An Invented Story' && ffnStory.work.readUrl === 'https://www.fanfiction.net/s/9876543/5/', ffnStory);
+  check('FanFiction.Net: reaching the end of the chapter marks it read, with the story\'s details', ffnStory.lastChapter === 4 && ffnStory.work.title === 'An Invented Story' && ffnStory.work.meta.summary === 'An invented story summary.' && ffnStory.work.readUrl === 'https://www.fanfiction.net/s/9876543/5/', ffnStory);
 
   // Coming back to a chapter already read changes nothing.
   await site.goto(`${fixtureUrl}/ffn-work.html`);

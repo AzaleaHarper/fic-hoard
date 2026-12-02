@@ -52,6 +52,7 @@ test('ao3: chapter page of a work in progress', () => {
     categories: ['F/F', 'Gen'],
     rating: 'Teen And Up Audiences',
     language: 'English',
+    summary: 'An invented summary, in two paragraphs.\n\nSecond paragraph,\nwith a line break.',
     words: 12345,
     chaptersPosted: 3,
     chaptersPlanned: null,
@@ -133,6 +134,7 @@ test('ffn: story page', () => {
     chaptersPosted: 12,
     chaptersPlanned: null,
     complete: false,
+    summary: 'An invented story summary.',
     updatedAt: '2024-03-04',
     publishedAt: '2023-01-02',
     series: [],
@@ -185,4 +187,13 @@ test('siteOf: any page of a supported site', () => {
   assert.equal(siteOf('https://m.fanfiction.net/book/')?.site, 'ffn');
   assert.equal(siteOf('https://example.org/works/1'), null);
   assert.equal(siteOf('nonsense'), null);
+});
+
+test('summaries: the story\'s own, as plain text with its paragraphs', () => {
+  const page = ao3.parseWorkPage(doc('ao3-work.html'), 'https://archiveofourown.org/works/1234567/chapters/333');
+  assert.equal(page?.work.summary, 'An invented summary, in two paragraphs.\n\nSecond paragraph,\nwith a line break.', 'the work\'s summary, not the chapter\'s');
+  assert.equal(ao3.parseWorkPage(doc('ao3-oneshot.html'), 'https://archiveofourown.org/works/7654321')?.work.summary, undefined, 'no summary is not an empty one');
+  assert.deepEqual(ao3.parseListing(doc('ao3-listing.html'), 'https://archiveofourown.org/tags/x/works').map((w) => w.summary), ['An invented listing summary.', undefined]);
+  assert.equal(ffn.parseWorkPage(doc('ffn-work.html'), 'https://www.fanfiction.net/s/9876543/4/An-Invented-Story')?.work.summary, 'An invented story summary.');
+  assert.deepEqual(ffn.parseListing(doc('ffn-listing.html'), 'https://www.fanfiction.net/u/1/x').map((w) => w.summary), ['First invented summary.', 'Second invented summary.']);
 });
