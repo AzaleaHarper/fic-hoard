@@ -189,7 +189,7 @@ export interface ProgressResult extends Entry {
 
 /**
  * The single way reading progress enters the system. Every client reports
- * here: the website, the browser extension, e-reader bridges, imports.
+ * here: the web app, the browser script, the Android app, e-reader bridges.
  *
  * Rules:
  *  - Progress only moves forward unless `reread` is set, so a device that syncs

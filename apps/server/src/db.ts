@@ -4,7 +4,7 @@ export type Db = DatabaseSync;
 
 /**
  * Schema steps, applied in order. Never edit a published step: add a new one.
- * Everything stored is listed in docs/DESIGN.md ("Data kept per person").
+ * Everything stored about a person is listed in docs/HOW-IT-WORKS.md.
  */
 const MIGRATIONS: string[] = [
   `

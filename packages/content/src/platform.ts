@@ -1,4 +1,4 @@
-/** What the content script needs from wherever it runs (userscript, extension, app). */
+/** What the browser script needs from wherever it runs. Today that is a userscript manager. */
 export interface Config {
   /** Address of the Fic Hoard server, without a trailing slash. */
   server: string;

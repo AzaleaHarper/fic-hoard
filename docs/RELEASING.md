@@ -14,7 +14,8 @@ The check has two halves. Both are required.
 
 It starts a real server with an empty database and drives the web app in a
 real browser, as a reader would: sign-up, adding stories, reading progress,
-updates, filters, settings, privacy, sign-out. Screens are visited at phone
+updates, suggestions, filters, account, privacy, sign-out, and the browser
+script on sample story pages. Screens are visited at phone
 size in light and dark, and at desktop size in light and dark.
 
 On every screen it fails the run if it finds:
@@ -45,9 +46,9 @@ the questions in [UX.md](UX.md#the-review):
 - Does it behave?
 - Does it hold together across sizes and themes?
 
-What is found is fixed, or written into the review log in UX.md with the
-reason it was left. A change that moves, adds or renames anything also
-updates "Where things live" in UX.md.
+What is found is fixed, or raised as an issue with the reason it was left. A
+change that moves, adds or renames anything also updates "Where things live"
+in UX.md.
 
 ### The Android app
 
@@ -59,7 +60,7 @@ screen. Those screenshots are looked at before a release.
 ## Release steps
 
 1. `npm test` and `npm run typecheck` pass.
-2. The UI and UX check above passes, and the review has been done and logged.
+2. The UI and UX check above passes, and the review has been done.
 3. `docs/` and the README match what was built.
 4. Set the version in the four `package.json` files and add the release to `CHANGELOG.md`.
 5. Tag `vX.Y.Z`. The release workflow publishes the release with that changelog section as its notes, and attaches the browser script and the signed Android app.

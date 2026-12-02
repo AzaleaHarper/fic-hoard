@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.2
+
+- The privacy screen lists everything that is kept, including what you have
+  said to steer suggestions and who invited you, and is exact about network
+  addresses.
+- "FanFiction.Net" is written the way the site writes it.
+- Wording: the browser script is no longer called an extension, which does
+  not exist yet.
+- Documents: a new "How it works" describes the software as it is. The
+  README says what exists today and how to run a server.
+
 ## 0.5.1
 
 The first release that carries the Android app: 0.5.0's own release step
@@ -120,14 +131,14 @@ The first release: a working tracker you can run yourself.
 - Home: what is new, then what to continue reading.
 - Library: every story, with shelves as a filter, search across all of them,
   filters and sorting. Unfinished stories show when they last updated.
-- Each story opens where you left off (FanFiction.net by chapter; Archive of
+- Each story opens where you left off (FanFiction.Net by chapter; Archive of
   Our Own at its chapter list).
 - Add by link, or from a phone's share sheet once installed.
 - Private ratings and notes.
 - Works on phones and desktops, light and dark.
 
 **Sites**
-- Archive of Our Own and FanFiction.net.
+- Archive of Our Own and FanFiction.Net.
 
 **Not in this release**
 - The browser extension and userscript (automatic progress while reading).

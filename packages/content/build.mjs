@@ -12,7 +12,7 @@ const header = `// ==UserScript==
 // @name         Fic Hoard
 // @namespace    ${REPO}
 // @version      ${version}
-// @description  Tracks your reading on Archive of Our Own and FanFiction.net in your Fic Hoard: progress as you read, and your shelves shown on listings. Sends titles, tags and counts only, never story text.
+// @description  Tracks your reading on Archive of Our Own and FanFiction.Net in your Fic Hoard: progress as you read, and your shelves shown on listings. Sends titles, tags and counts only, never story text.
 // @homepageURL  ${REPO}
 // @supportURL   ${REPO}/issues
 // @downloadURL  ${REPO}/releases/latest/download/fic-hoard.user.js

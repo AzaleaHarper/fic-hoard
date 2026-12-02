@@ -21,7 +21,7 @@ function ref(id: string): WorkRef {
 }
 
 /**
- * FanFiction.net packs everything into one " - "-separated line:
+ * FanFiction.Net packs everything into one " - "-separated line:
  *   Rated: Fiction T - English - Romance/Drama - [A, B] C - Chapters: 12 - Words: 34,567
  *   - Reviews: 9 - Favs: 8 - Follows: 7 - Updated: 3/4/2024 - Published: 1/2/2023 - Status: Complete - id: 123
  * Language is always second; genres and characters are optional and unlabelled.

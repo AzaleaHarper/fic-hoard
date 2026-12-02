@@ -62,7 +62,7 @@ export interface PageRead {
 
 /**
  * One module per site. Adapters are pure: they take a parsed document and a
- * URL and return data. They run unchanged in the browser extension (on the
+ * URL and return data. They run unchanged in the browser script (on the
  * page the reader has open) and on the server (on a fetched public page).
  */
 export interface SiteAdapter {

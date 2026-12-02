@@ -158,7 +158,7 @@ try {
   check('adding confirms where the story went', text.includes('Added to To read') && !(await page.eval(`Boolean(document.querySelector('dialog[open]'))`)), text);
   await page.click('Library', 'a');
   text = await page.text();
-  check('the story is in the library under its canonical link', (await page.path()) === '/library' && text.includes(URL_1) && text.includes('Details will appear once'), text);
+  check('the story is in the library under its canonical link', (await page.path()) === '/library' && text.includes(URL_1) && text.includes('details will appear once'), text);
   await audit(page, 'library (story with no details yet)');
 
   // What the extension does: report progress together with what the page shows.
@@ -269,7 +269,7 @@ try {
   await page.click('Search');
   await page.waitFor(`[...document.querySelectorAll('article h3')].some((e) => e.textContent === 'Zeta Unrelated') && !document.body.innerText.includes('Looking')`, 'search results');
   text = await page.text();
-  check('browsing finds a catalogued story and offers the sites\' own search too', text.includes('1 story from every site') && text.includes('Not here? Search for it on Archive of Our Own or FanFiction.net'), text);
+  check('browsing finds a catalogued story and offers the sites\' own search too', text.includes('1 story from every site') && text.includes('Not here? Search for it on Archive of Our Own or FanFiction.Net'), text);
   await page.eval(`[...document.querySelectorAll('article')].find((a) => a.querySelector('h3').textContent === 'Zeta Unrelated').querySelector('button.primary').click()`);
   await page.waitFor(`document.querySelector('.on-shelf')`, 'the shelf mark after adding');
   check('adding from Discover puts it on a shelf and says which', (await page.text()).includes('On your To read shelf') && (await api(page, 'GET', '/library/ao3/910003')).status === 'to_read');

@@ -1,8 +1,8 @@
 # API
 
 Everything a client can do goes through this HTTP API: the web app, the
-browser extension, and any bridge someone writes for an e-reader or another
-tool. There is no second, private interface.
+browser script, the Android app, and any bridge someone writes for an
+e-reader or another tool. There is no second, private interface.
 
 - Base path: `/v1`. Requests and responses are JSON.
 - Authentication: `Authorization: Bearer <token>`. A token comes from signing
@@ -37,7 +37,7 @@ The one way reading progress enters the system, whatever the client.
 | `finished` | `true` when the reader reached the end of what they have. |
 | `reread` | `true` to allow moving backwards. |
 | `at` | When it happened (ISO timestamp). Defaults to now; future times are pulled back to now. |
-| `client` | Free-text name of the client, kept in the reading log (`"extension"`, `"kobo-bridge"`). |
+| `client` | Free-text name of the client, kept in the reading log (`"browser"`, `"kobo-bridge"`). |
 | `meta` | Optional metadata the client can see for this work (see Observations). |
 
 Send one of `chapter`, `fraction` or `finished`.
@@ -49,7 +49,8 @@ Rules a client can rely on:
    Set `reread` to go back deliberately.
 2. **Idempotent.** Sending the same report twice is harmless. A bridge can
    resend its whole state on every sync.
-3. **Adds the work.** Reporting on a work not in the library adds it as `reading`.
+3. **Adds the work.** Reporting on a work not in the library adds it, as
+   `reading` (or `to_read` for chapter 0).
 4. **Finishing.** Reaching the last posted chapter of a complete work marks
    it `finished`. Finishing an older copy that is missing later chapters does
    not: the response shows the unread chapters instead.
@@ -125,7 +126,8 @@ new chapters. `meta` is the `WorkMeta` shape from `packages/core`
 
 | Request | Does |
 |---|---|
-| `POST /v1/accounts` `{username, password, email?}` | Create an account; returns a token. |
+| `GET /v1/health` | No sign-in needed. `{ok, signup, contact}`: whether a Fic Hoard server is here, how sign-up works (`open`, `invite`, `closed`), and the operator's contact line if set. |
+| `POST /v1/accounts` `{username, password, email?, invite?}` | Create an account; returns a token. `invite` is required when sign-up is by invite. |
 | `POST /v1/sessions` `{username, password, device?}` | Sign in; returns a token. |
 | `DELETE /v1/sessions/current` | Sign out (revokes the token used). |
 | `GET /v1/account` | Username, optional email, settings. |

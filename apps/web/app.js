@@ -25,7 +25,7 @@ const SORTS = [
   ['longest', 'Longest'],
   ['title', 'Title'],
 ];
-const SITE_NAMES = { ao3: 'Archive of Our Own', ffn: 'FanFiction.net' };
+const SITE_NAMES = { ao3: 'Archive of Our Own', ffn: 'FanFiction.Net' };
 const PROJECT = 'https://github.com/AzaleaHarper/fic-hoard';
 const SCRIPT_URL = `${PROJECT}/releases/latest/download/fic-hoard.user.js`;
 
@@ -284,7 +284,7 @@ function storyCard(e) {
     h('h3', {}, h('a', { href: w.url, target: '_blank', rel: 'noopener noreferrer', title: 'Open the story on its site' }, known && w.title ? w.title : w.url)),
     known
       ? h('div', { class: 'sub' }, byline(meta))
-      : h('div', { class: 'sub' }, 'Details will appear once this story has been read with the extension or a bridge.'),
+      : h('div', { class: 'sub' }, 'Its title and details will appear once its page has been opened with the Fic Hoard browser script, or a bridge has reported it.'),
     known && stateLine(w),
     position && h('div', { class: 'position' }, position),
     posted > 0 && h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Reading progress', 'aria-valuenow': pct, 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('div', { style: `width:${pct}%` })),
@@ -408,7 +408,7 @@ function discoverScreen() {
     complete.addEventListener('change', go2);
     const siteSearch = d.q && [
       ['Archive of Our Own', `https://archiveofourown.org/works/search?work_search[query]=${encodeURIComponent(d.q)}`],
-      ['FanFiction.net', `https://www.fanfiction.net/search/?keywords=${encodeURIComponent(d.q)}&type=story`],
+      ['FanFiction.Net', `https://www.fanfiction.net/search/?keywords=${encodeURIComponent(d.q)}&type=story`],
     ];
     const said = d.signals.length + d.exclusions.length;
     const excl = h('input', { id: 'never-tags', placeholder: 'Major Character Death, Unhappy Ending', value: d.exclusions.join(', ') });
@@ -569,7 +569,7 @@ function accountScreen() {
       ),
       h('section', { class: 'card' },
         h('h3', {}, 'Track reading in your browser'),
-        h('p', { class: 'sub' }, 'The Fic Hoard browser script marks chapters read as you finish them, and shows your shelves on Archive of Our Own and FanFiction.net listings, with a button to add any story.'),
+        h('p', { class: 'sub' }, 'The Fic Hoard browser script marks chapters read as you finish them, and shows your shelves on Archive of Our Own and FanFiction.Net listings, with a button to add any story.'),
         h('ol', { class: 'steps' },
           h('li', {}, 'Install a userscript manager in your browser, such as Violentmonkey or Tampermonkey.'),
           h('li', {}, h('a', { href: SCRIPT_URL, target: '_blank', rel: 'noopener noreferrer' }, 'Install the Fic Hoard script'), '.'),
@@ -581,7 +581,7 @@ function accountScreen() {
       ),
       h('section', { class: 'card' },
         h('h3', {}, 'Devices and bridges'),
-        h('p', { class: 'sub' }, 'A token lets one device or script (an e-reader bridge, a browser extension) report your reading. Each can be removed by itself.'),
+        h('p', { class: 'sub' }, 'A token lets one device or program, such as an e-reader bridge, report your reading. Each can be removed without affecting the others.'),
         state.newToken && h('div', { class: 'notice' }, `Copy the token for "${state.newToken.name}" now. It is not shown again.`, h('div', { class: 'token' }, state.newToken.token),
           navigator.clipboard && h('button', { class: 'button', onclick: () => navigator.clipboard.writeText(state.newToken.token).then(() => { toast('Token copied.'); render(); }) }, 'Copy token')),
         h('form', { class: 'inline', onsubmit: (ev) => { ev.preventDefault(); act(() => api('POST', '/tokens', { name: name.value }), (r) => { state.newToken = { name: r.name, token: r.token }; }); } },
@@ -683,16 +683,17 @@ function privacyScreen() {
     h('p', {}, 'This page describes what this Fic Hoard server keeps about you. It keeps as little as the features need.'),
     h('section', { class: 'card' }, h('h3', {}, 'What is kept'),
       h('ul', { class: 'plain' },
-        item('Your account', 'A username and a scrambled form of your password that cannot be turned back into the password. An email address only if you choose to give one.'),
+        item('Your account', 'A username and a scrambled form of your password that cannot be turned back into the password. An email address only if you choose to give one. Who invited you, if you joined by invite.'),
         item('Your library', 'For each story: its shelf, the chapter you have reached, the dates you added, started and finished it, and your own rating and note.'),
         item('Your reading log', 'When your position in a story moved, and which app or device reported it.'),
+        item('What steers your suggestions', 'Each "more like this", "less like this" and "not interested" you have chosen, and your list of tags never to suggest.'),
         item('Device tokens', 'The names you gave them and when each was last used.'),
       )),
     h('section', { class: 'card' }, h('h3', {}, 'What is never kept'),
       h('ul', { class: 'plain' },
         item('Story text', 'No chapters, summaries or author notes. Only titles, authors, tags, counts and dates, with a link back to the site.'),
-        item('Passwords for other sites', 'This server never asks for or sees your sign-in for any fanfiction site.'),
-        item('Tracking', 'No adverts, no analytics, no third-party scripts. Your address is used briefly to limit sign-in attempts and is not stored.'),
+        item('Passwords for other sites', 'This server never asks for or sees your sign-in for any story site.'),
+        item('Tracking', 'No adverts, no analytics, no third-party scripts. Fic Hoard uses your network address briefly to limit sign-in attempts and does not store it. The web server it runs behind may keep its own logs: that is up to whoever runs this server.'),
       )),
     h('section', { class: 'card' }, h('h3', {}, 'Who can see it'),
       h('p', {}, 'Only you. Your library, ratings and notes are private. Nothing is sold or shared. Details about stories themselves (title, tags, chapter counts) go into a catalogue shared by everyone on this server, without any link to who reads them.')),
@@ -773,7 +774,7 @@ function openAdd() {
     },
       h('h2', { id: 'add-title' }, 'Add a story'),
       h('div', { class: 'field column' }, h('label', { for: 'add-link' }, 'Link to the story'), link,
-        h('span', { class: 'sub' }, 'Any page of the story on Archive of Our Own or FanFiction.net.')),
+        h('span', { class: 'sub' }, 'Any page of the story on Archive of Our Own or FanFiction.Net.')),
       h('div', { class: 'field column' }, h('label', { for: 'add-shelf' }, 'Put it on'), shelf),
       problem,
       h('div', { class: 'actions end' }, h('button', { class: 'button', type: 'button', onclick: close }, 'Cancel'), h('button', { class: 'button primary' }, 'Add story')),
