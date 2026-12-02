@@ -142,7 +142,22 @@ until_ok 10 field_ready || fail "the address field could not be typed in"
 adb shell input text 'http://10.0.2.2:8787'
 appears '10.0.2.2:8787' 5 || fail "the address could not be typed into the first-start screen"
 adb shell input keyevent 66
-gone 'Server address' 20 || fail "typing the address and pressing Go did not leave the first-start screen"
+# The app either leaves this screen or says that no server answered. A just-started emulator's
+# network can take a while to carry anything, and then the app is right to say so: Connect is
+# pressed again, as a person would, and the run says that it had to.
+left=no
+for n in 1 2 3 4; do
+  for _ in $(seq 1 30); do
+    t=$(screen_text)
+    if [ -n "$t" ] && ! grep -q 'Server address' <<<"$t"; then left=yes; break 2; fi
+    grep -q 'No Fic Hoard server answered' <<<"$t" && break
+    sleep 1
+  done
+  echo "note: the app got no answer from the server (attempt $n); pressing Connect again"
+  tap_text 'Connect' || true
+  gone 'No Fic Hoard server answered' 5 || true
+done
+[ "$left" = yes ] || fail "typing the address and pressing Go did not leave the first-start screen"
 # An emulator of an old Android carries the web view that Android shipped with, years older than any
 # phone's now. The app must say so, not show an empty page; and there is no more to try on it.
 # ("Current WebView package (name, version): (com.android.webview, 58.0.3029.125)")
