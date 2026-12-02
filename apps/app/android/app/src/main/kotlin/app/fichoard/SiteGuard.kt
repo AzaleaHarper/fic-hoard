@@ -25,16 +25,41 @@ import android.webkit.WebViewClient
  * - whether somewhere the page asks to go is somewhere the reader pressed a link to go to
  *   ([asked], before [inner] is asked whether it may): a page cannot send the reader to a
  *   browser by itself.
+ *
+ * And for one thing [inner] would otherwise undo. Asked whether a page may go on, it stops the
+ * page and fetches the other one itself: a page that put another in its own place (a chapter
+ * list that leads on to its chapter) is then left behind it, and Back returns to it, and it
+ * leads on again. So a page going on to somewhere in [allowed] (the fic sites, as the app
+ * names them: `https://archiveofourown.org`) is left to the web view, as if nobody stood here.
+ * Everything else is still [inner]'s to stop.
  */
 class SiteGuard(
     private val inner: WebViewClient,
+    private val allowed: Set<String>,
     private val asked: (url: String, pressed: Boolean) -> Unit,
     private val died: () -> Unit,
 ) : WebViewClient() {
     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
         val url = request?.url
-        if (request != null && url != null && request.isForMainFrame) asked(url.toString(), request.hasGesture())
+        if (request != null && url != null && request.isForMainFrame) {
+            val to = if (url.userInfo == null) originOf(url.scheme, url.host, url.port) else null
+            if (to != null && to in allowed) return false
+            asked(url.toString(), request.hasGesture())
+        }
         return inner.shouldOverrideUrlLoading(view, request)
+    }
+
+    companion object {
+        /**
+         * Whose page an address is: `https://archiveofourown.org`, with the port only where it
+         * is not the usual one ([port] is -1 where the address names none). Null: nobody's.
+         */
+        fun originOf(scheme: String?, host: String?, port: Int): String? {
+            val by = scheme?.lowercase()
+            if ((by != "https" && by != "http") || host.isNullOrEmpty()) return null
+            val usual = if (by == "https") 443 else 80
+            return "$by://${host.lowercase()}" + if (port == -1 || port == usual) "" else ":$port"
+        }
     }
 
     override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {

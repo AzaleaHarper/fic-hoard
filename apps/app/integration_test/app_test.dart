@@ -56,6 +56,17 @@ Future<void> shows(
   }
 }
 
+/// Waits until [what] is on the screen no more.
+Future<void> gone(WidgetTester tester, Finder what) async {
+  final end = DateTime.now().add(const Duration(seconds: 60));
+  while (what.evaluate().isNotEmpty) {
+    if (DateTime.now().isAfter(end)) {
+      fail('Still on the screen after 60 s: $what');
+    }
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 /// Waits until [what] is on the screen, and presses it.
 Future<void> press(WidgetTester tester, Finder what) async {
   await shows(tester, what);
@@ -213,10 +224,13 @@ void main() {
     await shows(tester, says('Invented paragraph 1 of a sample chapter'));
 
     await tester.drag(find.byType(ChapterView), const Offset(0, -100000));
-    await shows(tester, find.text('End of chapter 3 of 5'));
+    await shows(
+      tester,
+      find.text('End of chapter 3 of 3. That is the newest one.'),
+    );
     await serverHolds(tester, 3);
     await touchPage(tester);
-    await shows(tester, find.text('Chapter 3 of 5 marked read.'));
+    await shows(tester, find.text('Chapter 3 of 3 marked read.'));
 
     await press(tester, find.text('View site page'));
     await shows(tester, find.byType(WebViewWidget));
@@ -229,15 +243,22 @@ void main() {
 
     await touchPage(tester);
     await press(tester, find.text('Close reader'));
-    await shows(tester, find.text('Continue at chapter 4'));
+    // Its card says so at once: nothing is left to carry on with.
+    await shows(tester, find.text('An Invented Title'));
+    await gone(tester, find.text('Continue at chapter 3'));
   });
 
-  testWidgets('started again, the app is where it was: signed in, the '
-      'chapter read', (tester) async {
+  // (The app built again inside the same process: what it shows comes
+  // from what it kept and from its server. A phone stopping the app and
+  // starting it is for tool/device-test.sh to do, between two runs.)
+  testWidgets('built again from what it kept, the app is where it was: '
+      'signed in, the chapter read', (tester) async {
     await app.main();
 
-    await shows(tester, find.text('Continue at chapter 4'));
+    await shows(tester, find.text('An Invented Title'));
+    expect(find.text('Continue at chapter 3'), findsNothing);
     expect(find.text('Server address'), findsNothing);
     expect(find.widgetWithText(TextField, 'Username'), findsNothing);
+    expect((await held())['lastChapter'], 3);
   });
 }

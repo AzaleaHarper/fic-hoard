@@ -146,8 +146,8 @@ export async function seed(hoard: Hoard): Promise<void> {
   }
 }
 
-/** The fic the invented site pages are of (sites.ts), as their reader has it: two of its five chapters read. */
-export const sampleFic = fic('ao3', 1234567, 'An Invented Title', { authors: [{ name: 'someone' }], fandoms: ['Example Fandom'], chaptersPosted: 5, chaptersPlanned: null });
+/** The fic the invented site pages are of (sites.ts), as their reader has it: two of its three chapters read. */
+export const sampleFic = fic('ao3', 1234567, 'An Invented Title', { authors: [{ name: 'someone' }], fandoms: ['Example Fandom'], chaptersPosted: 3, chaptersPlanned: null });
 
 /** Puts {@link sampleFic} in the hoard of the reader, at chapter 2: "Continue at chapter 3" leads to the invented pages. */
 export async function seedSample(hoard: Hoard): Promise<void> {

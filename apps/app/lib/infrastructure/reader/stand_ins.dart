@@ -29,6 +29,11 @@ class StandIns {
     return origins.isEmpty ? null : StandIns._(origins);
   }
 
+  /// Where the sites' pages come from, each as `scheme://host:port`.
+  List<String> get origins => [
+    for (final origin in _origins.values) origin.origin,
+  ];
+
   /// Where the page at [real] (an address on a fic site) comes from.
   Uri shown(Uri real) {
     final origin = _origins[real.host.toLowerCase()];

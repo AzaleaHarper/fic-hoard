@@ -82,7 +82,16 @@ class WebSiteView implements SiteView {
     // anywhere: the guard stands in front of that.)
     final view = _androidView(_web);
     if (view != null) {
-      _guard = await SiteGuard.over(view, onDied: () => events?.pageDied());
+      _guard = await SiteGuard.over(
+        view,
+        onDied: () => events?.pageDied(),
+        // (In a test on a device, the sites' stand-ins. A link there to
+        // a site itself is still asked about here: it is taken to the
+        // stand-in.)
+        allowed:
+            _standIns?.origins ??
+            [for (final host in storyHosts) 'https://$host'],
+      );
     }
   }
 

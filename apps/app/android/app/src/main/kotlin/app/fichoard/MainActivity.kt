@@ -85,7 +85,8 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        // "guard": stands a [SiteGuard] over the web view of that number, which then says here
+        // "guard": stands a [SiteGuard] over the web view of that number ("allowed": whose pages
+        // its page may go on to by itself), which then says here
         // when its page's process has died ("died") and, each time its page asks to go somewhere,
         // whether the reader pressed a link for it ("asked").
         MethodChannel(messenger, "app.fichoard/site").also { channel ->
@@ -101,6 +102,7 @@ class MainActivity : FlutterActivity() {
                         if (shows !is SiteGuard) {
                             view.webViewClient = SiteGuard(
                                 inner = shows,
+                                allowed = call.argument<List<String>>("allowed").orEmpty().toSet(),
                                 asked = { url, pressed ->
                                     channel.invokeMethod("asked", mapOf("view" to number, "url" to url, "pressed" to pressed))
                                 },

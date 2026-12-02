@@ -190,8 +190,42 @@ void main() {
       await view.open(_chapter);
 
       expect(asked.single.method, 'guard');
-      expect(asked.single.arguments, {'view': 7});
+      // With whose pages a page may go on to by itself: the fic sites'.
+      expect(asked.single.arguments, {
+        'view': 7,
+        'allowed': [
+          'https://archiveofourown.org',
+          'https://www.fanfiction.net',
+          'https://m.fanfiction.net',
+          'https://fanfiction.net',
+        ],
+      });
       expect(web().navigation?.request, isNotNull);
+    });
+
+    test("in the app's own tests on a device, those are the sites' "
+        'stand-ins, and not the sites', () async {
+      final standing = WebSiteView(
+        script: _script,
+        androidView: (_) => 8,
+        standIns: StandIns.from('archiveofourown.org=http://10.0.2.2:8790'),
+      );
+
+      await standing.open(_chapter);
+
+      // (The web view every test here starts with has its own guard.)
+      expect(
+        [
+          for (final call in asked)
+            if ((call.arguments as Map)['view'] == 8) call.arguments,
+        ],
+        [
+          {
+            'view': 8,
+            'allowed': ['http://10.0.2.2:8790'],
+          },
+        ],
+      );
     });
 
     test('the page’s process dying is said, for this web view and no '

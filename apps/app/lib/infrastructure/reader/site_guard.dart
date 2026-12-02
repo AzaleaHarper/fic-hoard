@@ -25,9 +25,15 @@ class SiteGuard {
   /// Stands guard over the web view Android knows as [view]: [onDied] is
   /// called if the process of its page dies. Null where there is nothing
   /// to stand guard (the app's own Android code is not under this app).
+  ///
+  /// [allowed] is whose pages its page may go on to (`https://host`):
+  /// those goings are left to the web view itself, so that a page put in
+  /// another's place is in its place, and Back does not return to the
+  /// one it replaced.
   static Future<SiteGuard?> over(
     int view, {
     required void Function() onDied,
+    required List<String> allowed,
   }) async {
     _channel.setMethodCallHandler(_told);
     _over.removeWhere((_, guard) => guard.target == null);
@@ -35,7 +41,10 @@ class SiteGuard {
     // Before it is asked for: what it says from its first moment is heard.
     _over[view] = WeakReference(guard);
     try {
-      final stands = await _channel.invokeMethod<bool>('guard', {'view': view});
+      final stands = await _channel.invokeMethod<bool>('guard', {
+        'view': view,
+        'allowed': allowed,
+      });
       if (stands ?? false) return guard;
     } on MissingPluginException {
       // Nothing answers: no guard.
