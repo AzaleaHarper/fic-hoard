@@ -871,7 +871,9 @@ function accountScreen() {
         h('h3', {}, 'Track reading in your browser'),
         h('p', { class: 'sub' }, 'The Fic Hoard browser script marks chapters read as you finish them, and shows your shelves on Archive of Our Own and FanFiction.Net listings, with a button to add any fic.'),
         h('ol', { class: 'steps' },
-          h('li', {}, 'Install a userscript manager in your browser, such as Violentmonkey or Tampermonkey.'),
+          h('li', {}, 'Install a userscript manager in your browser, such as Violentmonkey or Tampermonkey.',
+            // Chrome runs no userscript until the reader has said the manager may. Nothing in the panel can say so: the script is not running.
+            h('div', { class: 'sub' }, 'In Chrome it also needs your permission to run scripts: on Chrome\'s Extensions page, open the manager\'s Details and turn on "Allow User Scripts".')),
           h('li', {}, h('a', { href: SCRIPT_URL, target: '_blank', rel: 'noopener noreferrer' }, 'Install the Fic Hoard script'), '.'),
           h('li', {}, 'Create a connection code here, open any fic page, choose Connect in the Fic Hoard panel, and paste it.'),
         ),

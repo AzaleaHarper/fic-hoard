@@ -505,7 +505,7 @@ try {
   await page.goto(`${main.url}/account`);
   await page.click('Create connection code');
   const code = await page.eval<string>(`[...document.querySelectorAll('.token')].map((e) => e.textContent).find((t) => t.startsWith('fichoard1.')) ?? ''`);
-  check('the Account screen explains the browser script and gives a connection code', code.length > 40 && (await page.text()).includes('Install the Fic Hoard script'), await page.text());
+  check('the Account screen explains the browser script and gives a connection code', code.length > 40 && (await page.text()).includes('Install the Fic Hoard script') && (await page.text()).includes('Allow User Scripts'), await page.text());
   await audit(page, 'account (connect a browser)');
   const deviceToken = JSON.parse(Buffer.from(code.slice('fichoard1.'.length), 'base64url').toString()).t as string;
   const site = await browser.newPage();

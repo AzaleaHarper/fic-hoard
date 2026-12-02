@@ -5,6 +5,8 @@
 - The mascot has a name: **Fluffnir** (they/them). The README says that the
   current drawing is an AI-made placeholder, and asks for an artist to
   commission.
+- The Account screen's steps for the browser script say what Chrome needs
+  before any userscript runs there ("Allow User Scripts").
 - The browser script asks its userscript manager to keep it apart from the
   page's scripts (`@sandbox`, `@inject-into`).
 - New tests run the built script inside a real userscript manager
