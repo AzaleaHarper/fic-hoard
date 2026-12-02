@@ -123,7 +123,10 @@ adb shell am start -W -n app.fichoard/.MainActivity
 sleep 6
 tap_text 'More: shelf, chapter, rating, note' || fail "there was no card to open"
 sleep 2
-for _ in 1 2 3 4 5 6; do tap_text 'Unhoard' && break; adb shell input swipe 540 1500 540 700 300; sleep 2; done
+# Bring the button well clear of the navigation at the bottom of the screen before pressing it.
+unhoard_y() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml | sed 's/>/>\n/g' | grep -F 'text="Unhoard"' | grep -o -E '\]\[[0-9]+,[0-9]+\]"' | head -1 | grep -o -E '[0-9]+' | tail -1 || true; }
+for _ in 1 2 3 4 5 6 7 8; do y=$(unhoard_y); if [ -n "$y" ] && [ "$y" -lt 1500 ]; then break; fi; adb shell input swipe 540 1400 540 1000 300; sleep 2; done
+tap_text 'Unhoard' || fail "there was no Unhoard to press"
 shot 08b-unhoard-asks 3
 screen_text | grep -q 'Unhoard this fic' || fail "Unhoard did not ask first"
 before=$(curl -s -H "authorization: Bearer $TOKEN" "$API/library" | grep -o '"siteWorkId"' | wc -l)
