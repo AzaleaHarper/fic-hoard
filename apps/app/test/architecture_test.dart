@@ -29,6 +29,7 @@ const _domain = {
   'account': <String>{},
   'hoard': {'work'},
   'discover': {'work', 'hoard'},
+  'reader': {'work', 'hoard'},
 };
 
 /// The files of `lib` that are ours to lay out, and what each imports.

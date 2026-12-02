@@ -1,6 +1,7 @@
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/hoard_api.dart';
 import 'package:fic_hoard/domain/account/account.dart';
+import 'package:fic_hoard/domain/reader/text_look.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,9 +10,35 @@ import 'package:material_ui/material_ui.dart';
 import 'fake_hoard.dart';
 import 'fics.dart';
 import 'pump_app.dart';
+import 'reader_screens.dart';
 
 /// Every screen, and how the app comes to show it.
 final screens = <String, Future<void> Function(WidgetTester tester)>{
+  'the reader view': showReaderView,
+  'the reader view, the end of a chapter': (tester) =>
+      showReaderView(tester, through: 1),
+  'the reader view, sepia and Atkinson Hyperlegible': (tester) =>
+      showReaderView(
+        tester,
+        look: const TextLook(
+          paper: Paper.sepia,
+          font: ReaderFont.atkinson,
+          size: 20,
+        ),
+      ),
+  'the reader view, black and OpenDyslexic, justified': (tester) =>
+      showReaderView(
+        tester,
+        look: const TextLook(
+          paper: Paper.black,
+          font: ReaderFont.openDyslexic,
+          justified: true,
+        ),
+      ),
+  'the reader view, how the text looks': (tester) =>
+      showReaderView(tester, panel: true),
+  'the reader view, choosing a typeface': (tester) =>
+      showReaderView(tester, panel: true, faces: true),
   'the first screen': (tester) => pumpApp(tester, started: false),
   'choosing a server': pumpApp,
   'choosing a server, refused': (tester) async {

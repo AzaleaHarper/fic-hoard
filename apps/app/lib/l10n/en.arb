@@ -1402,5 +1402,99 @@
         "type": "String"
       }
     }
+  },
+  "readerNext": "Go to next chapter",
+  "readerPrevious": "Go to previous chapter",
+  "readerUnknownCount": "?",
+  "readerNoteSummary": "Chapter summary",
+  "readerNoteNotes": "Author's notes",
+  "readerFold": "More",
+  "readerPictureMissing": "A picture that could not be shown",
+  "readerLookTitle": "How the text looks",
+  "readerLookClose": "Close",
+  "readerLookColours": "Colours",
+  "readerPaperPhone": "Match phone",
+  "readerPaperPaper": "Paper",
+  "readerPaperSepia": "Sepia",
+  "readerPaperDusk": "Dusk",
+  "readerPaperBlack": "Black",
+  "readerLookFace": "Typeface",
+  "readerLookChooseFace": "Choose typeface",
+  "readerLookSize": "Size",
+  "readerLookSmaller": "Make text smaller",
+  "readerLookLarger": "Make text larger",
+  "readerLookWeight": "Weight",
+  "readerWeightLight": "Light",
+  "readerWeightRegular": "Regular",
+  "readerWeightMedium": "Medium",
+  "readerWeightBold": "Bold",
+  "readerLookSpacing": "Line spacing",
+  "readerSpacingTight": "Tight",
+  "readerSpacingNormal": "Normal",
+  "readerSpacingRoomy": "Roomy",
+  "readerSpacingWide": "Wide",
+  "readerLookMargins": "Margins",
+  "readerMarginNarrow": "Narrow",
+  "readerMarginNormal": "Normal",
+  "readerMarginWide": "Wide",
+  "readerLookLineEnds": "Line ends",
+  "readerLineEndsRagged": "Ragged",
+  "readerLineEndsJustified": "Justified",
+  "readerLookColoured": "Coloured text",
+  "readerColouredAsWritten": "As written",
+  "readerColouredPlain": "Plain",
+  "readerFaceBack": "Go back",
+  "readerKindSerif": "Serif",
+  "readerKindSans": "Sans serif",
+  "readerKindClear": "Letters that are hard to mix up",
+  "readerKindFixed": "Fixed width",
+  "readerKindPhone": "Your phone's own",
+  "readerFacePhone": "Phone's typeface",
+  "readerFaceSample": "The rain had not let up since morning.",
+  "readerFaceLiterata": "Made for reading books on a screen.",
+  "readerFaceLora": "Brushed curves; a little warmer.",
+  "readerFaceLibreBaskerville": "A classic book face, wide and open.",
+  "readerFaceInter": "Plain and even; made for screens.",
+  "readerFaceAtkinson": "Every letter drawn to be told from the others.",
+  "readerFaceOpenDyslexic": "Heavy at the bottom; some dyslexic readers find it easier.",
+  "readerFaceAtkinsonMono": "Every letter the same width.",
+  "readerFacePhoneAbout": "Whatever your phone uses everywhere else.",
+  "readerBy": "by {names}",
+  "@readerBy": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "readerEnd": "End of chapter {here} of {of}",
+  "@readerEnd": {
+    "placeholders": {
+      "here": {
+        "type": "int"
+      },
+      "of": {
+        "type": "String"
+      }
+    }
+  },
+  "readerEndNewest": "End of chapter {here} of {of}. That is the newest one.",
+  "@readerEndNewest": {
+    "placeholders": {
+      "here": {
+        "type": "int"
+      },
+      "of": {
+        "type": "String"
+      }
+    }
+  },
+  "readerElsewhere": "Open {site}",
+  "@readerElsewhere": {
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
   }
 }

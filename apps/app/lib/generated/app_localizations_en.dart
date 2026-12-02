@@ -2181,4 +2181,196 @@ class AppLocalizationsEn extends AppLocalizations {
   String personDeletedNames(String names) {
     return 'Deleted $names.';
   }
+
+  @override
+  String get readerNext => 'Go to next chapter';
+
+  @override
+  String get readerPrevious => 'Go to previous chapter';
+
+  @override
+  String get readerUnknownCount => '?';
+
+  @override
+  String get readerNoteSummary => 'Chapter summary';
+
+  @override
+  String get readerNoteNotes => 'Author\'s notes';
+
+  @override
+  String get readerFold => 'More';
+
+  @override
+  String get readerPictureMissing => 'A picture that could not be shown';
+
+  @override
+  String get readerLookTitle => 'How the text looks';
+
+  @override
+  String get readerLookClose => 'Close';
+
+  @override
+  String get readerLookColours => 'Colours';
+
+  @override
+  String get readerPaperPhone => 'Match phone';
+
+  @override
+  String get readerPaperPaper => 'Paper';
+
+  @override
+  String get readerPaperSepia => 'Sepia';
+
+  @override
+  String get readerPaperDusk => 'Dusk';
+
+  @override
+  String get readerPaperBlack => 'Black';
+
+  @override
+  String get readerLookFace => 'Typeface';
+
+  @override
+  String get readerLookChooseFace => 'Choose typeface';
+
+  @override
+  String get readerLookSize => 'Size';
+
+  @override
+  String get readerLookSmaller => 'Make text smaller';
+
+  @override
+  String get readerLookLarger => 'Make text larger';
+
+  @override
+  String get readerLookWeight => 'Weight';
+
+  @override
+  String get readerWeightLight => 'Light';
+
+  @override
+  String get readerWeightRegular => 'Regular';
+
+  @override
+  String get readerWeightMedium => 'Medium';
+
+  @override
+  String get readerWeightBold => 'Bold';
+
+  @override
+  String get readerLookSpacing => 'Line spacing';
+
+  @override
+  String get readerSpacingTight => 'Tight';
+
+  @override
+  String get readerSpacingNormal => 'Normal';
+
+  @override
+  String get readerSpacingRoomy => 'Roomy';
+
+  @override
+  String get readerSpacingWide => 'Wide';
+
+  @override
+  String get readerLookMargins => 'Margins';
+
+  @override
+  String get readerMarginNarrow => 'Narrow';
+
+  @override
+  String get readerMarginNormal => 'Normal';
+
+  @override
+  String get readerMarginWide => 'Wide';
+
+  @override
+  String get readerLookLineEnds => 'Line ends';
+
+  @override
+  String get readerLineEndsRagged => 'Ragged';
+
+  @override
+  String get readerLineEndsJustified => 'Justified';
+
+  @override
+  String get readerLookColoured => 'Coloured text';
+
+  @override
+  String get readerColouredAsWritten => 'As written';
+
+  @override
+  String get readerColouredPlain => 'Plain';
+
+  @override
+  String get readerFaceBack => 'Go back';
+
+  @override
+  String get readerKindSerif => 'Serif';
+
+  @override
+  String get readerKindSans => 'Sans serif';
+
+  @override
+  String get readerKindClear => 'Letters that are hard to mix up';
+
+  @override
+  String get readerKindFixed => 'Fixed width';
+
+  @override
+  String get readerKindPhone => 'Your phone\'s own';
+
+  @override
+  String get readerFacePhone => 'Phone\'s typeface';
+
+  @override
+  String get readerFaceSample => 'The rain had not let up since morning.';
+
+  @override
+  String get readerFaceLiterata => 'Made for reading books on a screen.';
+
+  @override
+  String get readerFaceLora => 'Brushed curves; a little warmer.';
+
+  @override
+  String get readerFaceLibreBaskerville =>
+      'A classic book face, wide and open.';
+
+  @override
+  String get readerFaceInter => 'Plain and even; made for screens.';
+
+  @override
+  String get readerFaceAtkinson =>
+      'Every letter drawn to be told from the others.';
+
+  @override
+  String get readerFaceOpenDyslexic =>
+      'Heavy at the bottom; some dyslexic readers find it easier.';
+
+  @override
+  String get readerFaceAtkinsonMono => 'Every letter the same width.';
+
+  @override
+  String get readerFacePhoneAbout =>
+      'Whatever your phone uses everywhere else.';
+
+  @override
+  String readerBy(String names) {
+    return 'by $names';
+  }
+
+  @override
+  String readerEnd(int here, String of) {
+    return 'End of chapter $here of $of';
+  }
+
+  @override
+  String readerEndNewest(int here, String of) {
+    return 'End of chapter $here of $of. That is the newest one.';
+  }
+
+  @override
+  String readerElsewhere(String site) {
+    return 'Open $site';
+  }
 }

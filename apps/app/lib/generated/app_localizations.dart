@@ -2883,6 +2883,366 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Deleted {names}.'**
   String personDeletedNames(String names);
+
+  /// No description provided for @readerNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to next chapter'**
+  String get readerNext;
+
+  /// No description provided for @readerPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to previous chapter'**
+  String get readerPrevious;
+
+  /// No description provided for @readerUnknownCount.
+  ///
+  /// In en, this message translates to:
+  /// **'?'**
+  String get readerUnknownCount;
+
+  /// No description provided for @readerNoteSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter summary'**
+  String get readerNoteSummary;
+
+  /// No description provided for @readerNoteNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Author\'s notes'**
+  String get readerNoteNotes;
+
+  /// No description provided for @readerFold.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get readerFold;
+
+  /// No description provided for @readerPictureMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'A picture that could not be shown'**
+  String get readerPictureMissing;
+
+  /// No description provided for @readerLookTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How the text looks'**
+  String get readerLookTitle;
+
+  /// No description provided for @readerLookClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get readerLookClose;
+
+  /// No description provided for @readerLookColours.
+  ///
+  /// In en, this message translates to:
+  /// **'Colours'**
+  String get readerLookColours;
+
+  /// No description provided for @readerPaperPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Match phone'**
+  String get readerPaperPhone;
+
+  /// No description provided for @readerPaperPaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper'**
+  String get readerPaperPaper;
+
+  /// No description provided for @readerPaperSepia.
+  ///
+  /// In en, this message translates to:
+  /// **'Sepia'**
+  String get readerPaperSepia;
+
+  /// No description provided for @readerPaperDusk.
+  ///
+  /// In en, this message translates to:
+  /// **'Dusk'**
+  String get readerPaperDusk;
+
+  /// No description provided for @readerPaperBlack.
+  ///
+  /// In en, this message translates to:
+  /// **'Black'**
+  String get readerPaperBlack;
+
+  /// No description provided for @readerLookFace.
+  ///
+  /// In en, this message translates to:
+  /// **'Typeface'**
+  String get readerLookFace;
+
+  /// No description provided for @readerLookChooseFace.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose typeface'**
+  String get readerLookChooseFace;
+
+  /// No description provided for @readerLookSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get readerLookSize;
+
+  /// No description provided for @readerLookSmaller.
+  ///
+  /// In en, this message translates to:
+  /// **'Make text smaller'**
+  String get readerLookSmaller;
+
+  /// No description provided for @readerLookLarger.
+  ///
+  /// In en, this message translates to:
+  /// **'Make text larger'**
+  String get readerLookLarger;
+
+  /// No description provided for @readerLookWeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Weight'**
+  String get readerLookWeight;
+
+  /// No description provided for @readerWeightLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get readerWeightLight;
+
+  /// No description provided for @readerWeightRegular.
+  ///
+  /// In en, this message translates to:
+  /// **'Regular'**
+  String get readerWeightRegular;
+
+  /// No description provided for @readerWeightMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get readerWeightMedium;
+
+  /// No description provided for @readerWeightBold.
+  ///
+  /// In en, this message translates to:
+  /// **'Bold'**
+  String get readerWeightBold;
+
+  /// No description provided for @readerLookSpacing.
+  ///
+  /// In en, this message translates to:
+  /// **'Line spacing'**
+  String get readerLookSpacing;
+
+  /// No description provided for @readerSpacingTight.
+  ///
+  /// In en, this message translates to:
+  /// **'Tight'**
+  String get readerSpacingTight;
+
+  /// No description provided for @readerSpacingNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get readerSpacingNormal;
+
+  /// No description provided for @readerSpacingRoomy.
+  ///
+  /// In en, this message translates to:
+  /// **'Roomy'**
+  String get readerSpacingRoomy;
+
+  /// No description provided for @readerSpacingWide.
+  ///
+  /// In en, this message translates to:
+  /// **'Wide'**
+  String get readerSpacingWide;
+
+  /// No description provided for @readerLookMargins.
+  ///
+  /// In en, this message translates to:
+  /// **'Margins'**
+  String get readerLookMargins;
+
+  /// No description provided for @readerMarginNarrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Narrow'**
+  String get readerMarginNarrow;
+
+  /// No description provided for @readerMarginNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get readerMarginNormal;
+
+  /// No description provided for @readerMarginWide.
+  ///
+  /// In en, this message translates to:
+  /// **'Wide'**
+  String get readerMarginWide;
+
+  /// No description provided for @readerLookLineEnds.
+  ///
+  /// In en, this message translates to:
+  /// **'Line ends'**
+  String get readerLookLineEnds;
+
+  /// No description provided for @readerLineEndsRagged.
+  ///
+  /// In en, this message translates to:
+  /// **'Ragged'**
+  String get readerLineEndsRagged;
+
+  /// No description provided for @readerLineEndsJustified.
+  ///
+  /// In en, this message translates to:
+  /// **'Justified'**
+  String get readerLineEndsJustified;
+
+  /// No description provided for @readerLookColoured.
+  ///
+  /// In en, this message translates to:
+  /// **'Coloured text'**
+  String get readerLookColoured;
+
+  /// No description provided for @readerColouredAsWritten.
+  ///
+  /// In en, this message translates to:
+  /// **'As written'**
+  String get readerColouredAsWritten;
+
+  /// No description provided for @readerColouredPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Plain'**
+  String get readerColouredPlain;
+
+  /// No description provided for @readerFaceBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back'**
+  String get readerFaceBack;
+
+  /// No description provided for @readerKindSerif.
+  ///
+  /// In en, this message translates to:
+  /// **'Serif'**
+  String get readerKindSerif;
+
+  /// No description provided for @readerKindSans.
+  ///
+  /// In en, this message translates to:
+  /// **'Sans serif'**
+  String get readerKindSans;
+
+  /// No description provided for @readerKindClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Letters that are hard to mix up'**
+  String get readerKindClear;
+
+  /// No description provided for @readerKindFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed width'**
+  String get readerKindFixed;
+
+  /// No description provided for @readerKindPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Your phone\'s own'**
+  String get readerKindPhone;
+
+  /// No description provided for @readerFacePhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone\'s typeface'**
+  String get readerFacePhone;
+
+  /// No description provided for @readerFaceSample.
+  ///
+  /// In en, this message translates to:
+  /// **'The rain had not let up since morning.'**
+  String get readerFaceSample;
+
+  /// No description provided for @readerFaceLiterata.
+  ///
+  /// In en, this message translates to:
+  /// **'Made for reading books on a screen.'**
+  String get readerFaceLiterata;
+
+  /// No description provided for @readerFaceLora.
+  ///
+  /// In en, this message translates to:
+  /// **'Brushed curves; a little warmer.'**
+  String get readerFaceLora;
+
+  /// No description provided for @readerFaceLibreBaskerville.
+  ///
+  /// In en, this message translates to:
+  /// **'A classic book face, wide and open.'**
+  String get readerFaceLibreBaskerville;
+
+  /// No description provided for @readerFaceInter.
+  ///
+  /// In en, this message translates to:
+  /// **'Plain and even; made for screens.'**
+  String get readerFaceInter;
+
+  /// No description provided for @readerFaceAtkinson.
+  ///
+  /// In en, this message translates to:
+  /// **'Every letter drawn to be told from the others.'**
+  String get readerFaceAtkinson;
+
+  /// No description provided for @readerFaceOpenDyslexic.
+  ///
+  /// In en, this message translates to:
+  /// **'Heavy at the bottom; some dyslexic readers find it easier.'**
+  String get readerFaceOpenDyslexic;
+
+  /// No description provided for @readerFaceAtkinsonMono.
+  ///
+  /// In en, this message translates to:
+  /// **'Every letter the same width.'**
+  String get readerFaceAtkinsonMono;
+
+  /// No description provided for @readerFacePhoneAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'Whatever your phone uses everywhere else.'**
+  String get readerFacePhoneAbout;
+
+  /// No description provided for @readerBy.
+  ///
+  /// In en, this message translates to:
+  /// **'by {names}'**
+  String readerBy(String names);
+
+  /// No description provided for @readerEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End of chapter {here} of {of}'**
+  String readerEnd(int here, String of);
+
+  /// No description provided for @readerEndNewest.
+  ///
+  /// In en, this message translates to:
+  /// **'End of chapter {here} of {of}. That is the newest one.'**
+  String readerEndNewest(int here, String of);
+
+  /// No description provided for @readerElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {site}'**
+  String readerElsewhere(String site);
 }
 
 class _AppLocalizationsDelegate
