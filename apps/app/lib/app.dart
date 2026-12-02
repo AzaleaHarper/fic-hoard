@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fic_hoard/application/account/old_shell.dart';
 import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/discover/discover.dart';
 import 'package:fic_hoard/application/files.dart';
@@ -286,6 +287,7 @@ class FicHoardApp extends StatefulWidget {
     this.openedLinks,
     this.reader,
     this.version,
+    this.oldShell,
     this.now = DateTime.now,
     this.initialLocation = '/',
     super.key,
@@ -321,6 +323,10 @@ class FicHoardApp extends StatefulWidget {
   /// What shows a fic site's page inside the app. Null on a device that
   /// cannot (a browser): a fic opens outside the app there.
   final ReaderDevice? reader;
+
+  /// The Android app before this one, when this app is a page shown
+  /// inside it.
+  final OldShell? oldShell;
 
   /// The moment it is.
   final Now now;
@@ -429,12 +435,24 @@ class _FicHoardAppState extends State<FicHoardApp> {
         Provider<SaveFile?>.value(value: widget.saveFile),
         Provider<Now>.value(value: widget.now),
         Provider<AboutApp>.value(
-          value: AboutApp(
-            version: widget.version,
-            android: !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
-            takesShares: widget.sharedLinks != null,
-            reads: widget.reader != null,
-          ),
+          value: switch (widget.oldShell) {
+            // Inside the Android app before this one, what is said of the
+            // app is said of that one: it is what the reader has.
+            final shell? => AboutApp(
+              version: shell.version,
+              android: true,
+              takesShares: true,
+              reads: shell.reads,
+              shell: shell,
+            ),
+            null => AboutApp(
+              version: widget.version,
+              android:
+                  !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
+              takesShares: widget.sharedLinks != null,
+              reads: widget.reader != null,
+            ),
+          },
         ),
       ],
       child: MaterialApp.router(

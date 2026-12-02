@@ -898,6 +898,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importChooseFile => 'Choose a file';
 
   @override
+  String get importFileNoPick =>
+      'To import from a file, open your server in a browser: this app cannot open files.';
+
+  @override
   String get importFileTooLarge =>
       'That file is too large to look through here (over 30 MB).';
 

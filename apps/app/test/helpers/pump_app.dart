@@ -1,4 +1,5 @@
 import 'package:fic_hoard/app.dart';
+import 'package:fic_hoard/application/account/old_shell.dart';
 import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/files.dart';
@@ -102,6 +103,7 @@ Future<Session> pumpApp(
   String? version,
   OpenLink? openLink,
   RealLink? realLinks,
+  OldShell? oldShell,
 }) async {
   final server = hoard ?? FakeHoard();
   final session = Session(
@@ -126,6 +128,7 @@ Future<Session> pumpApp(
       openLink: openLink ?? (address) async => opened.add('$address'),
       links: realLinks,
       version: version,
+      oldShell: oldShell,
       // A reader who chooses no file, unless the test says which.
       pickFile: pickFile ?? () async => null,
       // A phone, which has nowhere to save a file, unless the test says.

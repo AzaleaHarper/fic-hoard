@@ -1216,6 +1216,12 @@ abstract class AppLocalizations {
   /// **'Choose a file'**
   String get importChooseFile;
 
+  /// No description provided for @importFileNoPick.
+  ///
+  /// In en, this message translates to:
+  /// **'To import from a file, open your server in a browser: this app cannot open files.'**
+  String get importFileNoPick;
+
   /// No description provided for @importFileTooLarge.
   ///
   /// In en, this message translates to:

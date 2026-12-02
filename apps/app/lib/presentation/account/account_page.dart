@@ -542,17 +542,18 @@ class _AccountPageState extends State<AccountPage> with Visits {
           ],
         ),
         // On a device that chose its server: which, and the way to another.
-        if (session.choosesServer)
+        if (session.choosesServer || about.shell != null)
           Section(
             title: words.thisAppTitle,
             children: [
-              Quiet(switch (about.version) {
-                null => words.thisAppConnected(server),
-                final version when about.android => words.thisAppVersionAndroid(
+              Quiet(switch ((about.version, about.shell?.server ?? server)) {
+                (null, final server) => words.thisAppConnected(server),
+                (final version?, final server) when about.android =>
+                  words.thisAppVersionAndroid(version, server),
+                (final version?, final server) => words.thisAppVersion(
                   version,
                   server,
                 ),
-                final version => words.thisAppVersion(version, server),
               }),
               // Where fics open inside the app: what that is, and that
               // it is nobody's but the app's own doing.
@@ -568,7 +569,12 @@ class _AccountPageState extends State<AccountPage> with Visits {
                     question: words.thisAppChangeAsk,
                     yes: words.thisAppChangeYes,
                   );
-                  if (sure) await session.forgetServer();
+                  if (!sure) return;
+                  if (about.shell case final shell?) {
+                    shell.changeServer();
+                  } else {
+                    await session.forgetServer();
+                  }
                 },
                 child: Text(words.thisAppChange),
               ),

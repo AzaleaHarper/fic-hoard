@@ -206,6 +206,46 @@ test('someone who used the web app before this one is still signed in, with thei
   await expect(said(page, 'https://archiveofourown.org/works/555')).toBeVisible();
 });
 
+test('inside the Android app before this one: its reader is told who is signed in, Account says which app it is, and its server can be changed', async ({ page, hoard }) => {
+  // What that app puts into every page it shows.
+  await page.addInitScript(() => {
+    const told: string[] = [];
+    Object.assign(window, {
+      oldAppTold: told,
+      oldAppChanged: 0,
+      FicHoardApp: {
+        version: () => '0.13.0',
+        server: () => 'https://hoard.example',
+        session: (token: string) => void told.push(token),
+        changeServer: () => void (window as unknown as { oldAppChanged: number }).oldAppChanged++,
+      },
+    });
+  });
+  const told = () => page.evaluate(() => (window as unknown as { oldAppTold: string[] }).oldAppTold);
+
+  await page.goto(`${hoard.origin}/account`);
+  await expect(button(page, 'Sign in')).toBeVisible();
+  expect(await told()).toEqual(['']);
+
+  await signIn(page);
+  await expect.poll(told).toHaveLength(2);
+  expect((await told())[1]).toMatch(/^fh_[A-Za-z0-9_-]+$/);
+
+  await showWhole(page);
+  await expect(said(page, 'Fic Hoard for Android 0.13.0, connected to https://hoard.example.')).toBeVisible();
+  // Its window cannot save a file: where to get it is said, and no button offers it.
+  await expect(said(page, 'To download it, open your server in a browser: this app cannot save files.')).toBeVisible();
+  await expect(button(page, 'Download my data')).toHaveCount(0);
+
+  await button(page, 'Use another server').click();
+  await button(page, 'Disconnect').click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { oldAppChanged: number }).oldAppChanged)).toBe(1);
+
+  await button(page, 'Sign out').click();
+  await expect(button(page, 'Sign in')).toBeVisible();
+  await expect.poll(told).toEqual(['', expect.stringMatching(/^fh_/), '']);
+});
+
 test('what is written can be selected and copied, as on any page', async ({ page, hoard, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto(`${hoard.origin}/hoard`);

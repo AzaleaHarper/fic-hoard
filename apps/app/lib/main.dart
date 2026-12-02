@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/application/account/old_android_app.dart';
+import 'package:fic_hoard/application/account/old_shell.dart';
 import 'package:fic_hoard/application/account/old_web_app.dart';
 import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/infrastructure/api_client.dart';
@@ -11,6 +12,8 @@ import 'package:fic_hoard/infrastructure/device_links.dart';
 import 'package:fic_hoard/infrastructure/device_old_app.dart';
 import 'package:fic_hoard/infrastructure/device_shares.dart';
 import 'package:fic_hoard/infrastructure/device_store.dart';
+import 'package:fic_hoard/infrastructure/old_shell_stub.dart'
+    if (dart.library.js_interop) 'package:fic_hoard/infrastructure/old_shell_web.dart';
 import 'package:fic_hoard/infrastructure/pick_file.dart';
 import 'package:fic_hoard/infrastructure/reader/web_site_view_none.dart'
     if (dart.library.io) 'package:fic_hoard/infrastructure/reader/web_site_view.dart';
@@ -46,6 +49,10 @@ Future<void> main() async {
     // In a browser the app is a page of its server: that server, always.
     home: kIsWeb ? Uri.parse(Uri.base.origin) : null,
   );
+  // A phone that still has the Android app before this one shows this
+  // page inside it: its reader is kept told who is signed in.
+  final shell = oldShellHere();
+  if (shell != null) tellOldShell(session, shell);
   unawaited(session.start());
   // Whatever on the device opens such an address: the browser, a site's
   // own app, the mail.
@@ -91,7 +98,10 @@ Future<void> main() async {
             ),
       openedLinks: links,
       pickFile: pickListFile,
-      saveFile: saveFileHere(),
+      // (The window the old Android app shows a page in can neither
+      // open a file nor save one.)
+      saveFile: shell == null ? saveFileHere() : null,
+      oldShell: shell,
       sharedLinks: sharedLinksHere(),
     ),
   );

@@ -555,6 +555,7 @@
   },
   "importLinksHint": "https://archiveofourown.org/works/…",
   "importChooseFile": "Choose a file",
+  "importFileNoPick": "To import from a file, open your server in a browser: this app cannot open files.",
   "importFileTooLarge": "That file is too large to look through here (over 30 MB).",
   "importFileUnread": "That file could not be opened.",
   "importCheck": "Check the list",

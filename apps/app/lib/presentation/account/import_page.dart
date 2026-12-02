@@ -230,20 +230,23 @@ class _ImportPageState extends State<ImportPage> {
               ),
             ),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 12,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : _choose,
-                  icon: const Icon(Icons.upload_file),
-                  label: Text(words.importChooseFile),
-                ),
-                if (file != null && _text.text.isEmpty)
-                  Quiet(words.importFromFile(file.name)),
-              ],
-            ),
+            if (context.read<AboutApp>().shell != null)
+              Quiet(words.importFileNoPick)
+            else
+              Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _choose,
+                    icon: const Icon(Icons.upload_file),
+                    label: Text(words.importChooseFile),
+                  ),
+                  if (file != null && _text.text.isEmpty)
+                    Quiet(words.importFromFile(file.name)),
+                ],
+              ),
             if (checked == null) ...[
               const SizedBox(height: 8),
               Align(
