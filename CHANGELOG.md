@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.13.1
+
+- The mascot has a name: **Fluffnir** (they/them). The README says that the
+  current drawing is an AI-made placeholder, and asks for an artist to
+  commission.
+- The browser script asks its userscript manager to keep it apart from the
+  page's scripts (`@sandbox`, `@inject-into`).
+- New tests run the built script inside a real userscript manager
+  (Violentmonkey) in Firefox and in Chrome on every push: installed through
+  the manager's own page, connected with a code, and used.
+
 ## 0.13.0
 
 After a review of the whole project (server, web app, browser script,

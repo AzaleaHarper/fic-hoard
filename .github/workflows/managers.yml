@@ -6,7 +6,7 @@ name: Managers
 
 on:
   push:
-    branches: [main, manager-tests]
+    branches: [main]
 
 concurrency:
   group: managers-${{ github.ref }}
