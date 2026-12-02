@@ -8,6 +8,13 @@
   stopped: 20% through chapter 3", with "Start chapter again"). The fic's
   card says how far into the chapter you are. Only the chapter number and
   how far through it are kept, on your server; never the text.
+- **Import fics** (Account, "Import fics"): paste anything with links to
+  fics in it, or choose a file (a browser's bookmarks, a spreadsheet saved
+  as CSV, another tracker's backup, a Fic Hoard export). The links are
+  picked out in your browser, you are told what the import would do before
+  it does anything, and it only adds: a fic already in your hoard is never
+  changed. A Fic Hoard export brings shelves, chapters reached, ratings and
+  notes with it.
 - The Android app explains a phone whose "Android System WebView" is too
   old to run it, and leads to the update, instead of showing an empty page.
 - The tests wait on what the app and the browser report, not on the clock.

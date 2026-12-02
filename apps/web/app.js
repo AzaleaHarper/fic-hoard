@@ -1285,6 +1285,7 @@ function openAdd() {
       h('div', { class: 'field column' }, h('label', { for: 'add-shelf' }, 'Put it on'), shelf),
       problem,
       h('div', { class: 'actions end' }, h('button', { class: 'button', type: 'button', onclick: close }, 'Cancel'), h('button', { class: 'button primary' }, 'Hoard it')),
+      h('p', { class: 'sub' }, 'Many fics to bring from somewhere else? ', h('a', { href: '/import', onclick: (ev) => { ev.preventDefault(); close(); go('/import'); } }, 'Import a list')),
     ),
   );
   document.body.append(addDialog);

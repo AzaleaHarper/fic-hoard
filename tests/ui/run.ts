@@ -751,6 +751,11 @@ try {
   await page.goto(`${main.url}/account`);
   await page.waitFor(`document.querySelector('#pw-current')`, 'the account screen');
   await page.click('Import fics', 'a');
+  check('Account leads to the import screen', (await page.path()) === '/import' && (await page.text()).includes('From a list or a file'), await page.path());
+  // ... and so does the box for hoarding one fic, for a reader who has many.
+  await page.click('Hoard a fic');
+  await page.click('Import a list', 'dialog a');
+  check('"Hoard a fic" leads to the import screen too, and closes', (await page.path()) === '/import' && !(await page.eval<boolean>(`Boolean(document.querySelector('dialog[open]'))`)), await page.path());
   await page.type('#import-text', `My list\nhttps://archiveofourown.org/works/${first.siteWorkId}/chapters/333 (reading)\n"https://archiveofourown.org/works/8800001",done\nhttps://www.fanfiction.net/s/8800002/3/A-Story\nhttps://example.org/elsewhere`);
   await page.click('Check the list');
   let said = await page.text();

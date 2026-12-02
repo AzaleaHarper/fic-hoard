@@ -13,15 +13,19 @@ text.
 What there is today:
 
 - **A server and web app**: your hoard (every fic you keep, on shelves), reading progress, what is new, steerable
-  suggestions, search across everything the server has seen.
+  suggestions, search across everything the server has seen. A list of
+  links from anywhere can be imported in one go.
 - **A browser script** for the fic sites: marks chapters read as you finish
-  them and shows your shelves on listings.
+  them, opens a chapter where you stopped in it, and shows your shelves on
+  listings.
 - **An Android app**: your server's Fic Hoard in its own window. Fics open
-  inside it in a reader view, in colours and type you choose, and your
-  place is kept as you read. "Share" from a browser adds a fic.
+  inside it in a reader view, in colours and type you choose. Leave a
+  chapter part-way and it opens there the next time, on any of your
+  devices. "Share" from a browser adds a fic.
 
 Not built yet: the server checking sites for updates by itself, the browser
-extension, importing your history from a site, and reading statistics. See
+extension, importing your history straight from a site, and reading
+statistics. See
 [CHANGELOG.md](CHANGELOG.md) and [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 
 Fic Hoard is unofficial. It is not connected to, or endorsed by, Archive of
@@ -43,8 +47,8 @@ and a single-use invite link will be posted in reply.
 
 It is a hobby server on a home connection, so it may be down at times.
 Download your data now and then, and run your own server if you come to rely
-on it: moving is a matter of exporting from one and adding your fics to
-the other.
+on it: moving is a matter of exporting from one and importing that file
+into the other (Account, "Import fics").
 
 If you run a server of your own: sharing between servers (fic details, and
 counts of which fics readers finish together, never anyone's hoard) is
