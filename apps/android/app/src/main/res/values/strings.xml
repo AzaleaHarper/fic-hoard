@@ -12,6 +12,8 @@
     <string name="setup_empty">Enter the address first.</string>
     <string name="offline_text">Fic Hoard could not reach your server at %1$s.</string>
     <string name="offline_retry">Try again</string>
+    <string name="old_webview_text">Fic Hoard cannot run on this phone as it is. It shows its pages with \"Android System WebView\", and this phone has version %1$d of it. Version %2$d or newer is needed. Update it, then try again.</string>
+    <string name="old_webview_update">Update Android System WebView</string>
     <string name="offline_change">Use a different server</string>
     <string name="no_browser">No app on this device can open that link.</string>
 

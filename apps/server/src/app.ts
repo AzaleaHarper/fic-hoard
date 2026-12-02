@@ -9,7 +9,7 @@ import { HttpError, RateLimiter, Router, bad, json, notFound } from './http.ts';
 import { deleteAccount, downstream, findUser, listPeople, setSuspended, signOutEverywhere } from './people.ts';
 import { serveStatic } from './static.ts';
 import type { WebFiles } from './static.ts';
-import { STATUSES, exportAccount, getEntry, listLibrary, listUpdates, lookupEntries, markSeen, patchEntry, removeEntry, reportProgress, upsertEntry } from './library.ts';
+import { STATUSES, exportAccount, getEntry, listLibrary, listUpdates, lookupEntries, markSeen, patchEntry, removeEntry, reportProgress, setPlace, upsertEntry } from './library.ts';
 import { eventTime, oneOf, optInt, optStr, str, workMeta, workRef } from './validate.ts';
 
 export interface AppOptions {
@@ -272,6 +272,15 @@ export function createApp(opts: AppOptions) {
 
   router.on('DELETE', '/v1/library/:site/:id', ({ user, params }) => {
     tx(db, () => removeEntry(db, user.id, refFromParams(params)));
+  });
+
+  // Where the reader stopped inside a chapter, so that any of their devices can open it there.
+  router.on('PUT', '/v1/library/:site/:id/place', ({ user, params, body }) => {
+    const chapter = optInt(body.chapter, 'chapter', 1, 100_000);
+    const fraction = body.fraction;
+    if (chapter === undefined) throw bad('Send "chapter": the chapter the place is in.');
+    if (typeof fraction !== 'number' || !(fraction >= 0 && fraction <= 1)) throw bad('"fraction" must be a number from 0 to 1.');
+    return tx(db, () => setPlace(db, user.id, refFromParams(params), chapter, fraction, eventTime(body.at, clock())));
   });
 
   // --- Progress: the one entry point for every client ---------------------------

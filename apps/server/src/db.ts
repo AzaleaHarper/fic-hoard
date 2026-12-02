@@ -150,6 +150,13 @@ export const MIGRATIONS: string[] = [
     value  TEXT NOT NULL
   ) WITHOUT ROWID;
   `,
+  `
+  -- Where the reader stopped inside a chapter they have not finished: which chapter, and how
+  -- far through its text (0 to 1). Gone once that chapter is read.
+  ALTER TABLE library ADD COLUMN place_chapter INTEGER;
+  ALTER TABLE library ADD COLUMN place_fraction REAL;
+  ALTER TABLE library ADD COLUMN place_at TEXT;
+  `,
 ];
 
 export function openDb(path: string): Db {

@@ -102,8 +102,17 @@ The reader's own fics. The apps call this the reader's hoard.
 | `POST /v1/library/lookup` `{works}` | The entries, if any, for up to 200 works: for marking a listing page. |
 | `PATCH /v1/library/:site/:id` `{status?, rating?, note?}` | Change status, private 1–5 rating (`null` clears), private note. |
 | `DELETE /v1/library/:site/:id` | Remove the entry and its reading log. |
+| `PUT /v1/library/:site/:id/place` `{chapter, fraction, at?}` | Remember where the reader stopped inside a chapter: see below. |
 
 Statuses: `to_read`, `reading`, `finished`, `dropped`, `waiting` (tell me when it is complete).
+
+**A place inside a chapter.** An entry's `place` is `{chapter, fraction, at}`
+or `null`: the chapter the reader stopped in, and how far through that
+chapter's text they were, from `0` to `1`. A reader app opens the chapter
+there. It is not progress and marks nothing read. The newest report wins
+(scrolling back counts), a report for a chapter already read is ignored, and
+the place is gone once that chapter is read. Fics outside the hoard have no
+place (`404`).
 
 ## Updates
 

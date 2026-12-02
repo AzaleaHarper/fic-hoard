@@ -278,6 +278,12 @@ public class MainActivity extends Activity {
 
     @SuppressLint("SetJavaScriptEnabled")
     private void showApp(String url) {
+        int has = webViewVersion();
+        if (has > 0 && has < OLDEST_WEBVIEW) {
+            opening = url;
+            showOldWebView(has);
+            return;
+        }
         dropWeb();
         opening = url;
         loadFailed = false;
@@ -401,6 +407,55 @@ public class MainActivity extends Activity {
         } catch (ActivityNotFoundException e) {
             Toast.makeText(this, R.string.no_browser, Toast.LENGTH_LONG).show();
         }
+    }
+
+    /**
+     * The oldest "Android System WebView" the web app runs in. Android 8 phones came with a much
+     * older one, and in that the app is an empty page: better to say what to update.
+     */
+    static final int OLDEST_WEBVIEW = 105;
+
+    /** The version of this phone's web view, or 0 when the phone does not say. */
+    private static int webViewVersion() {
+        try {
+            android.content.pm.PackageInfo web = WebView.getCurrentWebViewPackage();
+            return web == null ? 0 : Integer.parseInt(web.versionName.split("\\.")[0].trim());
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+
+    private void showOldWebView(int version) {
+        dropWeb();
+        LinearLayout box = column();
+        box.setBackgroundColor(PAPER);
+        box.setGravity(Gravity.CENTER);
+        TextView message = text(getString(R.string.old_webview_text, version, OLDEST_WEBVIEW), 17, INK);
+        Button update = new Button(this);
+        update.setText(R.string.old_webview_update);
+        update.setAllCaps(false);
+        update.setTextColor(Color.WHITE);
+        update.setBackgroundColor(ACCENT);
+        update.setMinHeight(dp(52));
+        update.setOnClickListener(v -> {
+            android.content.pm.PackageInfo web = WebView.getCurrentWebViewPackage();
+            String id = web == null ? "com.google.android.webview" : web.packageName;
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + id)));
+            } catch (ActivityNotFoundException e) {
+                openOutside(Uri.parse("https://play.google.com/store/apps/details?id=" + id));
+            }
+        });
+        Button retry = new Button(this);
+        retry.setText(R.string.offline_retry);
+        retry.setAllCaps(false);
+        retry.setMinHeight(dp(52));
+        retry.setOnClickListener(v -> showApp(opening != null ? opening : server + "/"));
+        box.addView(message, spaced(0));
+        box.addView(update, spaced(24));
+        box.addView(retry, spaced(12));
+        root.removeAllViews();
+        root.addView(box, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
     private void showOffline() {

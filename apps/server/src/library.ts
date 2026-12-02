@@ -21,6 +21,9 @@ interface LibraryRow {
   note: string | null;
   seen_chapters: number;
   seen_complete: number;
+  place_chapter: number | null;
+  place_fraction: number | null;
+  place_at: string | null;
 }
 
 /** What the API returns for one work in someone's library. */
@@ -43,6 +46,11 @@ export interface Entry {
   };
   status: Status;
   lastChapter: number;
+  /**
+   * Where the reader stopped inside a chapter they have not finished: the chapter, and how far
+   * through its text (0 to 1). Null when they stopped nowhere, or have since read that chapter.
+   */
+  place: { chapter: number; fraction: number; at: string } | null;
   unreadChapters: number;
   unreadWords?: number;
   /** Chapters posted since the reader last acknowledged updates. */
@@ -83,6 +91,7 @@ function toEntry(db: Db, lib: LibraryRow, work: WorkRow): Entry {
     },
     status: lib.status,
     lastChapter: lib.last_chapter,
+    place: lib.place_chapter != null && lib.place_chapter > lib.last_chapter ? { chapter: lib.place_chapter, fraction: lib.place_fraction ?? 0, at: lib.place_at ?? lib.added_at } : null,
     unreadChapters: Math.max(0, posted - lib.last_chapter),
     unreadWords: unreadWords(db, work, lib.last_chapter),
     newChapters: Math.max(0, posted - lib.seen_chapters),
@@ -230,6 +239,8 @@ export function reportProgress(db: Db, userId: number, input: ProgressInput): Pr
     );
     // Reading past a chapter means the reader has seen that it exists.
     db.prepare('UPDATE library SET seen_chapters = MAX(seen_chapters, ?) WHERE user_id = ? AND work_id = ?').run(chapter, userId, work.id);
+    // A place inside a chapter that is now read is no longer a place to come back to.
+    db.prepare('UPDATE library SET place_chapter = NULL, place_fraction = NULL, place_at = NULL WHERE user_id = ? AND work_id = ? AND place_chapter <= ?').run(userId, work.id, chapter);
   }
 
   const atEnd = posted != null && chapter >= posted;
@@ -243,6 +254,23 @@ export function reportProgress(db: Db, userId: number, input: ProgressInput): Pr
   if (status === 'finished') db.prepare('UPDATE library SET seen_complete = 1 WHERE user_id = ? AND work_id = ?').run(userId, work.id);
 
   return { ...toEntry(db, getRow(db, userId, work.id)!, work), moved };
+}
+
+/**
+ * Remember where the reader stopped inside a chapter. Unlike progress this is not forward
+ * only: scrolling back is as real as scrolling on, so the newest report wins. A place in a
+ * chapter already read is not kept (a device that reports late), and nothing is kept for a
+ * fic that is not in the hoard.
+ */
+export function setPlace(db: Db, userId: number, ref: WorkRef, chapter: number, fraction: number, at: string): Entry {
+  const work = db.prepare('SELECT * FROM works WHERE site = ? AND site_work_id = ?').get(ref.site, ref.siteWorkId) as WorkRow | undefined;
+  const lib = work && getRow(db, userId, work.id);
+  if (!work || !lib) throw notFound('That fic is not in your hoard.');
+  // `at` is when the reader was there: a report held back by a device that was offline does not undo a newer one.
+  if (chapter > lib.last_chapter && (lib.place_at == null || at >= lib.place_at)) {
+    db.prepare('UPDATE library SET place_chapter = ?, place_fraction = ?, place_at = ? WHERE user_id = ? AND work_id = ?').run(chapter, fraction, at, userId, work.id);
+  }
+  return toEntry(db, getRow(db, userId, work.id)!, work);
 }
 
 export function patchEntry(

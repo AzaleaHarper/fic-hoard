@@ -273,6 +273,52 @@ test('progress: an e-reader reports a fraction of its own copy', async () => {
   assert.equal((await s.call('POST', '/v1/progress', { work: AO3 }, t)).status, 400);
 });
 
+test('place: where the reader stopped inside a chapter is kept until that chapter is read', async () => {
+  const s = setup();
+  const token = await s.signUp();
+  const place = (body: unknown, as = token) => s.call('PUT', '/v1/library/ao3/1234/place', body, as);
+
+  // Nothing is kept for a fic that is not in the hoard.
+  assert.equal((await place({ chapter: 1, fraction: 0.2 })).status, 404);
+  await s.call('POST', '/v1/progress', { work: AO3, chapter: 2, meta: meta() }, token);
+  assert.equal((await s.call('GET', '/v1/library/ao3/1234', undefined, token)).body.place, null);
+
+  // Part-way through chapter 3.
+  const set = await place({ chapter: 3, fraction: 0.2 });
+  assert.equal(set.status, 200);
+  assert.deepEqual({ chapter: set.body.place.chapter, fraction: set.body.place.fraction }, { chapter: 3, fraction: 0.2 });
+  assert.equal(set.body.lastChapter, 2, 'a place is not progress: no chapter is marked read by it');
+  // Scrolling back is as real as scrolling on: the newest report wins.
+  s.advance(60_000);
+  assert.equal((await place({ chapter: 3, fraction: 0.1 })).body.place.fraction, 0.1);
+  // ... but a report from before, sent late by a device that was offline, does not undo it.
+  assert.equal((await place({ chapter: 3, fraction: 0.9, at: '2026-01-10T00:00:30Z' })).body.place.fraction, 0.1);
+  // It is in the hoard as listed, in a lookup, and in the export.
+  assert.equal((await s.call('GET', '/v1/library', undefined, token)).body.entries[0].place.fraction, 0.1);
+  assert.equal((await s.call('POST', '/v1/library/lookup', { works: [AO3] }, token)).body.entries[0].place.chapter, 3);
+  assert.equal((await s.call('GET', '/v1/account/export', undefined, token)).body.library[0].place.fraction, 0.1);
+
+  // A place in a chapter already read is not kept.
+  assert.equal((await place({ chapter: 2, fraction: 0.5 })).body.place.chapter, 3);
+  // Bad input.
+  assert.equal((await place({ chapter: 3 })).status, 400);
+  assert.equal((await place({ chapter: 3, fraction: 1.5 })).status, 400);
+  assert.equal((await place({ chapter: 0, fraction: 0.5 })).status, 400);
+  assert.equal((await place({ fraction: 0.5 })).status, 400);
+  // It is one reader's own: somebody else has no place in this fic, and cannot set this reader's.
+  const other = await s.signUp('other');
+  assert.equal((await place({ chapter: 3, fraction: 0.7 }, other)).status, 404);
+  assert.equal((await s.call('GET', '/v1/library/ao3/1234', undefined, token)).body.place.fraction, 0.1);
+
+  // Reading the chapter to its end takes the place away; so does reading past it.
+  const read = await s.call('POST', '/v1/progress', { work: AO3, chapter: 3 }, token);
+  assert.equal(read.body.place, null);
+  await place({ chapter: 4, fraction: 0.4 });
+  assert.equal((await s.call('POST', '/v1/progress', { work: AO3, chapter: 5 }, token)).body.place, null);
+  // Going back to re-read does not bring an old place back.
+  assert.equal((await s.call('POST', '/v1/progress', { work: AO3, chapter: 1, reread: true }, token)).body.place, null);
+});
+
 test('progress: metadata for a different work is refused; event times cannot be in the future', async () => {
   const s = setup();
   const t = await s.signUp();

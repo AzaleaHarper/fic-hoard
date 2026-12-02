@@ -135,6 +135,16 @@ adb shell input text 'http://10.0.2.2:8787'
 appears '10.0.2.2:8787' 5 || fail "the address could not be typed into the first-start screen"
 adb shell input keyevent 66
 gone 'Server address' 20 || fail "typing the address and pressing Go did not leave the first-start screen"
+# An emulator of an old Android carries the web view that Android shipped with, years older than any
+# phone's now. The app must say so, not show an empty page; and there is no more to try on it.
+has=$(adb shell dumpsys webviewupdate | grep -o -E 'Current WebView package[^,]*, *[0-9]+' | grep -o -E '[0-9]+$' || true)
+if [ -n "$has" ] && [ "$has" -lt 105 ]; then
+  appears 'Update Android System WebView' 15 || fail "a web view too old for the app (version $has) was not explained"
+  screen_text | grep -q "version $has of it" || fail "the explanation did not name the version the phone has"
+  shot 02-old-web-view
+  echo "PASS: a web view too old for the app (version $has) is explained, with a way to update it"
+  exit 0
+fi
 # The web app has to have come up: its sign-in screen, not the app's own "could not reach your server".
 # (A web view's text takes a moment to be readable from outside; an app that never shows it fails here.)
 up=""
