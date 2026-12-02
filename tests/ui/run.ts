@@ -623,7 +623,9 @@ try {
   await site.eval(`window.scrollTo(0, document.documentElement.scrollHeight)`);
   shown = await ask('https://archiveofourown.org/works/1234567/chapters/333');
   check('it says when the end of the chapter has come into view', shown.end === true, shown);
-  check('it adds nothing to the page a site script could use: no address, no token, only its two questions', (await site.eval<string>(`Object.keys(FicHoardPage).sort().join()`)) === 'mark,read' && !(await site.eval<string>(`document.documentElement.outerHTML`)).includes('fh_') && !(await site.eval<boolean>(`Boolean(document.querySelector('#fichoard-panel'))`)));
+  const chapter = JSON.parse(await site.eval<string>(`FicHoardPage.chapter('https://archiveofourown.org/works/1234567/chapters/333')`));
+  check('it hands over the chapter for the reader view: title, authors, the text as plain formatting, the chapter summary as a note', chapter.title === 'An Invented Title' && chapter.authors.join() === 'someone' && chapter.here === 3 && chapter.parts.length === 1 && chapter.parts[0].html === '<p>placeholder</p>' && chapter.parts[0].before[0].label === 'Summary' && !JSON.stringify(chapter).includes('<script'), chapter);
+  check('it adds nothing to the page a site script could use: no address, no token, only its three questions', (await site.eval<string>(`Object.keys(FicHoardPage).sort().join()`)) === 'chapter,mark,read' && !(await site.eval<string>(`document.documentElement.outerHTML`)).includes('fh_') && !(await site.eval<boolean>(`Boolean(document.querySelector('#fichoard-panel'))`)));
   await site.goto(`${fixtureUrl}/ao3-listing.html`);
   await site.eval(PAGE_READER);
   shown = await ask('https://archiveofourown.org/tags/Example/works');
