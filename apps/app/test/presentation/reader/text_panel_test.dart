@@ -95,7 +95,7 @@ void main() {
       await reveal(tester, find.text('Match phone'));
       expect(_chosen(tester, 'Match phone'), isTrue);
       expect(_chosen(tester, 'Sepia'), isFalse);
-      expect(find.text('Literata'), findsOneWidget);
+      expect(find.text('Atkinson Hyperlegible Next'), findsOneWidget);
       expect(find.text('18'), findsOneWidget);
       handle.dispose();
     });
@@ -338,16 +338,17 @@ void main() {
       bool chosen(String name) =>
           tester.getSemantics(face(name)).flagsCollection.isChecked ==
           CheckedState.isTrue;
-      expect(chosen('Literata'), isTrue);
-      expect(chosen('Lora'), isFalse);
-
       await reveal(tester, face('Atkinson Hyperlegible Next'));
-      await pressOn(tester, face('Atkinson Hyperlegible Next'));
-
-      expect(panel.look, const TextLook(font: ReaderFont.atkinson));
       expect(chosen('Atkinson Hyperlegible Next'), isTrue);
       await reveal(tester, face('Literata'));
       expect(chosen('Literata'), isFalse);
+
+      await pressOn(tester, face('Literata'));
+
+      expect(panel.look, const TextLook(font: ReaderFont.literata));
+      expect(chosen('Literata'), isTrue);
+      await reveal(tester, face('Atkinson Hyperlegible Next'));
+      expect(chosen('Atkinson Hyperlegible Next'), isFalse);
 
       await reveal(tester, face('Lora'));
       await pressOn(tester, face('Lora'));

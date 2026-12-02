@@ -325,6 +325,84 @@ void main() {
     });
   });
 
+  group('a fic taken out of the hoard while it is read', () {
+    test('leaves the hoard, and the line says it is not hoarded', () async {
+      await read(longWay, 4);
+
+      await reader.unhoard();
+
+      expect(await api!.lookup([idOf(longWay)]), isEmpty);
+      expect(reader.line, isA<NotHoardedLine>());
+      expect(reader.entry, isNull);
+      expect(reader.busy, isFalse);
+      // The chapter is still there to read.
+      expect(reader.chapter?.here, 4);
+    });
+
+    test('has nothing kept of it after that: not the chapter read to its '
+        'end, not the place in it', () async {
+      await read(longWay, 4);
+      reader.laidOut();
+      await reader.unhoard();
+
+      screen
+        ..through = 0.5
+        ..atEnd = true;
+      await wait(20);
+
+      expect(await api!.lookup([idOf(longWay)]), isEmpty);
+      expect(reader.line, isA<NotHoardedLine>());
+    });
+
+    test('can be hoarded again, from the chapter before this one', () async {
+      await read(longWay, 4);
+      await reader.unhoard();
+
+      await reader.hoardIt();
+
+      expect((await kept(longWay)).lastChapter, 3);
+      expect((reader.line! as HoardedLine).entry.lastChapter, 3);
+    });
+
+    test('after a chapter was marked read, there is no marking left to '
+        'undo', () async {
+      await read(longWay, 4);
+      reader.laidOut();
+      screen.atEnd = true;
+      await wait(5);
+      expect(reader.line, isA<MarkedLine>());
+
+      await reader.unhoard();
+      await reader.undo();
+
+      expect(await api!.lookup([idOf(longWay)]), isEmpty);
+      expect(reader.line, isA<NotHoardedLine>());
+    });
+
+    test('that the server could not be asked to take out stays hoarded, '
+        'and the line says what went wrong', () async {
+      await read(longWay, 4);
+      server.unreachable = true;
+
+      await reader.unhoard();
+
+      expect(reader.line, isA<FailedLine>());
+      expect(reader.entry, isNotNull);
+      server.unreachable = false;
+      expect((await kept(longWay)).lastChapter, 3);
+    });
+
+    test('is nothing to do for a fic that is not hoarded', () async {
+      await read(studyInRain, 3);
+      final before = changes;
+
+      await reader.unhoard();
+
+      expect(reader.line, isA<NotHoardedLine>());
+      expect(changes, before);
+    });
+  });
+
   group('the place inside a chapter', () {
     test(
       'is told to the server once the page has rested two seconds',

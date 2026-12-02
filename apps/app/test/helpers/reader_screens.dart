@@ -131,7 +131,10 @@ final Chapter _chapter = sampleChapter();
 
 /// The reader as a phone has it: open on chapter 4 of a fic that is in
 /// the hoard ([hoarded]) or is not, or on a [listing] of fics, [seconds]
-/// later, with each of [presses] pressed in turn.
+/// later; then, if [reading], with the chapter moved as someone reading
+/// does, and if [touched], touched after that (the menu comes down); then
+/// with each of [presses] pressed in turn (by its words, or by its name
+/// where it is a picture).
 Future<void> showReader(
   WidgetTester tester, {
   bool hoarded = true,
@@ -140,6 +143,8 @@ Future<void> showReader(
   int seconds = 1,
   int paragraphs = 14,
   List<String> presses = const [],
+  bool reading = false,
+  bool touched = false,
 }) async {
   await tester.runAsync(ReaderFonts.loadAll);
   final hoard = FakeHoard();
@@ -186,7 +191,19 @@ Future<void> showReader(
     await tester.pump(const Duration(seconds: 1));
   }
   await tester.pumpAndSettle();
+  if (reading) {
+    await tester.drag(find.byType(ChapterView), const Offset(0, -140));
+    await tester.pumpAndSettle();
+  }
+  if (touched) {
+    await tester.tapAt(tester.getRect(find.byType(ChapterView)).center);
+    await tester.pumpAndSettle();
+  }
   for (final label in presses) {
-    await press(tester, label);
+    final words = find.text(label);
+    await pressOn(
+      tester,
+      words.evaluate().isEmpty ? find.byTooltip(label) : words,
+    );
   }
 }

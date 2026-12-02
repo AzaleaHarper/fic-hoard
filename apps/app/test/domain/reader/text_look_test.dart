@@ -27,12 +27,12 @@ double _contrast(int one, int other) {
 
 void main() {
   group('the look of the text', () {
-    test('is, until the reader says otherwise, a book face at a size to '
-        'read, on paper that follows the phone', () {
+    test('is, until the reader says otherwise, a face made to be easy to '
+        'read at a size to read, on paper that follows the phone', () {
       const look = TextLook();
 
-      expect(look.font, ReaderFont.literata);
-      expect(look.font.kind, FontKind.serif);
+      expect(look.font, ReaderFont.atkinson);
+      expect(look.font.kind, FontKind.clear);
       expect(
         (look.size, look.weight, look.spacing, look.margin),
         (18, 400, 1.55, 22),

@@ -1,5 +1,6 @@
-// The reader on a phone: a fic read on its own site inside the app, with
-// what the hoard has of it said underneath. (The site is a stand-in; the
+// The reader on a phone: a fic read on its own site inside the app, the
+// chapter alone on the screen, with what the hoard has of it and all there
+// is to do in a menu that comes down over it. (The site is a stand-in; the
 // chapter is drawn by the app's own view.)
 
 import 'dart:async';
@@ -79,6 +80,48 @@ void main() {
   Future<Entry> held_(Map<String, dynamic> fic) =>
       held(hoard, store, idOf(fic));
 
+  /// Touches the chapter where nothing on it is to be pressed.
+  Future<void> touchPage(WidgetTester tester) async {
+    await tester.tapAt(tester.getRect(find.byType(ChapterView)).center);
+    await tester.pumpAndSettle();
+  }
+
+  /// Moves the chapter a little under a finger, as someone reading does.
+  Future<void> readOn(WidgetTester tester) async {
+    await tester.drag(find.byType(ChapterView), const Offset(0, -60));
+    await tester.pumpAndSettle();
+  }
+
+  /// Opens the menu, as the view on the screen has it opened (a chapter
+  /// by a touch, a site's page by the button over it), and presses [item]
+  /// in it.
+  Future<void> choose(WidgetTester tester, String item) async {
+    if (find.byTooltip('Open menu').evaluate().isNotEmpty) {
+      await pressOn(tester, find.byTooltip('Open menu'));
+    } else {
+      await touchPage(tester);
+    }
+    await press(tester, item);
+  }
+
+  /// What the menu holds, in order.
+  List<String> items(WidgetTester tester) => [
+    for (final item in tester.widgetList<TextButton>(
+      find.descendant(
+        of: find.byKey(const ValueKey('menu')),
+        matching: find.bySubtype<TextButton>(),
+      ),
+    ))
+      tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byWidget(item),
+              matching: find.byType(Text),
+            ),
+          )
+          .data!,
+  ];
+
   ScrollPosition scroll(WidgetTester tester) => tester
       .state<ScrollableState>(
         find.descendant(
@@ -89,8 +132,8 @@ void main() {
       .position;
 
   group('a chapter', () {
-    testWidgets('is drawn by the app, and the line under it says where '
-        'the reader is in the fic', (tester) async {
+    testWidgets('of a fic in the hoard is drawn by the app, and is all '
+        'there is on the screen', (tester) async {
       await read(tester, chapter(longWay, 4, paragraphs: 60));
 
       expect(find.text('The Long Way Round'), findsOneWidget);
@@ -99,11 +142,13 @@ void main() {
         find.textContaining('The rain had not let up, in chapter 4.'),
         findsOneWidget,
       );
-      expect(find.text('Hoarded: Reading · chapter 3 of 7'), findsOneWidget);
-      expect(find.byTooltip('Close reader'), findsOneWidget);
-      expect(find.text('Adjust text'), findsOneWidget);
-      expect(find.text('View site page'), findsOneWidget);
-      expect(find.text('Open in browser'), findsNothing);
+      expect(find.byKey(const ValueKey('menu')), findsNothing);
+      expect(find.bySubtype<ButtonStyleButton>(), findsNothing);
+      expect(find.bySubtype<IconButton>(), findsNothing);
+      expect(
+        tester.getRect(find.byType(ChapterView)),
+        tester.getRect(find.byType(MaterialApp)),
+      );
       // The site's page is under the chapter, not something to press.
       expect(
         find.textContaining('The site’s page at').hitTestable(),
@@ -111,8 +156,154 @@ void main() {
       );
     });
 
-    testWidgets('is marked read once its end has been on screen, and that '
-        'can be undone', (tester) async {
+    testWidgets('stays all there is on the screen as it is read: through '
+        'being marked read at its end, and into the next one', (tester) async {
+      await read(tester, chapter(longWay, 4, paragraphs: 60));
+      chapter(longWay, 5, paragraphs: 60);
+
+      await readOn(tester);
+      await seconds(tester, 5);
+      await tester.drag(find.byType(ChapterView), const Offset(0, -30000));
+      await tester.pumpAndSettle();
+      await seconds(tester, 1);
+      expect((await held_(longWay)).lastChapter, 4);
+      expect(find.byKey(const ValueKey('menu')), findsNothing);
+
+      await press(tester, 'Go to next chapter');
+      await seconds(tester, 2);
+      expect(find.text('Chapter 5'), findsOneWidget);
+      expect(find.byKey(const ValueKey('menu')), findsNothing);
+    });
+
+    testWidgets('of a fic not in the hoard opens with a line over it that '
+        'says so, which goes when the reader reads on, and does not come '
+        'back with every chapter', (tester) async {
+      await read(tester, chapter(studyInRain, 3, paragraphs: 60));
+      chapter(studyInRain, 4, paragraphs: 60);
+      final whole = tester.getRect(find.byType(MaterialApp));
+      const line = 'Unhoarded: this fic is not in your hoard.';
+
+      expect(find.text(line), findsOneWidget);
+      expect(find.text('Hoard it'), findsOneWidget);
+      expect(find.byTooltip('Open menu'), findsOneWidget);
+      expect(find.text('Close reader'), findsNothing);
+      // Over the chapter, not above it: nothing moves when it goes.
+      expect(tester.getRect(find.byType(ChapterView)), whole);
+
+      await readOn(tester);
+      expect(find.byKey(const ValueKey('menu')), findsNothing);
+
+      await tester.drag(find.byType(ChapterView), const Offset(0, -30000));
+      await tester.pumpAndSettle();
+      await press(tester, 'Go to next chapter');
+      await seconds(tester, 2);
+      expect(find.text('Chapter 4'), findsOneWidget);
+      expect(find.byKey(const ValueKey('menu')), findsNothing);
+
+      // It is there when asked for.
+      await touchPage(tester);
+      expect(find.text(line), findsOneWidget);
+    });
+
+    testWidgets('touched, has the menu come down over it, and touched '
+        'again, go: the chapter stays where it is under it', (tester) async {
+      await read(tester, chapter(longWay, 4, paragraphs: 60));
+      await readOn(tester);
+      final at = scroll(tester).pixels;
+      final whole = tester.getRect(find.byType(ChapterView));
+
+      await touchPage(tester);
+
+      expect(find.text('Hoarded: Reading · chapter 3 of 7'), findsOneWidget);
+      expect(items(tester), [
+        'Adjust text',
+        'View site page',
+        'Open in browser',
+        'Unhoard',
+        'Close reader',
+      ]);
+      expect(find.byTooltip('Close menu'), findsOneWidget);
+      expect(scroll(tester).pixels, at);
+      expect(tester.getRect(find.byType(ChapterView)), whole);
+      expect(tester.getRect(find.byKey(const ValueKey('menu'))).top, 0);
+
+      await touchPage(tester);
+
+      expect(find.byKey(const ValueKey('menu')), findsNothing);
+      expect(scroll(tester).pixels, at);
+    });
+
+    testWidgets('has its menu put away by the line’s own button, by reading '
+        'on, and by the phone’s back before that does anything else', (
+      tester,
+    ) async {
+      await read(tester, chapter(longWay, 4, paragraphs: 60));
+
+      await touchPage(tester);
+      expect(find.text('Close reader'), findsOneWidget);
+      await pressOn(tester, find.byTooltip('Close menu'));
+      expect(find.byKey(const ValueKey('menu')), findsNothing);
+
+      await touchPage(tester);
+      await readOn(tester);
+      expect(find.byKey(const ValueKey('menu')), findsNothing);
+
+      await touchPage(tester);
+      expect(find.text('Close reader'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('menu')), findsNothing);
+      expect(find.byType(ChapterView), findsOneWidget);
+    });
+
+    testWidgets('with words of it chosen, a touch lets go of them and '
+        'brings no menu', (tester) async {
+      await read(tester, chapter(longWay, 4, paragraphs: 60));
+      await readOn(tester);
+
+      await tester.longPressAt(tester.getRect(find.byType(ChapterView)).center);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('menu')), findsNothing);
+      expect(wordsChosen(tester), isTrue);
+
+      await tester.tapAt(
+        tester.getRect(find.byType(ChapterView)).center + const Offset(0, 200),
+      );
+      await tester.pumpAndSettle();
+      expect(wordsChosen(tester), isFalse);
+      expect(find.byKey(const ValueKey('menu')), findsNothing);
+
+      await touchPage(tester);
+      expect(find.byKey(const ValueKey('menu')), findsOneWidget);
+    });
+
+    testWidgets('keeps its line for someone finding their way by screen '
+        'reader, who has no page to touch for it', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(accessibleNavigation: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await read(tester, chapter(longWay, 4, paragraphs: 60));
+
+      await readOn(tester);
+
+      expect(find.text('Hoarded: Reading · chapter 3 of 7'), findsOneWidget);
+      // Above the chapter, not over it.
+      expect(
+        tester.getRect(find.byType(ChapterView)).top,
+        greaterThanOrEqualTo(
+          tester.getRect(find.text('Hoarded: Reading · chapter 3 of 7')).bottom,
+        ),
+      );
+      await choose(tester, 'View site page');
+      expect(find.byType(ChapterView), findsNothing);
+    });
+
+    testWidgets('is marked read once its end has been on screen, with '
+        'nothing said until the reader asks, and that can be undone', (
+      tester,
+    ) async {
       await read(tester, chapter(longWay, 4, paragraphs: 60));
 
       await seconds(tester, 6);
@@ -123,8 +314,10 @@ void main() {
       expect(find.text('Go to next chapter'), findsOneWidget);
       await seconds(tester, 1);
 
-      expect(find.text('Chapter 4 of 7 marked read.'), findsOneWidget);
       expect((await held_(longWay)).lastChapter, 4);
+      expect(find.text('Chapter 4 of 7 marked read.'), findsNothing);
+      await touchPage(tester);
+      expect(find.text('Chapter 4 of 7 marked read.'), findsOneWidget);
 
       await press(tester, 'Undo');
 
@@ -136,6 +329,7 @@ void main() {
     testWidgets('short enough to be all on screen is read after four '
         'seconds, not at once', (tester) async {
       await read(tester, chapter(longWay, 4));
+      await touchPage(tester);
 
       await seconds(tester, 2);
       expect(find.text('Hoarded: Reading · chapter 3 of 7'), findsOneWidget);
@@ -159,6 +353,37 @@ void main() {
       expect((await held_(studyInRain)).status, Shelf.reading);
     });
 
+    testWidgets('of a fic in the hoard can be unhoarded from the menu, once '
+        'the reader is sure', (tester) async {
+      await read(tester, chapter(longWay, 4, paragraphs: 60));
+
+      await choose(tester, 'Unhoard');
+      expect(
+        find.text(
+          'Unhoard this fic? It leaves your hoard, and its reading log goes '
+          'with it.',
+        ),
+        findsOneWidget,
+      );
+      await press(tester, 'Cancel');
+      expect((await held_(longWay)).lastChapter, 3);
+      expect(find.text('Hoarded: Reading · chapter 3 of 7'), findsOneWidget);
+
+      await press(tester, 'Unhoard');
+      await pressOn(tester, find.widgetWithText(FilledButton, 'Unhoard'));
+
+      expect(
+        find.text('Unhoarded: this fic is not in your hoard.'),
+        findsOneWidget,
+      );
+      expect(find.text('Hoard it'), findsOneWidget);
+      // Nothing to unhoard now.
+      expect(items(tester), isNot(contains('Unhoard')));
+      final api = hoard.client(token: await store.read(StoreKey.token));
+      expect(await api.lookup([idOf(longWay)]), isEmpty);
+      expect(find.byType(ChapterView), findsOneWidget);
+    });
+
     testWidgets('opens where the reader stopped in it, and offers its '
         'start', (tester) async {
       final api = hoard.client(token: await store.read(StoreKey.token));
@@ -174,9 +399,7 @@ void main() {
       final position = scroll(tester);
       expect(
         position.pixels / position.maxScrollExtent,
-        // (The line under the page has grown to say so, and the page is a
-        // little shorter for it.)
-        moreOrLessEquals(0.425, epsilon: 0.03),
+        moreOrLessEquals(0.425, epsilon: 0.002),
       );
 
       await press(tester, 'Start chapter again');
@@ -236,7 +459,10 @@ void main() {
       await read(tester, at);
 
       expect(find.text('Loading…'), findsOneWidget);
-      // Nothing to adjust yet.
+      // Nothing to adjust yet; the rest of the menu is there.
+      await tester.tapAt(tester.getCenter(find.text('Loading…')));
+      await tester.pumpAndSettle();
+      expect(find.text('Close reader'), findsOneWidget);
       expect(
         tester
             .widget<TextButton>(find.widgetWithText(TextButton, 'Adjust text'))
@@ -259,11 +485,11 @@ void main() {
       await read(tester, chapter(longWay, 4, paragraphs: 60));
       final before = styleOf(tester, 'Nobody minded.').fontSize;
 
-      await press(tester, 'Adjust text');
+      await choose(tester, 'Adjust text');
       expect(find.text('How the text looks'), findsOneWidget);
       expect(find.byType(ChapterView), findsOneWidget);
-      // The line gives way to the settings while they are open.
-      expect(find.text('Hoarded: Reading · chapter 3 of 7'), findsNothing);
+      // The menu gives way to the settings, to see the text change.
+      expect(find.byKey(const ValueKey('menu')), findsNothing);
 
       await tester.tap(find.bySemanticsLabel('Make text larger'));
       await tester.pumpAndSettle();
@@ -273,7 +499,22 @@ void main() {
 
       await press(tester, 'Close');
       expect(find.byType(TextPanel), findsNothing);
-      expect(find.text('Hoarded: Reading · chapter 3 of 7'), findsOneWidget);
+      // And then the chapter is alone again.
+      expect(find.byKey(const ValueKey('menu')), findsNothing);
+      expect(
+        tester.getRect(find.byType(ChapterView)),
+        tester.getRect(find.byType(MaterialApp)),
+      );
+    });
+
+    testWidgets('is put away by a touch of the chapter', (tester) async {
+      await read(tester, chapter(longWay, 4, paragraphs: 60));
+      await choose(tester, 'Adjust text');
+
+      await touchPage(tester);
+
+      expect(find.byType(TextPanel), findsNothing);
+      expect(find.byKey(const ValueKey('menu')), findsNothing);
     });
 
     testWidgets('is as it was left, the next time a fic is opened', (
@@ -292,7 +533,7 @@ void main() {
       tester,
     ) async {
       await read(tester, chapter(longWay, 4));
-      await press(tester, 'Adjust text');
+      await choose(tester, 'Adjust text');
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -305,42 +546,74 @@ void main() {
   group('the site’s own page', () {
     testWidgets('is shown instead of the chapter when the reader asks, '
         'and that is how the next fic opens', (tester) async {
-      await read(tester, chapter(longWay, 4));
+      final at = chapter(longWay, 4);
+      await read(tester, at);
 
-      await press(tester, 'View site page');
+      await choose(tester, 'View site page');
 
       expect(find.byType(ChapterView), findsNothing);
-      expect(
-        find.text('The site’s page at ${ao3Chapter(longWay, 4)}').hitTestable(),
-        findsOneWidget,
-      );
-      expect(find.text('Use reader view'), findsOneWidget);
-      expect(find.text('Adjust text'), findsNothing);
-      expect(find.text('Open in browser'), findsOneWidget);
+      final page = find.text('The site’s page at $at');
+      expect(page.hitTestable(), findsOneWidget);
       expect((await ReaderSettings.load(store)).prefersReaderView, isFalse);
+      // The line stays, above the page and not over it: a touch of the
+      // page is the site's.
+      final line = find.text('Hoarded: Reading · chapter 3 of 7');
+      expect(line, findsOneWidget);
+      expect(find.text('Close reader'), findsNothing);
+      expect(
+        tester.getRect(find.byType(FakeWindow)).top,
+        greaterThanOrEqualTo(tester.getRect(line).bottom),
+      );
 
-      await press(tester, 'Use reader view');
+      await pressOn(tester, find.byTooltip('Open menu'));
+      expect(items(tester), [
+        'Use reader view',
+        'Open in browser',
+        'Unhoard',
+        'Close reader',
+      ]);
+      // Touching the page puts the menu away, and nothing else.
+      await tester.tapAt(
+        tester.getRect(find.byType(FakeWindow)).bottomCenter -
+            const Offset(0, 40),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Close reader'), findsNothing);
+      expect(line, findsOneWidget);
+
+      await choose(tester, 'Use reader view');
 
       expect(find.byType(ChapterView), findsOneWidget);
       expect((await ReaderSettings.load(store)).prefersReaderView, isTrue);
+      expect(find.text('Close reader'), findsNothing);
     });
 
     testWidgets('is opened in the phone’s browser when asked', (tester) async {
       await read(tester, chapter(longWay, 4));
-      await press(tester, 'View site page');
+      await choose(tester, 'View site page');
 
-      await press(tester, 'Open in browser');
+      await choose(tester, 'Open in browser');
 
       expect(phone.inBrowser, [ao3Chapter(longWay, 4)]);
       expect(phone.outside, isEmpty);
     });
 
+    testWidgets('is opened in the phone’s browser from the chapter too', (
+      tester,
+    ) async {
+      await read(tester, chapter(longWay, 4));
+
+      await choose(tester, 'Open in browser');
+
+      expect(phone.inBrowser, [ao3Chapter(longWay, 4)]);
+    });
+
     testWidgets('says so when the phone has no browser', (tester) async {
       phone.noBrowser = true;
       await read(tester, chapter(longWay, 4));
-      await press(tester, 'View site page');
+      await choose(tester, 'View site page');
 
-      await press(tester, 'Open in browser');
+      await choose(tester, 'Open in browser');
 
       expect(
         find.text('No app on this device can open that link.'),
@@ -364,14 +637,15 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Use reader view'), findsNothing);
+      await pressOn(tester, find.byTooltip('Open menu'));
+      expect(items(tester), ['Open in browser', 'Close reader']);
     });
 
     testWidgets('has what it wants said or asked put to the reader', (
       tester,
     ) async {
       await read(tester, chapter(longWay, 4));
-      await press(tester, 'View site page');
+      await choose(tester, 'View site page');
 
       final asked = phone.site.dialogs!.ask('Delete this comment?');
       await tester.pumpAndSettle();
@@ -396,7 +670,7 @@ void main() {
         'does', (tester) async {
       final at = chapter(longWay, 4);
       await read(tester, at);
-      await press(tester, 'View site page');
+      await choose(tester, 'View site page');
       final elsewhere = Uri.parse('https://example.org/the-writers-blog');
 
       phone.site.leaveFor(elsewhere);
@@ -437,9 +711,9 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Hoard the other 3'), findsOneWidget);
-      expect(find.text('Use reader view'), findsNothing);
-      expect(find.text('Open in browser'), findsOneWidget);
       expect(phone.site.marks!.keys, {'1234567', '31'});
+      await pressOn(tester, find.byTooltip('Open menu'));
+      expect(items(tester), ['Open in browser', 'Close reader']);
     });
 
     testWidgets('is hoarded whole, on the shelf the reader chooses', (
@@ -579,6 +853,33 @@ void main() {
 
       expect(find.text('Hoarded: Reading · chapter 3 of 7'), findsOneWidget);
     });
+
+    testWidgets('because the server stops answering while a chapter is '
+        'read, the line comes back by itself to say so, once', (tester) async {
+      await read(tester, chapter(longWay, 4, paragraphs: 60));
+      await readOn(tester);
+      expect(find.byKey(const ValueKey('menu')), findsNothing);
+      const wrong =
+          'That did not work: The server did not answer. Check your '
+          'connection and try again.';
+
+      await seconds(tester, 5);
+      hoard.unreachable = true;
+      await tester.drag(find.byType(ChapterView), const Offset(0, -30000));
+      await tester.pumpAndSettle();
+      await seconds(tester, 1);
+
+      expect(find.text(wrong), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Close reader'), findsNothing);
+
+      // Read on regardless: it does not come back for the same thing.
+      await tester.drag(find.byType(ChapterView), const Offset(0, 200));
+      await tester.pumpAndSettle();
+      expect(find.text(wrong), findsNothing);
+      await seconds(tester, 3);
+      expect(find.text(wrong), findsNothing);
+    });
   });
 
   group('getting in and out', () {
@@ -601,11 +902,13 @@ void main() {
       expect(opened, isEmpty);
       expect(phone.site.history, [ao3Chapter(longWay, 4)]);
       expect(find.text('Chapter 4'), findsOneWidget);
-      expect(find.text('Hoarded: Reading · chapter 3 of 7'), findsOneWidget);
       // Nothing of the app's own places shows around the reader.
       expect(placesBar, findsNothing);
+      await touchPage(tester);
+      expect(find.text('Hoarded: Reading · chapter 3 of 7'), findsOneWidget);
+      await touchPage(tester);
 
-      await pressOn(tester, find.byTooltip('Close reader'));
+      await choose(tester, 'Close reader');
 
       expect(find.byType(ChapterView), findsNothing);
       expectOpenPlace(tester, 'Home');
@@ -625,9 +928,11 @@ void main() {
         onCard('The Long Way Round', 'Continue at chapter 4'),
       );
       await seconds(tester, 8);
+      await touchPage(tester);
       expect(find.text('Chapter 4 of 7 marked read.'), findsOneWidget);
+      await touchPage(tester);
 
-      await pressOn(tester, find.byTooltip('Close reader'));
+      await choose(tester, 'Close reader');
 
       expect(
         onCard('The Long Way Round', 'Continue at chapter 5'),
@@ -694,10 +999,12 @@ void main() {
       await seconds(tester, 1);
 
       expect(find.text('Chapter 4'), findsOneWidget);
+      await touchPage(tester);
       expect(find.text('Hoarded: Reading · chapter 3 of 7'), findsOneWidget);
+      await touchPage(tester);
 
       // Closed, the app is there under it.
-      await pressOn(tester, find.byTooltip('Close reader'));
+      await choose(tester, 'Close reader');
       expectOpenPlace(tester, 'Home');
     });
 
@@ -721,7 +1028,7 @@ void main() {
       expect(find.text('Chapter 4'), findsOneWidget);
       expect(await links.take(), isNull);
 
-      await pressOn(tester, find.byTooltip('Close reader'));
+      await choose(tester, 'Close reader');
       expectOpenPlace(tester, 'Account');
       expect(phone.windows, 1);
     });

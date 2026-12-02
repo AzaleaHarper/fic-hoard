@@ -2390,6 +2390,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readerOpenBrowser => 'Open in browser';
 
   @override
+  String get readerMenuOpen => 'Open menu';
+
+  @override
+  String get readerMenuClose => 'Close menu';
+
+  @override
   String get readerLoading => 'Loading…';
 
   @override

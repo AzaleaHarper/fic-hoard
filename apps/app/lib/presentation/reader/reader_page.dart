@@ -13,13 +13,17 @@ import 'package:fic_hoard/presentation/reader/text_panel.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// A fic read on its own site, inside the app: the site's page, or the
-/// chapter out of it drawn by the app, with a line underneath that says
-/// what the hoard has of it.
+/// A fic read on its own site, inside the app: the chapter out of its
+/// page drawn by the app with nothing else on the screen, or the site's
+/// page itself. What the hoard has of it, and everything there is to do,
+/// is in a menu that comes down over the chapter when the reader touches
+/// it.
 class ReaderPage extends StatefulWidget {
   const new({required this.address, super.key});
 
@@ -28,6 +32,18 @@ class ReaderPage extends StatefulWidget {
 
   @override
   State<ReaderPage> createState() => _ReaderPageState();
+}
+
+/// How much of the menu shows.
+enum _Menu {
+  /// None of it: the chapter, and nothing else.
+  away,
+
+  /// What the hoard has of the page, and the one thing to do about it.
+  line,
+
+  /// That, and everything else there is to do.
+  open,
 }
 
 class _ReaderPageState extends State<ReaderPage>
@@ -45,6 +61,22 @@ class _ReaderPageState extends State<ReaderPage>
 
   /// True while how the text looks is shown to change.
   var _adjusting = false;
+
+  /// What shows of the menu. A chapter opens with none of it.
+  _Menu _menu = _Menu.away;
+
+  /// The kind of line last said, and the kinds the reader has been shown
+  /// without asking.
+  Type? _said;
+  final _told = <Type>{};
+
+  /// True where the chapter is all there is on the screen: the menu is
+  /// then away until asked for. Not for someone finding their way with a
+  /// screen reader or a switch, who has no page to touch for it: the line
+  /// stays for them, as it does over a site's page.
+  bool get _alone =>
+      (_reader?.showsChapter ?? true) &&
+      !MediaQuery.accessibleNavigationOf(context);
 
   @override
   void initState() {
@@ -80,7 +112,46 @@ class _ReaderPageState extends State<ReaderPage>
   }
 
   void _changed() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    // A line that has something for the reader to do comes by itself:
+    // what went wrong, whenever it does; and once each while the reader is
+    // here, that the fic is not hoarded, that nobody is signed in, that
+    // they were taken to where they stopped. Nothing else does: a chapter
+    // marked read is not news to someone reading it.
+    final line = _reader?.line;
+    final news =
+        line.runtimeType != _said &&
+        switch (line) {
+          FailedLine() => true,
+          NotHoardedLine() ||
+          SignInLine() ||
+          BackWhereLine() => _told.add(line.runtimeType),
+          _ => false,
+        };
+    _said = line.runtimeType;
+    setState(() {
+      if (news && _menu == _Menu.away) _menu = _Menu.line;
+    });
+  }
+
+  /// The chapter was touched where nothing on it is pressed: the menu
+  /// comes down, or goes away again.
+  void _touched() => setState(() {
+    if (_adjusting) {
+      _adjusting = false;
+    } else {
+      _menu = _menu == _Menu.open ? _Menu.away : _Menu.open;
+    }
+  });
+
+  /// The reader moved the chapter: they are reading.
+  bool _moved(UserScrollNotification moved) {
+    if (moved.direction != ScrollDirection.idle &&
+        moved.metrics.axis == Axis.vertical &&
+        _menu != _Menu.away) {
+      setState(() => _menu = _Menu.away);
+    }
+    return false;
   }
 
   /// Looks at the page from now on, while the reader is here.
@@ -123,11 +194,16 @@ class _ReaderPageState extends State<ReaderPage>
     }
   }
 
-  /// The phone's back: the text settings away first, then a page back in
-  /// the site, and out of the reader when there is none.
+  /// The phone's back: the text settings or the open menu away first,
+  /// then a page back in the site, and out of the reader when there is
+  /// none.
   Future<void> _back() async {
     if (_adjusting) {
       setState(() => _adjusting = false);
+      return;
+    }
+    if (_menu == _Menu.open) {
+      setState(() => _menu = _Menu.away);
       return;
     }
     final went = await _reader?.back() ?? false;
@@ -143,6 +219,15 @@ class _ReaderPageState extends State<ReaderPage>
     } on Exception {
       _warn(messenger, words.readerNoBrowser);
     }
+  }
+
+  Future<void> _unhoard() async {
+    final sure = await confirm(
+      context,
+      question: AppLocalizations.of(context).confirmUnhoard,
+      yes: AppLocalizations.of(context).unhoard,
+    );
+    if (sure) await _reader?.unhoard();
   }
 
   Future<void> _hoardAll(int count) async {
@@ -227,102 +312,194 @@ class _ReaderPageState extends State<ReaderPage>
     );
     final chapter = reader?.chapter;
     final showsChapter = reader?.showsChapter ?? true;
+    final alone = _alone;
+    final adjusting = _adjusting && showsChapter && settings != null;
+    // (With nothing to say yet, it is still the way to the menu.)
+    final status = reader == null
+        ? null
+        : _Status(
+            line: reader.line,
+            busy: reader.busy,
+            unhoarded: reader.unhoarded,
+            open: _menu == _Menu.open,
+            onMenu: () => setState(
+              () => _menu = _menu == _Menu.open ? _Menu.away : _Menu.open,
+            ),
+            onLeave: _leave,
+            onHoardIt: () => unawaited(reader.hoardIt()),
+            onUndo: () => unawaited(reader.undo()),
+            onStartAgain: () => unawaited(reader.startAgain()),
+            onTryAgain: reader.tryAgain,
+            onNextPage: () => unawaited(reader.nextPage()),
+            onHoardAll: () => unawaited(_hoardAll(reader.unhoarded)),
+          );
+    final items = _Items(
+      showsChapter: showsChapter,
+      canSwitch: reader?.canSwitch ?? false,
+      onUnhoard: reader?.entry == null || reader!.busy ? null : _unhoard,
+      hoarded: reader?.entry != null,
+      onAdjust: chapter == null
+          ? null
+          : () => setState(() {
+              _adjusting = true;
+              _menu = _Menu.away;
+            }),
+      onSwitch: () {
+        setState(() {
+          _adjusting = false;
+          _menu = _Menu.away;
+        });
+        unawaited(reader?.switchView());
+      },
+      onBrowser: _openInBrowser,
+      onClose: _leave,
+    );
+    // What is over the page: nothing while a chapter is being read.
+    final over = adjusting
+        ? null
+        : alone
+        ? switch (_menu) {
+            _Menu.away => null,
+            _Menu.line => status,
+            _Menu.open => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [?status, items],
+            ),
+          }
+        : (_menu == _Menu.open ? items : null);
+    final ground = showsChapter
+        ? Color(0xFF000000 | paper.paper)
+        : colors.brand;
     return PopScope<void>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) unawaited(_back());
       },
-      child: Scaffold(
-        backgroundColor: colors.brand,
-        body: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _TopRow(
-                showsChapter: showsChapter,
-                canSwitch: reader?.canSwitch ?? false,
-                onClose: _leave,
-                onAdjust: chapter == null
-                    ? null
-                    : () => setState(() => _adjusting = !_adjusting),
-                onSwitch: () {
-                  setState(() => _adjusting = false);
-                  unawaited(reader?.switchView());
-                },
-                onBrowser: _openInBrowser,
-              ),
-              Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    // Always there, and its size: the page goes on loading
-                    // under the chapter drawn out of it.
-                    ExcludeSemantics(
-                      excluding: showsChapter,
-                      child: Listener(
-                        onPointerDown: (_) => reader?.touched(),
-                        child: Semantics(
-                          label: words.readerSitePage,
-                          container: true,
-                          child: _site.window,
+      // (The clock and the battery above the page, readable on it.)
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: showsChapter && !paper.dark
+            ? SystemUiOverlayStyle.dark
+            : SystemUiOverlayStyle.light,
+        child: Scaffold(
+          backgroundColor: ground,
+          body: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!alone) ?status,
+                Expanded(
+                  child: ClipRect(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        // Always there, and its size: the page goes on
+                        // loading under the chapter drawn out of it.
+                        ExcludeSemantics(
+                          excluding: showsChapter,
+                          child: Listener(
+                            onPointerDown: (_) {
+                              reader?.touched();
+                              // The site's page is the reader's again.
+                              if (!showsChapter && _menu == _Menu.open) {
+                                setState(() => _menu = _Menu.away);
+                              }
+                            },
+                            child: Semantics(
+                              label: words.readerSitePage,
+                              container: true,
+                              child: _site.window,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                    if (showsChapter)
-                      Positioned.fill(
-                        child: Listener(
-                          behavior: HitTestBehavior.opaque,
-                          child: reader == null || chapter == null
-                              ? ColoredBox(
-                                  color: Color(paper.paper),
-                                  child: Center(
-                                    child: Text(
-                                      words.readerLoading,
-                                      style: TextStyle(
-                                        color: Color(paper.quiet),
+                        if (showsChapter)
+                          Positioned.fill(
+                            child: Listener(
+                              behavior: HitTestBehavior.opaque,
+                              child: reader == null || chapter == null
+                                  ? GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      excludeFromSemantics: true,
+                                      onTap: _touched,
+                                      child: ColoredBox(
+                                        color: ground,
+                                        child: Center(
+                                          child: Text(
+                                            words.readerLoading,
+                                            style: TextStyle(
+                                              color: Color(
+                                                0xFF000000 | paper.quiet,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                  : NotificationListener<
+                                      UserScrollNotification
+                                    >(
+                                      onNotification: _moved,
+                                      child: ChapterView(
+                                        chapter: chapter,
+                                        look: look,
+                                        place: _place,
+                                        onLink: (link) =>
+                                            unawaited(reader.follow(link)),
+                                        onNext: chapter.next == null
+                                            ? null
+                                            : () => unawaited(reader.next()),
+                                        onPrevious: chapter.previous == null
+                                            ? null
+                                            : () =>
+                                                  unawaited(reader.previous()),
+                                        onLaidOut: reader.laidOut,
+                                        onTap: _touched,
                                       ),
                                     ),
-                                  ),
-                                )
-                              : ChapterView(
-                                  chapter: chapter,
-                                  look: look,
-                                  place: _place,
-                                  onLink: (link) =>
-                                      unawaited(reader.follow(link)),
-                                  onNext: chapter.next == null
-                                      ? null
-                                      : () => unawaited(reader.next()),
-                                  onPrevious: chapter.previous == null
-                                      ? null
-                                      : () => unawaited(reader.previous()),
-                                  onLaidOut: reader.laidOut,
+                            ),
+                          ),
+                        // The menu comes down over the page, which stays
+                        // where it is under it.
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: AnimatedSwitcher(
+                            duration: MediaQuery.disableAnimationsOf(context)
+                                ? Duration.zero
+                                : const Duration(milliseconds: 180),
+                            layoutBuilder: (current, previous) => Stack(
+                              alignment: Alignment.topCenter,
+                              children: [...previous, ?current],
+                            ),
+                            transitionBuilder: (child, animation) =>
+                                SlideTransition(
+                                  position: Tween(
+                                    begin: const Offset(0, -1),
+                                    end: Offset.zero,
+                                  ).animate(animation),
+                                  child: child,
                                 ),
+                            child: over == null
+                                ? const SizedBox(width: double.infinity)
+                                : KeyedSubtree(
+                                    key: const ValueKey('menu'),
+                                    child: over,
+                                  ),
+                          ),
                         ),
-                      ),
-                  ],
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-              if (_adjusting && showsChapter && settings != null)
-                TextPanel(
-                  look: look,
-                  onChanged: (to) => settings.look = to,
-                  onClose: () => setState(() => _adjusting = false),
-                )
-              else if (reader?.line case final line?)
-                _Line(
-                  line: line,
-                  busy: reader!.busy,
-                  unhoarded: reader.unhoarded,
-                  onLeave: _leave,
-                  onHoardIt: () => unawaited(reader.hoardIt()),
-                  onUndo: () => unawaited(reader.undo()),
-                  onStartAgain: () => unawaited(reader.startAgain()),
-                  onTryAgain: reader.tryAgain,
-                  onNextPage: () => unawaited(reader.nextPage()),
-                  onHoardAll: () => unawaited(_hoardAll(reader.unhoarded)),
-                ),
-            ],
+                if (adjusting)
+                  TextPanel(
+                    look: look,
+                    onChanged: (to) => settings.look = to,
+                    onClose: () => setState(() => _adjusting = false),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -335,23 +512,27 @@ class _ReaderPageState extends State<ReaderPage>
 void _warn(ScaffoldMessengerState messenger, String text) =>
     say(messenger, text, bad: true);
 
-/// The reader's own controls, above the page.
-class _TopRow extends StatelessWidget {
+/// Everything there is to do in the reader, one under another: the menu.
+class _Items extends StatelessWidget {
   const new({
     required this.showsChapter,
     required this.canSwitch,
-    required this.onClose,
+    required this.hoarded,
+    required this.onUnhoard,
     required this.onAdjust,
     required this.onSwitch,
     required this.onBrowser,
+    required this.onClose,
   });
 
   final bool showsChapter;
   final bool canSwitch;
-  final VoidCallback onClose;
+  final bool hoarded;
+  final VoidCallback? onUnhoard;
   final VoidCallback? onAdjust;
   final VoidCallback onSwitch;
   final VoidCallback onBrowser;
+  final VoidCallback onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -360,49 +541,47 @@ class _TopRow extends StatelessWidget {
     final plain = TextButton.styleFrom(
       foregroundColor: colors.onBrand,
       disabledForegroundColor: colors.onBrand.withValues(alpha: 0.5),
-      minimumSize: const Size(48, 48),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      iconColor: colors.onBrand,
+      disabledIconColor: colors.onBrand.withValues(alpha: 0.5),
+      minimumSize: const Size.fromHeight(48),
+      alignment: AlignmentDirectional.centerStart,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      shape: const RoundedRectangleBorder(),
       textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 15),
     );
-    // Each as wide as its words, and on two lines before it pushes
-    // another off the screen (a narrow phone, large text).
-    Widget button(String label, VoidCallback? onPressed) => Flexible(
-      child: TextButton(
-        style: plain,
-        onPressed: onPressed,
-        child: Text(
-          label,
-          maxLines: 2,
-          textAlign: TextAlign.center,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Row(
+    Widget item(IconData icon, String label, VoidCallback? onPressed) =>
+        TextButton.icon(
+          style: plain,
+          onPressed: onPressed,
+          icon: Icon(icon, size: 22),
+          label: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 8),
+            child: Text(label),
+          ),
+        );
+    return Material(
+      color: colors.brand,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          IconButton(
-            tooltip: words.readerClose,
-            color: colors.onBrand,
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            onPressed: onClose,
-            icon: const Icon(Icons.close),
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: colors.onBrand.withValues(alpha: 0.2),
           ),
-          Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                if (showsChapter) button(words.readerAdjust, onAdjust),
-                if (canSwitch)
-                  button(
-                    showsChapter ? words.readerViewSite : words.readerUseReader,
-                    onSwitch,
-                  ),
-                if (!showsChapter) button(words.readerOpenBrowser, onBrowser),
-              ],
+          if (showsChapter)
+            item(Icons.text_fields, words.readerAdjust, onAdjust),
+          if (canSwitch)
+            item(
+              showsChapter ? Icons.public : Icons.chrome_reader_mode_outlined,
+              showsChapter ? words.readerViewSite : words.readerUseReader,
+              onSwitch,
             ),
-          ),
+          item(Icons.open_in_browser, words.readerOpenBrowser, onBrowser),
+          if (hoarded)
+            item(Icons.bookmark_remove_outlined, words.unhoard, onUnhoard),
+          item(Icons.close, words.readerClose, onClose),
         ],
       ),
     );
@@ -413,13 +592,15 @@ class _TopRow extends StatelessWidget {
 /// settings mark what is chosen with, in either scheme.
 const _action = Color(0xFF237A52);
 
-/// What the hoard has of the page, said under it, with the one thing
-/// there is to do about it.
-class _Line extends StatelessWidget {
+/// What the hoard has of the page, with the one thing there is to do
+/// about it, and the way to everything else.
+class _Status extends StatelessWidget {
   const new({
     required this.line,
     required this.busy,
     required this.unhoarded,
+    required this.open,
+    required this.onMenu,
     required this.onLeave,
     required this.onHoardIt,
     required this.onUndo,
@@ -429,9 +610,14 @@ class _Line extends StatelessWidget {
     required this.onHoardAll,
   });
 
-  final ReaderLine line;
+  /// Null: nothing is known of the page yet.
+  final ReaderLine? line;
   final bool busy;
   final int unhoarded;
+
+  /// True while the menu is open under it.
+  final bool open;
+  final VoidCallback onMenu;
   final VoidCallback onLeave;
   final VoidCallback onHoardIt;
   final VoidCallback onUndo;
@@ -446,6 +632,7 @@ class _Line extends StatelessWidget {
     final colors = HoardColors.of(context);
     String of(int? posted) => posted?.toString() ?? words.readerUnknownCount;
     final (String text, String? label, VoidCallback? press) = switch (line) {
+      null => ('', null, null),
       SignInLine() => (words.readerSignIn, words.readerBackToApp, onLeave),
       LookingLine() => (words.readerLooking, null, null),
       NotHoardedLine() => (
@@ -500,7 +687,7 @@ class _Line extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsetsDirectional.only(
             start: 16,
-            end: 8,
+            end: 4,
             top: 4,
             bottom: 4,
           ),
@@ -531,6 +718,13 @@ class _Line extends StatelessWidget {
                   child: Text(label),
                 ),
               ],
+              IconButton(
+                tooltip: open ? words.readerMenuClose : words.readerMenuOpen,
+                color: colors.onBrand,
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                onPressed: onMenu,
+                icon: Icon(open ? Icons.expand_less : Icons.menu),
+              ),
             ],
           ),
         ),

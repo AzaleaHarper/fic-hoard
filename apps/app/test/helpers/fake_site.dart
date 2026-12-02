@@ -29,7 +29,7 @@ class FakePhone {
   late final ReaderDevice reader = ReaderDevice(
     openSite: () {
       windows++;
-      return (view: site, window: _SiteWindow(site));
+      return (view: site, window: FakeWindow(site));
     },
     openOutside: (address) async => outside.add(address),
     openInBrowser: (address) async {
@@ -41,8 +41,8 @@ class FakePhone {
 
 /// The site's own page, as far as a test needs to see one: which page it
 /// is.
-class _SiteWindow extends StatelessWidget {
-  const new(this.site);
+class FakeWindow extends StatelessWidget {
+  const new(this.site, {super.key});
 
   final FakeSite site;
 

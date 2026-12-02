@@ -1502,6 +1502,8 @@
   "readerViewSite": "View site page",
   "readerUseReader": "Use reader view",
   "readerOpenBrowser": "Open in browser",
+  "readerMenuOpen": "Open menu",
+  "readerMenuClose": "Close menu",
   "readerLoading": "Loading…",
   "readerSitePage": "The page as its site shows it",
   "readerSignIn": "Sign in to Fic Hoard to keep your place here.",

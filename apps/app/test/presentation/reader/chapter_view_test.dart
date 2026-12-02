@@ -69,6 +69,7 @@ class _Shown {
   final links = <Uri>[];
   final asked = <String>[];
   int laidOut = 0;
+  int touched = 0;
 }
 
 Future<_Shown> _show(
@@ -92,6 +93,7 @@ Future<_Shown> _show(
           ? null
           : () => to.asked.add('previous'),
       onLaidOut: () => to.laidOut++,
+      onTap: () => to.touched++,
       pictureOf: pictureOf ?? (address) => _dot,
     ),
   );
@@ -313,6 +315,41 @@ void main() {
       expect(shown.links, [Uri.parse('https://example.org/n1')]);
     });
 
+    testWidgets('a raised or lowered link is pressed anywhere on it, in '
+        'every typeface: where it is drawn, not where its line had it', (
+      tester,
+    ) async {
+      for (final font in ReaderFont.values) {
+        for (final (tag, mark) in [('sup', '†'), ('sub', '‡')]) {
+          final shown = await _show(
+            tester,
+            _chapter(
+              text:
+                  '<p>Wet<$tag><a href="https://example.org/n1">$mark</a>'
+                  '</$tag>.</p>',
+            ),
+            look: TextLook(font: font),
+          );
+          final drawn = tester.getRect(_says(mark).last);
+
+          for (final at in [
+            drawn.center,
+            drawn.topCenter + const Offset(0, 2),
+            drawn.bottomCenter - const Offset(0, 2),
+          ]) {
+            await tester.tapAt(at);
+            await tester.pumpAndSettle();
+          }
+
+          expect(
+            shown.links,
+            List.filled(3, Uri.parse('https://example.org/n1')),
+            reason: '${font.name} $tag',
+          );
+        }
+      }
+    });
+
     testWidgets('lines sit where a block says, and otherwise as the reader '
         'has them', (tester) async {
       const text =
@@ -414,6 +451,82 @@ void main() {
     });
   });
 
+  group('a touch of the page', () {
+    const text =
+        '<p>It rained, and <a href="https://example.org/more">went on '
+        'raining</a>.</p>';
+
+    testWidgets('on its words or on the paper around them is told, and is '
+        'nothing else', (tester) async {
+      final shown = await _show(tester, _chapter(text: text));
+
+      await tester.tapOnText(find.textRange.ofSubstring('It rained'));
+      await tester.pumpAndSettle();
+      expect(shown.touched, 1);
+
+      await tester.tapAt(
+        tester.getRect(find.byType(ChapterView)).bottomCenter -
+            const Offset(0, 30),
+      );
+      await tester.pumpAndSettle();
+      expect(shown.touched, 2);
+      expect(shown.links, isEmpty);
+      expect(shown.asked, isEmpty);
+    });
+
+    testWidgets('on a link or a button is that link or button’s, and is not '
+        'told', (tester) async {
+      final shown = await _show(tester, _chapter(text: text));
+
+      await tester.tapOnText(find.textRange.ofSubstring('went on raining'));
+      await tester.pumpAndSettle();
+      await press(tester, 'Go to next chapter');
+
+      expect(shown.links, [Uri.parse('https://example.org/more')]);
+      expect(shown.asked, ['next']);
+      expect(shown.touched, 0);
+    });
+
+    testWidgets('that moves the page is reading, and is not told', (
+      tester,
+    ) async {
+      final shown = await _show(
+        tester,
+        _chapter(text: [for (var p = 0; p < 60; p++) '<p>Rain $p.</p>'].join()),
+      );
+
+      await tester.drag(find.byType(ChapterView), const Offset(0, -300));
+      await tester.pumpAndSettle();
+
+      expect(shown.place.through, greaterThan(0));
+      expect(shown.touched, 0);
+    });
+
+    testWidgets('held on a word chooses it, and is not told; the next touch '
+        'lets go of the word, and only the one after is told', (tester) async {
+      final shown = await _show(tester, _chapter(text: text));
+      final paper =
+          tester.getRect(find.byType(ChapterView)).bottomCenter -
+          const Offset(0, 30);
+
+      await tester.longPressAt(
+        tester.getTopLeft(_says('It rained')) + const Offset(30, 10),
+      );
+      await tester.pumpAndSettle();
+      expect(wordsChosen(tester), isTrue);
+      expect(shown.touched, 0);
+
+      await tester.tapAt(paper);
+      await tester.pumpAndSettle();
+      expect(wordsChosen(tester), isFalse);
+      expect(shown.touched, 0);
+
+      await tester.tapAt(paper);
+      await tester.pumpAndSettle();
+      expect(shown.touched, 1);
+    });
+  });
+
   group('the look the reader chose', () {
     testWidgets('is the typeface, size, weight and line spacing of the '
         'text', (tester) async {
@@ -421,14 +534,14 @@ void main() {
       var style = styleOf(tester, 'It rained.');
       expect(
         (style.fontFamily, style.fontSize, style.fontWeight, style.height),
-        ('Literata', 18, FontWeight.w400, 1.55),
+        ('Atkinson Hyperlegible Next', 18, FontWeight.w400, 1.55),
       );
 
       await _show(
         tester,
         _chapter(),
         look: const TextLook(
-          font: ReaderFont.atkinson,
+          font: ReaderFont.literata,
           size: 24,
           weight: 500,
           spacing: 2,
@@ -437,7 +550,7 @@ void main() {
       style = styleOf(tester, 'It rained.');
       expect(
         (style.fontFamily, style.fontSize, style.fontWeight, style.height),
-        ('Atkinson Hyperlegible Next', 24, FontWeight.w500, 2),
+        ('Literata', 24, FontWeight.w500, 2),
       );
     });
 
@@ -633,7 +746,7 @@ void main() {
         TextLook(size: 30),
         TextLook(size: 14, spacing: 2),
         TextLook(font: ReaderFont.openDyslexic, margin: 40),
-        TextLook(font: ReaderFont.atkinson, weight: 700, justified: true),
+        TextLook(font: ReaderFont.literata, weight: 700, justified: true),
       ]) {
         await _show(tester, chapter, look: look, shown: shown);
 

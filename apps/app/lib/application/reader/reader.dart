@@ -474,6 +474,22 @@ class Reader extends ChangeNotifier implements SiteEvents {
     });
   }
 
+  /// Takes the fic on the page out of the hoard, its reading log with it.
+  /// The page stays as it is, to read on with nothing kept.
+  Future<void> unhoard() async {
+    final fic = _story?.fic;
+    final fics = _fics();
+    if (fic == null || fics == null || _entry == null || _busy) return;
+    final page = _page;
+    await _asking(page, () async {
+      await fics.unhoard(fic);
+      if (_gone(page)) return;
+      _entry = null;
+      _before = null;
+      _say(const NotHoardedLine());
+    });
+  }
+
   /// Takes back the marking of this chapter as read.
   Future<void> undo() async {
     final seen = _story;

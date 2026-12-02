@@ -76,7 +76,7 @@ void main() {
         ('serif', ReaderFont.literata),
         ('sans', ReaderFont.inter),
         ('mono', ReaderFont.atkinsonMono),
-        ('comic', ReaderFont.literata),
+        ('comic', ReaderFont.atkinson),
       ]) {
         final store = MemoryStore();
 

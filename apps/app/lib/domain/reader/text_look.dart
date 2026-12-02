@@ -157,7 +157,7 @@ enum ReaderFont {
 class TextLook {
   const new({
     this.paper = Paper.phone,
-    this.font = ReaderFont.literata,
+    this.font = ReaderFont.atkinson,
     this.size = 18,
     this.weight = 400,
     this.spacing = 1.55,

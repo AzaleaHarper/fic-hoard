@@ -1,6 +1,8 @@
 import 'package:fic_hoard/generated/app_localizations.dart';
+import 'package:fic_hoard/presentation/reader/chapter_view.dart';
 import 'package:fic_hoard/presentation/reader/reader_fonts.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -59,3 +61,13 @@ RichText lineOf(WidgetTester tester, String words) => tester.widget<RichText>(
       )
       .first,
 );
+
+/// True while words of the chapter on the screen are chosen (to copy).
+bool wordsChosen(WidgetTester tester) => tester
+    .renderObjectList<RenderParagraph>(
+      find.descendant(
+        of: find.byType(ChapterView),
+        matching: find.byType(RichText),
+      ),
+    )
+    .any((words) => words.selections.any((chosen) => !chosen.isCollapsed));

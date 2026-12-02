@@ -3274,6 +3274,18 @@ abstract class AppLocalizations {
   /// **'Open in browser'**
   String get readerOpenBrowser;
 
+  /// No description provided for @readerMenuOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open menu'**
+  String get readerMenuOpen;
+
+  /// No description provided for @readerMenuClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close menu'**
+  String get readerMenuClose;
+
   /// No description provided for @readerLoading.
   ///
   /// In en, this message translates to:

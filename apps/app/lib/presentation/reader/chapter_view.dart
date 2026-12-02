@@ -70,6 +70,7 @@ class ChapterView extends StatefulWidget {
     this.onPrevious,
     this.onNext,
     this.onLaidOut,
+    this.onTap,
     this.pictureOf = _fromTheWeb,
     super.key,
   });
@@ -89,6 +90,10 @@ class ChapterView extends StatefulWidget {
   /// The chapter is on screen in the typeface asked for, and its place
   /// can be told.
   final VoidCallback? onLaidOut;
+
+  /// The page was touched and let go, where nothing on it is to be
+  /// pressed and with no words chosen.
+  final VoidCallback? onTap;
   final PictureOf pictureOf;
 
   @override
@@ -98,6 +103,10 @@ class ChapterView extends StatefulWidget {
 class _ChapterViewState extends State<ChapterView> {
   /// The look drawn: the one asked for, once its typeface can be drawn.
   TextLook? _drawn;
+
+  /// True while the reader has words of the chapter chosen.
+  var _choosing = false;
+  final _chosen = GlobalKey<SelectionAreaState>();
 
   static bool _canDraw(TextLook look) =>
       ReaderFonts.ready(look.font) && ReaderFonts.ready(ReaderFonts.code);
@@ -206,103 +215,124 @@ class _ChapterViewState extends State<ChapterView> {
         child: DefaultTextStyle(
           style: set.body,
           child: SelectionArea(
-            child: Scrollbar(
-              controller: widget.place._scroll,
-              child: CustomScrollView(
-                // Another chapter is another page: from its top, with
-                // nothing of the last one's left open.
-                key: ObjectKey(chapter),
+            key: _chosen,
+            onSelectionChanged: (chosen) =>
+                _choosing = chosen != null && chosen.plainText.isNotEmpty,
+            // Under the selection, so that a touch that is not on a link or
+            // a button is this one's; with words chosen, it lets go of them
+            // and is nothing more.
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              excludeFromSemantics: true,
+              onTap: widget.onTap == null
+                  ? null
+                  : () {
+                      if (_choosing) {
+                        _chosen.currentState?.selectableRegion
+                          ?..hideToolbar()
+                          ..clearSelection();
+                      } else {
+                        widget.onTap!();
+                      }
+                    },
+              child: Scrollbar(
                 controller: widget.place._scroll,
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: column([
-                      SizedBox(height: 1.3 * set.em),
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          chapter.title,
-                          style: set.body.copyWith(
-                            fontSize: 1.45 * set.em,
-                            height: 1.25,
-                            fontWeight: set.bolder,
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: 0.25 * set.em),
-                      if (chapter.authors.isNotEmpty)
-                        Text(
-                          words.readerBy(chapter.authors.join(', ')),
-                          style: set.body.copyWith(
-                            fontSize: 0.95 * set.em,
-                            color: set.quiet,
-                          ),
-                        ),
-                      SizedBox(height: 1.2 * set.em),
-                    ]),
-                  ),
-                  if (chapter.whole)
-                    // Every chapter of a fic can be a great deal to lay
-                    // out at once: each is laid out as it comes near.
-                    SliverList.builder(
-                      itemCount: chapter.parts.length,
-                      itemBuilder: (context, at) =>
-                          column([_Part(chapter.parts[at], set)]),
-                    )
-                  else
+                child: CustomScrollView(
+                  // Another chapter is another page: from its top, with
+                  // nothing of the last one's left open.
+                  key: ObjectKey(chapter),
+                  controller: widget.place._scroll,
+                  slivers: [
                     SliverToBoxAdapter(
-                      child: column([_Part(chapter.parts.single, set)]),
-                    ),
-                  SliverToBoxAdapter(
-                    child: KeyedSubtree(
-                      key: widget.place._foot,
                       child: column([
-                        SizedBox(height: 2.5 * set.em),
-                        if (widget.onNext != null)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            child: FilledButton(
-                              onPressed: widget.onNext,
-                              child: Text(words.readerNext),
-                            ),
-                          ),
-                        if (widget.onPrevious != null)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            child: OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: set.ink,
-                                side: BorderSide(color: set.rule),
-                              ),
-                              onPressed: widget.onPrevious,
-                              child: Text(words.readerPrevious),
-                            ),
-                          ),
-                        Padding(
-                          padding: const EdgeInsets.only(top: 24, bottom: 40),
+                        SizedBox(height: 1.3 * set.em),
+                        Semantics(
+                          header: true,
                           child: Text(
-                            chapter.next == null
-                                ? words.readerEndNewest(
-                                    chapter.here,
-                                    chapter.of?.toString() ??
-                                        words.readerUnknownCount,
-                                  )
-                                : words.readerEnd(
-                                    chapter.here,
-                                    chapter.of?.toString() ??
-                                        words.readerUnknownCount,
-                                  ),
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: set.quiet,
-                              fontSize: 15,
-                              height: 1.4,
+                            chapter.title,
+                            style: set.body.copyWith(
+                              fontSize: 1.45 * set.em,
+                              height: 1.25,
+                              fontWeight: set.bolder,
                             ),
                           ),
                         ),
+                        SizedBox(height: 0.25 * set.em),
+                        if (chapter.authors.isNotEmpty)
+                          Text(
+                            words.readerBy(chapter.authors.join(', ')),
+                            style: set.body.copyWith(
+                              fontSize: 0.95 * set.em,
+                              color: set.quiet,
+                            ),
+                          ),
+                        SizedBox(height: 1.2 * set.em),
                       ]),
                     ),
-                  ),
-                ],
+                    if (chapter.whole)
+                      // Every chapter of a fic can be a great deal to lay
+                      // out at once: each is laid out as it comes near.
+                      SliverList.builder(
+                        itemCount: chapter.parts.length,
+                        itemBuilder: (context, at) =>
+                            column([_Part(chapter.parts[at], set)]),
+                      )
+                    else
+                      SliverToBoxAdapter(
+                        child: column([_Part(chapter.parts.single, set)]),
+                      ),
+                    SliverToBoxAdapter(
+                      child: KeyedSubtree(
+                        key: widget.place._foot,
+                        child: column([
+                          SizedBox(height: 2.5 * set.em),
+                          if (widget.onNext != null)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: FilledButton(
+                                onPressed: widget.onNext,
+                                child: Text(words.readerNext),
+                              ),
+                            ),
+                          if (widget.onPrevious != null)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: OutlinedButton(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: set.ink,
+                                  side: BorderSide(color: set.rule),
+                                ),
+                                onPressed: widget.onPrevious,
+                                child: Text(words.readerPrevious),
+                              ),
+                            ),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 24, bottom: 40),
+                            child: Text(
+                              chapter.next == null
+                                  ? words.readerEndNewest(
+                                      chapter.here,
+                                      chapter.of?.toString() ??
+                                          words.readerUnknownCount,
+                                    )
+                                  : words.readerEnd(
+                                      chapter.here,
+                                      chapter.of?.toString() ??
+                                          words.readerUnknownCount,
+                                    ),
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: set.quiet,
+                                fontSize: 15,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -665,9 +695,17 @@ class _LinesState extends State<_Lines> {
           return WidgetSpan(
             alignment: PlaceholderAlignment.baseline,
             baseline: TextBaseline.alphabetic,
-            child: Transform.translate(
-              offset: Offset(0, how.raised ? -0.4 * size : 0.15 * size),
-              child: Text.rich(TextSpan(style: small, children: pieces)),
+            // (Room is kept where it is moved to: a touch is only taken
+            // inside the room a thing has in its line, and a footnote's
+            // mark is a link.)
+            child: Padding(
+              padding: how.raised
+                  ? EdgeInsets.only(top: 0.4 * size)
+                  : EdgeInsets.only(bottom: 0.15 * size),
+              child: Transform.translate(
+                offset: Offset(0, how.raised ? -0.4 * size : 0.15 * size),
+                child: Text.rich(TextSpan(style: small, children: pieces)),
+              ),
             ),
           );
         }

@@ -17,15 +17,14 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
   'the reader view': showReaderView,
   'the reader view, the end of a chapter': (tester) =>
       showReaderView(tester, through: 1),
-  'the reader view, sepia and Atkinson Hyperlegible': (tester) =>
-      showReaderView(
-        tester,
-        look: const TextLook(
-          paper: Paper.sepia,
-          font: ReaderFont.atkinson,
-          size: 20,
-        ),
-      ),
+  'the reader view, sepia and Literata': (tester) => showReaderView(
+    tester,
+    look: const TextLook(
+      paper: Paper.sepia,
+      font: ReaderFont.literata,
+      size: 20,
+    ),
+  ),
   'the reader view, black and OpenDyslexic, justified': (tester) =>
       showReaderView(
         tester,
@@ -40,16 +39,23 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
   'the reader view, choosing a typeface': (tester) =>
       showReaderView(tester, panel: true, faces: true),
   'the reader, a chapter of a fic in the hoard': showReader,
+  'the reader, the menu over a chapter': (tester) =>
+      showReader(tester, reading: true, touched: true),
   'the reader, a chapter marked read': (tester) =>
-      showReader(tester, paragraphs: 2, seconds: 6),
+      showReader(tester, paragraphs: 2, seconds: 6, touched: true),
   'the reader, a fic not in the hoard': (tester) =>
       showReader(tester, hoarded: false),
   'the reader, nobody signed in': (tester) =>
       showReader(tester, signedIn: false),
   'the reader, adjusting the text': (tester) =>
-      showReader(tester, presses: ['Adjust text']),
+      showReader(tester, touched: true, presses: ['Adjust text']),
   'the reader, the site’s own page': (tester) =>
-      showReader(tester, presses: ['View site page']),
+      showReader(tester, touched: true, presses: ['View site page']),
+  'the reader, the menu over the site’s own page': (tester) => showReader(
+    tester,
+    touched: true,
+    presses: ['View site page', 'Open menu'],
+  ),
   'the reader, a list of fics on its site': (tester) =>
       showReader(tester, listing: true, seconds: 2),
   'the reader, choosing a shelf for a list of fics': (tester) => showReader(
