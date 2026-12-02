@@ -286,6 +286,10 @@ tap_text 'Finished' || fail "the question had no Finished shelf to choose"
 on_finished() { curl -s -H "authorization: Bearer $TOKEN" "$API/library/ao3/222" | grep -q '"status":"finished"'; }
 until_ok 15 on_finished || fail "the rest of the listing was not hoarded onto the chosen shelf"
 appears '2 of the 2 fics on this page are hoarded' 10 || fail "the bar did not count the whole page as hoarded"
+# The sample listing has the site's pager under it: with the page done, the bar leads to the next one.
+# (Not pressed: the next page is the real site's.)
+appears 'Go to next page' 10 || fail "a listing that goes on did not offer its next page once this one was hoarded"
+shot 08b-next-page
 echo "PASS: the rest of a listing is hoarded at once, onto the shelf chosen"
 adb shell input keyevent 4   # Back: out of the reader
 
