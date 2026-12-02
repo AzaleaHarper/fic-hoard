@@ -5,6 +5,7 @@ import 'package:fic_hoard/application/reader/reader.dart';
 import 'package:fic_hoard/application/reader/reader_settings.dart';
 import 'package:fic_hoard/application/reader/site_view.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
+import 'package:fic_hoard/domain/reader/story_site.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/reader/chapter_view.dart';
@@ -47,7 +48,7 @@ enum _Menu {
 }
 
 class _ReaderPageState extends State<ReaderPage>
-    with WidgetsBindingObserver
+    with WidgetsBindingObserver, RestorationMixin
     implements SiteDialogs {
   /// How often the page is looked at.
   static const _every = Duration(seconds: 1);
@@ -78,11 +79,30 @@ class _ReaderPageState extends State<ReaderPage>
       (_reader?.showsChapter ?? true) &&
       !MediaQuery.accessibleNavigationOf(context);
 
+  /// Where the reader is, for the phone to keep while the app is out of
+  /// its memory: the page of the site on the screen (not the one the
+  /// reader was opened on) and how far through the chapter. Coming back to
+  /// the app after the phone has put it away is then coming back to the
+  /// page, not to the start.
+  final _at = RestorableStringN(null);
+  final _through = RestorableDouble(0);
+  late final ReaderClosed _closed;
+
+  @override
+  String get restorationId => 'reader';
+
+  @override
+  void restoreState(RestorationBucket? oldBucket, bool initialRestore) {
+    registerForRestoration(_at, 'at');
+    registerForRestoration(_through, 'through');
+    if (initialRestore) unawaited(_start());
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    unawaited(_start());
+    _closed = context.read<ReaderClosed>();
   }
 
   Future<void> _start() async {
@@ -107,7 +127,14 @@ class _ReaderPageState extends State<ReaderPage>
       _settings = settings;
       _reader = reader;
     });
-    await reader.open(widget.address);
+    final kept = Uri.tryParse(_at.value ?? '');
+    if (kept != null && isStorySite(kept)) {
+      // (Before any place the hoard has: this is where they just were.)
+      if (_through.value > 0) _place.goTo(_through.value);
+      await reader.open(kept);
+    } else {
+      await reader.open(widget.address);
+    }
     _look();
   }
 
@@ -157,7 +184,16 @@ class _ReaderPageState extends State<ReaderPage>
   /// Looks at the page from now on, while the reader is here.
   void _look() {
     _looking?.cancel();
-    _looking = Timer.periodic(_every, (_) => unawaited(_reader?.look()));
+    _looking = Timer.periodic(_every, (_) => unawaited(_lookNow()));
+  }
+
+  Future<void> _lookNow() async {
+    await _reader?.look();
+    if (!mounted) return;
+    final at = await _site.view.address();
+    if (!mounted) return;
+    if (at != null && isStorySite(at)) _at.value = '$at';
+    _through.value = (_reader?.showsChapter ?? false) ? _place.through ?? 0 : 0;
   }
 
   @override
@@ -182,6 +218,12 @@ class _ReaderPageState extends State<ReaderPage>
     if (identical(_site.view.dialogs, this)) _site.view.dialogs = null;
     _reader?.dispose();
     _place.dispose();
+    _at.dispose();
+    _through.dispose();
+    // What was read shows where the reader goes back to (told once this
+    // is over: nothing can be redrawn while the screen is being taken
+    // down).
+    scheduleMicrotask(_closed.closed);
     super.dispose();
   }
 

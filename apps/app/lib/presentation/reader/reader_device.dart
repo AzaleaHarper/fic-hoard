@@ -5,7 +5,19 @@ import 'package:flutter/widgets.dart';
 /// Says when the reader has been closed: what was read in it is news to
 /// the screens it was opened over.
 class ReaderClosed extends ChangeNotifier {
-  void closed() => notifyListeners();
+  var _over = false;
+
+  /// Says a reader has just been closed. (Nothing, once the app itself
+  /// is: the last reader may close with it.)
+  void closed() {
+    if (!_over) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _over = true;
+    super.dispose();
+  }
 }
 
 /// A fic site's page inside the app: what is asked of it, and what puts

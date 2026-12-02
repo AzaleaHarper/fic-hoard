@@ -71,6 +71,9 @@ GoRouter buildRouter(
   // than once, and in no promised order.
   String? lastInside;
   return GoRouter(
+    // Where the reader was in the app is kept by the phone while the app
+    // is out of its memory, and they come back to it.
+    restorationScopeId: 'places',
     initialLocation: initialLocation,
     refreshListenable: session,
     // An address the app does not have (an old bookmark, a mistyped one)
@@ -302,9 +305,7 @@ class _FicHoardAppState extends State<FicHoardApp> {
   /// has one, and anything else where the device opens such things.
   Future<void> _open(Uri address) async {
     if (widget.reader != null && isStorySite(address)) {
-      unawaited(
-        _router.push<void>(readAddress(address)).whenComplete(_read.closed),
-      );
+      unawaited(_router.push<void>(readAddress(address)));
       return;
     }
     await widget.openLink(address);
@@ -332,7 +333,7 @@ class _FicHoardAppState extends State<FicHoardApp> {
     // Only a fic site's page, and only where there is a reader for it:
     // anything else the device handed over is left alone.
     if (widget.reader == null || !isStorySite(link)) return;
-    unawaited(_router.push<void>(readAddress(link)).whenComplete(_read.closed));
+    unawaited(_router.push<void>(readAddress(link)));
   }
 
   Future<void> _takeShared() async {
@@ -364,6 +365,7 @@ class _FicHoardAppState extends State<FicHoardApp> {
         Provider<Now>.value(value: widget.now),
       ],
       child: MaterialApp.router(
+        restorationScopeId: 'app',
         debugShowCheckedModeBanner: false,
         onGenerateTitle: (context) => AppLocalizations.of(context).appName,
         theme: AppTheme.light(),

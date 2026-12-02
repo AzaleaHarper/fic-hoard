@@ -985,6 +985,43 @@ void main() {
       expectOpenPlace(tester, 'Hoard');
     });
 
+    testWidgets('the phone putting the app out of its memory loses '
+        'nothing: coming back is to the page that was on the screen, where '
+        'the reader was in it, and the app is still under it', (tester) async {
+      chapter(longWay, 5, paragraphs: 60);
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: store,
+        location: '/hoard',
+        reader: phone.reader,
+      );
+      final router = GoRouter.of(tester.element(placesBar));
+      unawaited(router.push(readAddress(chapter(longWay, 4, paragraphs: 60))));
+      await tester.pumpAndSettle();
+      await seconds(tester, 1);
+      await tester.drag(find.byType(ChapterView), const Offset(0, -30000));
+      await tester.pumpAndSettle();
+      await press(tester, 'Go to next chapter');
+      await seconds(tester, 2);
+      final position = scroll(tester);
+      position.jumpTo((position.maxScrollExtent * 0.4).roundToDouble());
+      await seconds(tester, 1);
+      final was = scroll(tester).pixels;
+      expect(was, greaterThan(0));
+
+      await tester.restartAndRestore();
+      await seconds(tester, 2);
+
+      expect(find.text('Chapter 5'), findsOneWidget);
+      expect(phone.site.showing, ao3Chapter(longWay, 5));
+      expect(scroll(tester).pixels, was);
+      expect(find.byKey(const ValueKey('menu')), findsNothing);
+
+      await choose(tester, 'Close reader');
+      expectOpenPlace(tester, 'Hoard');
+    });
+
     testWidgets('a link to a fic’s page opened with the app, to start it, '
         'is read in it', (tester) async {
       final at = chapter(longWay, 4);
