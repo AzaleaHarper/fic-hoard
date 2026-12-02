@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/domain/work/work.dart';
 import 'package:fic_hoard/infrastructure/api_client.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -37,7 +38,29 @@ void main() {
     ]);
   });
 
-  for (final readingIn in ['app', 'web']) {
+  test('the reading log is given the names it has always had for where '
+      'a chapter was read', () {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final names = {
+      for (final device in [TargetPlatform.android, TargetPlatform.iOS])
+        device: (() {
+          debugDefaultTargetPlatformOverride = device;
+          return readingInHere();
+        })(),
+    };
+    debugDefaultTargetPlatformOverride = null;
+
+    expect(names, {
+      TargetPlatform.android: 'android',
+      TargetPlatform.iOS: 'ios',
+    });
+  }, testOn: 'vm');
+
+  test('in a browser the reading log is given "web"', () {
+    expect(readingInHere(), 'web');
+  }, testOn: 'browser');
+
+  for (final readingIn in ['android', 'web']) {
     test(
       'a chapter marked read says what it was read in ($readingIn)',
       () async {

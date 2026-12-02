@@ -932,6 +932,26 @@ void main() {
       expectOpenPlace(tester, 'Home');
     });
 
+    testWidgets('the phone ending what showed the page (it wanted the '
+        'memory) closes the reader, and the app is still there', (
+      tester,
+    ) async {
+      await read(tester, chapter(longWay, 4, paragraphs: 60));
+      expect(find.byType(ChapterView), findsOneWidget);
+
+      phone.site.die();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ChapterView), findsNothing);
+      expectOpenPlace(tester, 'Home');
+      expect(tester.takeException(), isNull);
+
+      // (Said twice, it is still one leaving.)
+      phone.site.die();
+      await tester.pumpAndSettle();
+      expectOpenPlace(tester, 'Home');
+    });
+
     testWidgets('what was read shows on the hoard when the reader is '
         'closed', (tester) async {
       phone.site.put(

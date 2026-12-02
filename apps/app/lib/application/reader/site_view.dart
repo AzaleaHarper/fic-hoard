@@ -61,6 +61,11 @@ abstract interface class SiteEvents {
   void pageFinished();
 
   /// The page tried to go to [address], which is not a fic site's: it was
-  /// stopped.
-  void wentOutside(Uri address);
+  /// stopped. [pressed] says whether the reader pressed a link to go
+  /// there, where the device can tell; null where it cannot.
+  void wentOutside(Uri address, {bool? pressed});
+
+  /// The page is gone and will not come back: the device ended what was
+  /// showing it.
+  void pageDied();
 }

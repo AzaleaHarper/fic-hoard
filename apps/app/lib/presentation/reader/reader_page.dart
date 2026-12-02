@@ -63,6 +63,9 @@ class _ReaderPageState extends State<ReaderPage>
   /// True while how the text looks is shown to change.
   var _adjusting = false;
 
+  /// True once the reader has been closed from here.
+  var _left = false;
+
   /// What shows of the menu. A chapter opens with none of it.
   _Menu _menu = _Menu.away;
 
@@ -144,6 +147,15 @@ class _ReaderPageState extends State<ReaderPage>
 
   void _changed() {
     if (!mounted) return;
+    // The page is gone for good: so is the reader, back to where it was
+    // opened from. (The app stays.)
+    if (_reader?.died ?? false) {
+      if (!_left) {
+        _left = true;
+        _leave();
+      }
+      return;
+    }
     // A line that has something for the reader to do comes by itself:
     // what went wrong, whenever it does; and once each while the reader is
     // here, that the fic is not hoarded, that nobody is signed in, that

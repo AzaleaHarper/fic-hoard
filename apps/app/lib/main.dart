@@ -42,8 +42,7 @@ Future<void> main() async {
   if (before != null) await adoptOldAndroidApp(store, before);
   final session = Session(
     store: store,
-    connect: (server) =>
-        ApiClient(server: server, readingIn: kIsWeb ? 'web' : 'app'),
+    connect: (server) => ApiClient(server: server, readingIn: readingInHere()),
     // In a browser the app is a page of its server: that server, always.
     home: kIsWeb ? Uri.parse(Uri.base.origin) : null,
   );

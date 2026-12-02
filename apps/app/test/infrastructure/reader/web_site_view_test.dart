@@ -13,7 +13,7 @@ import 'package:fic_hoard/application/reader/site_view.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/infrastructure/reader/web_site_view.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -47,7 +47,12 @@ class _Events implements SiteEvents {
   void pageFinished() => said.add('finished');
 
   @override
-  void wentOutside(Uri address) => said.add('outside $address');
+  void wentOutside(Uri address, {bool? pressed}) => said.add(
+    pressed == null ? 'outside $address' : 'outside $address pressed $pressed',
+  );
+
+  @override
+  void pageDied() => said.add('died');
 }
 
 class _Dialogs implements SiteDialogs {
@@ -145,6 +150,112 @@ void main() {
       'outside intent://scan/#Intent;scheme=zxing;end',
       'outside http://archiveofourown.org/works/1',
     ]);
+  });
+
+  group('on Android, with the app’s own guard over the web view', () {
+    const channel = MethodChannel('app.fichoard/site');
+    final asked = <MethodCall>[];
+    var stands = true;
+
+    /// What the guard says from Android's side.
+    Future<void> guardSays(String method, Map<String, Object?> what) =>
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .handlePlatformMessage(
+              channel.name,
+              channel.codec.encodeMethodCall(MethodCall(method, what)),
+              (_) {},
+            );
+
+    setUp(() {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      asked.clear();
+      stands = true;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            asked.add(call);
+            return stands;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null),
+      );
+      view = WebSiteView(script: _script, androidView: (_) => 7)
+        ..events = events;
+    });
+
+    test('the guard is stood over that web view, once the web view has '
+        'been told what to ask before a page goes anywhere', () async {
+      await view.open(_chapter);
+
+      expect(asked.single.method, 'guard');
+      expect(asked.single.arguments, {'view': 7});
+      expect(web().navigation?.request, isNotNull);
+    });
+
+    test('the page’s process dying is said, for this web view and no '
+        'other', () async {
+      await view.open(_chapter);
+      events.said.clear();
+
+      await guardSays('died', {'view': 8});
+      expect(events.said, isEmpty);
+
+      await guardSays('died', {'view': 7});
+      expect(events.said, ['died']);
+    });
+
+    test('somewhere a page goes is said with whether a link was pressed '
+        'for it; a press is for one going, and for that address', () async {
+      await view.open(_chapter);
+      events.said.clear();
+
+      await guardSays('asked', {
+        'view': 7,
+        'url': 'https://example.org/blog',
+        'pressed': true,
+      });
+      expect(await web().go('https://example.org/blog'), isFalse);
+      expect(await web().go('https://example.org/blog'), isFalse);
+
+      await guardSays('asked', {
+        'view': 7,
+        'url': 'https://example.org/prize',
+        'pressed': false,
+      });
+      expect(await web().go('https://example.org/prize'), isFalse);
+
+      await guardSays('asked', {
+        'view': 7,
+        'url': 'https://example.org/one',
+        'pressed': true,
+      });
+      expect(await web().go('https://example.org/another'), isFalse);
+
+      expect(events.said, [
+        'outside https://example.org/blog pressed true',
+        'outside https://example.org/blog',
+        'outside https://example.org/prize pressed false',
+        'outside https://example.org/another',
+      ]);
+    });
+
+    test('where no guard can be stood, nothing is said of presses', () async {
+      stands = false;
+      view = WebSiteView(script: _script, androidView: (_) => 9)
+        ..events = events;
+      await view.open(_chapter);
+      events.said.clear();
+
+      await guardSays('asked', {
+        'view': 9,
+        'url': 'https://example.org/blog',
+        'pressed': true,
+      });
+      await guardSays('died', {'view': 9});
+      expect(await web().go('https://example.org/blog'), isFalse);
+
+      expect(events.said, ['outside https://example.org/blog']);
+    });
   });
 
   test('a frame inside a page is left to itself', () async {

@@ -7,12 +7,13 @@ import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugins.webviewflutter.WebViewFlutterAndroidExternalApi
 
 /**
  * The app is drawn by Flutter. What is here is the little that only Android can do for it:
  * taking what another app shares to it, taking a link the reader opens with it, opening a page in
- * the phone's browser, saving a file where the reader chooses, and handing over what the app
- * before this one kept.
+ * the phone's browser, saving a file where the reader chooses, handing over what the app
+ * before this one kept, and standing guard over a fic site's page (see [SiteGuard]).
  */
 class MainActivity : FlutterActivity() {
     /** What was shared and the app has not taken yet. */
@@ -79,6 +80,34 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
                 else -> result.notImplemented()
+            }
+        }
+
+        // "guard": stands a [SiteGuard] over the web view of that number, which then says here
+        // when its page's process has died ("died") and, each time its page asks to go somewhere,
+        // whether the reader pressed a link for it ("asked").
+        MethodChannel(messenger, "app.fichoard/site").also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                val number = call.argument<Number>("view")?.toLong()
+                @Suppress("DEPRECATION") // (the other way to ask needs a plugin's binding: an app has none)
+                val view = number?.let { WebViewFlutterAndroidExternalApi.getWebView(flutterEngine, it) }
+                when {
+                    call.method != "guard" -> result.notImplemented()
+                    view == null -> result.success(false)
+                    else -> {
+                        val shows = view.webViewClient
+                        if (shows !is SiteGuard) {
+                            view.webViewClient = SiteGuard(
+                                inner = shows,
+                                asked = { url, pressed ->
+                                    channel.invokeMethod("asked", mapOf("view" to number, "url" to url, "pressed" to pressed))
+                                },
+                                died = { channel.invokeMethod("died", mapOf("view" to number)) },
+                            )
+                        }
+                        result.success(true)
+                    }
+                }
             }
         }
 

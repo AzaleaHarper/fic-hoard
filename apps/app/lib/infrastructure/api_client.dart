@@ -9,6 +9,7 @@ import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/hoard/import_work.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/domain/work/work.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 /// A Fic Hoard server, asked over HTTP.
@@ -25,8 +26,8 @@ class ApiClient implements HoardApi {
   @override
   String? token;
 
-  /// What the reader reads in, kept with each chapter marked read: 'app',
-  /// or 'web' for the app in a browser.
+  /// What the reader reads in, kept with each chapter marked read in the
+  /// reading log (which is the reader's to take away): see [readingInHere].
   final String readingIn;
 
   /// How long an answer is waited for. After that the server "did not
@@ -599,4 +600,17 @@ class ApiClient implements HoardApi {
     }
     return answer;
   }
+}
+
+/// The name the reading log has for reading on this kind of device: the
+/// names it has always had ('web' for the app in a browser, 'android' for
+/// the app on an Android phone), so that a log reads the same from its
+/// first line to its last.
+String readingInHere() {
+  if (kIsWeb) return 'web';
+  return switch (defaultTargetPlatform) {
+    TargetPlatform.android => 'android',
+    TargetPlatform.iOS => 'ios',
+    _ => 'app',
+  };
 }

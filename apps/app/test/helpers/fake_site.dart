@@ -199,14 +199,19 @@ class FakeSite implements SiteView {
   /// The page showing finishes loading.
   void finish() => events?.pageFinished();
 
-  /// The page showing tries to go to [address] by itself.
-  void leaveFor(Uri address) {
+  /// The page showing tries to go to [address]. [pressed] is what the
+  /// device says of whether the reader pressed a link for it (null: it
+  /// does not say).
+  void leaveFor(Uri address, {bool? pressed}) {
     if (isStorySite(address)) {
       _show(address);
     } else {
-      events?.wentOutside(address);
+      events?.wentOutside(address, pressed: pressed);
     }
   }
+
+  /// The phone ends what was showing the page.
+  void die() => events?.pageDied();
 
   @override
   Future<Uri?> address() async => showing;

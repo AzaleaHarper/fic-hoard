@@ -218,6 +218,7 @@ class Reader extends ChangeNotifier implements SiteEvents {
     _before = null;
     _marks.clear();
     _busy = false;
+    _laidOut = false;
     _end = EndWatch(_now());
     _place = PlaceWatch();
     // (A chapter list sending the reader on is still being waited for
@@ -231,15 +232,41 @@ class Reader extends ChangeNotifier implements SiteEvents {
   void pageFinished() => _finished = true;
 
   /// The chapter has been drawn: the time it has to be there to count as
-  /// read runs from now.
-  void laidOut() => _end.restart(_now());
+  /// read runs from now. From the first time it is drawn, that is: drawn
+  /// again because the reader changed how the text looks, or looked at the
+  /// site's page and came back, it has been there to read all along.
+  void laidOut() {
+    if (_laidOut) return;
+    _laidOut = true;
+    _end.restart(_now());
+  }
+
+  var _laidOut = false;
+
+  /// True once the site's page is gone for good (the phone ended what
+  /// was showing it): there is nothing here to read any more.
+  bool get died => _died;
+  var _died = false;
 
   @override
-  void wentOutside(Uri address) {
+  void pageDied() {
+    if (_died || _disposed) return;
+    _died = true;
+    _changed();
+  }
+
+  @override
+  void wentOutside(Uri address, {bool? pressed}) {
     // Only where the reader was going themselves: a page cannot send them
-    // to a browser.
-    if (!_touchedLately) return;
-    _touched = null;
+    // to a browser. The device says whether a link was pressed for it;
+    // where it cannot, a touch of the page just before is taken for one
+    // (and is good for one going).
+    if (pressed == null) {
+      if (!_touchedLately) return;
+      _touched = null;
+    } else if (!pressed) {
+      return;
+    }
     if (address.isScheme('https') ||
         address.isScheme('http') ||
         address.isScheme('mailto')) {
@@ -555,6 +582,10 @@ class Reader extends ChangeNotifier implements SiteEvents {
       _say(const SignInLine());
       return;
     }
+    // A list with no fic on it (a search that found nothing, or nothing
+    // of it that can be believed): there is nothing to say of it, and
+    // nothing is asked until it has one.
+    if (!_asked && seen.fics.isEmpty) return;
     if (!_asked) {
       _asked = true;
       _say(const LookingLine());

@@ -6,6 +6,7 @@ import 'package:fic_hoard/domain/reader/chapter.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/reader/story_site.dart';
 import 'package:fic_hoard/infrastructure/reader/chapter_reader.dart';
+import 'package:fic_hoard/infrastructure/reader/site_guard.dart';
 import 'package:fic_hoard/infrastructure/reader/site_page_reader.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -21,7 +22,7 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 /// which is put into each page once it has loaded; what it answers is read
 /// as something a stranger wrote (see `sitePageFrom`, `chapterFrom`).
 class WebSiteView implements SiteView {
-  new({required this._script}) {
+  new({required this._script, this._androidView = androidViewOf}) {
     _setUp = _prepare();
   }
 
@@ -30,7 +31,9 @@ class WebSiteView implements SiteView {
   static const _paper = Color(0xFFFBF7EF);
 
   final String _script;
+  final int? Function(WebViewController web) _androidView;
   final _web = WebViewController();
+  SiteGuard? _guard;
   late final Future<void> _setUp;
 
   @override
@@ -66,13 +69,21 @@ class WebSiteView implements SiteView {
       await platform.setAllowContentAccess(false);
       await platform.setMixedContentMode(MixedContentMode.neverAllow);
     }
+    // (After the web view has been told what to ask before a page goes
+    // anywhere: the guard stands in front of that.)
+    final view = _androidView(_web);
+    if (view != null) {
+      _guard = await SiteGuard.over(view, onDied: () => events?.pageDied());
+    }
   }
 
   NavigationDecision _decide(NavigationRequest request) {
     if (!request.isMainFrame) return NavigationDecision.navigate;
     final to = Uri.tryParse(request.url);
     if (to != null && isStorySite(to)) return NavigationDecision.navigate;
-    if (to != null) events?.wentOutside(to);
+    if (to != null) {
+      events?.wentOutside(to, pressed: _guard?.pressed(request.url));
+    }
     return NavigationDecision.prevent;
   }
 
@@ -177,6 +188,15 @@ class WebSiteView implements SiteView {
     await _web.goBack();
     return true;
   }
+}
+
+/// The number Android knows the web view of [web] by, or null where it is
+/// not Android's.
+int? androidViewOf(WebViewController web) {
+  final platform = web.platform;
+  return platform is AndroidWebViewController
+      ? platform.webViewIdentifier
+      : null;
 }
 
 /// What makes a window on a fic site's pages on this device, or null where

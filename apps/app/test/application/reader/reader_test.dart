@@ -164,6 +164,35 @@ void main() {
       expect((await kept(longWay)).lastChapter, 4);
     });
 
+    test('drawn again (the text made larger, the site’s page looked at '
+        'and left) has still been open as long as it has: its end counts '
+        'at once', () async {
+      await read(longWay, 4);
+      reader.laidOut();
+      await wait(30);
+
+      reader.laidOut();
+      screen.atEnd = true;
+      await wait(1);
+
+      expect((await kept(longWay)).lastChapter, 4);
+    });
+
+    test('the next chapter has to be there its own few seconds', () async {
+      await read(longWay, 4);
+      reader.laidOut();
+      await wait(30);
+      await read(longWay, 5);
+
+      reader.laidOut();
+      screen.atEnd = true;
+      await wait(2);
+      expect((await kept(longWay)).lastChapter, 3);
+
+      await wait(3);
+      expect((await kept(longWay)).lastChapter, 5);
+    });
+
     test('is not read by a flick to its end and away', () async {
       await read(longWay, 4);
       reader.laidOut();
@@ -846,6 +875,46 @@ void main() {
       expect(outside, [Uri.parse('https://example.org/the-writers-blog')]);
     });
 
+    test('where the device says whether a link was pressed, that is what '
+        'counts: a touch just before lets nothing out, and a pressed link '
+        'needs none', () async {
+      await read(longWay, 4);
+
+      reader.touched();
+      site.leaveFor(
+        Uri.parse('https://example.org/win-a-prize'),
+        pressed: false,
+      );
+      expect(outside, isEmpty);
+
+      server.now = server.now.add(const Duration(minutes: 1));
+      site
+        ..leaveFor(Uri.parse('https://example.org/blog'), pressed: true)
+        ..leaveFor(Uri.parse('https://example.org/more'), pressed: true)
+        ..leaveFor(
+          Uri.parse('intent://scan/#Intent;scheme=zxing;end'),
+          pressed: true,
+        );
+      expect(outside, [
+        Uri.parse('https://example.org/blog'),
+        Uri.parse('https://example.org/more'),
+      ]);
+    });
+
+    test('says when the page is gone for good, once', () async {
+      await read(longWay, 4);
+      var said = 0;
+      reader.addListener(() => said++);
+      expect(reader.died, isFalse);
+
+      site
+        ..die()
+        ..die();
+
+      expect(reader.died, isTrue);
+      expect(said, 1);
+    });
+
     test('a touch is good for one outside link, for six seconds, and '
         'never for an app link', () async {
       await read(longWay, 4);
@@ -938,6 +1007,26 @@ void main() {
       await reader.open(_search);
       await wait(1);
     }
+
+    test('with no fic on it has no line, and nothing is asked about it '
+        'until it has one', () async {
+      await list(fics: []);
+      await wait(2);
+
+      expect(reader.showsChapter, isFalse);
+      expect(reader.line, isNull);
+
+      // (A page can fill in after it has loaded.)
+      site.put(
+        _search,
+        ListingPage(site: 'ao3', fics: [Listed(idOf(longWay), longWay)]),
+      );
+      await wait(2);
+
+      final line = reader.line! as ListingLine;
+      expect(line.fics, 1);
+      expect(line.hoarded, 1);
+    });
 
     test('is shown as its site has it, with what is hoarded drawn beside '
         'each fic', () async {
