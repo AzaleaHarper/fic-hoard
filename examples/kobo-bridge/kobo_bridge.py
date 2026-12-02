@@ -247,7 +247,9 @@ def hand_over_wanted(tok, state, dry):
 def main():
     dry = "--dry" in sys.argv
     state_file = Path(os.environ.get("BRIDGE_STATE", "kobo-bridge-state.json"))
-    state = {} if "--all" in sys.argv or not state_file.exists() else json.loads(state_file.read_text())
+    state = json.loads(state_file.read_text()) if state_file.exists() else {}
+    if "--all" in sys.argv:
+        state = {"pull": state.get("pull", {})}  # report everything again, but remember what was handed over
     details = story_details()
     tok = token()
     sent = failed = 0
