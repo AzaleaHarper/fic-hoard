@@ -49,3 +49,11 @@ android {
         buildConfig true
     }
 }
+
+// The reader's page script is built from packages/content (npm run build). An app without it
+// would open stories and never keep the reader's place, so refuse to build one.
+preBuild.doFirst {
+    if (!file('src/main/assets/reader-page.js').exists()) {
+        throw new GradleException('apps/android/app/src/main/assets/reader-page.js is missing: run "npm ci && npm run build" at the top of the repository first.')
+    }
+}

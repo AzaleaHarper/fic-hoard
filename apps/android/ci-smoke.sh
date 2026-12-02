@@ -3,7 +3,7 @@
 # for review, and check what can be checked from outside the app.
 # Called by .github/workflows/android.yml inside the emulator runner.
 #
-#   ci-smoke.sh <apk>                 the debug app: every screen, and sharing a story
+#   ci-smoke.sh <apk>                 the debug app: every screen, sharing a story, reading in the app
 #   MODE=release ci-smoke.sh <apk>    a released app: first start, typing the address, sign-in
 set -euo pipefail
 
@@ -15,7 +15,10 @@ API=http://127.0.0.1:8787/v1
 
 HOST=0.0.0.0 PORT=8787 FICHOARD_DB="${RUNNER_TEMP:-/tmp}/smoke-$MODE.db" NODE_OPTIONS=--disable-warning=ExperimentalWarning node apps/server/src/main.ts &
 SERVER_PID=$!
-trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+# Sample story pages (invented), for the reader. A debug app can be told to read them as a story site's.
+python3 -m http.server 8788 --bind 0.0.0.0 --directory packages/core/test/fixtures >/dev/null 2>&1 &
+PAGES_PID=$!
+trap 'kill "$SERVER_PID" "$PAGES_PID" 2>/dev/null || true' EXIT
 for _ in $(seq 1 30); do curl -sf "$API/health" >/dev/null && break; sleep 1; done
 
 TOKEN=$(curl -sf -X POST "$API/accounts" -H 'content-type: application/json' -d '{"username":"tester","password":"correct horse battery"}' | node -pe 'JSON.parse(require("fs").readFileSync(0, "utf8")).token')
@@ -29,6 +32,24 @@ shot() { sleep "$2"; adb exec-out screencap -p > "$OUT/$1.png"; echo "screenshot
 # Empty when nothing can be read (a web view does not always expose its text).
 screen_text() { { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb shell cat /sdcard/ui.xml | tr '>' '>\n' | grep -o -E '(text|content-desc)="[^"]+"' | cut -d'"' -f2 | tr '\n' '|'; } || true; }
 fail() { echo "FAIL: $1"; echo "on screen: $(screen_text)"; exit 1; }
+# Tap the middle of whatever shows exactly these words. Fails when nothing does.
+tap_text() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  local bounds
+  bounds=$(adb shell cat /sdcard/ui.xml | tr '>' '>\n' | grep -F "text=\"$1\"" | grep -o -E 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 | grep -o -E '[0-9]+' | tr '\n' ' ') || true
+  [ -n "$bounds" ] || return 1
+  # shellcheck disable=SC2086
+  set -- $bounds
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+}
+# Wait until the server says the reader has reached this chapter of this story.
+chapter_is() {
+  for _ in $(seq 1 "${3:-20}"); do
+    [ "$(curl -s -H "authorization: Bearer $TOKEN" "$API/library/$1" | node -pe 'try { JSON.parse(require("fs").readFileSync(0, "utf8")).lastChapter } catch { "none" }')" = "$2" ] && return 0
+    sleep 1
+  done
+  return 1
+}
 
 adb uninstall app.fichoard >/dev/null 2>&1 || true   # a copy signed with another key cannot be replaced in place
 adb install "$APK"
@@ -61,10 +82,41 @@ status=$(curl -s -o /dev/null -w '%{http_code}' -H "authorization: Bearer $TOKEN
 [ "$status" = 200 ] || fail "the shared story did not reach the library (HTTP $status)"
 echo "PASS: the shared story is in the library"
 
-# 5. The server goes away: the app says so and offers a way forward.
+# 5. Reading in the app: a story page (chapter 3 of an unhoarded story), with Fic Hoard's bar under it.
+adb shell am start -W -n app.fichoard/.MainActivity --es read 'http://10.0.2.2:8788/ao3-work.html' --es pretend 'https://archiveofourown.org/works/1234567/chapters/333'
+shot 05-reader-unhoarded 12
+screen_text | grep -q 'Unhoarded: this story is not in your hoard' || fail "the reader did not say the story is unhoarded"
+tap_text 'Hoard it' || fail "there was no Hoard it button to press"
+chapter_is ao3/1234567 2 || fail "Hoard it did not put the story in the hoard, read up to the chapter before this one"
+echo "PASS: Hoard it adds the story, read up to the chapter before the one on screen"
+# The sample chapter is short, so its end is on screen: after a few seconds it counts as read.
+chapter_is ao3/1234567 3 || fail "the chapter was not marked read after its end had been on screen"
+shot 06-reader-marked 2
+screen_text | grep -q 'Chapter 3 marked read' || fail "the reader did not say the chapter was marked read"
+echo "PASS: the chapter is marked read by itself, and the bar says so"
+tap_text 'Undo' || fail "there was no Undo to press"
+chapter_is ao3/1234567 2 || fail "Undo did not take the chapter back"
+echo "PASS: Undo takes it back"
+
+# 6. Reading in the app: a listing. Every story on it is reported, and the bar counts the hoarded ones.
+adb shell am start -W -n app.fichoard/.MainActivity --es read 'http://10.0.2.2:8788/ao3-listing.html' --es pretend 'https://archiveofourown.org/tags/Example/works'
+shot 07-reader-listing 12
+screen_text | grep -q '0 of the 2 stories on this page are hoarded' || fail "the reader did not count the listing"
+curl -s -H "authorization: Bearer $TOKEN" "$API/discover/search?q=listed" | grep -q '"siteWorkId":"111"' || fail "the listing's stories did not reach the catalogue"
+echo "PASS: a listing is counted and its stories reach the catalogue"
+if tap_text '+ Hoard'; then
+  chapter_is ao3/111 0 || fail "+ Hoard on a listing did not add the story"
+  shot 08-reader-listing-hoarded 3
+  echo "PASS: + Hoard on a listing adds the story"
+else
+  echo "note: the web view did not expose its buttons to the test; + Hoard on a listing is covered by the browser suite"
+fi
+adb shell input keyevent 4   # Back: out of the reader
+
+# 7. The server goes away: the app says so and offers a way forward.
 kill "$SERVER_PID"
 adb shell am force-stop app.fichoard
 adb shell am start -W -n app.fichoard/.MainActivity
-shot 05-server-unreachable 15
+shot 09-server-unreachable 15
 screen_text | grep -q 'could not reach your server' || fail "an unreachable server was not explained"
 echo "PASS: an unreachable server is explained"

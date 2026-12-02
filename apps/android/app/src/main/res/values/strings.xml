@@ -14,4 +14,27 @@
     <string name="offline_retry">Try again</string>
     <string name="offline_change">Use a different server</string>
     <string name="no_browser">No app on this device can open that link.</string>
+
+    <!-- The reader: a story site's page, with Fic Hoard's bar under it. -->
+    <string name="reader_label">Read with Fic Hoard</string>
+    <string name="reader_back">‹ Back to Fic Hoard</string>
+    <string name="reader_outside">Open in browser</string>
+    <string name="reader_looking">Looking in your hoard…</string>
+    <string name="reader_unhoarded">Unhoarded: this story is not in your hoard.</string>
+    <string name="reader_hoard_it">Hoard it</string>
+    <string name="reader_hoarded">Hoarded: %1$s</string>
+    <string name="reader_position">%1$s · chapter %2$d of %3$s</string>
+    <string name="reader_marked">Chapter %1$d marked read. %2$s</string>
+    <string name="reader_undo">Undo</string>
+    <string name="reader_undone">Undone. %1$s</string>
+    <string name="reader_listing">%1$d of the %2$d stories on this page are hoarded.</string>
+    <string name="reader_signed_out">Sign in to Fic Hoard to keep your place here.</string>
+    <string name="reader_open_app">Back to Fic Hoard</string>
+    <string name="reader_unreachable">Fic Hoard could not be reached: %1$s</string>
+    <string name="reader_no_answer">your server did not answer.</string>
+    <string name="shelf_reading">Reading</string>
+    <string name="shelf_to_read">To read</string>
+    <string name="shelf_waiting">Waiting</string>
+    <string name="shelf_finished">Finished</string>
+    <string name="shelf_dropped">Dropped</string>
 </resources>

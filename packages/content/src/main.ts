@@ -4,15 +4,15 @@
  * chapter read when its end has been on screen. On a listing page it tells the
  * server what is listed and marks which stories the reader already has.
  *
- * It sends titles, tags, counts and dates only. Never story text.
+ * It sends what describes a story: titles, tags, counts, dates and the author's
+ * summary. Never story text.
  */
 import { siteOf } from '@fic-hoard/core';
 import type { PageRead, SiteAdapter, WorkMeta } from '@fic-hoard/core';
 import { parseConnectionCode } from './platform.ts';
 import type { Config, Platform } from './platform.ts';
 import { MARK_CSS, Panel } from './ui.ts';
-
-const SHELF: Record<string, string> = { reading: 'Reading', to_read: 'To read', waiting: 'Waiting', finished: 'Finished', dropped: 'Dropped' };
+import { SHELF } from './words.ts';
 
 interface Entry {
   work: { site: string; siteWorkId: string; chaptersPosted: number | null };

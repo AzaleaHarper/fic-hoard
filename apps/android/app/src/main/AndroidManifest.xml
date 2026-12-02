@@ -3,6 +3,15 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- To hand a page to the device's browser by name ("Open in browser" in the reader). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
     <!-- usesCleartextTraffic: people run their own servers, some on a home network without TLS.
          allowBackup off: the sign-in held by the app should not travel in a device backup. -->
     <application
@@ -27,6 +36,26 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- Reading inside the app. Story links in Fic Hoard open here. The filter below also lets
+             the reader choose Fic Hoard for story links in other apps: Android does not do that by
+             itself for an app that does not own the site, so it is off until they turn it on in
+             the system's "Open by default" settings for this app. -->
+        <activity
+            android:name=".ReaderActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:exported="true"
+            android:label="@string/reader_label">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="archiveofourown.org" />
+                <data android:host="www.fanfiction.net" />
+                <data android:host="m.fanfiction.net" />
             </intent-filter>
         </activity>
     </application>

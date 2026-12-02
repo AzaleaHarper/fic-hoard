@@ -77,6 +77,8 @@ const fixtureServer = await listen({
 }, 0, '127.0.0.1');
 const fixtureUrl = `http://127.0.0.1:${(fixtureServer.address() as AddressInfo).port}`;
 const CONTENT = readFileSync(fileURLToPath(new URL('../../packages/content/dist/content.test.js', import.meta.url)), 'utf8');
+/** The script the Android app's reader runs inside a story site's page. */
+const PAGE_READER = readFileSync(fileURLToPath(new URL('../../apps/android/app/src/main/assets/reader-page.js', import.meta.url)), 'utf8');
 
 const main = await startServer('invite');
 const closed = await startServer('closed');
@@ -600,6 +602,32 @@ try {
   await site.eval(`(() => { window.__cfg = { server: ${JSON.stringify(main.url)}, token: 'fh_this-token-was-removed-000000' }; return FicHoardContent.start({ getConfig: async () => window.__cfg, setConfig: async (c) => { window.__cfg = c; }, pageUrl: () => 'https://archiveofourown.org/tags/Example/works', request: async (method, url, token, body) => { const r = await fetch(url, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: body === undefined ? undefined : JSON.stringify(body) }); const t = await r.text(); return { status: r.status, body: t ? JSON.parse(t) : null }; } }); })()`);
   await site.settle();
   check('a withdrawn connection is explained and forgotten', (await panelText()).includes('no longer connected') && (await site.eval(`window.__cfg`)) === null, await panelText());
+
+  // The Android app's reader: the same reading of the page, but the page is only ever ASKED.
+  // It is given no address and no token, and has nothing to call.
+  const ask = async (as: string) => JSON.parse(await site.eval<string>(`FicHoardPage.read(${JSON.stringify(as)})`));
+  await site.goto(`${fixtureUrl}/ao3-work.html`);
+  await site.front();
+  await site.eval(`document.querySelector('#chapters').style.minHeight = '2400px'`);
+  await site.eval(PAGE_READER);
+  let shown = await ask('https://archiveofourown.org/works/1234567/chapters/333');
+  check('the app\'s page reader says what story page this is, and that its end is not on screen yet', shown.kind === 'story' && shown.site === 'ao3' && shown.work.title === 'An Invented Title' && shown.work.summary.startsWith('An invented summary') && shown.here === 3 && shown.end === false, shown);
+  await site.eval(`window.scrollTo(0, document.documentElement.scrollHeight)`);
+  shown = await ask('https://archiveofourown.org/works/1234567/chapters/333');
+  check('it says when the end of the chapter has come into view', shown.end === true, shown);
+  check('it adds nothing to the page a site script could use: no address, no token, only its two questions', (await site.eval<string>(`Object.keys(FicHoardPage).sort().join()`)) === 'mark,read' && !(await site.eval<string>(`document.documentElement.outerHTML`)).includes('fh_') && !(await site.eval<boolean>(`Boolean(document.querySelector('#fichoard-panel'))`)));
+  await site.goto(`${fixtureUrl}/ao3-listing.html`);
+  await site.eval(PAGE_READER);
+  shown = await ask('https://archiveofourown.org/tags/Example/works');
+  check('on a listing it reports every story listed', shown.kind === 'listing' && shown.works.length === 2 && shown.wanted.length === 0, shown);
+  await site.eval(`FicHoardPage.mark('{}')`);
+  check('asked to mark a listing with nothing hoarded, it offers "+ Hoard" on each story', (await marks()).join() === 'BUTTON:+ Hoard,BUTTON:+ Hoard', await marks());
+  await site.clickSelector('button.fichoard-mark');
+  shown = await ask('https://archiveofourown.org/tags/Example/works');
+  check('pressing "+ Hoard" only leaves a note for the app to collect, once', shown.wanted.join() === '111' && (await ask('https://archiveofourown.org/tags/Example/works')).wanted.length === 0 && (await marks())[0] === 'BUTTON:Hoarding…', [shown.wanted, await marks()]);
+  await site.eval(`FicHoardPage.mark(${JSON.stringify(JSON.stringify({ 111: { status: 'to_read', lastChapter: 0, chaptersPosted: 5, newChapters: 0 } }))})`);
+  check('told the story is now hoarded, it shows the shelf instead', (await marks()).join() === 'SPAN:To read,BUTTON:+ Hoard', await marks());
+  check('a page that is neither a story nor a listing is left alone', JSON.parse(await site.eval<string>(`FicHoardPage.read('https://example.org/somewhere-else')`)).kind === 'other');
 
   check('no script errors from the content script', site.errors.length === 0, site.errors.join('\n       '));
   await page.front();

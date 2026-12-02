@@ -41,16 +41,20 @@ import java.nio.charset.StandardCharsets;
  * Fic Hoard for Android: the web app of the reader's own server, in its own window.
  *
  * What the app adds to the web app: it remembers which server to open, it is a
- * "Share" target (sharing a story page from a browser adds the story), and links
- * that leave the server open in the device's browser.
+ * "Share" target (sharing a story page from a browser adds the story), and story
+ * links open in the app's own reader (ReaderActivity), which keeps the reader's
+ * place as they read. Every other link opens in the device's browser.
  *
- * The app talks only to the server the reader entered. It holds no account
- * details of its own: signing in happens in the web app, which keeps its session
- * in this app's private storage.
+ * The app talks only to the server the reader entered, and to the story sites
+ * the reader opens. Signing in happens in the web app. The web app tells the app
+ * its session so the reader can report progress; it is kept in this app's
+ * private storage, which is not part of device backups.
  */
 public class MainActivity extends Activity {
-    private static final String PREFS = "fichoard";
-    private static final String KEY_SERVER = "server";
+    static final String PREFS = "fichoard";
+    static final String KEY_SERVER = "server";
+    /** The web app's sign-in, for the reader to report progress with. */
+    static final String KEY_SESSION = "session";
     private static final int BRAND = Color.rgb(0x2A, 0x1F, 0x45);
     private static final int PAPER = Color.rgb(0xFB, 0xF7, 0xEF);
     private static final int INK = Color.rgb(0x1F, 0x1A, 0x2E);
@@ -106,6 +110,11 @@ public class MainActivity extends Activity {
         if (s != null) saveServer(s);
         String t = intent.getStringExtra("token");
         if (t != null && t.matches("fh_[A-Za-z0-9_-]+")) pendingToken = t;
+        // A test can also open the reader on a sample page, read as if it were a story site's.
+        String read = intent.getStringExtra("read");
+        if (read != null) {
+            startActivity(new Intent(this, ReaderActivity.class).putExtra("url", read).putExtra(ReaderActivity.EXTRA_READ_AS, intent.getStringExtra(ReaderActivity.EXTRA_READ_AS)));
+        }
     }
 
     /** Where to open: the page that adds a shared story, or the app's front page. */
@@ -118,10 +127,12 @@ public class MainActivity extends Activity {
     }
 
     private void saveServer(String address) {
+        boolean another = address == null || !address.equals(server);
         server = address;
         SharedPreferences.Editor e = getSharedPreferences(PREFS, MODE_PRIVATE).edit();
         if (address == null) e.remove(KEY_SERVER);
         else e.putString(KEY_SERVER, address);
+        if (another) e.remove(KEY_SESSION); // a sign-in belongs to one server
         e.apply();
     }
 
@@ -252,7 +263,8 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri target = request.getUrl();
                 if (sameServer(target)) return false;
-                openOutside(target);
+                if (ReaderActivity.isStorySite(target)) startActivity(new Intent(MainActivity.this, ReaderActivity.class).setData(target));
+                else openOutside(target);
                 return true;
             }
 
@@ -280,7 +292,7 @@ public class MainActivity extends Activity {
                 && home.getEncodedAuthority().equalsIgnoreCase(String.valueOf(u.getEncodedAuthority()));
     }
 
-    /** Story sites and every other link open in the device's browser. */
+    /** Links that are neither the server's nor a story site's open in the device's browser. */
     private void openOutside(Uri target) {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, target).addCategory(Intent.CATEGORY_BROWSABLE));
@@ -327,6 +339,18 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String server() {
             return server;
+        }
+
+        /**
+         * The web app says who is signed in (an empty value: nobody), so the reader can report progress.
+         * Only pages of the reader's own server can reach this.
+         */
+        @JavascriptInterface
+        public void session(String token) {
+            SharedPreferences.Editor e = getSharedPreferences(PREFS, MODE_PRIVATE).edit();
+            if (token != null && token.matches("fh_[A-Za-z0-9_-]+")) e.putString(KEY_SESSION, token);
+            else e.remove(KEY_SESSION);
+            e.apply();
         }
 
         /** Forget the server and ask for another. The sign-in kept for the old server stays with it. */

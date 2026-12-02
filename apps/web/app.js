@@ -831,6 +831,7 @@ function accountScreen() {
       window.FicHoardApp && h('section', { class: 'card' },
         h('h3', {}, 'This app'),
         h('p', { class: 'sub' }, `Fic Hoard for Android ${window.FicHoardApp.version()}, connected to ${window.FicHoardApp.server()}.`),
+        window.FicHoardApp.session && h('p', { class: 'sub' }, 'Stories open inside the app, on their own site\'s pages, and your place is kept as you read. Your sign-in for a story site stays between you and that site: Fic Hoard never sees it.'),
         h('div', { class: 'actions' }, h('button', { class: 'button', onclick: () => confirm('Disconnect this app from this server and choose another? Your account here is not affected.') && window.FicHoardApp.changeServer() }, 'Use a different server')),
       ),
       h('section', { class: 'card' },
@@ -1020,7 +1021,22 @@ function frame(path, content) {
   ];
 }
 
+/**
+ * Inside the Android app, say who is signed in (or that nobody is), so that the app's own
+ * reader can keep the reader's place on story pages. Told only when it changes.
+ */
+let toldApp;
+function tellApp() {
+  const session = state.token && state.user ? state.token : '';
+  if (toldApp === session) return;
+  toldApp = session;
+  try {
+    window.FicHoardApp?.session?.(session);
+  } catch { /* an older app without a reader */ }
+}
+
 function render() {
+  tellApp();
   // The hoard used to be called the library: old links and bookmarks still arrive.
   if (location.pathname === '/library') history.replaceState(null, '', '/hoard');
   const path = location.pathname;
