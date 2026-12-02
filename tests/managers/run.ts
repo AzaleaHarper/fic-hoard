@@ -151,17 +151,30 @@ try {
   }, 30_000).catch(async (e) => check("opening the script's address brings up the manager's install page", false, `${e.message}; tabs: ${(await describeTabs()).join(' | ')}`));
   if (confirm) {
     await driver.toTab(confirm);
-    // The manager's own page: looked at and pressed as a reader does, with no script of the test's run in it
-    // (Firefox does not let a test run script in an extension's page).
-    await driver.waitFor('the script to be read by the manager', async () => /Fic Hoard/.test(await driver.text('body')));
-    await shot('01-manager-install-page');
-    const text = await driver.text('body');
-    check("the manager's install page names the script and the sites it runs on", /Fic Hoard/.test(text) && /archiveofourown\.org/.test(text), text.slice(0, 400));
-    const button = await driver.waitFor('the install button', () => driver.findXpath(`//button[not(@disabled) and starts-with(normalize-space(.), 'Install')]`)).catch(() => null);
-    if (button) await driver.press(button);
-    const installed = await driver.waitFor('the manager to say it is installed', async () => /installed/i.test(await driver.text('body')), 15_000).catch(() => false);
-    await shot('02-installed');
-    check('the script can be installed from that page', button && installed, (await driver.text('body')).slice(0, 300));
+    // The manager's own page, used as a reader uses it. Chrome lets a test read it and press its button.
+    // Firefox lets a test do neither in an extension's page, so there the page is given time to read the
+    // script and its own shortcut is typed ("Install (Ctrl-Enter)"); the screenshots show what happened, and
+    // the checks that follow fail if the script was not installed.
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const readable = await driver.text('body').then(() => true, () => false);
+    if (readable) {
+      await driver.waitFor('the script to be read by the manager', async () => /Fic Hoard/.test(await driver.text('body')));
+      await shot('01-manager-install-page');
+      const text = await driver.text('body');
+      check("the manager's install page names the script and the sites it runs on", /Fic Hoard/.test(text) && /archiveofourown\.org/.test(text), text.slice(0, 400));
+      const button = await driver.waitFor('the install button', () => driver.findXpath(`//button[not(@disabled) and starts-with(normalize-space(.), 'Install')]`)).catch(() => null);
+      if (button) await driver.press(button);
+      const installed = await driver.waitFor('the manager to say it is installed', async () => /installed/i.test(await driver.text('body')), 15_000).catch(() => false);
+      await shot('02-installed');
+      check('the script can be installed from that page', button && installed, (await driver.text('body')).slice(0, 300));
+    } else {
+      await sleep(4000);
+      await shot('01-manager-install-page');
+      const typed = await driver.chord(KEY.control, KEY.enter).then(() => true, (e) => String(e.message));
+      await sleep(3000);
+      await shot('02-installed');
+      check("the manager's install shortcut can be typed on its page", typed === true, typed);
+    }
     // Some managers close their install page themselves.
     if ((await driver.tabs()).includes(confirm) && (await driver.tabs()).length > 1) await driver.closeTab().catch(() => {});
   }
@@ -200,8 +213,16 @@ try {
     return driver.js<boolean>(`return document.activeElement === document.querySelector('#fichoard-panel')`);
   };
   check('the panel can be reached with the keyboard', await intoPanel(2));
-  await driver.keys(KEY.enter);
-  const question = await driver.waitFor('the question for the connection code', () => driver.asked(), 10_000).catch(() => null);
+  await driver.keys(KEY.space);
+  let question = await driver.waitFor('the question for the connection code', () => driver.asked(), 6_000).catch(() => null);
+  check('"Connect" can be pressed with the keyboard', question !== null);
+  if (question === null) {
+    // With the pointer, then: "Connect" is the button at the foot of the panel, on its left.
+    const at = await driver.js<{ left: number; bottom: number }>(`const r = document.querySelector('#fichoard-panel').getBoundingClientRect(); return { left: r.left, bottom: r.bottom };`);
+    console.log('  the panel is at', JSON.stringify(at), await driver.js('return [...document.querySelector("#fichoard-panel").getClientRects()].length + " rects; inner " + innerWidth + "x" + innerHeight'));
+    await driver.pressAt(at.left + 50, at.bottom - 30);
+    question = await driver.waitFor('the question for the connection code', () => driver.asked(), 6_000).catch(() => null);
+  }
   check('"Connect" asks for the connection code in the browser\'s own box', question && /connection code/i.test(question), question);
   if (question) await driver.answer(code);
 

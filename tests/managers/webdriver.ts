@@ -131,6 +131,20 @@ export class Driver {
     await this.cmd('DELETE', '/actions');
   }
 
+  /** Keys held together (Ctrl+Enter): the first ones are held while the last is pressed. */
+  async chord(...keys: string[]): Promise<void> {
+    const actions = [...keys.map((value) => ({ type: 'keyDown', value })), ...keys.toReversed().map((value) => ({ type: 'keyUp', value }))];
+    await this.cmd('POST', '/actions', { actions: [{ type: 'key', id: 'keyboard', actions }] });
+    await this.cmd('DELETE', '/actions');
+  }
+
+  /** A real press with the pointer at a point of the window. */
+  async pressAt(x: number, y: number): Promise<void> {
+    await this.cmd('POST', '/actions', { actions: [{ type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' }, actions: [
+      { type: 'pointerMove', duration: 0, x: Math.round(x), y: Math.round(y) }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }] }] });
+    await this.cmd('DELETE', '/actions');
+  }
+
   /** The words of the browser's own question box (prompt, confirm), or null when none is open. */
   async asked(): Promise<string | null> {
     try {
@@ -167,4 +181,6 @@ export class Driver {
   }
 }
 
-export const KEY = { tab: '', enter: '', shift: '' };
+// WebDriver's codes for the keys that are not characters (written as numbers: the characters themselves do not show in an editor).
+const key = (code: number) => String.fromCharCode(code);
+export const KEY = { tab: key(0xe004), enter: key(0xe007), shift: key(0xe008), control: key(0xe009), space: ' ' };
