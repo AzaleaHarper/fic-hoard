@@ -89,7 +89,12 @@ screen_text | grep -q 'Unhoarded: this story is not in your hoard' || fail "the 
 tap_text 'Hoard it' || fail "there was no Hoard it button to press"
 chapter_is ao3/1234567 2 || fail "Hoard it did not put the story in the hoard, read up to the chapter before this one"
 echo "PASS: Hoard it adds the story, read up to the chapter before the one on screen"
-# The sample chapter is short, so its end is on screen: after a few seconds it counts as read.
+# The end of the chapter is below the bottom of the screen: nothing is marked while it stays there.
+sleep 6
+chapter_is ao3/1234567 2 1 || fail "the chapter was marked read before its end had been reached"
+echo "PASS: nothing is marked read before the end of the chapter is reached"
+# Scroll to the end, as a reader would. A few seconds after it comes into view, the chapter counts as read.
+for _ in 1 2 3; do adb shell input swipe 540 1500 540 400 300; sleep 1; done
 chapter_is ao3/1234567 3 || fail "the chapter was not marked read after its end had been on screen"
 shot 06-reader-marked 2
 screen_text | grep -q 'Chapter 3 marked read' || fail "the reader did not say the chapter was marked read"
