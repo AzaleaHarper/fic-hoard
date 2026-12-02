@@ -8,6 +8,8 @@ import 'package:fic_hoard/core/app_store.dart';
 import 'package:fic_hoard/core/session.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -334,6 +336,54 @@ void main() {
       await pumpApp(tester, hoard: hoard, store: phone);
 
       expect(find.textContaining('(Jun 12, 2026)'), findsWidgets);
+    });
+  });
+
+  group('what is written on a screen', () {
+    Future<void> selectWord(WidgetTester tester, String text) async {
+      final word = tester.getTopLeft(find.text(text)) + const Offset(12, 8);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      for (var click = 0; click < 2; click++) {
+        await mouse.down(word);
+        await tester.pump();
+        await mouse.up();
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('in a browser can be selected and copied, as on any '
+        'page', (tester) async {
+      useDevice('wide');
+      final copied = useClipboard(tester);
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phone,
+        location: '/hoard',
+        inBrowser: true,
+      );
+
+      await selectWord(tester, 'Your hoard');
+
+      expect(copied, ['Your']);
+    });
+
+    testWidgets('in the app is left to the buttons, as in any app', (
+      tester,
+    ) async {
+      useDevice('wide');
+      final copied = useClipboard(tester);
+      await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+
+      await selectWord(tester, 'Your hoard');
+
+      expect(copied, isEmpty);
     });
   });
 

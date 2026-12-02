@@ -205,3 +205,18 @@ test('someone who used the web app before this one is still signed in, with thei
   await page.reload();
   await expect(said(page, 'https://archiveofourown.org/works/555')).toBeVisible();
 });
+
+test('what is written can be selected and copied, as on any page', async ({ page, hoard, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto(`${hoard.origin}/hoard`);
+  await signIn(page);
+  // The heading itself: an empty hoard also says "Your hoard is empty".
+  const heading = page.getByRole('heading', { name: 'Your hoard', exact: true });
+  await expect(heading).toBeVisible();
+
+  const box = (await heading.boundingBox())!;
+  await page.mouse.dblclick(box.x + 12, box.y + box.height / 2);
+  await page.keyboard.press('Control+C');
+
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('Your');
+});

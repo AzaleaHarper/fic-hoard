@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:diacritic/diacritic.dart';
 import 'package:fic_hoard/core/api/models.dart';
 
 /// Whether to show finished stories, unfinished ones, or both.
@@ -145,8 +146,11 @@ class HoardView {
 int byRecent(Entry a, Entry b) =>
     (b.progressAt ?? b.addedAt).compareTo(a.progressAt ?? a.addedAt);
 
+// By its letters alone: capitals and accents do not move a title in the
+// list ("Éclair" is among the E, not after the Z).
 String _name(Entry e) =>
-    (e.work.title.isEmpty ? e.work.url : e.work.title).toLowerCase();
+    removeDiacritics(e.work.title.isEmpty ? e.work.url : e.work.title)
+        .toLowerCase();
 
 final _orders = <HoardOrder, Comparator<Entry>>{
   HoardOrder.recentlyRead: byRecent,

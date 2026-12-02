@@ -261,6 +261,34 @@ void main() {
       ]);
       expect(ordered(HoardOrder.title).take(2), ['', 'Old Roads']);
     });
+
+    test('by title, capitals and accents do not move a fic in the '
+        'list', () async {
+      for (final (id, title) in [
+        ('9031', 'Éclairs at Midnight'),
+        ('9032', 'zebra crossing'),
+        ('9033', 'elsewhere, quietly'),
+        ('9034', 'Über Alles Nicht'),
+      ]) {
+        server.observe(fic(id: id, title: title));
+        await hoard.add('https://archiveofourown.org/works/$id', Shelf.toRead);
+      }
+
+      expect(
+        titles(
+          const HoardView(
+            shelf: Shelf.toRead,
+            order: HoardOrder.title,
+          ).apply(hoard.entries!),
+        ).where((title) => RegExp('^[EeÉzZÜ]').hasMatch(title)),
+        [
+          'Éclairs at Midnight',
+          'elsewhere, quietly',
+          'Über Alles Nicht',
+          'zebra crossing',
+        ],
+      );
+    });
   });
 
   group('coming back to the app', () {

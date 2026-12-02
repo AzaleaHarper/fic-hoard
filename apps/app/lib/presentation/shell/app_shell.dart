@@ -153,7 +153,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       onOpen: _open,
                       onHome: () => context.go('/'),
                     ),
-                    Expanded(child: widget.place),
+                    Expanded(
+                      // On a page, what is written can be selected and
+                      // copied: a title to search for, a writer's name.
+                      child: context.read<Session>().choosesServer
+                          ? widget.place
+                          : SelectionArea(child: widget.place),
+                    ),
                   ],
                 ),
               ),
