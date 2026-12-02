@@ -317,6 +317,11 @@ function storyCard(e) {
   const patch = (body, message) => act(() => api('PATCH', entryPath(e), body), (entry) => { replaceEntry(entry); if (message) toast(message); });
   const words = w.words != null ? ` · ${fmt(w.words)} words` : '';
 
+  // Where the reader stopped inside the chapter they are on, when a reader app has said.
+  const stopped = e.place && e.place.chapter === e.lastChapter + 1 && e.place.fraction >= 0.02 && e.status !== 'finished' && e.status !== 'dropped'
+    ? `${Math.max(1, Math.round(e.place.fraction * 100))}% through chapter ${e.place.chapter}`
+    : null;
+
   const position = !known
     ? null
     : e.status === 'finished'
@@ -324,10 +329,10 @@ function storyCard(e) {
     : e.status === 'dropped'
       ? `Dropped at chapter ${e.lastChapter} of ${fmt(posted)}${words}`
     : e.lastChapter === 0
-      ? `Not started · ${plural(posted, 'chapter')}${w.complete ? '' : ' so far'}${words}`
+      ? `${stopped ?? 'Not started'} · ${plural(posted, 'chapter')}${w.complete ? '' : ' so far'}${words}`
       : e.unreadChapters === 0
         ? `Caught up · chapter ${e.lastChapter} of ${fmt(posted)}${words}`
-        : `Chapter ${e.lastChapter} of ${fmt(posted)} · ${plural(e.unreadChapters, 'chapter')} to read${e.unreadWords ? ` (${fmt(e.unreadWords)} words)` : ''}`;
+        : `Chapter ${e.lastChapter} of ${fmt(posted)}${stopped ? ` · ${stopped}` : ''} · ${plural(e.unreadChapters, 'chapter')} to read${e.unreadWords ? ` (${fmt(e.unreadWords)} words)` : ''}`;
 
   const noteId = `note-${key}`;
   const note = h('textarea', { id: noteId, placeholder: 'A note only you can see', value: e.note ?? '' });
@@ -359,7 +364,7 @@ function storyCard(e) {
     h('div', { class: 'actions' },
       // The main thing a reader does with a fic is read it: that is the prominent action.
       h('a', { class: 'button primary', href: w.readUrl ?? w.url, target: '_blank', rel: 'noopener noreferrer' },
-        e.status === 'finished' || e.status === 'dropped' ? 'Open fic' : e.lastChapter === 0 ? 'Start reading' : e.unreadChapters > 0 ? `Continue at chapter ${e.lastChapter + 1}` : 'Open fic'),
+        e.status === 'finished' || e.status === 'dropped' ? 'Open fic' : e.lastChapter === 0 && !stopped ? 'Start reading' : e.unreadChapters > 0 ? `Continue at chapter ${e.lastChapter + 1}` : 'Open fic'),
       e.status !== 'dropped' && (!known || e.unreadChapters > 0) && h('button', { class: 'button', onclick: () => setChapter(e.lastChapter + 1) }, `Mark chapter ${e.lastChapter + 1} read`),
     ),
     // A fic that has been read (or given up on) is the natural moment to say what to suggest next.

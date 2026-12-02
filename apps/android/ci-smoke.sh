@@ -229,6 +229,23 @@ tap_text 'Undo' || fail "there was no Undo to press after the chapter list"
 chapter_is ao3/1234567 2 || fail "Undo did not take the chapter back after the chapter list"
 echo "PASS: a chapter list opened for one chapter goes on to that chapter"
 
+# 5d. Stopping part-way through a chapter: the place is remembered, and the chapter opens there next time.
+adb shell input keyevent 4
+gone 'View site page' 10 || fail "Back did not leave the reader"
+adb shell am start -W -n app.fichoard/.MainActivity --es read 'http://10.0.2.2:8788/ao3-work.html' --es pretend 'https://archiveofourown.org/works/1234567/chapters/333'
+appears 'Hoarded: Reading · chapter 2 of 3' 20 || fail "the chapter did not open to be read part-way"
+adb shell input swipe 540 1500 540 1100 300
+stopped_in() { curl -s -H "authorization: Bearer $TOKEN" "$API/library/ao3/1234567" | node -e 'const e = JSON.parse(require("fs").readFileSync(0, "utf8")); process.exit(e.place && e.place.chapter === 3 && e.place.fraction > 0.02 && e.lastChapter === 2 ? 0 : 1)'; }
+until_ok 20 stopped_in || fail "where the reader stopped inside the chapter was not remembered"
+adb shell input keyevent 4
+gone 'View site page' 10 || fail "Back did not leave the reader the second time"
+adb shell am start -W -n app.fichoard/.MainActivity --es read 'http://10.0.2.2:8788/ao3-work.html' --es pretend 'https://archiveofourown.org/works/1234567/chapters/333'
+appears 'Back where you stopped' 20 || fail "the chapter did not open where the reader had stopped"
+shot 06g-came-back
+until_ok 3 stopped_in || fail "coming back to the place changed it, or marked the chapter read"
+press_for 'Start chapter again' 'Hoarded: Reading · chapter 2 of 3' || fail "Start chapter again did not go back to the top"
+echo "PASS: a chapter left part-way opens where the reader stopped, and can be started again"
+
 # 6. Reading in the app: a listing. Every fic on it is reported, and the bar counts the hoarded ones.
 adb shell am start -W -n app.fichoard/.MainActivity --es read 'http://10.0.2.2:8788/ao3-listing.html' --es pretend 'https://archiveofourown.org/tags/Example/works'
 appears '0 of the 2 fics on this page are hoarded' 20 || fail "the reader did not count the listing"

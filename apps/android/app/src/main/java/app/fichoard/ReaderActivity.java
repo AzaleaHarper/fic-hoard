@@ -87,6 +87,10 @@ public class ReaderActivity extends Activity {
     /** How long a chapter's end must have been reachable before it counts as read (as in the browser script). */
     private static final long DWELL_MS = 4000;
     private static final long ASK_EVERY_MS = 1000;
+    /** How long the page must have stood still before where it stands is worth remembering. */
+    private static final long PLACE_STILL_MS = 2000;
+    /** Where the reader stopped is told to the server even after this screen is gone: not on its own, short-lived thread. */
+    private static final ExecutorService PLACES = Executors.newSingleThreadExecutor();
     private static final int BRAND = Color.rgb(0x2A, 0x1F, 0x45);
     private static final int PAPER = Color.rgb(0xFB, 0xF7, 0xEF);
     private static final int ACCENT = Color.rgb(0x23, 0x7A, 0x52);
@@ -147,6 +151,12 @@ public class ReaderActivity extends Activity {
     private long touchedAt;
     /** How far through the chapter to open the reader view, once: the place kept when the screen was rebuilt. */
     private float resume;
+    /** True once this page has been taken to the place the reader stopped at before, or been found to have none. */
+    private boolean returned;
+    /** How far through the chapter the page was when last looked at, since when it has stood there, and what the server was last told. */
+    private float placeNow = -1f;
+    private long placeSince;
+    private float placeTold;
     private int night;
 
     static boolean isStorySite(Uri u) {
@@ -394,6 +404,11 @@ public class ReaderActivity extends Activity {
     @Override
     protected void onPause() {
         ui.removeCallbacks(ask);
+        // Leaving the chapter part-way: this is the moment its place is wanted most.
+        if (returned && entry != null && !marked) {
+            float at = readerShowing && readingReady ? place() : placeNow;
+            if (at >= 0 && Math.abs(at - placeTold) >= 0.005f) tellPlace(at);
+        }
         super.onPause();
     }
 
@@ -480,6 +495,9 @@ public class ReaderActivity extends Activity {
             readNextAs = null;
         }
         restore = 0; // a place kept in one chapter is not a place in the next
+        returned = false;
+        placeNow = -1f;
+        placeTold = 0f;
         say("", null, null);
         // Going from one chapter to the next: the reader view stays, and says the chapter is on its way.
         if (readerShowing) render(0);
@@ -809,6 +827,7 @@ public class ReaderActivity extends Activity {
             return;
         }
         if (!ready || busy || marked || entry == null) return;
+        keepPlace(shown);
         // In the reader view the end of the chapter is the end of what this app laid out, not of the site's page.
         if (!(readerShowing ? readingAtEnd() : shown.optBoolean("end"))) {
             due = 0; // scrolled away again before the time was up
@@ -828,6 +847,67 @@ public class ReaderActivity extends Activity {
                     entry = done;
                     say(getString(R.string.reader_marked, chapter, total(done)), getString(R.string.reader_undo), () -> undo(before));
                 });
+    }
+
+    // --- where the reader stopped inside the chapter ---------------------------------------------
+
+    /**
+     * Looked at once a second while a chapter that is not yet read is open. The first time, the
+     * page is taken to where the reader stopped before, if they did. After that, wherever the
+     * page comes to rest is told to the server, for the next time and for their other devices.
+     */
+    private void keepPlace(JSONObject shown) {
+        if (here <= entry.optInt("lastChapter") || shown.optBoolean("whole")) return;
+        float now = readerShowing ? (readingReady ? place() : -1f) : (float) shown.optDouble("at", -1);
+        if (now < 0) return;
+        long t = SystemClock.elapsedRealtime();
+        if (!returned) {
+            returned = true;
+            placeNow = now;
+            placeSince = t;
+            JSONObject kept = entry.optJSONObject("place");
+            float to = kept != null && kept.optInt("chapter") == here ? (float) kept.optDouble("fraction", 0) : 0f;
+            placeTold = to;
+            // Nothing worth going back to, or the reader has already moved by themselves.
+            if (to < 0.02f || now > 0.02f) return;
+            goTo(to);
+            placeNow = to;
+            say(getString(R.string.reader_returned, Math.max(1, Math.round(to * 100)), here), getString(R.string.reader_start_again), () -> {
+                goTo(0f);
+                showStory();
+            });
+            return;
+        }
+        if (Math.abs(now - placeNow) > 0.002f) {
+            placeNow = now;
+            placeSince = t;
+            return;
+        }
+        if (t - placeSince >= PLACE_STILL_MS && Math.abs(now - placeTold) >= 0.01f) tellPlace(now);
+    }
+
+    private void goTo(float through) {
+        if (readerShowing) reading.scrollTo(0, Math.round(through * Math.max(0, readingRange())));
+        else web.evaluateJavascript("(function(){try{FicHoardPage.goTo(" + through + ")}catch(e){}})()", null);
+    }
+
+    /** Best effort: a place that could not be told is told the next time the page comes to rest. */
+    private void tellPlace(float through) {
+        final float before = placeTold;
+        placeTold = through;
+        final JSONObject w = work;
+        final int in = here;
+        final Api server = api;
+        PLACES.execute(() -> {
+            try {
+                server.call("PUT", "/library/" + Uri.encode(w.getString("site")) + "/" + Uri.encode(w.getString("siteWorkId")) + "/place",
+                        new JSONObject().put("chapter", in).put("fraction", Math.round(through * 1000) / 1000.0));
+            } catch (Exception e) {
+                ui.post(() -> {
+                    if (placeTold == through) placeTold = before;
+                });
+            }
+        });
     }
 
     private void showStory() {

@@ -10,6 +10,7 @@
  */
 import { safeHtml, siteOf } from '@fic-hoard/core';
 import type { SiteAdapter, WorkMeta } from '@fic-hoard/core';
+import { goTo, through } from './place.ts';
 import { MARK_CSS } from './ui.ts';
 import { SHELF } from './words.ts';
 
@@ -23,7 +24,7 @@ interface Mark {
 
 type Seen =
   | { kind: 'other' }
-  | { kind: 'story'; adapter: SiteAdapter; work: WorkMeta; here: number }
+  | { kind: 'story'; adapter: SiteAdapter; work: WorkMeta; here: number; whole: boolean; text?: Element | null }
   | { kind: 'listing'; adapter: SiteAdapter; works: WorkMeta[] };
 
 export function makePageReader(doc: Document) {
@@ -40,7 +41,7 @@ export function makePageReader(doc: Document) {
     if (read) {
       // The chapter this page gets the reader to: the one shown, or the last when the whole fic is shown.
       const here = read.entireWork ? (read.work.chaptersPosted ?? 1) : (read.chapterIndex ?? 1);
-      return { kind: 'story', adapter, work: read.work, here };
+      return { kind: 'story', adapter, work: read.work, here, whole: read.entireWork };
     }
     const works = adapter.parseListing(doc, url);
     return works.length ? { kind: 'listing', adapter, works } : { kind: 'other' };
@@ -56,7 +57,23 @@ export function makePageReader(doc: Document) {
     return (end.edge === 'top' ? r.top : r.bottom) < view.innerHeight;
   };
 
+  /** The one chapter's text on this page; null when there is none, or more than one chapter is shown. */
+  const textOf = (s: Extract<Seen, { kind: 'story' }>, url: string): Element | null => {
+    if (s.text === undefined || (s.text && !s.text.isConnected)) {
+      const found = s.whole ? null : s.adapter.readChapters(doc, url);
+      s.text = found && found.parts.length === 1 ? found.parts[0]!.text : null;
+    }
+    return s.text;
+  };
+
   return {
+    /** Take the page to this far through the chapter's text (see `at` in what `read` answers). */
+    goTo(to: number): void {
+      if (seen.kind !== 'story') return;
+      const text = textOf(seen, seenAs ?? view.location.href);
+      if (text) goTo(text, view, to);
+    },
+
     /**
      * What this page shows, as JSON text. `as` is the address to read the page as, when it is
      * not the address it was loaded from (tests show sample pages from elsewhere).
@@ -67,7 +84,7 @@ export function makePageReader(doc: Document) {
         seen = look(url);
         seenAs = url;
       }
-      if (seen.kind === 'story') return JSON.stringify({ kind: 'story', site: seen.adapter.site, work: seen.work, here: seen.here, end: endOnScreen(seen.adapter) });
+      if (seen.kind === 'story') return JSON.stringify({ kind: 'story', site: seen.adapter.site, work: seen.work, here: seen.here, whole: seen.whole, end: endOnScreen(seen.adapter), at: through(textOf(seen, url), view) });
       if (seen.kind === 'listing') return JSON.stringify({ kind: 'listing', site: seen.adapter.site, works: seen.works, wanted: wanted.splice(0) });
       // `fic` says the address is a fic's even though no fic could be read: the site is asking something first.
       // `forward` is the chapter this page is only the way to (a chapter list opened for one chapter).

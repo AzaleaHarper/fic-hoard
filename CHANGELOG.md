@@ -1,7 +1,16 @@
 # Changelog
 
-## 0.13.1
+## 0.14.0
 
+- **A chapter opens where you stopped.** Leave a chapter part-way and the
+  Android app's reader and the browser script bring you back to that place
+  the next time, on any of your devices, and say so ("Back where you
+  stopped: 20% through chapter 3", with "Start chapter again"). The fic's
+  card says how far into the chapter you are. Only the chapter number and
+  how far through it are kept, on your server; never the text.
+- The Android app explains a phone whose "Android System WebView" is too
+  old to run it, and leads to the update, instead of showing an empty page.
+- The tests wait on what the app and the browser report, not on the clock.
 - The mascot has a name: **Fluffnir** (they/them). The README says that the
   current drawing is an AI-made placeholder, and asks for an artist to
   commission.

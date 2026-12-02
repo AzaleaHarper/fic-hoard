@@ -275,9 +275,15 @@ export class Page {
     await this.settle(1500);
   }
 
-  async screenshot(): Promise<Buffer> {
+  /**
+   * A picture of the whole page, or with `whole` false of the screen as it stands. (Picturing the
+   * whole page shows the page all of itself for a moment, the end of a chapter included: not
+   * for a step where what is on screen matters.)
+   */
+  async screenshot(whole = true): Promise<Buffer> {
     // A tab in the background is not painted, and a screenshot of it never returns.
     await this.cmd('Page.bringToFront');
+    if (!whole) return Buffer.from((await this.cmd('Page.captureScreenshot', { format: 'png' })).data, 'base64');
     // Picture the whole page by making the screen as tall as the page, so that anything
     // fixed to the screen (the bottom navigation) is drawn where it belongs, once.
     const { width, height, mobile } = this.size;

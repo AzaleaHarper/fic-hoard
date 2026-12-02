@@ -9,6 +9,7 @@
  */
 import { siteOf } from '@fic-hoard/core';
 import type { PageRead, SiteAdapter, WorkMeta } from '@fic-hoard/core';
+import { goTo, through } from './place.ts';
 import { parseConnectionCode } from './platform.ts';
 import type { Config, Platform } from './platform.ts';
 import { MARK_CSS, Panel } from './ui.ts';
@@ -19,6 +20,8 @@ interface Entry {
   status: string;
   lastChapter: number;
   newChapters: number;
+  /** Where the reader stopped inside a chapter not yet read: see docs/API.md. */
+  place?: { chapter: number; fraction: number } | null;
 }
 
 /** What runs for one connection. Ended when the browser is disconnected: nothing is sent after that. */
@@ -60,6 +63,8 @@ class Unauthorised extends Error {}
 const DWELL_MS = 4000;
 /** How long to wait before trying again to mark a chapter the server could not be told about. */
 const RETRY_MS = 30_000;
+/** How long the page must have stood still before where it stands is worth remembering. */
+const STILL_MS = 2000;
 
 interface Told {
   /** For an action behind a button: a connection that has been withdrawn is said, once, in its own words. */
@@ -67,7 +72,7 @@ interface Told {
   session: Session;
 }
 
-export async function start(platform: Platform, doc: Document = document, opts: { dwellMs?: number; retryMs?: number; open?: boolean } = {}): Promise<void> {
+export async function start(platform: Platform, doc: Document = document, opts: { dwellMs?: number; retryMs?: number; stillMs?: number; open?: boolean } = {}): Promise<void> {
   const url = platform.pageUrl();
   const adapter = siteOf(url);
   if (!adapter) return;
@@ -117,7 +122,7 @@ export async function start(platform: Platform, doc: Document = document, opts: 
       },
     };
     try {
-      if (read) await storyPage(server, adapter, read, doc, panel, told, opts.dwellMs ?? DWELL_MS, opts.retryMs ?? RETRY_MS);
+      if (read) await storyPage(server, adapter, read, url, doc, panel, told, opts.dwellMs ?? DWELL_MS, opts.retryMs ?? RETRY_MS, opts.stillMs ?? STILL_MS);
       else await listingPage(server, adapter, listing, doc, panel, told);
     } catch (e) {
       if (!mine.live) return;
@@ -133,7 +138,7 @@ export async function start(platform: Platform, doc: Document = document, opts: 
 
 const refOf = (w: { site: string; siteWorkId: string }) => ({ site: w.site, siteWorkId: w.siteWorkId });
 
-async function storyPage(server: Server, adapter: SiteAdapter, read: PageRead, doc: Document, panel: Panel, told: Told, dwellMs: number, retryMs: number): Promise<void> {
+async function storyPage(server: Server, adapter: SiteAdapter, read: PageRead, url: string, doc: Document, panel: Panel, told: Told, dwellMs: number, retryMs: number, stillMs: number): Promise<void> {
   const work = read.work;
   await server.call('POST', '/observations', { works: [work] });
   let entry: Entry | undefined = (await server.call('POST', '/library/lookup', { works: [refOf(work)] })).entries[0];
@@ -147,6 +152,7 @@ async function storyPage(server: Server, adapter: SiteAdapter, read: PageRead, d
     entry = await server.call('POST', '/progress', { work: refOf(work), chapter: here - 1, client: 'browser' });
     show();
     watch();
+    place();
   });
   const show = () => {
     if (!entry) return panel.show('Unhoarded: this fic is not in your hoard.', [{ label: 'Hoard it', run: track, primary: true }]);
@@ -213,8 +219,56 @@ async function storyPage(server: Server, adapter: SiteAdapter, read: PageRead, d
     check();
   };
 
+  // Where the reader stopped inside this chapter: the page comes back to it, and wherever the page
+  // comes to rest is told to the server, for the next time and for the reader's other devices.
+  const one = read.entireWork ? null : adapter.readChapters(doc, url);
+  const text = one && one.parts.length === 1 ? one.parts[0]!.text : null;
+  let placing = false;
+  const place = () => {
+    if (placing || !text || !entry || here <= entry.lastChapter) return;
+    placing = true;
+    const view = doc.defaultView!;
+    let sent = entry.place?.chapter === here ? entry.place.fraction : 0;
+    // Only from the top: a reader who has already moved (or whose browser put them back itself) is left alone.
+    if (sent >= 0.02 && through(text, view) <= 0.02) {
+      goTo(text, view, sent);
+      panel.show(`Back where you stopped: ${Math.max(1, Math.round(sent * 100))}% through chapter ${here}.`, [
+        { label: 'Start chapter again', run: async () => { goTo(text, view, 0); view.scrollBy(0, -80); show(); } },
+      ]);
+    }
+    let timer = 0;
+    const send = () => {
+      const now = through(text, view);
+      if (now < 0 || !entry || here <= entry.lastChapter || !told.session.live || Math.abs(now - sent) < 0.01) return;
+      const before = sent;
+      sent = now;
+      // Best effort: a place that could not be told is told the next time the page comes to rest.
+      server.call('PUT', `/library/${work.site}/${encodeURIComponent(work.siteWorkId)}/place`, { chapter: here, fraction: Math.round(now * 1000) / 1000 }).catch(() => {
+        if (sent === now) sent = before;
+      });
+    };
+    const moved = () => {
+      view.clearTimeout(timer);
+      timer = view.setTimeout(send, stillMs);
+    };
+    // Leaving the chapter part-way is the moment its place is wanted most.
+    const left = () => {
+      if (doc.visibilityState !== 'hidden') return;
+      view.clearTimeout(timer);
+      send();
+    };
+    view.addEventListener('scroll', moved, { passive: true });
+    doc.addEventListener('visibilitychange', left);
+    told.session.onEnd(() => {
+      view.clearTimeout(timer);
+      view.removeEventListener('scroll', moved);
+      doc.removeEventListener('visibilitychange', left);
+    });
+  };
+
   show();
   watch();
+  place();
 }
 
 async function listingPage(server: Server, adapter: SiteAdapter, listing: WorkMeta[], doc: Document, panel: Panel, told: Told): Promise<void> {

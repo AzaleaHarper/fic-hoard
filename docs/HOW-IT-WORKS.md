@@ -189,6 +189,9 @@ posted on two sites.
   one is given.
 - For each fic on their shelves: the shelf, the chapter reached, the dates
   it was added, started and finished, and their rating and note.
+- Where they stopped inside a chapter they have not finished: the chapter's
+  number and how far through it, as a fraction. It is replaced each time
+  and removed once the chapter is read.
 - A reading log: when their position moved, and which client reported it.
 - What they have said to steer suggestions, and their never-suggest tags.
 - The names of their device tokens and when each was last used.

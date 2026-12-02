@@ -42,6 +42,7 @@ is given a proxy that leads there and nowhere else.
 | Already hoarded: nothing is moved | A (API) | A (API) | A (API) | A (API) |
 | Open at the next unread chapter | A (link) | A (AO3 chapter list) | A (AO3 chapter list) | – |
 | Chapter marked read at its end; Undo | A (buttons) | A | A | – |
+| A chapter left part-way opens where the reader stopped | A (the card says how far) | A | A | – |
 | A report that fails is said and tried again | A | A | A (server gone) | A |
 | New chapters shown; mark as seen | A | A (listing marks) | – | – |
 | Shelves, search, filters, sorting | A | – | – | – |
@@ -63,6 +64,16 @@ a real manager in Firefox and Chrome.
 "A (API)" means the rule is tested where it is enforced, on the server,
 not once more through that client's screen.
 
+## How the tests wait
+
+No step waits a set time and hopes. The app marks its root element while it
+awaits its server (`data-busy`), and the browser suite settles on that and
+on the browser's own report of each request; the emulator test waits for
+words on the screen or for what the server holds, and looks at what each
+press did. The only waits by the clock show that something does *not*
+happen (a chapter is not marked read before its end is reached), and are
+marked as such where they stand.
+
 ## Not automatic
 
 - **The real sites.** Archive of Our Own and FanFiction.Net change their
@@ -70,7 +81,11 @@ not once more through that client's screen.
 - **Other userscript managers and browsers.** The script is installed and
   used inside Violentmonkey, in Firefox and in Chrome. Tampermonkey, other
   managers, and phone browsers are not automated.
-- **Android versions other than 15**, and real phones.
+- **Android versions between 8 and 15**, and real phones. The emulator runs
+  Android 15, and Android 8 (the oldest the app installs on) as far as its
+  image goes: that image carries the web view Android 8 shipped with, which
+  no phone still has, so there the test is that the app starts, takes a
+  server address, and explains the old web view.
 - **The Kobo bridge against real calibre and calibre-web.** A whole run is
   tested against small databases laid out as those programs lay theirs
   out; a change in a newer calibre-web would not be seen.

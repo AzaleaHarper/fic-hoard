@@ -174,6 +174,10 @@ try {
   check('the prominent action opens the fic where the reader left off', (await page.eval<string>(`(() => { const a = document.querySelector('article a.button.primary'); return a.textContent + ' -> ' + a.getAttribute('href'); })()`)) === 'Continue at chapter 2 -> https://archiveofourown.org/works/700001/navigate#chapter-2');
   await page.click('Mark chapter 2 read');
   check('one button marks the next chapter read', (await page.text()).includes('Chapter 2 of 5 · 3 chapters to read'), await page.text());
+  // A reader app has said where the reader stopped inside the next chapter: the card says so.
+  await api(page, 'PUT', `/library/${first.site}/${first.siteWorkId}/place`, { chapter: 3, fraction: 0.2 });
+  await page.goto(main.url);
+  check('a card says how far into the next chapter the reader stopped', (await page.text()).includes('Chapter 2 of 5 · 20% through chapter 3 · 3 chapters to read'), await page.text());
   await audit(page, 'home (continue reading)');
 
   // A new chapter is posted: Home leads with it, and the navigation shows a count.
@@ -527,7 +531,7 @@ try {
           const t = await r.text();
           return { status: r.status, body: t ? JSON.parse(t) : null };
         },
-      }, document, { dwellMs: 300, retryMs: 600, open: true });
+      }, document, { dwellMs: 300, retryMs: 600, stillMs: 200, open: true });
     })()`);
     await site.settle();
   };
@@ -559,6 +563,8 @@ try {
   check('the code was never in the page: the panel has no field to type into', (await panel(`return root.querySelectorAll('input, textarea').length;`)) === 0);
   writeFileSync(`${OUT}content--fic-not-tracked.png`, await site.screenshot());
   await panelClick('Hoard it');
+  // By the clock, on purpose: showing that something does NOT happen needs time for it not to happen in
+  // (three times as long as the script here waits before it would mark a chapter whose end is on screen).
   await new Promise((r) => setTimeout(r, 900));
   check('a chapter is not marked read before its end has been on screen', (await api(page, 'GET', '/library/ao3/1234567')).lastChapter === 2 && (await panelText()).includes('chapter 2 of 3'), await panelText());
   await site.eval(`window.scrollTo(0, document.documentElement.scrollHeight)`);
@@ -569,6 +575,23 @@ try {
   await panelClick('Undo');
   tracked = await api(page, 'GET', '/library/ao3/1234567');
   check('"Undo" takes the mark back', tracked.lastChapter === 2 && (await panelText()).includes('Undone'), [tracked.lastChapter, await panelText()]);
+
+  // Stopping part-way through a chapter: the place is remembered, and the chapter opens there the next time.
+  // (The chapter's text itself is made long: its place is measured through the text, not through the page.)
+  const TEXT = `document.querySelector('#chapters div.userstuff[role="article"]')`;
+  const throughText = `(() => { const r = ${TEXT}.getBoundingClientRect(); return -r.top / (r.height - innerHeight); })()`;
+  await site.eval(`(() => { ${TEXT}.style.minHeight = '2400px'; const r = ${TEXT}.getBoundingClientRect(); window.scrollTo(0, scrollY + r.top + 0.4 * (r.height - innerHeight)); })()`);
+  let kept: any = null;
+  for (const start = Date.now(); Date.now() - start < 5000 && !(kept?.chapter === 3 && Math.abs(kept.fraction - 0.4) < 0.02); ) kept = (await api(page, 'GET', '/library/ao3/1234567')).place;
+  check('where the page comes to rest inside a chapter is remembered, and marks nothing read', kept?.chapter === 3 && Math.abs(kept.fraction - 0.4) < 0.02 && (await api(page, 'GET', '/library/ao3/1234567')).lastChapter === 2, kept);
+  await site.goto(`${fixtureUrl}/ao3-work.html`);
+  await site.eval(`${TEXT}.style.minHeight = '2400px'`);
+  await inject('https://archiveofourown.org/works/1234567/chapters/333', true);
+  await site.waitFor(`document.querySelector('#fichoard-panel').shadowRoot.querySelector('.box').innerText.includes('Back where you stopped')`, 'the chapter to open where the reader stopped');
+  check('opened again, the chapter is where the reader stopped, and the panel says so', Math.abs((await site.eval<number>(throughText)) - 0.4) < 0.02 && (await panelText()).includes('Back where you stopped: 40% through chapter 3'), [await site.eval(throughText), await panelText()]);
+  writeFileSync(`${OUT}content--chapter-came-back.png`, await site.screenshot(false));
+  await panelClick('Start chapter again');
+  check('"Start chapter again" goes to the top of the chapter', (await site.eval<number>(throughText)) <= 0 && (await panelText()).includes('Hoarded'), [await site.eval(throughText), await panelText()]);
 
   // A listing page, already connected.
   await site.goto(`${fixtureUrl}/ao3-listing.html`);
@@ -651,12 +674,15 @@ try {
   await site.eval(PAGE_READER);
   let shown = await ask('https://archiveofourown.org/works/1234567/chapters/333');
   check('the app\'s page reader says what fic page this is, and that its end is not on screen yet', shown.kind === 'story' && shown.site === 'ao3' && shown.work.title === 'An Invented Title' && shown.work.summary.startsWith('An invented summary') && shown.here === 3 && shown.end === false, shown);
+  await site.eval(`(() => { ${TEXT}.style.minHeight = '2400px'; FicHoardPage.goTo(0.5); })()`);
+  shown = await ask('https://archiveofourown.org/works/1234567/chapters/333');
+  check('it can take the page to a place in the chapter, and says how far through the chapter the screen is', Math.abs(shown.at - 0.5) < 0.02 && shown.whole === false && shown.end === false, shown);
   await site.eval(`window.scrollTo(0, document.documentElement.scrollHeight)`);
   shown = await ask('https://archiveofourown.org/works/1234567/chapters/333');
   check('it says when the end of the chapter has come into view', shown.end === true, shown);
   const chapter = JSON.parse(await site.eval<string>(`FicHoardPage.chapter('https://archiveofourown.org/works/1234567/chapters/333')`));
   check('it hands over the chapter for the reader view: title, authors, the text as plain formatting, the chapter summary as a note', chapter.title === 'An Invented Title' && chapter.authors.join() === 'someone' && chapter.here === 3 && chapter.parts.length === 1 && chapter.parts[0].html === '<p>placeholder</p>' && chapter.parts[0].before[0].label === 'Summary' && !JSON.stringify(chapter).includes('<script'), chapter);
-  check('it adds nothing to the page a site script could use: no address, no token, only its three questions', (await site.eval<string>(`Object.keys(FicHoardPage).sort().join()`)) === 'chapter,mark,read' && !(await site.eval<string>(`document.documentElement.outerHTML`)).includes('fh_') && !(await site.eval<boolean>(`Boolean(document.querySelector('#fichoard-panel'))`)));
+  check('it adds nothing to the page a site script could use: no address, no token, only its three questions and "go to this place"', (await site.eval<string>(`Object.keys(FicHoardPage).sort().join()`)) === 'chapter,goTo,mark,read' && !(await site.eval<string>(`document.documentElement.outerHTML`)).includes('fh_') && !(await site.eval<boolean>(`Boolean(document.querySelector('#fichoard-panel'))`)));
   await site.goto(`${fixtureUrl}/ao3-listing.html`);
   await site.eval(PAGE_READER);
   shown = await ask('https://archiveofourown.org/tags/Example/works');
