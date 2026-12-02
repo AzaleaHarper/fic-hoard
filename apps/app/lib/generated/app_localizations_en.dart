@@ -857,4 +857,243 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get signedOutElsewhere => 'You were signed out. Sign in again.';
+
+  @override
+  String get importTitle => 'Import fics';
+
+  @override
+  String get importBack => 'Go back to Account';
+
+  @override
+  String get importIntro =>
+      'Bring the fics you keep track of somewhere else into your hoard. An import only adds: a fic already in your hoard is left exactly as it is.';
+
+  @override
+  String get importListTitle => 'From a list or a file';
+
+  @override
+  String get importListHelp =>
+      'Paste anything with links to fics in it: a list, rows from a spreadsheet, a page of bookmarks. Or choose a file: bookmarks exported from a browser, a spreadsheet saved as CSV, another tracker\'s backup, or a Fic Hoard export. Fic Hoard picks the fic links out of it here, on this device. Only those links are sent to your server.';
+
+  @override
+  String get importLinks => 'Links to fics';
+
+  @override
+  String get importLinksHint => 'https://archiveofourown.org/works/…';
+
+  @override
+  String get importChooseFile => 'Choose a file';
+
+  @override
+  String get importFileTooLarge =>
+      'That file is too large to look through here (over 30 MB).';
+
+  @override
+  String get importFileUnread => 'That file could not be opened.';
+
+  @override
+  String get importCheck => 'Check the list';
+
+  @override
+  String get importNothingTyped => 'Paste some links first, or choose a file.';
+
+  @override
+  String get importNoLinks => 'No links found in that.';
+
+  @override
+  String get importIsExport =>
+      'This is a Fic Hoard export: each fic comes with its shelf, the chapter you reached, your rating and your note.';
+
+  @override
+  String get importPutOn => 'Put them on';
+
+  @override
+  String get importDoneHelp =>
+      'Titles and details appear as each fic\'s page is opened with the Fic Hoard browser script, or when someone else on this server has it.';
+
+  @override
+  String get importGoToHoard => 'Go to your hoard';
+
+  @override
+  String get importAo3Title => 'From your Archive of Our Own account';
+
+  @override
+  String get importAo3Help =>
+      'Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script. On each page, press \"Hoard all\" and choose a shelf, then press \"Go to next page\". Fic Hoard never signs in for you and never sees your password.';
+
+  @override
+  String get importAo3Name => 'Your name on Archive of Our Own';
+
+  @override
+  String get importAo3NameHelp =>
+      'Only used to make the links below. It is kept on this device, not on the server.';
+
+  @override
+  String get importAo3NoName =>
+      'Type your name there to get the links to your lists.';
+
+  @override
+  String get importAo3Later => 'Open your Marked for Later';
+
+  @override
+  String get importAo3LaterHelp =>
+      'Fics you set aside. \"To read\" is the shelf for these.';
+
+  @override
+  String get importAo3History => 'Open your History';
+
+  @override
+  String get importAo3HistoryHelp =>
+      'Every fic you have opened there. Archive of Our Own does not record how far you read, so choose the shelf that fits most of a page.';
+
+  @override
+  String get importAo3Bookmarks => 'Open your Bookmarks';
+
+  @override
+  String get importAo3BookmarksHelp =>
+      'Fics you bookmarked, private bookmarks included.';
+
+  @override
+  String get accountImport => 'Import fics';
+
+  @override
+  String get addImportHint => 'Many fics to bring from somewhere else?';
+
+  @override
+  String get importAList => 'Import a list';
+
+  @override
+  String importFromFile(String name) {
+    return 'Looked through $name.';
+  }
+
+  @override
+  String importNoFics(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'None of the $countString links in it is',
+      one: 'The 1 link in it is not',
+    );
+    return 'No fics found. $_temp0 a fic on Archive of Our Own or FanFiction.Net.';
+  }
+
+  @override
+  String importToImport(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString fics',
+      one: '1 fic',
+    );
+    return '$_temp0 to import.';
+  }
+
+  @override
+  String importHave(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString more are',
+      one: '1 more is',
+    );
+    return '$_temp0 already in your hoard and will not be touched.';
+  }
+
+  @override
+  String importAllHave(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'all $countString fics in it are',
+      one: 'the 1 fic in it is',
+    );
+    return 'Nothing to import: $_temp0 already in your hoard.';
+  }
+
+  @override
+  String importOther(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString other links are',
+      one: '1 other link is',
+    );
+    return '$_temp0 not a fic on Archive of Our Own or FanFiction.Net, and will be left out.';
+  }
+
+  @override
+  String importOver(int most) {
+    final intl.NumberFormat mostNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String mostString = mostNumberFormat.format(most);
+
+    return 'Only the first $mostString links were looked at.';
+  }
+
+  @override
+  String importBring(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString fics',
+      one: '1 fic',
+    );
+    return 'Import $_temp0';
+  }
+
+  @override
+  String importDone(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString fics',
+      one: '1 fic',
+    );
+    return '$_temp0 imported.';
+  }
+
+  @override
+  String importDoneOnto(int count, String shelf) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString fics',
+      one: '1 fic',
+    );
+    return '$_temp0 imported onto $shelf.';
+  }
 }

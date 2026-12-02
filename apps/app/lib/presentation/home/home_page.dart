@@ -1,3 +1,4 @@
+import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/core/api/models.dart';
 import 'package:fic_hoard/core/hoard.dart';
 import 'package:fic_hoard/core/theme.dart';
@@ -128,6 +129,13 @@ class _Empty extends StatelessWidget {
           child: FilledButton(
             onPressed: () => showAddDialog(context),
             child: Text(words.homeEmptyButton),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Center(
+          child: TextButton(
+            onPressed: () => context.go(importPath),
+            child: Text(words.importAList),
           ),
         ),
       ],

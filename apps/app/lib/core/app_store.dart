@@ -22,6 +22,10 @@ enum StoreKey {
 
   /// The finished fics the reader chose not to be asked about.
   asked,
+
+  /// The reader's name on Archive of Our Own, typed to make the links to
+  /// their lists there. Never sent to the server.
+  ao3Name,
 }
 
 /// The device's own storage: the platform's secure storage (Keystore,

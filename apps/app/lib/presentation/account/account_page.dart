@@ -1,6 +1,8 @@
+import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/core/session.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -18,6 +20,14 @@ class AccountPage extends StatelessWidget {
         const SizedBox(height: 16),
         Text(words.accountSignedInAs(session.account?.username ?? '')),
         const SizedBox(height: 16),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: OutlinedButton(
+            onPressed: () => context.go(importPath),
+            child: Text(words.accountImport),
+          ),
+        ),
+        const SizedBox(height: 8),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: OutlinedButton(

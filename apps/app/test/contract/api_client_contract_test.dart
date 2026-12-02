@@ -152,6 +152,129 @@ void _contract(HoardApi Function() connect) {
     );
   });
 
+  group('a list of fics', () {
+    const fresh = 'https://archiveofourown.org/works/4242/chapters/9';
+    const elsewhere = 'https://example.org/a-page';
+    const list = [
+      ImportWork(work: WorkRef.url(fresh)),
+      ImportWork(work: WorkRef.url('https://archiveofourown.org/works/4242')),
+      ImportWork(work: WorkRef.url('https://m.fanfiction.net/s/555/3/Title')),
+      ImportWork(work: _fic),
+      ImportWork(work: WorkRef.url(elsewhere)),
+      ImportWork(
+        work: WorkRef.id(site: 'wattpad', siteWorkId: '9'),
+      ),
+    ];
+
+    setUp(() async {
+      await join('reader');
+      await api.progress(_fic, chapter: 2);
+    });
+
+    test('is looked through first: what is new, what is hoarded, what is '
+        'not a fic, and nothing is changed', () async {
+      final preview = await api.previewImport(list);
+
+      expect(preview.fresh, ['ao3:4242', 'ffn:555']);
+      expect(preview.have, ['ao3:1234567']);
+      expect(preview.unsupportedCount, 2);
+      expect(preview.unsupported, [elsewhere, 'wattpad:9']);
+      expect(await api.library(), hasLength(1));
+    });
+
+    test('is brought in on the shelf asked for, each fic once, and what is '
+        'hoarded is left exactly as it is', () async {
+      final done = await api.importWorks(list, shelf: Shelf.waiting);
+
+      expect(done.added, 2);
+      expect(done.already, 1);
+      expect(done.unsupportedCount, 2);
+      expect(await api.library(shelf: Shelf.waiting), hasLength(2));
+      final had = await api.entry(_fic);
+      expect(had.status, Shelf.reading);
+      expect(had.lastChapter, 2);
+    });
+
+    test('goes on To read when no shelf is asked for', () async {
+      await api.importWorks(const [ImportWork(work: WorkRef.url(fresh))]);
+
+      final entry = await api.entry(
+        const WorkId(site: 'ao3', siteWorkId: '4242'),
+      );
+      expect(entry.status, Shelf.toRead);
+      expect(entry.lastChapter, 0);
+    });
+
+    test('from another Fic Hoard comes with shelves, chapters, ratings, '
+        'notes and what was known of each fic', () async {
+      final known = fic(id: '31', title: 'Old Roads', chapters: 14);
+      final done = await api.importWorks([
+        ImportWork(
+          work: idOf(known),
+          status: Shelf.dropped,
+          chapter: 6,
+          rating: 2,
+          note: 'Lost the thread.',
+          meta: known,
+        ),
+        const ImportWork(
+          work: WorkId(site: 'ffn', siteWorkId: '555'),
+          status: Shelf.toRead,
+          chapter: 3,
+        ),
+        const ImportWork(
+          work: WorkId(site: 'ao3', siteWorkId: '4242'),
+          chapter: 1,
+        ),
+      ], shelf: Shelf.waiting);
+      expect(done.added, 3);
+
+      final dropped = await api.entry(idOf(known));
+      expect(dropped.status, Shelf.dropped);
+      expect(dropped.lastChapter, 6);
+      expect(dropped.rating, 2);
+      expect(dropped.note, 'Lost the thread.');
+      expect(dropped.work.title, 'Old Roads');
+      expect(dropped.unreadChapters, 8);
+      // What was already posted when it came is not news.
+      expect(dropped.newChapters, 0);
+
+      // The shelf a fic came with has the last word over what reaching a
+      // chapter would have made it.
+      final toRead = await api.entry(
+        const WorkId(site: 'ffn', siteWorkId: '555'),
+      );
+      expect(toRead.status, Shelf.toRead);
+      expect(toRead.lastChapter, 3);
+
+      // One that came with a chapter and no shelf goes on the shelf asked
+      // for, at that chapter.
+      final waiting = await api.entry(
+        const WorkId(site: 'ao3', siteWorkId: '4242'),
+      );
+      expect(waiting.status, Shelf.waiting);
+      expect(waiting.lastChapter, 1);
+    });
+
+    test('that is empty, or over 500 long, is refused', () async {
+      final invalid = throwsA(
+        isA<ApiError>().having((e) => e.code, 'code', 'invalid'),
+      );
+
+      await expectLater(api.previewImport(const []), invalid);
+      await expectLater(api.importWorks(const []), invalid);
+      await expectLater(
+        api.importWorks([
+          for (var i = 1; i <= 501; i++)
+            ImportWork(
+              work: WorkId(site: 'ao3', siteWorkId: '$i'),
+            ),
+        ]),
+        invalid,
+      );
+    });
+  });
+
   test('a taken name and a short password are refused', () async {
     await join('reader');
 

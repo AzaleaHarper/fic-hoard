@@ -1,4 +1,5 @@
 import 'package:fic_hoard/core/api/models.dart';
+import 'package:fic_hoard/core/app_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -123,6 +124,53 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
     await press(tester, 'Hoard a fic');
     await typeInto(tester, 'Link to the fic', 'https://example.org/a-page');
     await press(tester, 'Hoard it');
+  },
+  'importing': (tester) async {
+    final hoard = FakeHoard();
+    await pumpApp(
+      tester,
+      hoard: hoard,
+      store: await stockedPhone(hoard),
+      location: '/account/import',
+    );
+  },
+  'importing, a list checked': (tester) async {
+    final hoard = FakeHoard();
+    await pumpApp(
+      tester,
+      hoard: hoard,
+      store: await stockedPhone(hoard),
+      location: '/account/import',
+    );
+    await typeInto(
+      tester,
+      'Links to fics',
+      'https://archiveofourown.org/works/4242\n'
+          'https://www.fanfiction.net/s/808/1/\n'
+          'https://www.fanfiction.net/s/555/1/\n'
+          'https://example.org/a-recipe',
+    );
+    await press(tester, 'Check the list');
+    await reveal(tester, find.text('Import 2 fics'));
+  },
+  'importing, done, and the lists on Archive of Our Own': (tester) async {
+    final hoard = FakeHoard();
+    final phone = await stockedPhone(hoard);
+    await phone.write(StoreKey.ao3Name, 'quillfeather');
+    await pumpApp(
+      tester,
+      hoard: hoard,
+      store: phone,
+      location: '/account/import',
+    );
+    await typeInto(
+      tester,
+      'Links to fics',
+      'https://archiveofourown.org/works/4242',
+    );
+    await press(tester, 'Check the list');
+    await press(tester, 'Import 1 fic');
+    await reveal(tester, find.text('Open your Bookmarks'));
   },
   'a hoard that could not be fetched': (tester) async {
     final hoard = FakeHoard();

@@ -1,5 +1,6 @@
 import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/core/app_store.dart';
+import 'package:fic_hoard/core/pick_file.dart';
 import 'package:fic_hoard/core/session.dart';
 import 'package:fic_hoard/presentation/hoard/fic_card.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
@@ -66,6 +67,7 @@ MemoryStore phoneWithServer() => MemoryStore({StoreKey.server: phoneServer});
 /// Starts the whole app as a reader's device would, against [hoard].
 ///
 /// [store] is what the device kept from before (nothing: a first start).
+/// [pickFile] is the file the reader chooses when asked for one.
 /// [inBrowser] is the app as a page of its server. With [started] false
 /// the app is shown before it has heard from its server; [whenStarted]
 /// happens once it has, before anything is shown.
@@ -81,6 +83,7 @@ Future<Session> pumpApp(
   bool inBrowser = false,
   bool started = true,
   void Function()? whenStarted,
+  PickFile? pickFile,
 }) async {
   final server = hoard ?? FakeHoard();
   final session = Session(
@@ -103,6 +106,8 @@ Future<Session> pumpApp(
       initialLocation: location,
       now: () => server.now,
       openLink: (address) async => opened.add('$address'),
+      // A reader who chooses no file, unless the test says which.
+      pickFile: pickFile ?? () async => null,
     ),
   );
   await tester.pumpAndSettle();

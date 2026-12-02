@@ -5,6 +5,7 @@ import 'package:fic_hoard/core/api/hoard_api.dart';
 import 'package:fic_hoard/core/api/models.dart';
 import 'package:fic_hoard/core/app_store.dart';
 import 'package:fic_hoard/core/hoard_view.dart';
+import 'package:fic_hoard/core/importing.dart';
 import 'package:flutter/foundation.dart';
 
 /// The reader's hoard as the app holds it: what the server last said, and
@@ -219,6 +220,50 @@ class Hoard extends ChangeNotifier {
       result = (entry: entry, had: had);
     });
     return result;
+  }
+
+  /// Asks the server what bringing [found] in would do. Nothing changes.
+  Future<ImportCheck> checkList(FoundWorks found) => _guarded(() async {
+    final fresh = <String>{};
+    final have = <String>{};
+    var unsupported = 0;
+    for (final part in found.parts) {
+      final preview = await _api.previewImport(part);
+      fresh.addAll(preview.fresh);
+      have.addAll(preview.have);
+      unsupported += preview.unsupportedCount;
+    }
+    return ImportCheck(fresh: fresh, have: have, unsupportedCount: unsupported);
+  });
+
+  /// Brings [found] into the hoard: an export's fics on the shelves they
+  /// come with, a list's on [shelf]. It only adds. Answers how many came
+  /// in; null: another action was on its way.
+  Future<int?> bringIn(FoundWorks found, Shelf shelf) async {
+    int? added;
+    await _act(() async {
+      var count = 0;
+      try {
+        for (final part in found.parts) {
+          final done = await _api.importWorks(
+            part,
+            shelf: found.export ? null : shelf,
+          );
+          count += done.added;
+        }
+      } finally {
+        // A long list goes in pieces: whatever came in before a refusal
+        // is in the hoard, and is shown.
+        try {
+          _entries = await _api.library();
+          _settle();
+        } on ApiFailure {
+          // What is shown stays as it was.
+        }
+      }
+      added = count;
+    });
+    return added;
   }
 
   /// Says the reader has reached [chapter]. Going back needs [reread].

@@ -61,7 +61,7 @@ void main() {
             image.dispose();
             return data!.buffer.asUint8List();
           });
-          final file = name.replaceAll(RegExp('[^a-z0-9]+'), '-');
+          final file = name.toLowerCase().replaceAll(RegExp('[^a-z0-9]+'), '-');
           File('build/screens/$device-${brightness.name}/$file.png')
             ..createSync(recursive: true)
             ..writeAsBytesSync(png!);

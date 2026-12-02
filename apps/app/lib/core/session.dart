@@ -174,8 +174,8 @@ class Session extends ChangeNotifier {
   Future<void> _forget() async {
     _api!.token = null;
     _account = null;
-    for (final key in [StoreKey.token, StoreKey.hoardView, StoreKey.asked]) {
-      await _store.write(key, null);
+    for (final key in StoreKey.values) {
+      if (key != StoreKey.server) await _store.write(key, null);
     }
     _become(SessionStage.signedOut);
   }

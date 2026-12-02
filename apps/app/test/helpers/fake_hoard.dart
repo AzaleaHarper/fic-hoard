@@ -267,6 +267,10 @@ class _FakeApi implements HoardApi {
     bool reread = false,
   }) => _answer(() {
     final key = _key(work);
+    return _entry(key, _reach(key, chapter, reread: reread));
+  });
+
+  _Held _reach(String key, int chapter, {bool reread = false}) {
     final known = _at._catalogue[key];
     final posted = known?.posted;
     final held =
@@ -292,8 +296,8 @@ class _FakeApi implements HoardApi {
     }
     if (shelf != null && shelf != before) _shelve(key, shelf);
     if (shelf == Shelf.finished) held.seenComplete = true;
-    return _entry(key, held);
-  });
+    return held;
+  }
 
   @override
   Future<Entry> move(WorkId work, Shelf shelf) => _answer(() {
@@ -355,6 +359,95 @@ class _FakeApi implements HoardApi {
   Future<void> observe(List<Map<String, dynamic>> works) => _answer(() {
     works.forEach(_at.observe);
   });
+
+  @override
+  Future<ImportPreview> previewImport(List<ImportWork> works) => _answer(() {
+    final (:items, :unsupported) = _sorted(works);
+    final fresh = <String>{};
+    final have = <String>{};
+    for (final (key, _) in items) {
+      (_hoard.containsKey(key) ? have : fresh).add(key);
+    }
+    return ImportPreview(
+      fresh: [...fresh],
+      have: [...have],
+      unsupportedCount: unsupported.length,
+      unsupported: unsupported.take(50).toList(),
+    );
+  });
+
+  @override
+  Future<ImportDone> importWorks(List<ImportWork> works, {Shelf? shelf}) =>
+      _answer(() {
+        final (:items, :unsupported) = _sorted(works);
+        // What the other place knew about a fic is taken first, so that a
+        // fic brought in does not announce what was already there as news.
+        for (final (key, item) in items) {
+          final meta = item.meta;
+          if (meta != null && '${meta['site']}:${meta['siteWorkId']}' == key) {
+            _at.observe(meta);
+          }
+        }
+        var added = 0;
+        var already = 0;
+        final seen = <String>{};
+        for (final (key, item) in items) {
+          if (!seen.add(key)) continue;
+          if (_hoard.containsKey(key)) {
+            already++;
+            continue;
+          }
+          final status = item.status;
+          final onto = status ?? shelf ?? Shelf.toRead;
+          _add(key, onto);
+          _shelve(key, onto);
+          final chapter = item.chapter ?? 0;
+          if (chapter > 0) {
+            _reach(key, chapter);
+            // Reaching a chapter moves a fic between shelves by itself;
+            // the shelf it came with has the last word.
+            if (status != null) _shelve(key, status);
+          }
+          _hoard[key]!
+            ..rating = item.rating
+            ..note = item.note;
+          added++;
+        }
+        return ImportDone(
+          added: added,
+          already: already,
+          unsupportedCount: unsupported.length,
+          unsupported: unsupported.take(50).toList(),
+        );
+      });
+
+  /// The fics of a list by their keys, and its links that are not fics: a
+  /// link to somewhere else in a long list is not a reason to refuse it.
+  ({List<(String, ImportWork)> items, List<String> unsupported}) _sorted(
+    List<ImportWork> works,
+  ) {
+    _reader;
+    if (works.isEmpty || works.length > 500) {
+      throw const ApiError(
+        status: 400,
+        code: 'invalid',
+        message: '"works" must be a list of 1 to 500 works.',
+      );
+    }
+    final items = <(String, ImportWork)>[];
+    final unsupported = <String>[];
+    for (final item in works) {
+      try {
+        items.add((_key(_resolve(item.work)), item));
+      } on ApiError {
+        unsupported.add(switch (item.work) {
+          WorkUrl(:final url) => url,
+          WorkId(:final site, :final siteWorkId) => '$site:$siteWorkId',
+        });
+      }
+    }
+    return (items: items, unsupported: unsupported);
+  }
 
   @override
   void close() {}
@@ -462,8 +555,13 @@ final _ffn = RegExp(r'^https?://(?:www\.|m\.)?fanfiction\.net/s/(\d+)');
 
 WorkId _resolve(WorkRef work) {
   switch (work) {
-    case WorkId():
-      return work;
+    case WorkId(:final site):
+      if (site == 'ao3' || site == 'ffn') return work;
+      throw const ApiError(
+        status: 400,
+        code: 'invalid',
+        message: '"work.site" must be one of: ao3, ffn.',
+      );
     case WorkUrl(:final url):
       final ao3 = _ao3.firstMatch(url)?.group(1);
       if (ao3 != null) return WorkId(site: 'ao3', siteWorkId: ao3);

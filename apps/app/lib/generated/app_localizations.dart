@@ -1149,6 +1149,252 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You were signed out. Sign in again.'**
   String get signedOutElsewhere;
+
+  /// No description provided for @importTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import fics'**
+  String get importTitle;
+
+  /// No description provided for @importBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back to Account'**
+  String get importBack;
+
+  /// No description provided for @importIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring the fics you keep track of somewhere else into your hoard. An import only adds: a fic already in your hoard is left exactly as it is.'**
+  String get importIntro;
+
+  /// No description provided for @importListTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'From a list or a file'**
+  String get importListTitle;
+
+  /// No description provided for @importListHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste anything with links to fics in it: a list, rows from a spreadsheet, a page of bookmarks. Or choose a file: bookmarks exported from a browser, a spreadsheet saved as CSV, another tracker\'s backup, or a Fic Hoard export. Fic Hoard picks the fic links out of it here, on this device. Only those links are sent to your server.'**
+  String get importListHelp;
+
+  /// No description provided for @importLinks.
+  ///
+  /// In en, this message translates to:
+  /// **'Links to fics'**
+  String get importLinks;
+
+  /// No description provided for @importLinksHint.
+  ///
+  /// In en, this message translates to:
+  /// **'https://archiveofourown.org/works/…'**
+  String get importLinksHint;
+
+  /// No description provided for @importChooseFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a file'**
+  String get importChooseFile;
+
+  /// No description provided for @importFileTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'That file is too large to look through here (over 30 MB).'**
+  String get importFileTooLarge;
+
+  /// No description provided for @importFileUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'That file could not be opened.'**
+  String get importFileUnread;
+
+  /// No description provided for @importCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the list'**
+  String get importCheck;
+
+  /// No description provided for @importNothingTyped.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste some links first, or choose a file.'**
+  String get importNothingTyped;
+
+  /// No description provided for @importNoLinks.
+  ///
+  /// In en, this message translates to:
+  /// **'No links found in that.'**
+  String get importNoLinks;
+
+  /// No description provided for @importIsExport.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a Fic Hoard export: each fic comes with its shelf, the chapter you reached, your rating and your note.'**
+  String get importIsExport;
+
+  /// No description provided for @importPutOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Put them on'**
+  String get importPutOn;
+
+  /// No description provided for @importDoneHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Titles and details appear as each fic\'s page is opened with the Fic Hoard browser script, or when someone else on this server has it.'**
+  String get importDoneHelp;
+
+  /// No description provided for @importGoToHoard.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to your hoard'**
+  String get importGoToHoard;
+
+  /// No description provided for @importAo3Title.
+  ///
+  /// In en, this message translates to:
+  /// **'From your Archive of Our Own account'**
+  String get importAo3Title;
+
+  /// No description provided for @importAo3Help.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script. On each page, press \"Hoard all\" and choose a shelf, then press \"Go to next page\". Fic Hoard never signs in for you and never sees your password.'**
+  String get importAo3Help;
+
+  /// No description provided for @importAo3Name.
+  ///
+  /// In en, this message translates to:
+  /// **'Your name on Archive of Our Own'**
+  String get importAo3Name;
+
+  /// No description provided for @importAo3NameHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Only used to make the links below. It is kept on this device, not on the server.'**
+  String get importAo3NameHelp;
+
+  /// No description provided for @importAo3NoName.
+  ///
+  /// In en, this message translates to:
+  /// **'Type your name there to get the links to your lists.'**
+  String get importAo3NoName;
+
+  /// No description provided for @importAo3Later.
+  ///
+  /// In en, this message translates to:
+  /// **'Open your Marked for Later'**
+  String get importAo3Later;
+
+  /// No description provided for @importAo3LaterHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Fics you set aside. \"To read\" is the shelf for these.'**
+  String get importAo3LaterHelp;
+
+  /// No description provided for @importAo3History.
+  ///
+  /// In en, this message translates to:
+  /// **'Open your History'**
+  String get importAo3History;
+
+  /// No description provided for @importAo3HistoryHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Every fic you have opened there. Archive of Our Own does not record how far you read, so choose the shelf that fits most of a page.'**
+  String get importAo3HistoryHelp;
+
+  /// No description provided for @importAo3Bookmarks.
+  ///
+  /// In en, this message translates to:
+  /// **'Open your Bookmarks'**
+  String get importAo3Bookmarks;
+
+  /// No description provided for @importAo3BookmarksHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Fics you bookmarked, private bookmarks included.'**
+  String get importAo3BookmarksHelp;
+
+  /// No description provided for @accountImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import fics'**
+  String get accountImport;
+
+  /// No description provided for @addImportHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Many fics to bring from somewhere else?'**
+  String get addImportHint;
+
+  /// No description provided for @importAList.
+  ///
+  /// In en, this message translates to:
+  /// **'Import a list'**
+  String get importAList;
+
+  /// No description provided for @importFromFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Looked through {name}.'**
+  String importFromFile(String name);
+
+  /// No description provided for @importNoFics.
+  ///
+  /// In en, this message translates to:
+  /// **'No fics found. {count, plural, =1{The 1 link in it is not} other{None of the {count} links in it is}} a fic on Archive of Our Own or FanFiction.Net.'**
+  String importNoFics(int count);
+
+  /// No description provided for @importToImport.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 fic} other{{count} fics}} to import.'**
+  String importToImport(int count);
+
+  /// No description provided for @importHave.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more is} other{{count} more are}} already in your hoard and will not be touched.'**
+  String importHave(int count);
+
+  /// No description provided for @importAllHave.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to import: {count, plural, =1{the 1 fic in it is} other{all {count} fics in it are}} already in your hoard.'**
+  String importAllHave(int count);
+
+  /// No description provided for @importOther.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 other link is} other{{count} other links are}} not a fic on Archive of Our Own or FanFiction.Net, and will be left out.'**
+  String importOther(int count);
+
+  /// No description provided for @importOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the first {most} links were looked at.'**
+  String importOver(int most);
+
+  /// No description provided for @importBring.
+  ///
+  /// In en, this message translates to:
+  /// **'Import {count, plural, =1{1 fic} other{{count} fics}}'**
+  String importBring(int count);
+
+  /// No description provided for @importDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 fic} other{{count} fics}} imported.'**
+  String importDone(int count);
+
+  /// No description provided for @importDoneOnto.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 fic} other{{count} fics}} imported onto {shelf}.'**
+  String importDoneOnto(int count, String shelf);
 }
 
 class _AppLocalizationsDelegate

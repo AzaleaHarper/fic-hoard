@@ -529,5 +529,128 @@
     }
   },
   "addNotAFic": "That is not the link of a fic on Archive of Our Own or FanFiction.Net. Check it and try again.",
-  "signedOutElsewhere": "You were signed out. Sign in again."
+  "signedOutElsewhere": "You were signed out. Sign in again.",
+  "importTitle": "Import fics",
+  "importBack": "Go back to Account",
+  "importIntro": "Bring the fics you keep track of somewhere else into your hoard. An import only adds: a fic already in your hoard is left exactly as it is.",
+  "importListTitle": "From a list or a file",
+  "importListHelp": "Paste anything with links to fics in it: a list, rows from a spreadsheet, a page of bookmarks. Or choose a file: bookmarks exported from a browser, a spreadsheet saved as CSV, another tracker's backup, or a Fic Hoard export. Fic Hoard picks the fic links out of it here, on this device. Only those links are sent to your server.",
+  "importLinks": "Links to fics",
+  "importLinksHint": "https://archiveofourown.org/works/…",
+  "importChooseFile": "Choose a file",
+  "importFileTooLarge": "That file is too large to look through here (over 30 MB).",
+  "importFileUnread": "That file could not be opened.",
+  "importCheck": "Check the list",
+  "importNothingTyped": "Paste some links first, or choose a file.",
+  "importNoLinks": "No links found in that.",
+  "importIsExport": "This is a Fic Hoard export: each fic comes with its shelf, the chapter you reached, your rating and your note.",
+  "importPutOn": "Put them on",
+  "importDoneHelp": "Titles and details appear as each fic's page is opened with the Fic Hoard browser script, or when someone else on this server has it.",
+  "importGoToHoard": "Go to your hoard",
+  "importAo3Title": "From your Archive of Our Own account",
+  "importAo3Help": "Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script. On each page, press \"Hoard all\" and choose a shelf, then press \"Go to next page\". Fic Hoard never signs in for you and never sees your password.",
+  "importAo3Name": "Your name on Archive of Our Own",
+  "importAo3NameHelp": "Only used to make the links below. It is kept on this device, not on the server.",
+  "importAo3NoName": "Type your name there to get the links to your lists.",
+  "importAo3Later": "Open your Marked for Later",
+  "importAo3LaterHelp": "Fics you set aside. \"To read\" is the shelf for these.",
+  "importAo3History": "Open your History",
+  "importAo3HistoryHelp": "Every fic you have opened there. Archive of Our Own does not record how far you read, so choose the shelf that fits most of a page.",
+  "importAo3Bookmarks": "Open your Bookmarks",
+  "importAo3BookmarksHelp": "Fics you bookmarked, private bookmarks included.",
+  "accountImport": "Import fics",
+  "addImportHint": "Many fics to bring from somewhere else?",
+  "importAList": "Import a list",
+  "importFromFile": "Looked through {name}.",
+  "@importFromFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importNoFics": "No fics found. {count, plural, =1{The 1 link in it is not} other{None of the {count} links in it is}} a fic on Archive of Our Own or FanFiction.Net.",
+  "@importNoFics": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "importToImport": "{count, plural, =1{1 fic} other{{count} fics}} to import.",
+  "@importToImport": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "importHave": "{count, plural, =1{1 more is} other{{count} more are}} already in your hoard and will not be touched.",
+  "@importHave": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "importAllHave": "Nothing to import: {count, plural, =1{the 1 fic in it is} other{all {count} fics in it are}} already in your hoard.",
+  "@importAllHave": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "importOther": "{count, plural, =1{1 other link is} other{{count} other links are}} not a fic on Archive of Our Own or FanFiction.Net, and will be left out.",
+  "@importOther": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "importOver": "Only the first {most} links were looked at.",
+  "@importOver": {
+    "placeholders": {
+      "most": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "importBring": "Import {count, plural, =1{1 fic} other{{count} fics}}",
+  "@importBring": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "importDone": "{count, plural, =1{1 fic} other{{count} fics}} imported.",
+  "@importDone": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "importDoneOnto": "{count, plural, =1{1 fic} other{{count} fics}} imported onto {shelf}.",
+  "@importDoneOnto": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "shelf": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -1,7 +1,9 @@
+import 'package:fic_hoard/core/pick_file.dart';
 import 'package:fic_hoard/core/session.dart';
 import 'package:fic_hoard/core/theme.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/account/account_page.dart';
+import 'package:fic_hoard/presentation/account/import_page.dart';
 import 'package:fic_hoard/presentation/hoard/hoard_page.dart';
 import 'package:fic_hoard/presentation/home/home_page.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
@@ -46,7 +48,11 @@ GoRouter buildRouter(Session session, {String initialLocation = '/'}) {
     redirect: (context, state) {
       final here = state.uri.path;
       final front = Front.forStage(session.stage);
-      if (front == null) return Front.all.contains(here) ? '/' : null;
+      if (front == null) {
+        // The address Import had before it was a part of Account.
+        if (here == '/import') return importPath;
+        return Front.all.contains(here) ? '/' : null;
+      }
       if (here == front) return null;
       // An invite link (/?invite=CODE) keeps its code on the way to the
       // sign-in screen.
@@ -74,7 +80,13 @@ GoRouter buildRouter(Session session, {String initialLocation = '/'}) {
           _place('/', (_) => const HomePage()),
           _place('/discover', (words) => ComingPage(title: words.tabDiscover)),
           _place('/hoard', (_) => const HoardPage()),
-          _place('/account', (_) => const AccountPage()),
+          _place(
+            '/account',
+            (_) => const AccountPage(),
+            within: [
+              GoRoute(path: 'import', builder: (_, _) => const ImportPage()),
+            ],
+          ),
         ],
       ),
     ],
@@ -83,21 +95,27 @@ GoRouter buildRouter(Session session, {String initialLocation = '/'}) {
 
 StatefulShellBranch _place(
   String path,
-  Widget Function(AppLocalizations words) screen,
-) => StatefulShellBranch(
+  Widget Function(AppLocalizations words) screen, {
+  List<RouteBase> within = const [],
+}) => StatefulShellBranch(
   routes: [
     GoRoute(
       path: path,
       builder: (context, _) => screen(AppLocalizations.of(context)),
+      routes: within,
     ),
   ],
 );
+
+/// Where a reading list kept somewhere else is brought in.
+const importPath = '/account/import';
 
 /// Fic Hoard: the same app on Android, on iOS and in a browser.
 class FicHoardApp extends StatefulWidget {
   const new({
     required this.session,
     required this.openLink,
+    required this.pickFile,
     this.now = DateTime.now,
     this.initialLocation = '/',
     super.key,
@@ -108,6 +126,9 @@ class FicHoardApp extends StatefulWidget {
 
   /// Opens a fic on its site.
   final OpenLink openLink;
+
+  /// Lets the reader choose a file of theirs.
+  final PickFile pickFile;
 
   /// The moment it is.
   final Now now;
@@ -138,6 +159,7 @@ class _FicHoardAppState extends State<FicHoardApp> {
       providers: [
         ChangeNotifierProvider<Session>.value(value: widget.session),
         Provider<OpenLink>.value(value: widget.openLink),
+        Provider<PickFile>.value(value: widget.pickFile),
         Provider<Now>.value(value: widget.now),
       ],
       child: MaterialApp.router(

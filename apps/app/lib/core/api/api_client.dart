@@ -166,6 +166,40 @@ class ApiClient implements HoardApi {
       _send('POST', '/observations', body: {'works': works});
 
   @override
+  Future<ImportPreview> previewImport(List<ImportWork> works) async =>
+      ImportPreview.fromJson(
+        await _object(
+          'POST',
+          '/library/import',
+          body: {'works': works.map(_importJson).toList(), 'dryRun': true},
+        ),
+      );
+
+  @override
+  Future<ImportDone> importWorks(
+    List<ImportWork> works, {
+    Shelf? shelf,
+  }) async => ImportDone.fromJson(
+    await _object(
+      'POST',
+      '/library/import',
+      body: {
+        'works': works.map(_importJson).toList(),
+        'status': ?_shelfName(shelf),
+      },
+    ),
+  );
+
+  static Map<String, Object?> _importJson(ImportWork item) => {
+    'work': item.work.toJson(),
+    'status': ?_shelfName(item.status),
+    'chapter': ?item.chapter,
+    'rating': ?item.rating,
+    'note': ?item.note,
+    'meta': ?item.meta,
+  };
+
+  @override
   void close() => _http.close();
 
   static String _entryPath(WorkId work) =>

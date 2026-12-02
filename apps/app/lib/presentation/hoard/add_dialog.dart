@@ -1,3 +1,4 @@
+import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/core/api/api_failure.dart';
 import 'package:fic_hoard/core/api/models.dart';
 import 'package:fic_hoard/core/hoard.dart';
@@ -6,6 +7,7 @@ import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -16,17 +18,29 @@ Future<void> showAddDialog(BuildContext context) {
   // it is handed what it needs.
   final hoard = context.read<Hoard>();
   final messenger = ScaffoldMessenger.of(context);
+  final router = GoRouter.of(context);
   return showDialog<void>(
     context: context,
-    builder: (_) => _AddDialog(hoard: hoard, messenger: messenger),
+    builder: (_) => _AddDialog(
+      hoard: hoard,
+      messenger: messenger,
+      onImport: () => router.go(importPath),
+    ),
   );
 }
 
 class _AddDialog extends StatefulWidget {
-  const new({required this.hoard, required this.messenger});
+  const new({
+    required this.hoard,
+    required this.messenger,
+    required this.onImport,
+  });
 
   final Hoard hoard;
   final ScaffoldMessengerState messenger;
+
+  /// Goes to where a whole list is brought in.
+  final VoidCallback onImport;
 
   @override
   State<_AddDialog> createState() => _AddDialogState();
@@ -121,6 +135,20 @@ class _AddDialogState extends State<_AddDialog> {
               const SizedBox(height: 12),
               Problem(problem),
             ],
+            const SizedBox(height: 8),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Quiet(words.addImportHint),
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    widget.onImport();
+                  },
+                  child: Text(words.importAList),
+                ),
+              ],
+            ),
           ],
         ),
       ),

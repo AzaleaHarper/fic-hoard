@@ -76,6 +76,15 @@ abstract interface class HoardApi {
   /// shape of `packages/core`.
   Future<void> observe(List<Map<String, dynamic>> works);
 
+  /// Asks what bringing [works] (1 to 500 of them) in would do. Nothing is
+  /// changed.
+  Future<ImportPreview> previewImport(List<ImportWork> works);
+
+  /// Brings [works] (1 to 500 of them) into the hoard: on the shelf each
+  /// comes with, or else on [shelf]. It only adds: a fic already hoarded is
+  /// left exactly as it is.
+  Future<ImportDone> importWorks(List<ImportWork> works, {Shelf? shelf});
+
   /// Lets go of what is held underneath. The client is not used after.
   void close();
 }

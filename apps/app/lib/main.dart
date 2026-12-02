@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/core/api/api_client.dart';
 import 'package:fic_hoard/core/app_store.dart';
+import 'package:fic_hoard/core/pick_file.dart';
 import 'package:fic_hoard/core/session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -31,6 +32,7 @@ void main() {
       // A fic opens on its own site: in the browser, or the site's app.
       openLink: (address) =>
           launchUrl(address, mode: LaunchMode.externalApplication),
+      pickFile: pickListFile,
     ),
   );
 }
