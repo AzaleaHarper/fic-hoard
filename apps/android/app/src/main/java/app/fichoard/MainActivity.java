@@ -76,14 +76,16 @@ public class MainActivity extends Activity {
         // Android 15 draws apps under the status and navigation bars: keep our content between them,
         // and above the keyboard.
         root.setOnApplyWindowInsetsListener((v, insets) -> {
+            // The space is taken here, once. The insets are then used up, so that the page inside does not
+            // leave the same room again (a web page sees them as its "safe area" on Android 15 and later).
             if (Build.VERSION.SDK_INT >= 30) {
-                Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
+                Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
                 v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-            } else {
-                v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                        insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+                return WindowInsets.CONSUMED;
             }
-            return insets;
+            v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            return insets.consumeSystemWindowInsets();
         });
         setContentView(root);
 

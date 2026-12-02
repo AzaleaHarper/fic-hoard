@@ -123,14 +123,16 @@ public class ReaderActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(BRAND);
         root.setOnApplyWindowInsetsListener((v, insets) -> {
+            // The space is taken here, once. The insets are then used up, so that the page inside does not
+            // leave the same room again (a web page sees them as its "safe area" on Android 15 and later).
             if (Build.VERSION.SDK_INT >= 30) {
-                Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
+                Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
                 v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-            } else {
-                v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
-                        insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+                return WindowInsets.CONSUMED;
             }
-            return insets;
+            v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            return insets.consumeSystemWindowInsets();
         });
         LinearLayout column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
@@ -157,6 +159,11 @@ public class ReaderActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setSupportMultipleWindows(false);
+        // Behave as a browser does with a page made for a wide screen: fit it to the width, and let it be pinched.
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);
+        s.setBuiltInZoomControls(true);
+        s.setDisplayZoomControls(false);
         // Deliberately no addJavascriptInterface here: the page cannot call the app.
         web.setWebViewClient(new WebViewClient() {
             @Override

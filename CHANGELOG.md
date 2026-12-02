@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.1
+
+Android app, found by trying it on a real phone:
+
+- On Android 15 and later there was an empty band above the header and
+  below the navigation: the app and the page each left room for the system
+  bars. The room is now left once.
+- In the reader, a page made for a wide screen (FanFiction.Net's) is fitted
+  to the phone's width and can be pinched to zoom, as in a browser.
+
 ## 0.11.0
 
 **One search, whatever a site calls things.**
