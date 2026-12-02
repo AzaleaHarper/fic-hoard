@@ -940,6 +940,7 @@ function accountScreen() {
         h('h3', {}, 'Your data'),
         h('p', { class: 'sub' }, window.FicHoardApp ? 'Everything this server holds about you, as one file. To download it, open your server in a browser: the app cannot save files.' : 'Everything this server holds about you, as one file.'),
         h('div', { class: 'actions' },
+          h('a', { class: 'button', href: '/import', onclick: (ev) => { ev.preventDefault(); go('/import'); } }, 'Import fics'),
           !window.FicHoardApp && h('button', { class: 'button', onclick: () => act(() => api('GET', '/account/export'), download) }, 'Download my data'),
           h('a', { class: 'button', href: '/privacy', onclick: (ev) => { ev.preventDefault(); go('/privacy'); } }, 'Read the privacy page'),
         ),
@@ -1064,6 +1065,104 @@ function download(data) {
   // Not at once: some browsers have not begun the download by the time the next line runs.
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 60_000);
   toast('Download started.');
+}
+
+// --- importing: bringing a reading list from somewhere else ----------------------------------
+
+const importing = { text: '', file: null, found: null, shelf: 'to_read', done: null };
+
+/**
+ * The fics in a piece of text. A Fic Hoard export brings shelves, chapters reached, ratings and
+ * notes with it; anything else is searched for links, whatever it is (a list, a spreadsheet,
+ * a browser's bookmarks, another tracker's backup).
+ */
+function worksIn(text) {
+  try {
+    const data = JSON.parse(text);
+    if (Array.isArray(data?.library) && data.library.length && data.library.every((e) => e?.work?.site && e?.work?.siteWorkId)) {
+      return {
+        kind: 'export',
+        works: data.library.map((e) => ({ work: { site: e.work.site, siteWorkId: e.work.siteWorkId }, status: e.status, chapter: e.lastChapter || undefined, rating: e.rating ?? undefined, note: e.note ?? undefined, meta: e.work.meta ?? undefined })),
+      };
+    }
+  } catch { /* not such a file: look for links */ }
+  const links = [...new Set(text.match(/https?:\/\/[^\s"'<>\\)\]},]+/g) ?? [])];
+  return { kind: 'links', works: links.slice(0, IMPORT_MOST).map((url) => ({ work: { url } })), over: Math.max(0, links.length - IMPORT_MOST) };
+}
+const IMPORT_MOST = 10_000;
+
+/** Send the works to the server in pieces it accepts, and add up what it answers. */
+async function importWorks(found, extra) {
+  const size = found.kind === 'export' ? 25 : 500;
+  const sum = { new: new Set(), have: new Set(), added: 0, unsupportedCount: 0, unsupported: [] };
+  for (let i = 0; i < found.works.length; i += size) {
+    const r = await api('POST', '/library/import', { works: found.works.slice(i, i + size), ...extra });
+    for (const k of r.new ?? []) sum.new.add(k);
+    for (const k of r.have ?? []) sum.have.add(k);
+    sum.added += r.added ?? 0;
+    sum.unsupportedCount += r.unsupportedCount;
+    sum.unsupported.push(...r.unsupported);
+  }
+  return sum;
+}
+
+function importScreen() {
+  const m = importing;
+  const text = h('textarea', { id: 'import-text', rows: 6, placeholder: 'https://archiveofourown.org/works/…\nhttps://www.fanfiction.net/s/…', spellcheck: false, autocapitalize: 'none', value: m.text,
+    oninput: (ev) => { m.text = ev.target.value; m.file = null; if (m.found || m.done) { m.found = null; m.done = null; render(); } } });
+  const check = () => act(async () => {
+    const found = worksIn(m.text);
+    m.done = null;
+    m.found = found.works.length ? { ...found, ...(await importWorks(found, { dryRun: true })) } : { ...found, new: new Set(), have: new Set(), unsupportedCount: 0, unsupported: [] };
+  });
+  const choose = h('input', { type: 'file', id: 'import-file', accept: '.txt,.csv,.tsv,.html,.htm,.json,.md,text/*,application/json',
+    onchange: async (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      if (file.size > 30_000_000) return toast('That file is too large to look through here (over 30 MB).', true);
+      m.text = await file.text();
+      m.file = file.name;
+      await check();
+    } });
+  const f = m.found;
+  const shelf = h('select', { id: 'import-shelf', onchange: (ev) => { m.shelf = ev.target.value; } }, SHELVES.map(([v, , long]) => h('option', { value: v, selected: v === m.shelf }, long)));
+  const bring = () => act(async () => {
+    const r = await importWorks(f, f.kind === 'export' ? {} : { status: m.shelf });
+    await load();
+    m.done = { added: r.added, shelf: f.kind === 'export' ? null : m.shelf };
+    m.found = null;
+    m.text = '';
+    m.file = null;
+  });
+  return [
+    h('h2', {}, 'Import fics'),
+    h('p', {}, 'Bring the fics you keep track of somewhere else into your hoard. An import only adds: a fic already in your hoard is left exactly as it is.'),
+    h('section', { class: 'card' },
+      h('h3', {}, 'From a list or a file'),
+      h('p', { class: 'sub' }, 'Paste anything with links to fics in it: a list, rows from a spreadsheet, a page of bookmarks. Or choose a file: bookmarks exported from a browser, a spreadsheet saved as CSV, another tracker\'s backup, or a Fic Hoard export. Fic Hoard picks the fic links out of it here, in your browser. Only those links are sent to your server.'),
+      h('div', { class: 'field column' }, h('label', { for: 'import-text' }, m.file ? `Links to fics (from ${m.file})` : 'Links to fics'), text),
+      !window.FicHoardApp && h('div', { class: 'field column' }, h('label', { for: 'import-file' }, 'Or a file'), choose),
+      window.FicHoardApp && h('p', { class: 'sub' }, 'To import from a file, open your server in a browser: the app cannot open files.'),
+      !f && h('div', { class: 'actions' }, h('button', { class: 'button primary', onclick: () => (m.text.trim() ? check() : toast('Paste some links first, or choose a file.', true)) }, 'Check the list')),
+      f && h('div', { class: 'notice', role: 'status' },
+        f.new.size + f.have.size === 0
+          ? h('p', {}, f.unsupportedCount ? `No fics found. None of the ${plural(f.unsupportedCount, 'link')} in it is a fic on Archive of Our Own or FanFiction.Net.` : 'No links found in that.')
+          : [
+            h('p', {}, h('strong', {}, `${plural(f.new.size, 'fic')} to import.`),
+              f.have.size ? ` ${plural(f.have.size, 'more is', 'more are')} already in your hoard and will not be touched.` : '',
+              f.unsupportedCount ? ` ${plural(f.unsupportedCount, 'other link is', 'other links are')} not a fic on Archive of Our Own or FanFiction.Net, and will be left out.` : '',
+              f.over ? ` Only the first ${fmt(IMPORT_MOST)} links were looked at.` : ''),
+            f.kind === 'export' && h('p', { class: 'sub' }, 'This is a Fic Hoard export: each fic comes with its shelf, the chapter you reached, your rating and your note.'),
+          ],
+        f.new.size > 0 && f.kind !== 'export' && h('div', { class: 'field column' }, h('label', { for: 'import-shelf' }, 'Put them on'), shelf),
+        f.new.size > 0 && h('div', { class: 'actions' }, h('button', { class: 'button primary', onclick: bring }, `Import ${plural(f.new.size, 'fic')}`)),
+      ),
+      m.done && h('div', { class: 'notice', role: 'status' },
+        h('p', {}, h('strong', {}, `${plural(m.done.added, 'fic')} imported${m.done.shelf ? ` onto ${shelfName(m.done.shelf)}` : ''}.`), ' Titles and details appear as each fic\'s page is opened with the browser script or in the app, or when someone else on this server has it.'),
+        h('div', { class: 'actions' }, h('a', { class: 'button', href: '/hoard', onclick: (ev) => { ev.preventDefault(); go('/hoard'); } }, 'Go to your hoard')),
+      ),
+    ),
+  ];
 }
 
 function privacyScreen() {
@@ -1291,12 +1390,12 @@ function draw() {
     document.title = 'Fic Hoard';
     return;
   }
-  const screens = { '/discover': () => discoverScreen('you'), '/discover/browse': () => discoverScreen('browse'), '/hoard': libraryScreen, '/account': accountScreen, '/privacy': privacyScreen, '/people': peopleScreen };
+  const screens = { '/discover': () => discoverScreen('you'), '/discover/browse': () => discoverScreen('browse'), '/hoard': libraryScreen, '/account': accountScreen, '/import': importScreen, '/privacy': privacyScreen, '/people': peopleScreen };
   const known = path in screens ? path : '/';
-  // Privacy and People are reached from Account, so Account stays lit in the navigation.
+  // Privacy, People and Import are reached from Account, so Account stays lit in the navigation.
   // The two halves of Discover share its place in the navigation.
-  fill(root, frame(known === '/privacy' || known === '/people' ? '/account' : known === '/discover/browse' ? '/discover' : known, (screens[known] ?? homeScreen)()));
-  document.title = `${{ '/': 'Home', '/discover': 'Discover', '/discover/browse': 'Browse · Discover', '/hoard': 'Your hoard', '/account': 'Account', '/privacy': 'Privacy', '/people': 'People' }[known]} · Fic Hoard`;
+  fill(root, frame(known === '/privacy' || known === '/people' || known === '/import' ? '/account' : known === '/discover/browse' ? '/discover' : known, (screens[known] ?? homeScreen)()));
+  document.title = `${{ '/': 'Home', '/discover': 'Discover', '/discover/browse': 'Browse · Discover', '/hoard': 'Your hoard', '/account': 'Account', '/privacy': 'Privacy', '/people': 'People', '/import': 'Import fics' }[known]} · Fic Hoard`;
 }
 
 async function start() {

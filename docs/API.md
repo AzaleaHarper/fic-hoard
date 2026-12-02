@@ -102,9 +102,21 @@ The reader's own fics. The apps call this the reader's hoard.
 | `POST /v1/library/lookup` `{works}` | The entries, if any, for up to 200 works: for marking a listing page. |
 | `PATCH /v1/library/:site/:id` `{status?, rating?, note?}` | Change status, private 1–5 rating (`null` clears), private note. |
 | `DELETE /v1/library/:site/:id` | Remove the entry and its reading log. |
+| `POST /v1/library/import` `{works, status?, dryRun?}` | Bring many fics in at once: see below. |
 | `PUT /v1/library/:site/:id/place` `{chapter, fraction, at?}` | Remember where the reader stopped inside a chapter: see below. |
 
 Statuses: `to_read`, `reading`, `finished`, `dropped`, `waiting` (tell me when it is complete).
+
+**Importing.** `works` is a list of 1 to 500 items, each `{work, status?,
+chapter?, rating?, note?, meta?}`: `work` as everywhere (`{url}` or `{site,
+siteWorkId}`), and whatever the place the fic comes from knew about the
+reading of it. `status` beside `works` is the shelf for items that name none
+(default `to_read`). A fic already in the hoard is left exactly as it is, and
+a link that is not a fic on a supported site does not fail the request. The
+answer is `{added, already, unsupported, unsupportedCount}` (`unsupported`
+holds the first 50). With `dryRun: true` nothing is written and the answer is
+`{new, have, unsupported, unsupportedCount}`, where `new` and `have` list the
+fics as `site:id`.
 
 **A place inside a chapter.** An entry's `place` is `{chapter, fraction, at}`
 or `null`: the chapter the reader stopped in, and how far through that

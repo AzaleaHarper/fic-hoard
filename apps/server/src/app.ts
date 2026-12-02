@@ -1,4 +1,4 @@
-import type { WorkRef } from '@fic-hoard/core';
+import type { WorkMeta, WorkRef } from '@fic-hoard/core';
 import { authenticate, countInvitesBy, createInvite, deleteInvite, hashPassword, issueToken, listInvites, unusedInvite, useInvite, verifyPasswordOf } from './auth.ts';
 import type { User } from './auth.ts';
 import { observe } from './catalogue.ts';
@@ -9,8 +9,9 @@ import { HttpError, RateLimiter, Router, bad, json, notFound } from './http.ts';
 import { deleteAccount, downstream, findUser, listPeople, setSuspended, signOutEverywhere } from './people.ts';
 import { serveStatic } from './static.ts';
 import type { WebFiles } from './static.ts';
-import { STATUSES, exportAccount, getEntry, listLibrary, listUpdates, lookupEntries, markSeen, patchEntry, removeEntry, reportProgress, setPlace, upsertEntry } from './library.ts';
-import { eventTime, oneOf, optInt, optStr, str, workMeta, workRef } from './validate.ts';
+import { STATUSES, exportAccount, getEntry, importEntries, previewImport, listLibrary, listUpdates, lookupEntries, markSeen, patchEntry, removeEntry, reportProgress, setPlace, upsertEntry } from './library.ts';
+import type { ImportItem } from './library.ts';
+import { eventTime, isObj, oneOf, optInt, optStr, str, workMeta, workRef } from './validate.ts';
 
 export interface AppOptions {
   db: Db;
@@ -251,6 +252,48 @@ export function createApp(opts: AppOptions) {
     return tx(db, () => {
       if (body.meta !== undefined) observe(db, sameWork(workMeta(body.meta, 'meta', clock()), ref), at);
       return upsertEntry(db, user.id, ref, status, at);
+    });
+  });
+
+  // Many fics at once: links found in a list, or another tracker's export. Adds; never changes a fic already hoarded.
+  router.on('POST', '/v1/library/import', ({ user, body }) => {
+    if (!Array.isArray(body.works) || body.works.length < 1 || body.works.length > 500) throw bad('"works" must be a list of 1 to 500 works.');
+    const shelf = body.status === undefined ? 'to_read' : oneOf(body.status, 'status', STATUSES);
+    const at = now();
+    const items: ImportItem[] = [];
+    const metas: WorkMeta[] = [];
+    const unsupported: string[] = [];
+    body.works.forEach((w: unknown, i: number) => {
+      const name = `works[${i}]`;
+      if (!isObj(w) || !isObj(w.work)) throw bad(`"${name}" must be an object with "work".`);
+      let ref: WorkRef;
+      try {
+        ref = workRef(w.work, `${name}.work`);
+      } catch {
+        // A link to somewhere else in a long list is not a reason to refuse the list: it is counted and named.
+        unsupported.push(String(w.work.url ?? `${String(w.work.site)}:${String(w.work.siteWorkId)}`).slice(0, 300));
+        return;
+      }
+      items.push({
+        ref,
+        status: w.status === undefined ? undefined : oneOf(w.status, `${name}.status`, STATUSES),
+        chapter: optInt(w.chapter, `${name}.chapter`, 0, 100_000),
+        rating: optInt(w.rating, `${name}.rating`, 1, 5),
+        note: optStr(w.note, `${name}.note`, 5000),
+      });
+      // What the other place knew about the fic is taken when it is well formed, and passed over when not.
+      if (w.meta !== undefined) {
+        try {
+          metas.push(sameWork(workMeta(w.meta, `${name}.meta`, clock()), ref));
+        } catch { /* the fic is still imported, by its link */ }
+      }
+    });
+    const others = { unsupported: unsupported.slice(0, 50), unsupportedCount: unsupported.length };
+    // Asked first, before anything is brought in: what would this do?
+    if (body.dryRun === true) return { ...previewImport(db, user.id, items), ...others };
+    return tx(db, () => {
+      for (const meta of metas) observe(db, meta, at);
+      return { ...importEntries(db, user.id, items, shelf, at), ...others };
     });
   });
 

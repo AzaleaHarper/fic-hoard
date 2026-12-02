@@ -745,6 +745,30 @@ try {
   await page.waitFor(`document.querySelector('.toast')?.textContent.includes('Already in your hoard')`, 'the note that the fic is already hoarded');
   check('hoarding a fic that is already hoarded says so and leaves it on its shelf; a link pasted with words around it is found', (await api(page, 'GET', '/library/ao3/700001')).status === shelfBefore, shelfBefore);
 
+  // Importing a list: the fic links are picked out of whatever is pasted, the reader is told what
+  // would happen before anything does, and an import only adds.
+  const wasAt = (await api(page, 'GET', `/library/${first.site}/${first.siteWorkId}`)).lastChapter;
+  await page.goto(`${main.url}/account`);
+  await page.waitFor(`document.querySelector('#pw-current')`, 'the account screen');
+  await page.click('Import fics', 'a');
+  await page.type('#import-text', `My list\nhttps://archiveofourown.org/works/${first.siteWorkId}/chapters/333 (reading)\n"https://archiveofourown.org/works/8800001",done\nhttps://www.fanfiction.net/s/8800002/3/A-Story\nhttps://example.org/elsewhere`);
+  await page.click('Check the list');
+  let said = await page.text();
+  check('an import says what it would do before it does anything', said.includes('2 fics to import.') && said.includes('1 more is already in your hoard') && said.includes('1 other link is not a fic') && (await api(page, 'GET', '/library')).entries.every((e: any) => e.work.siteWorkId !== '8800001'), said);
+  await audit(page, 'import (checked)');
+  await page.choose('Put them on', 'reading');
+  await page.click('Import 2 fics');
+  await page.waitFor(`document.body.innerText.includes('2 fics imported onto Reading')`, 'the import to finish');
+  const brought = [await api(page, 'GET', '/library/ao3/8800001'), await api(page, 'GET', '/library/ffn/8800002')];
+  check('importing puts the new fics on the chosen shelf and leaves a fic already hoarded as it was', brought.every((e) => e.status === 'reading') && (await api(page, 'GET', `/library/${first.site}/${first.siteWorkId}`)).lastChapter === wasAt, brought.map((e) => e.status));
+  await audit(page, 'import (done)');
+  await page.type('#import-text', 'nothing that is a link');
+  await page.click('Check the list');
+  said = await page.text();
+  check('a list with no links in it is said to have none', said.includes('No links found'), said);
+  await api(page, 'DELETE', '/library/ao3/8800001');
+  await api(page, 'DELETE', '/library/ffn/8800002');
+
   // Your data, as a file.
   await page.goto(`${main.url}/account`);
   await page.waitFor(`document.querySelector('#pw-current')`, 'the account screen');

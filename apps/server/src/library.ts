@@ -273,6 +273,54 @@ export function setPlace(db: Db, userId: number, ref: WorkRef, chapter: number, 
   return toEntry(db, getRow(db, userId, work.id)!, work);
 }
 
+/** One fic to bring into a hoard, with whatever the place it comes from knew about the reading of it. */
+export interface ImportItem {
+  ref: WorkRef;
+  status?: Status;
+  chapter?: number;
+  rating?: number;
+  note?: string;
+}
+
+/**
+ * Bring many fics into a hoard at once: a list of links, or what another tracker (or another
+ * Fic Hoard) exported. A fic already in the hoard is left exactly as it is: an import adds, it
+ * never moves, rewinds or overwrites.
+ */
+export function importEntries(db: Db, userId: number, items: ImportItem[], shelf: Status, now: string): { added: number; already: number } {
+  let added = 0;
+  let already = 0;
+  const seen = new Set<string>();
+  for (const item of items) {
+    const key = `${item.ref.site}:${item.ref.siteWorkId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const work = ensureWork(db, item.ref);
+    if (getRow(db, userId, work.id)) {
+      already++;
+      continue;
+    }
+    upsertEntry(db, userId, item.ref, item.status ?? shelf, now);
+    if (item.chapter) {
+      reportProgress(db, userId, { ref: item.ref, chapter: item.chapter, at: now, client: 'import' });
+      // Reaching a chapter moves a fic between shelves by itself; the shelf it came with has the last word.
+      if (item.status) applyStatus(db, userId, work, item.status, now);
+    }
+    if (item.rating !== undefined || item.note !== undefined) patchEntry(db, userId, item.ref, { rating: item.rating, note: item.note }, now);
+    added++;
+  }
+  return { added, already };
+}
+
+/** What an import would do, without doing it: which of these fics are new to the hoard, and which are in it. */
+export function previewImport(db: Db, userId: number, items: ImportItem[]): { new: string[]; have: string[] } {
+  const mine = db.prepare('SELECT 1 FROM library l JOIN works w ON w.id = l.work_id WHERE l.user_id = ? AND w.site = ? AND w.site_work_id = ?');
+  const fresh = new Set<string>();
+  const have = new Set<string>();
+  for (const item of items) (mine.get(userId, item.ref.site, item.ref.siteWorkId) ? have : fresh).add(`${item.ref.site}:${item.ref.siteWorkId}`);
+  return { new: [...fresh], have: [...have] };
+}
+
 export function patchEntry(
   db: Db, userId: number, ref: WorkRef,
   patch: { status?: Status; rating?: number | null; note?: string | null }, now: string,

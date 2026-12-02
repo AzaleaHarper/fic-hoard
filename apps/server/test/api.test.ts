@@ -210,6 +210,62 @@ test('library: add by URL, set status, rate privately, remove', async () => {
   assert.equal((await s.call('GET', '/v1/library', undefined, t)).body.entries.length, 0);
 });
 
+test('import: many fics at once, from links or from another tracker; nothing already hoarded is touched', async () => {
+  const s = setup();
+  const t = await s.signUp();
+  // One fic is already in the hoard, part-way read, rated.
+  await s.call('POST', '/v1/progress', { work: AO3, chapter: 3, meta: meta() }, t);
+  await s.call('PATCH', '/v1/library/ao3/1234', { rating: 5 }, t);
+
+  // A list of links, as found in any file: fic pages, the same fic twice, and a link to somewhere else.
+  const links = await s.call('POST', '/v1/library/import', {
+    status: 'to_read',
+    works: [
+      { work: { url: 'https://archiveofourown.org/works/1234/chapters/1' } },
+      { work: { url: 'https://archiveofourown.org/works/2000' } },
+      { work: { url: 'https://archiveofourown.org/works/2000/chapters/77#workskin' } },
+      { work: { url: 'https://www.fanfiction.net/s/3000/1/A-Story' } },
+      { work: { url: 'https://example.org/not-a-fic' } },
+    ],
+  }, t);
+  assert.equal(links.status, 200);
+  assert.deepEqual(links.body, { added: 2, already: 1, unsupported: ['https://example.org/not-a-fic'], unsupportedCount: 1 });
+  const mine = async () => Object.fromEntries(((await s.call('GET', '/v1/library', undefined, t)).body.entries as any[]).map((e) => [`${e.work.site}:${e.work.siteWorkId}`, e]));
+  let now = await mine();
+  assert.deepEqual([now['ao3:2000'].status, now['ffn:3000'].status], ['to_read', 'to_read']);
+  assert.deepEqual([now['ao3:1234'].status, now['ao3:1234'].lastChapter, now['ao3:1234'].rating], ['reading', 3, 5], 'the fic already hoarded is exactly as it was');
+
+  // Asked first what an import would do: it says, and does nothing.
+  const dry = await s.call('POST', '/v1/library/import', { dryRun: true, works: [{ work: { url: 'https://archiveofourown.org/works/1234' } }, { work: { url: 'https://archiveofourown.org/works/5000' } }, { work: { url: 'https://archiveofourown.org/works/5000/chapters/2' } }, { work: { url: 'mailto:someone' } }] }, t);
+  assert.deepEqual(dry.body, { new: ['ao3:5000'], have: ['ao3:1234'], unsupported: ['mailto:someone'], unsupportedCount: 1 });
+  assert.equal((await s.call('GET', '/v1/library/ao3/5000', undefined, t)).status, 404);
+
+  // What another tracker knew: shelf, chapter reached, rating, note, and what describes the fic.
+  const rich = await s.call('POST', '/v1/library/import', {
+    works: [
+      { work: { site: 'ao3', siteWorkId: '4000' }, status: 'waiting', chapter: 7, rating: 4, note: 'from before', meta: meta({ siteWorkId: '4000', title: 'Brought Along', chaptersPosted: 9 }) },
+      { work: { site: 'ao3', siteWorkId: '4001' }, status: 'finished', meta: meta({ siteWorkId: '4001', chaptersPosted: 2, complete: true }) },
+      { work: { site: 'ao3', siteWorkId: '4002' }, chapter: 1, meta: { title: 7 } },
+      { work: { site: 'ao3', siteWorkId: '1234' }, status: 'dropped', chapter: 1, rating: 1 },
+    ],
+  }, t);
+  assert.deepEqual([rich.body.added, rich.body.already], [3, 1]);
+  now = await mine();
+  assert.deepEqual([now['ao3:4000'].status, now['ao3:4000'].lastChapter, now['ao3:4000'].rating, now['ao3:4000'].note, now['ao3:4000'].work.title], ['waiting', 7, 4, 'from before', 'Brought Along']);
+  assert.deepEqual([now['ao3:4001'].status, now['ao3:4001'].lastChapter], ['finished', 2], 'Finished means all of it has been read');
+  assert.deepEqual([now['ao3:4002'].status, now['ao3:4002'].lastChapter], ['reading', 1], 'a fic described badly is still imported, by its link');
+  assert.deepEqual([now['ao3:1234'].status, now['ao3:1234'].lastChapter, now['ao3:1234'].rating], ['reading', 3, 5]);
+  // An import is the reader's own: nobody else's hoard grows.
+  const other = await s.signUp('other');
+  assert.equal((await s.call('GET', '/v1/library', undefined, other)).body.entries.length, 0);
+
+  // Bad input.
+  assert.equal((await s.call('POST', '/v1/library/import', { works: [] }, t)).status, 400);
+  assert.equal((await s.call('POST', '/v1/library/import', { works: Array.from({ length: 501 }, () => ({ work: { url: 'https://archiveofourown.org/works/1' } })) }, t)).status, 400);
+  assert.equal((await s.call('POST', '/v1/library/import', { works: [{ work: { url: 'https://archiveofourown.org/works/1' }, status: 'nowhere' }] }, t)).status, 400);
+  assert.equal((await s.call('POST', '/v1/library/import', { works: ['https://archiveofourown.org/works/1'] }, t)).status, 400);
+});
+
 test('library lookup: which of the works on a page are mine', async () => {
   const s = setup();
   const t = await s.signUp();
