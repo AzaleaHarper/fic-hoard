@@ -52,6 +52,26 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
         location: place,
       );
     },
+  'the hoard, a link just shared to the app': (tester) async {
+    final hoard = FakeHoard();
+    final store = await stockedPhone(hoard);
+    stockCatalogue(hoard);
+    await pumpApp(
+      tester,
+      hoard: hoard,
+      store: store,
+      location: '/share?url=https%3A%2F%2Farchiveofourown.org%2Fworks%2F2',
+    );
+  },
+  'the hoard, something shared that had no link': (tester) async {
+    final hoard = FakeHoard();
+    await pumpApp(
+      tester,
+      hoard: hoard,
+      store: await stockedPhone(hoard),
+      location: '/share?text=so+good',
+    );
+  },
   'home with a hoard': (tester) async {
     final hoard = FakeHoard();
     await pumpApp(tester, hoard: hoard, store: await stockedPhone(hoard));

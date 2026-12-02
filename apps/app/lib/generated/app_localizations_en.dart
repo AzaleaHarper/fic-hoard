@@ -2145,4 +2145,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyBackToSignIn => 'Go back to sign in';
+
+  @override
+  String get shareNothing => 'There was no fic link in what was shared.';
 }

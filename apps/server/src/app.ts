@@ -432,7 +432,7 @@ export function createApp(opts: AppOptions) {
   return {
     handle(req: Request, ip = ''): Promise<Response> {
       const path = new URL(req.url).pathname;
-      if (opts.web && !path.startsWith('/v1/') && (req.method === 'GET' || req.method === 'HEAD')) return Promise.resolve(serveStatic(opts.web, path));
+      if (opts.web && !path.startsWith('/v1/') && (req.method === 'GET' || req.method === 'HEAD')) return Promise.resolve(serveStatic(opts.web, path, req.headers));
       return router.handle(req, ip);
     },
   };

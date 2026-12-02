@@ -1383,5 +1383,6 @@
       }
     }
   },
-  "privacyBackToSignIn": "Go back to sign in"
+  "privacyBackToSignIn": "Go back to sign in",
+  "shareNothing": "There was no fic link in what was shared."
 }

@@ -2805,6 +2805,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Go back to sign in'**
   String get privacyBackToSignIn;
+
+  /// No description provided for @shareNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'There was no fic link in what was shared.'**
+  String get shareNothing;
 }
 
 class _AppLocalizationsDelegate

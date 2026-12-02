@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { brotliDecompressSync } from 'node:zlib';
 import { createApp } from '../src/app.ts';
 import type { SignupMode } from '../src/app.ts';
 import { createInvite } from '../src/auth.ts';
@@ -492,6 +496,105 @@ test('web app: served outside /v1 with a strict content policy; unknown paths op
   assert.match(await (await get('/../../etc/passwd')).text(), /<div id="app">/, 'paths never reach the file system');
   assert.equal((await get('/v1/nope')).status, 404);
   assert.deepEqual(await (await get('/v1/health')).json(), { ok: true, signup: 'open', contact: null });
+});
+
+test('web app: a file is sent once, then only when it has changed; a browser that reads brotli is sent less', async () => {
+  const web = loadWeb(new URL('../../web', import.meta.url).pathname, new URL('../../../assets', import.meta.url).pathname);
+  const app = createApp({ db: openDb(':memory:'), web });
+  const get = (path: string, headers: Record<string, string> = {}) => app.handle(new Request(`http://test${path}`, { headers }));
+  const first = await get('/app.js');
+  const tag = first.headers.get('etag') ?? '';
+  assert.match(tag, /^"[\w-]{22}"$/);
+  assert.equal(first.headers.get('cache-control'), 'no-cache', 'always asked about');
+  const whole = Buffer.from(await first.arrayBuffer());
+
+  const again = await get('/app.js', { 'if-none-match': tag });
+  assert.equal(again.status, 304);
+  assert.equal((await again.arrayBuffer()).byteLength, 0);
+  assert.equal(again.headers.get('etag'), tag);
+  assert.equal((await get('/app.js', { 'if-none-match': `W/${tag}, "other"` })).status, 304, 'as a proxy may have rewritten it, among others');
+  assert.equal((await get('/app.js', { 'if-none-match': '"something-older"' })).status, 200);
+  assert.notEqual((await get('/style.css')).headers.get('etag'), tag, 'each file has its own');
+
+  const packed = await get('/app.js', { 'accept-encoding': 'gzip, deflate, br' });
+  assert.equal(packed.headers.get('content-encoding'), 'br');
+  assert.equal(packed.headers.get('vary'), 'accept-encoding');
+  const sent = Buffer.from(await packed.arrayBuffer());
+  assert.ok(sent.length < whole.length / 2, `${sent.length} of ${whole.length} bytes`);
+  assert.deepEqual(brotliDecompressSync(sent), whole);
+  assert.equal(first.headers.get('content-encoding'), null, 'a browser that did not ask is sent it plain');
+  assert.equal((await get('/icons/icon-192.png', { 'accept-encoding': 'br' })).headers.get('content-encoding'), null, 'a picture is compressed already');
+  assert.equal((await get('/app.js', { 'accept-encoding': 'gzip, x-br-like' })).headers.get('content-encoding'), null);
+  assert.equal((await get('/app.js', { 'accept-encoding': 'gzip, br;q=0' })).headers.get('content-encoding'), null, 'ruled out');
+  assert.equal((await get('/app.js', { 'accept-encoding': 'gzip;q=0.8, BR;q=1.0' })).headers.get('content-encoding'), 'br');
+});
+
+test('web app: a file that is not there is not found, never answered with a page', async () => {
+  const web = loadWeb(new URL('../../web', import.meta.url).pathname, new URL('../../../assets', import.meta.url).pathname);
+  const app = createApp({ db: openDb(':memory:'), web });
+  const get = (path: string) => app.handle(new Request(`http://test${path}`));
+  for (const path of ['/main.dart.js', '/assets/fonts/missing.otf', '/canvaskit/canvaskit.wasm', '/favicon.ico']) {
+    const res = await get(path);
+    assert.equal(res.status, 404, path);
+    assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  }
+  assert.equal((await get('/hoard')).status, 200, 'a screen');
+  assert.equal((await get('/account/people')).status, 200, 'a screen inside a screen');
+});
+
+test('web app: one built by Flutter is served whole, with the policy its engine needs', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'fic-hoard-web-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const put = (path: string, body: string | Buffer) => {
+    mkdirSync(join(dir, path, '..'), { recursive: true });
+    writeFileSync(join(dir, path), body);
+  };
+  put('index.html', '<!doctype html><base href="/"><script src="flutter_bootstrap.js" async></script>');
+  put('flutter_bootstrap.js', 'load();'.repeat(400));
+  put('main.dart.js', 'main();'.repeat(400));
+  put('manifest.json', '{"name":"Fic Hoard"}');
+  put('assets/fonts/MaterialIcons-Regular.otf', Buffer.from([0, 1, 0, 0]));
+  put('assets/AssetManifest.bin.json', '"x"');
+  put('assets/shaders/ink_sparkle.frag', Buffer.from([1, 2, 3]));
+  put('canvaskit/chromium/canvaskit.wasm', Buffer.from([0, 97, 115, 109]));
+  // Left out: what a browser never asks for, and what is not a kind of file the server knows.
+  put('canvaskit/canvaskit.js.symbols', 'names');
+  put('flutter.js.map', '{}');
+  put('.last_build_id', 'abc');
+  put('assets/NOTICES', 'licences');
+  put('assets/run.sh', 'echo');
+  const web = loadWeb(dir, new URL('../../../assets', import.meta.url).pathname);
+  const app = createApp({ db: openDb(':memory:'), web });
+  const get = (path: string) => app.handle(new Request(`http://test${path}`));
+
+  const types: Record<string, string> = {
+    '/flutter_bootstrap.js': 'text/javascript; charset=utf-8',
+    '/manifest.json': 'application/json',
+    '/assets/fonts/MaterialIcons-Regular.otf': 'font/otf',
+    '/assets/AssetManifest.bin.json': 'application/json',
+    '/assets/shaders/ink_sparkle.frag': 'application/octet-stream',
+    '/canvaskit/chromium/canvaskit.wasm': 'application/wasm',
+    '/icons/icon-192.png': 'image/png',
+  };
+  for (const [path, type] of Object.entries(types)) {
+    const res = await get(path);
+    assert.equal(res.status, 200, path);
+    assert.equal(res.headers.get('content-type'), type, path);
+  }
+  assert.deepEqual([...Buffer.from(await (await get('/canvaskit/chromium/canvaskit.wasm')).arrayBuffer())], [0, 97, 115, 109], 'byte for byte');
+  for (const path of ['/canvaskit/canvaskit.js.symbols', '/flutter.js.map', '/.last_build_id', '/assets/run.sh']) assert.equal((await get(path)).status, 404, path);
+  assert.match(await (await get('/assets/NOTICES')).text(), /flutter_bootstrap/, 'no file of that name: a screen');
+
+  // Every screen is the one page; its files are named from the top, whatever the screen's address.
+  for (const path of ['/', '/hoard', '/account/privacy', '/share?url=x']) assert.match(await (await get(path)).text(), /flutter_bootstrap\.js/, path);
+
+  const policy = (await get('/discover/browse')).headers.get('content-security-policy') ?? '';
+  assert.match(policy, /default-src 'self'/);
+  assert.match(policy, /script-src 'self' 'wasm-unsafe-eval'(;|$)/, 'the engine is compiled; nothing else is evaluated');
+  assert.doesNotMatch(policy, /script-src[^;]*'unsafe-inline'|script-src[^;]*'unsafe-eval'|https?:/, 'no inline script, no eval, nowhere else');
+  assert.match(policy, /base-uri 'self'/);
+  assert.match(policy, /frame-ancestors 'none'/);
+  assert.equal((await get('/main.dart.js')).headers.get('content-security-policy'), policy, 'on every answer');
 });
 
 test('catalogue: a rounded word count from a phone page does not replace an exact one', async () => {

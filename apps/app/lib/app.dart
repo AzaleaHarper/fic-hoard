@@ -10,6 +10,7 @@ import 'package:fic_hoard/presentation/account/people_page.dart';
 import 'package:fic_hoard/presentation/account/privacy_page.dart';
 import 'package:fic_hoard/presentation/discover/discover_page.dart';
 import 'package:fic_hoard/presentation/hoard/hoard_page.dart';
+import 'package:fic_hoard/presentation/hoard/share_page.dart';
 import 'package:fic_hoard/presentation/home/home_page.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
@@ -51,6 +52,13 @@ abstract final class Front {
 /// the hoard without being signed in, and nobody signed in is left on the
 /// sign-in screen.
 GoRouter buildRouter(Session session, {String initialLocation = '/'}) {
+  // The last address a reader was in at. When they stop being in (they
+  // signed out, or were signed out), that address is where they were, not
+  // one that was asked for: whoever signs in next starts at the first
+  // screen, not on the last reader's page. Kept as an address and not as
+  // "someone has just left": the router asks about the same address more
+  // than once, and in no promised order.
+  String? lastInside;
   return GoRouter(
     initialLocation: initialLocation,
     refreshListenable: session,
@@ -58,11 +66,14 @@ GoRouter buildRouter(Session session, {String initialLocation = '/'}) {
       final here = state.uri.path;
       final front = Front.forStage(session.stage);
       if (front == null) {
+        if (!Front.all.contains(here)) lastInside = '${state.uri}';
         // The addresses these had before they were parts of Account.
         if (here == '/import') return importPath;
         if (here == '/people') return peoplePath;
         if (here == Front.privacy) return privacyPath;
-        return Front.all.contains(here) ? '/' : null;
+        if (!Front.all.contains(here)) return null;
+        // In: on to the address that was asked for before the way in.
+        return _inside(state.uri.queryParameters['from']) ?? '/';
       }
       if (here == front) return null;
       // Someone deciding whether to make an account can read what is kept
@@ -70,12 +81,18 @@ GoRouter buildRouter(Session session, {String initialLocation = '/'}) {
       if (here == Front.privacy && session.stage == SessionStage.signedOut) {
         return null;
       }
-      // An invite link (/?invite=CODE) keeps its code on the way to the
-      // sign-in screen.
+      // Kept on the way through the screens before the reader is in: an
+      // invite link's code (/?invite=CODE), and the address that was asked
+      // for (a bookmark, a link shared to the app).
       final invite = state.uri.queryParameters['invite'];
+      final from = Front.all.contains(here)
+          ? _inside(state.uri.queryParameters['from'])
+          : '${state.uri}' == lastInside
+          ? null
+          : _inside('${state.uri}');
       return Uri(
         path: front,
-        queryParameters: invite == null ? null : {'invite': invite},
+        queryParameters: {'invite': ?invite, 'from': ?from}.orNull,
       ).toString();
     },
     routes: [
@@ -106,7 +123,19 @@ GoRouter buildRouter(Session session, {String initialLocation = '/'}) {
               ),
             ],
           ),
-          _place('/hoard', (_) => const HoardPage()),
+          _place(
+            '/hoard',
+            (_) => const HoardPage(),
+            beside: [
+              // Where a link shared to the app arrives (the web app's
+              // share target; a phone's share sheet).
+              GoRoute(
+                path: sharePath,
+                builder: (_, state) =>
+                    SharePage(shared: state.uri.queryParameters),
+              ),
+            ],
+          ),
           _place(
             '/account',
             (_) => const AccountPage(),
@@ -122,10 +151,29 @@ GoRouter buildRouter(Session session, {String initialLocation = '/'}) {
   );
 }
 
+/// [address] if it is one of the app's own screens for a reader who is
+/// in, and worth going back to: never an address outside the app, a
+/// screen from before the reader is in, or the first screen (where they
+/// are taken anyway).
+String? _inside(String? address) {
+  if (address == null || !address.startsWith('/')) return null;
+  if (address.startsWith('//') || address.contains(r'\')) return null;
+  final to = Uri.tryParse(address);
+  if (to == null || to.hasAuthority || to.path == '/') return null;
+  if (Front.all.contains(to.path) || to.path == Front.privacy) return null;
+  return address;
+}
+
+extension on Map<String, String> {
+  /// Nothing to say is no question mark at the end of the address.
+  Map<String, String>? get orNull => isEmpty ? null : this;
+}
+
 StatefulShellBranch _place(
   String path,
   Widget Function(AppLocalizations words) screen, {
   List<RouteBase> within = const [],
+  List<RouteBase> beside = const [],
 }) => StatefulShellBranch(
   routes: [
     GoRoute(
@@ -133,11 +181,16 @@ StatefulShellBranch _place(
       builder: (context, _) => screen(AppLocalizations.of(context)),
       routes: within,
     ),
+    ...beside,
   ],
 );
 
 /// Where a reading list kept somewhere else is brought in.
 const importPath = '/account/import';
+
+/// Where a link shared to the app arrives: `/share?url=…`, or with the
+/// link somewhere in `text` or `title`.
+const sharePath = '/share';
 const peoplePath = '/account/people';
 const privacyPath = '/account/privacy';
 
