@@ -1,4 +1,4 @@
-import type { PageRead, SiteAdapter, WorkMeta, WorkRef } from '../types.ts';
+import type { ChapterRead, PageRead, SiteAdapter, WorkMeta, WorkRef } from '../types.ts';
 import { absUrl, clean, parseCount, unixToIsoDate, prose } from '../util.ts';
 
 const HOSTS = /(^|\.)fanfiction\.net$/;
@@ -300,6 +300,25 @@ export const ffn: SiteAdapter = {
   chapterEnd(doc) {
     const text = doc.querySelector('#storytext') ?? doc.querySelector('#storycontent');
     return text ? { element: text, edge: 'bottom' } : null;
+  },
+
+  readChapters(doc, url): ChapterRead | null {
+    const read = this.parseWorkPage(doc, url);
+    const text = doc.querySelector('#storytext') ?? doc.querySelector('#storycontent');
+    if (!read || !text) return null;
+    const id = read.work.siteWorkId;
+    const here = read.chapterIndex ?? 1;
+    const last = read.work.chaptersPosted ?? 1;
+    // The wide site names the chapter in its chapter picker ("3. The Name"); the phone site, in a loose line.
+    const picked = clean(doc.querySelector('#chap_select option[selected]')?.textContent).replace(/^\d+\.\s*/, '');
+    const loose = /Chapter\s+\d+:\s*(.+)$/.exec(clean(looseText(doc.querySelector('#content') ?? text)))?.[1];
+    const name = picked || clean(loose);
+    const title = last > 1 ? `Chapter ${here}${name && name !== `Chapter ${here}` ? `: ${name}` : ''}` : undefined;
+    return {
+      parts: [{ title, before: [], text, after: [] }],
+      prev: here > 1 ? (this.readUrl(id, here - 1) ?? undefined) : undefined,
+      next: here < last ? (this.readUrl(id, here + 1) ?? undefined) : undefined,
+    };
   },
 
   parseListing(doc, url): WorkMeta[] {

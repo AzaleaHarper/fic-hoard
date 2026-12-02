@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parseHTML } from 'linkedom';
-import { adapterFor, ao3, ffn, resolve, siteOf, summariseUpdate } from '../src/index.ts';
+import { adapterFor, ao3, ffn, resolve, safeHtml, siteOf, summariseUpdate } from '../src/index.ts';
 import { parseInfoLine } from '../src/adapters/ffn.ts';
 
 function doc(name: string): Document {
@@ -241,4 +241,46 @@ test('ffn: the phone site, listing page', () => {
   assert.deepEqual(works[0]!.characters, ['Ada E.', 'Bea S.', 'Cy O.']);
   assert.deepEqual(ffn.listingAnchors(page).map((a) => [a.siteWorkId, a.anchor.textContent]), [['555', 'First Phone Story'], ['666', 'Second Phone Story']]);
   assert.equal(ffn.chapterEnd(page), null);
+});
+
+test('reader view: chapter text comes out as formatting only', () => {
+  const page = doc('reader-unsafe.html');
+  const html = safeHtml(page.querySelector('#text'), 'https://archiveofourown.org/works/1/chapters/2', { skip: '.landmark' });
+  assert.equal(html, [
+    '<p style="color:red">Plain &amp; <em>stressed</em> and <strong>strong</strong>.</p>',
+    '<p class="ta-center">* * *</p>',
+    '<div class="ta-center">centred the old way</div>',
+    '<p>A <a href="https://archiveofourown.org/works/9">relative link</a>, a bad link, <img src="https://example.org/a.png" alt="a picture" loading="lazy">, <img src="https://example.org/lazy.jpg" alt="lazy" loading="lazy"> and a plain picture name.</p>',
+    '<p class="embed"><a href="https://www.example.org/embed/1">example.org</a></p>',
+    '<h3>A heading</h3>',
+    '<blockquote><p>quoted</p></blockquote>',
+    '<span style="color:#00aa00;font-size:1.5em"><p>shown text</p></span>',
+    '<p><span style="font-size:1.5em;text-decoration:underline;font-weight:bold">big underlined</span> <span title="a translation">mot</span> <u>u</u> <s>s</s></p>',
+  ].join(''));
+  for (const bad of ['script', 'onclick', 'onerror', 'javascript:', 'iframe', 'class="x"', 'Chapter Text', '<form', '<input', 'position', 'url(', 'expression', 'data:']) assert.equal(html.includes(bad), false, bad);
+});
+
+test('ao3: the chapter on a page, for a reader view', () => {
+  const page = doc('ao3-work.html');
+  const r = ao3.readChapters(page, 'https://archiveofourown.org/works/1234567/chapters/333');
+  assert.ok(r);
+  assert.equal(r.parts.length, 1);
+  assert.deepEqual(r.parts[0]!.before.map((n) => [n.label, n.content.textContent?.trim()]), [['Summary', "a chapter's own summary, which is not the story's"]]);
+  assert.equal(safeHtml(r.parts[0]!.text, 'https://archiveofourown.org/', { skip: r.skip }), '<p>placeholder</p>');
+  assert.equal(ao3.readChapters(doc('ao3-listing.html'), 'https://archiveofourown.org/works'), null);
+  const one = ao3.readChapters(doc('ao3-oneshot.html'), 'https://archiveofourown.org/works/42');
+  assert.equal(one?.parts.length, 1);
+  assert.deepEqual([one?.prev, one?.next], [undefined, undefined]);
+});
+
+test('ffn: the chapter on a page, for a reader view, on both layouts', () => {
+  const wide = ffn.readChapters(doc('ffn-work.html'), 'https://www.fanfiction.net/s/9876543/4/An-Invented-Story');
+  assert.deepEqual([wide?.parts[0]!.text.id, wide?.parts[0]!.title, wide?.prev, wide?.next],
+    ['storytext', 'Chapter 4', 'https://www.fanfiction.net/s/9876543/3/', 'https://www.fanfiction.net/s/9876543/5/']);
+  const phone = ffn.readChapters(doc('ffn-m-work.html'), 'https://m.fanfiction.net/s/9876543/4/');
+  assert.deepEqual([phone?.parts[0]!.text.id, phone?.parts[0]!.title, phone?.prev, phone?.next],
+    ['storycontent', 'Chapter 4: An Invented Chapter', 'https://www.fanfiction.net/s/9876543/3/', 'https://www.fanfiction.net/s/9876543/5/']);
+  const short = ffn.readChapters(doc('ffn-m-oneshot.html'), 'https://m.fanfiction.net/s/4444/1/');
+  assert.deepEqual([short?.parts[0]!.title, short?.prev, short?.next], [undefined, undefined, undefined]);
+  assert.equal(ffn.readChapters(doc('ffn-m-listing.html'), 'https://m.fanfiction.net/book/Example-Fandom/'), null);
 });

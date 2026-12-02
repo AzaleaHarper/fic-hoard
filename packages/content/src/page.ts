@@ -2,12 +2,13 @@
  * What the Android app's reader runs inside a fic site's page.
  *
  * It only LOOKS. It reads what the page says about its fic or its listing, says whether
- * the end of the chapter is on screen, and draws a mark beside each listed fic. It holds
+ * the end of the chapter is on screen, hands the app the chapter's text for its reader view
+ * (made safe first: formatting only), and draws a mark beside each listed fic. It holds
  * no server address and no token, and it makes no requests: the app asks it questions and
  * does everything else itself, outside the page. A site's own scripts share this page with
  * it, so nothing kept here could be worth taking.
  */
-import { siteOf } from '@fic-hoard/core';
+import { safeHtml, siteOf } from '@fic-hoard/core';
 import type { SiteAdapter, WorkMeta } from '@fic-hoard/core';
 import { MARK_CSS } from './ui.ts';
 import { SHELF } from './words.ts';
@@ -66,7 +67,39 @@ export function makePageReader(doc: Document) {
       }
       if (seen.kind === 'story') return JSON.stringify({ kind: 'story', site: seen.adapter.site, work: seen.work, here: seen.here, end: endOnScreen(seen.adapter) });
       if (seen.kind === 'listing') return JSON.stringify({ kind: 'listing', site: seen.adapter.site, works: seen.works, wanted: wanted.splice(0) });
-      return JSON.stringify({ kind: 'other' });
+      // `fic` says the address is a fic's even though no fic could be read: the site is asking something first.
+      return JSON.stringify({ kind: 'other', fic: !!siteOf(url)?.matchUrl(url) });
+    },
+
+    /**
+     * The chapter on this page, for the app's reader view, as JSON text: the fic's title and
+     * authors, each chapter's title, notes and text as safe HTML, and where the chapters either
+     * side are. An empty string when this page is not a chapter that can be read.
+     */
+    chapter(as?: string | null): string {
+      const url = as || view.location.href;
+      if (seenAs !== url) {
+        seen = look(url);
+        seenAs = url;
+      }
+      if (seen.kind !== 'story') return '';
+      const found = seen.adapter.readChapters(doc, url);
+      if (!found) return '';
+      // Links and pictures are worked out from where the page really is, not from what it is read as.
+      const base = view.location.href;
+      const notes = (list: { label: string; content: Element }[]) => list.map((n) => ({ label: n.label, html: safeHtml(n.content, base) })).filter((n) => n.html);
+      const parts = found.parts.map((p) => ({ title: p.title ?? null, before: notes(p.before), html: safeHtml(p.text, base, { skip: found.skip }), after: notes(p.after) }));
+      if (!parts.some((p) => p.html)) return '';
+      return JSON.stringify({
+        site: seen.adapter.site,
+        title: seen.work.title,
+        authors: seen.work.authors.map((a) => a.name),
+        here: seen.here,
+        of: seen.work.chaptersPosted ?? null,
+        parts,
+        prev: found.prev ?? null,
+        next: found.next ?? null,
+      });
     },
 
     /** Draw the reader's shelf beside each listed fic they have, and "+ Hoard" beside the rest. */

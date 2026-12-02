@@ -1,6 +1,8 @@
 /**
  * Shared types. Everything here is ABOUT a story: its details and the author's
- * own summary. This project never stores or transmits story text or author notes.
+ * own summary. This project never stores story text or author notes, and never
+ * sends them anywhere: a reader view shows them on the reader's own device, from
+ * the page that device has just loaded (ChapterRead below), and keeps nothing.
  */
 
 export type SiteId = 'ao3' | 'ffn';
@@ -64,6 +66,32 @@ export interface PageRead {
   entireWork: boolean;
 }
 
+/** An author's note or a chapter's own summary: shown folded, beside the text it belongs to. */
+export interface ChapterNote {
+  label: 'Summary' | 'Notes';
+  content: Element;
+}
+
+/** One chapter as it sits on a page. */
+export interface ChapterPart {
+  /** "Chapter 3: The Name", when the page gives one. */
+  title?: string;
+  before: ChapterNote[];
+  text: Element;
+  after: ChapterNote[];
+}
+
+/** The text on a story page, for a reader view. Used on the reader's device only. */
+export interface ChapterRead {
+  /** One chapter, or every chapter when the page shows the whole work. */
+  parts: ChapterPart[];
+  /** Selector for things inside the text that are not the author's (a site's own hidden headings). */
+  skip?: string;
+  /** Addresses of the chapters either side of this page, when there are any. */
+  prev?: string;
+  next?: string;
+}
+
 /**
  * One module per site. Adapters are pure: they take a parsed document and a
  * URL and return data. They run unchanged in the browser script (on the
@@ -94,4 +122,6 @@ export interface SiteAdapter {
    * text itself). That edge coming on screen means the chapter was read.
    */
   chapterEnd(doc: Document): { element: Element; edge: 'top' | 'bottom' } | null;
+  /** The chapter text on a story page, with the author's notes and the way to the chapters either side. */
+  readChapters(doc: Document, url: string): ChapterRead | null;
 }

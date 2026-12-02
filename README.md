@@ -17,8 +17,8 @@ What there is today:
 - **A browser script** for the fic sites: marks chapters read as you finish
   them and shows your shelves on listings.
 - **An Android app**: your server's Fic Hoard in its own window. Fics open
-  inside it, on their own site's pages, and your place is kept as you read.
-  "Share" from a browser adds a fic.
+  inside it in a reader view, in colours and type you choose, and your
+  place is kept as you read. "Share" from a browser adds a fic.
 
 Not built yet: the server checking sites for updates by itself, the browser
 extension, importing your history from a site, and reading statistics. See

@@ -2,6 +2,7 @@ package app.fichoard;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -9,6 +10,7 @@ import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -19,6 +21,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowInsets;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -27,6 +30,7 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -48,13 +52,20 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Reading inside the app: a story site's own page, with a bar underneath that says where the
- * story stands in the reader's hoard and keeps their place as they read.
+ * Reading inside the app. A fic's chapter is shown in the READER VIEW: the text alone, in the
+ * reader's own choice of colours and type (ReaderStyle), with the way to the next chapter at its
+ * foot. Under it, a bar says where the fic stands in the reader's hoard and keeps their place.
  *
- * The page belongs to the site, and the site's scripts run in it. So the page is given nothing
+ * The chapter comes from the site's own page, which this device loads as a browser would and
+ * keeps behind the reader view. That page is shown instead whenever it is not a chapter: a
+ * listing, a sign-in, a question the site asks first. "Site page" shows it at any time.
+ *
+ * The site's page belongs to the site, and the site's scripts run in it. So it is given nothing
  * worth taking: no server address, no sign-in, and no way to call the app. The app ASKS the
  * page what it shows (through a small script that only looks, assets/reader-page.js), and makes
- * every request to the reader's Fic Hoard server itself, from here, outside the page.
+ * every request to the reader's Fic Hoard server itself, from here, outside the page. The
+ * chapter's text goes from that page to the reader view and nowhere else: it is not kept, and
+ * it is never sent to a server.
  */
 public class ReaderActivity extends Activity {
     /** Debug builds only: the address to read the page as, so a test can show sample pages. */
@@ -67,10 +78,25 @@ public class ReaderActivity extends Activity {
     private static final int BRAND = Color.rgb(0x2A, 0x1F, 0x45);
     private static final int PAPER = Color.rgb(0xFB, 0xF7, 0xEF);
     private static final int ACCENT = Color.rgb(0x23, 0x7A, 0x52);
+    private static final int QUIET = Color.rgb(0x41, 0x35, 0x66);
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private WebView web;
+    /** The reader view: the chapter laid out by this app. It runs no scripts. */
+    private WebView reading;
+    private Button textButton;
+    private Button modeButton;
+    private Button outside;
+    private SharedPreferences prefs;
+    private ReaderStyle style;
+    /** The reader's choice between the reader view and the site's page, kept between visits. */
+    private boolean preferReader;
+    private boolean readerShowing;
+    /** True once the chapter (not a notice) is laid out in the reader view. */
+    private boolean readingReady;
+    /** Where to put the reader view back after it is laid out again: how far through the chapter, 0 to 1. */
+    private float restore;
     private LinearLayout bar;
     private TextView status;
     private Button action;
@@ -94,6 +120,13 @@ public class ReaderActivity extends Activity {
     private String site;
     private JSONArray listed;
     private final Map<String, JSONObject> mine = new HashMap<>();
+    /** The site's page has finished loading. */
+    private boolean finished;
+    private boolean chapterAsked;
+    /** The chapter on the site's page, as the page reader handed it over; null when there is none. */
+    private JSONObject chapter;
+    /** How many times in a row the finished page has turned out not to be a chapter. */
+    private int notChapter;
 
     static boolean isStorySite(Uri u) {
         return u != null && "https".equalsIgnoreCase(u.getScheme()) && u.getHost() != null && STORY_SITES.contains(u.getHost().toLowerCase());
@@ -114,7 +147,9 @@ public class ReaderActivity extends Activity {
             finish();
             return;
         }
-        SharedPreferences prefs = getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE);
+        prefs = getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE);
+        style = ReaderStyle.load(prefs);
+        preferReader = prefs.getBoolean("reader.view", true);
         String server = prefs.getString(MainActivity.KEY_SERVER, null);
         String session = prefs.getString(MainActivity.KEY_SESSION, null);
         api = server != null && session != null ? new Api(server, session) : null;
@@ -141,13 +176,26 @@ public class ReaderActivity extends Activity {
         Button back = plainButton(getString(R.string.reader_back));
         back.setOnClickListener(v -> finish());
         View gap = new View(this);
-        Button outside = plainButton(getString(R.string.reader_outside));
+        outside = plainButton(getString(R.string.reader_outside));
         outside.setOnClickListener(v -> {
             String showing = web.getUrl();
             if (showing != null) openInBrowser(Uri.parse(showing));
         });
+        textButton = plainButton(getString(R.string.reader_text));
+        textButton.setOnClickListener(v -> textPanel());
+        modeButton = plainButton(getString(R.string.reader_site_page));
+        modeButton.setOnClickListener(v -> {
+            preferReader = !readerShowing;
+            prefs.edit().putBoolean("reader.view", preferReader).apply();
+            if (preferReader) {
+                showReader();
+                render(0);
+            } else showSite();
+        });
         top.addView(back, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         top.addView(gap, new LinearLayout.LayoutParams(0, 1, 1f));
+        top.addView(textButton, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        top.addView(modeButton, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         top.addView(outside, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         web = new WebView(this);
@@ -182,8 +230,57 @@ public class ReaderActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 view.evaluateJavascript(pageScript, null);
+                finished = true;
             }
         });
+
+        reading = new WebView(this);
+        reading.setBackgroundColor(style.paper(this));
+        WebSettings r = reading.getSettings();
+        r.setJavaScriptEnabled(false);  // the reader view only shows text: nothing in it can run
+        r.setAllowFileAccess(false);
+        r.setAllowContentAccess(false);
+        r.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        r.setSupportZoom(false);        // the size of the text is the reader's setting, under "Text"
+        r.setSupportMultipleWindows(false);
+        reading.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri next = request.getUrl();
+                String to = next == null ? "" : next.toString();
+                if (to.equals(ReaderStyle.NEXT) || to.equals(ReaderStyle.PREV)) {
+                    String which = to.equals(ReaderStyle.NEXT) ? "next" : "prev";
+                    String chapterUrl = chapter == null || chapter.isNull(which) ? null : chapter.optString(which);
+                    if (chapterUrl != null && stays(Uri.parse(chapterUrl))) web.loadUrl(chapterUrl);
+                } else if (stays(next)) {
+                    web.loadUrl(to); // a link to another page of a fic site: fetched behind, shown here if it is a chapter
+                } else if (next != null && ("https".equals(next.getScheme()) || "http".equals(next.getScheme()))) {
+                    openOutside(next);
+                }
+                return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                final int showing = page;
+                final float to = restore;
+                final boolean isChapter = chapter != null;
+                // Wait until the text has really been laid out: only then is its length known.
+                view.postVisualStateCallback(showing, new WebView.VisualStateCallback() {
+                    @Override
+                    public void onComplete(long id) {
+                        if (id != page || reading == null) return;
+                        int range = readingRange();
+                        if (to > 0 && range > 0) reading.scrollTo(0, Math.round(to * range));
+                        readingReady = isChapter;
+                    }
+                });
+            }
+        });
+        reading.setVisibility(View.GONE);
+        FrameLayout stage = new FrameLayout(this);
+        stage.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        stage.addView(reading, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         bar = row();
         bar.setVisibility(View.GONE);
@@ -204,10 +301,14 @@ public class ReaderActivity extends Activity {
         bar.addView(action, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         column.addView(top, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        column.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        column.addView(stage, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         column.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(column, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
+        // The reader view from the start, saying the page is on its way. If the page turns out not to be a
+        // chapter, the site's page is shown instead.
+        if (preferReader) showReader();
+        buttons();
         web.loadUrl(target.toString());
     }
 
@@ -229,6 +330,8 @@ public class ReaderActivity extends Activity {
         ui.removeCallbacks(ask);
         io.shutdownNow();
         if (web != null) web.destroy();
+        if (reading != null) reading.destroy();
+        reading = null;
         super.onDestroy();
     }
 
@@ -274,7 +377,232 @@ public class ReaderActivity extends Activity {
         entry = null;
         listed = null;
         mine.clear();
+        finished = false;
+        chapterAsked = false;
+        chapter = null;
+        notChapter = 0;
         say("", null, null);
+        // Going from one chapter to the next: the reader view stays, and says the chapter is on its way.
+        if (readerShowing) render(0);
+        buttons();
+    }
+
+    // --- the reader view -----------------------------------------------------------------------
+
+    private void showReader() {
+        readerShowing = true;
+        reading.setVisibility(View.VISIBLE);
+        web.setVisibility(View.INVISIBLE);
+        buttons();
+    }
+
+    private void showSite() {
+        readerShowing = false;
+        reading.setVisibility(View.GONE);
+        web.setVisibility(View.VISIBLE);
+        buttons();
+    }
+
+    /** Which of the buttons above the page apply to what is on screen. */
+    private void buttons() {
+        if (modeButton == null) return;
+        textButton.setVisibility(readerShowing ? View.VISIBLE : View.GONE);
+        outside.setVisibility(readerShowing ? View.GONE : View.VISIBLE);
+        modeButton.setText(readerShowing ? R.string.reader_site_page : R.string.reader_reader_view);
+        modeButton.setVisibility(readerShowing || chapter != null ? View.VISIBLE : View.GONE);
+    }
+
+    /** Lay the chapter out in the reader view (or say it is on its way), `keep` of the way through it. */
+    private void render(float keep) {
+        readingReady = false;
+        restore = keep;
+        reading.setBackgroundColor(style.paper(this));
+        String html = chapter != null ? style.page(this, chapter) : style.notice(this, getString(R.string.reader_loading));
+        reading.loadDataWithBaseURL("https://reader.fichoard.invalid/", html, "text/html", "utf-8", null);
+    }
+
+    /** How far the reader view can be scrolled, in screen pixels. */
+    private int readingRange() {
+        return Math.round(reading.getContentHeight() * getResources().getDisplayMetrics().density) - reading.getHeight();
+    }
+
+    /** True once the last of the chapter's text has come up into view in the reader view. */
+    private boolean readingAtEnd() {
+        if (!readingReady || chapter == null) return false;
+        int range = readingRange();
+        int foot = Math.round(ReaderStyle.foot(chapter) * getResources().getDisplayMetrics().density);
+        return reading.getScrollY() >= range - foot;
+    }
+
+    private void askChapter() {
+        final int asking = page;
+        String as = readAs == null ? "null" : JSONObject.quote(readAs);
+        web.evaluateJavascript("(function(){try{return FicHoardPage.chapter(" + as + ")}catch(e){return ''}})()", answer -> {
+            if (asking != page || reading == null) return;
+            try {
+                Object value = new JSONTokener(answer == null ? "null" : answer).nextValue();
+                if (value instanceof String && !((String) value).isEmpty()) chapter = new JSONObject((String) value);
+            } catch (JSONException e) {
+                chapter = null;
+            }
+            if (chapter == null) {
+                if (readerShowing) showSite(); // a fic page whose text could not be read: its own page is the fallback
+            } else if (preferReader) {
+                showReader();
+                render(0);
+                // The time a short chapter must stay on screen runs from when it can be read.
+                loadedAt = SystemClock.elapsedRealtime();
+                due = 0;
+            }
+            buttons();
+        });
+    }
+
+    // --- "Text": how the reader view looks -----------------------------------------------------
+
+    private interface Pick {
+        void at(int index);
+    }
+
+    private void restyle() {
+        style.save(prefs);
+        int range = readingRange();
+        render(readingReady && range > 0 ? Math.min(1f, reading.getScrollY() / (float) range) : restore);
+    }
+
+    private void textPanel() {
+        final Dialog panel = new Dialog(this);
+        panel.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(14), dp(8), dp(14), dp(14));
+
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = new TextView(this);
+        title.setText(R.string.text_title);
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        Button done = plainButton(getString(R.string.text_done));
+        done.setOnClickListener(v -> panel.dismiss());
+        head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        head.addView(done, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        col.addView(head);
+
+        choices(col, R.string.text_theme, new int[]{R.string.text_theme_system, R.string.text_theme_light, R.string.text_theme_sepia, R.string.text_theme_dark, R.string.text_theme_black},
+                indexOf(ReaderStyle.THEMES, style.theme), i -> style.theme = ReaderStyle.THEMES[i]);
+        choices(col, R.string.text_font, new int[]{R.string.text_font_serif, R.string.text_font_sans, R.string.text_font_mono},
+                indexOf(ReaderStyle.FONTS, style.font), i -> style.font = ReaderStyle.FONTS[i]);
+
+        // Size: one step at a time, with the size in between.
+        LinearLayout sizeRow = settingRow(col, R.string.text_size);
+        final TextView sizeNow = new TextView(this);
+        sizeNow.setTextColor(Color.WHITE);
+        sizeNow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        sizeNow.setGravity(Gravity.CENTER);
+        sizeNow.setText(String.valueOf(style.size));
+        Button smaller = choice("−", false);
+        smaller.setContentDescription(getString(R.string.text_smaller));
+        Button larger = choice("+", false);
+        larger.setContentDescription(getString(R.string.text_larger));
+        View.OnClickListener step = v -> {
+            style.size = Math.max(ReaderStyle.SIZE_MIN, Math.min(ReaderStyle.SIZE_MAX, style.size + (v == larger ? 1 : -1)));
+            sizeNow.setText(String.valueOf(style.size));
+            restyle();
+        };
+        smaller.setOnClickListener(step);
+        larger.setOnClickListener(step);
+        sizeRow.addView(smaller, choiceAt());
+        sizeRow.addView(sizeNow, choiceAt());
+        sizeRow.addView(larger, choiceAt());
+
+        choices(col, R.string.text_weight, new int[]{R.string.text_weight_300, R.string.text_weight_400, R.string.text_weight_500, R.string.text_weight_700},
+                indexOf(ReaderStyle.WEIGHTS, style.weight), i -> style.weight = ReaderStyle.WEIGHTS[i]);
+        choices(col, R.string.text_spacing, new int[]{R.string.text_spacing_0, R.string.text_spacing_1, R.string.text_spacing_2, R.string.text_spacing_3},
+                indexOf(ReaderStyle.SPACINGS, style.spacing), i -> style.spacing = ReaderStyle.SPACINGS[i]);
+        choices(col, R.string.text_margin, new int[]{R.string.text_margin_0, R.string.text_margin_1, R.string.text_margin_2},
+                indexOf(ReaderStyle.MARGINS, style.margin), i -> style.margin = ReaderStyle.MARGINS[i]);
+        choices(col, R.string.text_align, new int[]{R.string.text_align_ragged, R.string.text_align_justified},
+                style.justify ? 1 : 0, i -> style.justify = i == 1);
+        choices(col, R.string.text_colours, new int[]{R.string.text_colours_writer, R.string.text_colours_plain},
+                style.colours ? 0 : 1, i -> style.colours = i == 0);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(col);
+        panel.setContentView(scroll);
+        Window w = panel.getWindow();
+        if (w != null) {
+            // At the foot of the screen, with the chapter still in view above it: every change shows at once.
+            w.setBackgroundDrawable(new ColorDrawable(BRAND));
+            w.setGravity(Gravity.BOTTOM);
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        }
+        panel.show();
+    }
+
+    private static int indexOf(String[] all, String value) {
+        for (int i = 0; i < all.length; i++) if (all[i].equals(value)) return i;
+        return 0;
+    }
+
+    private static int indexOf(int[] all, int value) {
+        for (int i = 0; i < all.length; i++) if (all[i] == value) return i;
+        return 1;
+    }
+
+    /** One setting: its name, then a row for its choices. */
+    private LinearLayout settingRow(LinearLayout col, int label) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name = new TextView(this);
+        name.setText(label);
+        name.setTextColor(Color.WHITE);
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        row.addView(name, new LinearLayout.LayoutParams(dp(92), ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        at.topMargin = dp(4);
+        col.addView(row, at);
+        return row;
+    }
+
+    private LinearLayout.LayoutParams choiceAt() {
+        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(0, dp(48), 1f);
+        at.leftMargin = dp(3);
+        return at;
+    }
+
+    private Button choice(String label, boolean chosen) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        b.setTextColor(Color.WHITE);
+        b.setPadding(dp(2), 0, dp(2), 0);
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
+        b.setBackgroundColor(chosen ? ACCENT : QUIET);
+        return b;
+    }
+
+    /** A setting with a few named choices, one of them chosen. Choosing one shows in the chapter at once. */
+    private void choices(LinearLayout col, int label, int[] names, int chosen, Pick pick) {
+        LinearLayout row = settingRow(col, label);
+        final Button[] all = new Button[names.length];
+        for (int i = 0; i < names.length; i++) {
+            final int index = i;
+            all[i] = choice(getString(names[i]), i == chosen);
+            all[i].setSelected(i == chosen);
+            all[i].setOnClickListener(v -> {
+                for (int j = 0; j < all.length; j++) {
+                    all[j].setBackgroundColor(j == index ? ACCENT : QUIET);
+                    all[j].setSelected(j == index);
+                }
+                pick.at(index);
+                restyle();
+            });
+            row.addView(all[i], choiceAt());
+        }
     }
 
     /** `answer` is what the page reader returned, as JavaScript hands it over: a quoted string of JSON, or null. */
@@ -284,7 +612,20 @@ public class ReaderActivity extends Activity {
             if (!(value instanceof String) || ((String) value).isEmpty()) return; // the page is not ready to be asked yet
             JSONObject shown = new JSONObject((String) value);
             String kind = shown.optString("kind");
-            if (!"story".equals(kind) && !"listing".equals(kind)) return;
+            boolean isStory = "story".equals(kind);
+            // The reader view was waiting for a chapter, and the page turned out to be something else
+            // (a question the site asks first, a sign-in, a listing): show the site's page.
+            if (!isStory && finished && readerShowing && ++notChapter >= 2) {
+                showSite();
+                // A fic's address, but no fic on the page: the site wants an answer first.
+                if (shown.optBoolean("fic")) say(getString(R.string.reader_needs_you), null, null);
+            }
+            if (!isStory && !"listing".equals(kind)) return;
+            // The reader view does not need an account: the chapter is asked for either way.
+            if (isStory && !chapterAsked) {
+                chapterAsked = true;
+                askChapter();
+            }
             if (api == null) {
                 say(getString(R.string.reader_signed_out), getString(R.string.reader_open_app), this::finish);
                 return;
@@ -317,7 +658,8 @@ public class ReaderActivity extends Activity {
             return;
         }
         if (!ready || busy || marked || entry == null) return;
-        if (!shown.optBoolean("end")) {
+        // In the reader view the end of the chapter is the end of what this app laid out, not of the site's page.
+        if (!(readerShowing ? readingAtEnd() : shown.optBoolean("end"))) {
             due = 0; // scrolled away again before the time was up
             return;
         }

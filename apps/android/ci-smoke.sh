@@ -16,7 +16,13 @@ API=http://127.0.0.1:8787/v1
 HOST=0.0.0.0 PORT=8787 FICHOARD_DB="${RUNNER_TEMP:-/tmp}/smoke-$MODE.db" NODE_OPTIONS=--disable-warning=ExperimentalWarning node apps/server/src/main.ts &
 SERVER_PID=$!
 # Sample fic pages (invented), for the reader. A debug app can be told to read them as a fic site's.
-python3 -m http.server 8788 --bind 0.0.0.0 --directory packages/core/test/fixtures >/dev/null 2>&1 &
+PAGES="${RUNNER_TEMP:-/tmp}/smoke-pages-$MODE"
+rm -rf "$PAGES" && cp -r packages/core/test/fixtures "$PAGES"
+# The sample chapter is one word long. The reader view shows the chapter alone, so give it
+# enough (invented) text that its end is below the first screenful.
+long=$(for i in $(seq 1 12); do printf '<p>Invented paragraph %s of a sample chapter, long enough to wrap across a few lines of a phone screen, so that the end of the chapter is well below the first screenful of it.</p>' "$i"; done)
+sed -i "s|<p>placeholder</p>|$long|" "$PAGES/ao3-work.html"
+python3 -m http.server 8788 --bind 0.0.0.0 --directory "$PAGES" >/dev/null 2>&1 &
 PAGES_PID=$!
 trap 'kill "$SERVER_PID" "$PAGES_PID" 2>/dev/null || true' EXIT
 for _ in $(seq 1 30); do curl -sf "$API/health" >/dev/null && break; sleep 1; done
@@ -86,6 +92,7 @@ echo "PASS: the shared fic is in the library"
 adb shell am start -W -n app.fichoard/.MainActivity --es read 'http://10.0.2.2:8788/ao3-work.html' --es pretend 'https://archiveofourown.org/works/1234567/chapters/333'
 shot 05-reader-unhoarded 12
 screen_text | grep -q 'Unhoarded: this fic is not in your hoard' || fail "the reader did not say the fic is unhoarded"
+screen_text | grep -q 'Site page' || fail "the fic did not open in the reader view"
 tap_text 'Hoard it' || fail "there was no Hoard it button to press"
 chapter_is ao3/1234567 2 || fail "Hoard it did not put the fic in the hoard, read up to the chapter before this one"
 echo "PASS: Hoard it adds the fic, read up to the chapter before the one on screen"
@@ -94,7 +101,7 @@ sleep 6
 chapter_is ao3/1234567 2 1 || fail "the chapter was marked read before its end had been reached"
 echo "PASS: nothing is marked read before the end of the chapter is reached"
 # Scroll to the end, as a reader would. A few seconds after it comes into view, the chapter counts as read.
-for _ in 1 2 3; do adb shell input swipe 540 1500 540 400 300; sleep 1; done
+for _ in 1 2 3 4 5 6; do adb shell input swipe 540 1500 540 400 300; sleep 1; done
 chapter_is ao3/1234567 3 || fail "the chapter was not marked read after its end had been on screen"
 shot 06-reader-marked 2
 screen_text | grep -q 'Chapter 3 of 3 marked read' || fail "the reader did not say the chapter was marked read"
@@ -102,6 +109,25 @@ echo "PASS: the chapter is marked read by itself, and the bar says so"
 tap_text 'Undo' || fail "there was no Undo to press"
 chapter_is ao3/1234567 2 || fail "Undo did not take the chapter back"
 echo "PASS: Undo takes it back"
+
+# 5b. The reader view: how the text looks, and the site's own page.
+tap_text 'Text' || fail "there was no Text button over the reader view"
+shot 06b-text-settings 2
+screen_text | grep -q 'How the text looks' || fail "Text did not open the settings for the reader view"
+tap_text 'Dusk' || fail "the settings had no Dusk colours"
+tap_text 'Sans' || fail "the settings had no Sans typeface"
+tap_text 'Larger text' || tap_text '+' || fail "the settings had no way to make the text larger"
+shot 06c-text-dusk-sans 2
+tap_text 'Done' || fail "the settings had no Done"
+shot 06d-reader-restyled 2
+tap_text 'Site page' || fail "there was no way to the site's own page"
+shot 06e-site-page 3
+screen_text | grep -q 'Reader view' || fail "the site's page had no way back to the reader view"
+screen_text | grep -q 'Open in browser' || fail "the site's page had no Open in browser"
+tap_text 'Reader view' || fail "Reader view could not be pressed"
+sleep 2
+screen_text | grep -q 'Site page' || fail "the reader view did not come back"
+echo "PASS: the reader view can be restyled, left for the site's page, and come back to"
 
 # 6. Reading in the app: a listing. Every fic on it is reported, and the bar counts the hoarded ones.
 adb shell am start -W -n app.fichoard/.MainActivity --es read 'http://10.0.2.2:8788/ao3-listing.html' --es pretend 'https://archiveofourown.org/tags/Example/works'

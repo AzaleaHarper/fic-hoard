@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.12.0
+
+**A reader view in the Android app.**
+
+- A fic now opens as its text alone, not as its site's page: no site
+  header, adverts or cookie banners, and "Next chapter" at the foot.
+- "Text" sets how it looks: colours (match the phone, Paper, Sepia, Dusk,
+  Black), typeface, size, weight, line spacing, margins, ragged or
+  justified, and whether coloured text keeps its colours. Each change
+  shows on the chapter in view, and the choices are kept on the phone.
+- A writer's formatting is kept: bold, italic, underline, strike-through,
+  coloured and resized text, centred lines, quotes, lists, tables, rules
+  and pictures. Chapter summaries and author's notes are folded beside the
+  text. An embedded video becomes a link.
+- "Site page" shows the chapter as its site draws it, and the site's page
+  appears by itself when the site asks something first (a sign-in, an age
+  or terms question). Listings are still the site's own pages.
+- The text goes from the site's page to the screen and nowhere else: it is
+  not kept, and never sent to a server. The reader view runs no scripts.
+- Your place is kept as before: a chapter is marked read at its end, with
+  Undo.
+
 ## 0.11.3
 
 Android app, found by using it on a real phone:

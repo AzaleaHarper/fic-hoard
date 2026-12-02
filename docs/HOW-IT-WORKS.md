@@ -8,9 +8,11 @@ This describes the software as it is today. For what each release added, see
 1. **About fics, never the fics.** Fic Hoard stores what describes a
    fic: its title, authors, tags, counts and dates, the author's own
    summary, and a link to it. It never stores or sends fic text or author
-   notes.
-2. **The site stays the place to read.** Every fic links back to where it
-   was posted.
+   notes. The Android app shows a chapter on the phone that has just
+   loaded it, and keeps none of it.
+2. **The site stays the home of the fic.** Every fic links back to where it
+   was posted, and a chapter read in the Android app is loaded from there
+   at that moment, by the reader's own device.
 3. **Private by default.** A reader's hoard (the fics on their shelves), its ratings and notes, and everything
    said to steer suggestions are visible only to their owner.
 4. **No scores on fics.** There are no public ratings or rankings, and
@@ -61,17 +63,42 @@ a percentage but not a chapter.
 
 ## Reading inside the Android app
 
-A fic link in the app opens the fic's own page on its own site, inside
-the app, with a bar from Fic Hoard under it: whether the fic is hoarded,
-"Hoard it", the chapter just marked read, and Undo. Listings get the same
-marks as the browser script draws.
+A fic link in the app opens in the **reader view**: the chapter's text
+alone, in colours and type the reader chooses. "Text" sets them: colours
+(matching the phone, Paper, Sepia, Dusk or Black), typeface, size, weight,
+line spacing, margins, ragged or justified line ends, and whether text the
+writer coloured keeps its colours. The choices are kept on the device.
 
-The page belongs to the site, and the site's scripts run in it, so the page
-is given nothing worth taking. It gets no server address and no sign-in, and
-it has no way to call the app. The app asks the page what it shows, through
-a small script that only looks, and sends every report to the reader's
-server itself. Signing in to a fic site happens on that site's own page;
-Fic Hoard never sees it.
+What a writer did with their site's formatting is kept: bold, italic,
+underlined and struck-through text, coloured and larger or smaller text,
+centred and right-aligned lines, quotes, lists, tables, rules and pictures.
+A chapter's summary and the author's notes sit folded beside the text they
+belong to. Something embedded, such as a video, becomes a link to it. A
+site's own decoration of a fic (an AO3 work skin) is not carried over;
+"Site page" shows the chapter as the site draws it.
+
+At the foot of a chapter is the way to the next one. Under the page is a
+bar from Fic Hoard: whether the fic is hoarded, "Hoard it", the chapter
+just marked read, and Undo.
+
+Where the text comes from: the phone loads the fic's own page from its own
+site, as a browser would, and keeps it behind the reader view. A small
+script that only looks reads the chapter out of that page and strips it to
+formatting: no scripts, style sheets, forms or frames, and only a short
+list of styles. The reader view runs no scripts at all, and may load
+pictures and nothing else. The text goes from the site's page to the
+screen. It is not kept on the device, and it is never sent to a server,
+Fic Hoard's included.
+
+The site's page is shown instead whenever it is not a chapter: a listing
+(with the same marks as the browser script draws), a sign-in, or something
+the site asks first. Once a chapter is on it, the reader view returns.
+
+The site's page belongs to the site, and the site's scripts run in it, so
+it is given nothing worth taking. It gets no server address and no sign-in,
+and it has no way to call the app. The app asks the page what it shows and
+sends every report to the reader's server itself. Signing in to a fic site
+happens on that site's own page; Fic Hoard never sees it.
 
 ## How it learns about new chapters
 

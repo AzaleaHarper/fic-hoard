@@ -1,4 +1,4 @@
-import type { Author, PageRead, SeriesRef, SiteAdapter, WorkMeta, WorkRef } from '../types.ts';
+import type { Author, ChapterNote, ChapterPart, ChapterRead, PageRead, SeriesRef, SiteAdapter, WorkMeta, WorkRef } from '../types.ts';
 import { absUrl, clean, parseChapters, parseCount, texts, toIsoDate, prose } from '../util.ts';
 
 const HOSTS = /(^|\.)(archiveofourown\.org|archiveofourown\.gay|ao3\.org)$/;
@@ -139,6 +139,39 @@ export const ao3: SiteAdapter = {
     if (after) return { element: after, edge: 'top' };
     const text = doc.querySelector('#chapters');
     return text ? { element: text, edge: 'bottom' } : null;
+  },
+
+  readChapters(doc, url): ChapterRead | null {
+    const root = doc.querySelector('#chapters');
+    if (!root || !doc.querySelector('dl.work.meta')) return null;
+    const note = (label: ChapterNote['label'], box: Element | null | undefined): ChapterNote[] => {
+      const content = box?.querySelector('blockquote.userstuff');
+      return content && clean(content.textContent) ? [{ label, content }] : [];
+    };
+    const parts: ChapterPart[] = [];
+    const chapters = [...root.children].filter((c) => c.tagName === 'DIV' && c.classList.contains('chapter'));
+    for (const c of chapters) {
+      const text = [...c.children].find((e) => e.classList.contains('userstuff'));
+      if (!text) continue;
+      parts.push({
+        title: clean(c.querySelector('h3.title')?.textContent) || undefined,
+        before: [...note('Summary', c.querySelector('#summary')), ...note('Notes', c.querySelector('#notes'))],
+        text,
+        after: note('Notes', c.querySelector('div.end.notes')),
+      });
+    }
+    if (parts.length === 0) {
+      // A work with one chapter has no div.chapter around its text.
+      const text = [...root.children].find((e) => e.classList.contains('userstuff'));
+      if (!text) return null;
+      parts.push({ before: [], text, after: [] });
+    }
+    // The work's own notes sit outside the chapters, above the first and below the last one shown.
+    const preface = [...(doc.querySelector('#workskin')?.children ?? [])].find((e) => e.classList.contains('preface') && !e.classList.contains('afterword'));
+    parts[0]!.before.unshift(...note('Notes', preface?.querySelector('div.notes')));
+    parts[parts.length - 1]!.after.push(...note('Notes', doc.querySelector('#work_endnotes')));
+    const go = (which: string): string | undefined => absUrl(doc.querySelector(`li.chapter.${which} a`)?.getAttribute('href'), url);
+    return { parts, skip: '.landmark', prev: go('previous'), next: go('next') };
   },
 
   parseListing(doc, url): WorkMeta[] {
