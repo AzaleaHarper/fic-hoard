@@ -1,7 +1,8 @@
 // "Hoard a fic": by its link, onto a shelf.
 
-import 'package:fic_hoard/core/api/models.dart';
-import 'package:fic_hoard/core/app_store.dart';
+import 'package:fic_hoard/domain/hoard/entry.dart';
+import 'package:fic_hoard/domain/work/work.dart';
+import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

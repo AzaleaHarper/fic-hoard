@@ -2,15 +2,15 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fic_hoard/app.dart';
-import 'package:fic_hoard/core/discover.dart';
-import 'package:fic_hoard/core/hoard.dart';
-import 'package:fic_hoard/core/my_account.dart';
-import 'package:fic_hoard/core/session.dart';
-import 'package:fic_hoard/core/theme.dart';
+import 'package:fic_hoard/application/account/my_account.dart';
+import 'package:fic_hoard/application/account/session.dart';
+import 'package:fic_hoard/application/discover/discover.dart';
+import 'package:fic_hoard/application/hoard/hoard.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/hoard/add_dialog.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -59,8 +59,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final session = context.read<Session>();
     _now = context.read<Now>();
     _looked = _now();
+    // One server, asked by each for its own part of what it can do.
+    final server = session.api!;
     _hoard = Hoard(
-      api: session.api!,
+      fics: server,
+      steering: server,
       store: session.store,
       now: context.read<Now>(),
       onSignedOut: session.signedOutElsewhere,
@@ -69,11 +72,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       onChanged: () => _discover.shelvesChanged(),
     );
     _discover = Discover(
-      api: session.api!,
+      catalogue: server,
+      steering: server,
+      fics: server,
       hoard: _hoard,
       onSignedOut: session.signedOutElsewhere,
     );
-    _mine = MyAccount(api: session.api!, session: session);
+    _mine = MyAccount(account: server, server: server.server, session: session);
     unawaited(_hoard.load());
     WidgetsBinding.instance.addObserver(this);
   }

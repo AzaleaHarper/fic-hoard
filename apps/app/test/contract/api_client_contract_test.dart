@@ -5,10 +5,15 @@
 //
 // Run with:  flutter test test/contract
 
-import 'package:fic_hoard/core/api/api_client.dart';
-import 'package:fic_hoard/core/api/api_failure.dart';
-import 'package:fic_hoard/core/api/hoard_api.dart';
-import 'package:fic_hoard/core/api/models.dart';
+import 'package:fic_hoard/application/hoard_api.dart';
+import 'package:fic_hoard/domain/account/account.dart';
+import 'package:fic_hoard/domain/api_failure.dart';
+import 'package:fic_hoard/domain/discover/catalogue.dart';
+import 'package:fic_hoard/domain/hoard/entry.dart';
+import 'package:fic_hoard/domain/hoard/import_work.dart';
+import 'package:fic_hoard/domain/work/steer.dart';
+import 'package:fic_hoard/domain/work/work.dart';
+import 'package:fic_hoard/infrastructure/api_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/fake_hoard.dart';

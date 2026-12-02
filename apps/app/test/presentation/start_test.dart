@@ -1,9 +1,9 @@
 // The way in: choosing a server, signing in, creating an account, and what
 // is said when the server does not answer.
 
-import 'package:fic_hoard/core/api/models.dart';
-import 'package:fic_hoard/core/app_store.dart';
-import 'package:fic_hoard/core/session.dart';
+import 'package:fic_hoard/application/account/session.dart';
+import 'package:fic_hoard/application/app_store.dart';
+import 'package:fic_hoard/domain/account/account.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

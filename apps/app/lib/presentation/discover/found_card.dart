@@ -1,9 +1,10 @@
-import 'package:fic_hoard/core/api/models.dart';
-import 'package:fic_hoard/core/discover.dart';
-import 'package:fic_hoard/core/theme.dart';
+import 'package:fic_hoard/application/discover/discover.dart';
+import 'package:fic_hoard/domain/discover/catalogue.dart';
+import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/fic_parts.dart';
+import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
 import 'package:material_ui/material_ui.dart';

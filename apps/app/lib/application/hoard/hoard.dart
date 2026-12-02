@@ -1,0 +1,409 @@
+import 'dart:convert';
+
+import 'package:fic_hoard/application/app_store.dart';
+import 'package:fic_hoard/domain/api_failure.dart';
+import 'package:fic_hoard/domain/discover/steering_repository.dart';
+import 'package:fic_hoard/domain/hoard/entry.dart';
+import 'package:fic_hoard/domain/hoard/hoard_repository.dart';
+import 'package:fic_hoard/domain/hoard/hoard_view.dart';
+import 'package:fic_hoard/domain/hoard/importing.dart';
+import 'package:fic_hoard/domain/work/steer.dart';
+import 'package:fic_hoard/domain/work/work.dart';
+import 'package:flutter/foundation.dart';
+
+/// The reader's hoard as the app holds it: what the server last said, and
+/// everything the reader can do to it.
+///
+/// Each action is a `Future` that completes when the server has answered
+/// and the hoard here has taken the answer in. It completes with `false`,
+/// having done nothing, when another action was still on its way (a second
+/// press of a button is not a second request), and throws the server's
+/// refusal as an [ApiFailure].
+class Hoard extends ChangeNotifier {
+  new({
+    required this._fics,
+    required this._steering,
+    required this._store,
+    this._now = DateTime.now,
+    this._onSignedOut,
+    this._onChanged,
+  });
+
+  final HoardRepository _fics;
+  final SteeringRepository _steering;
+  final AppStore _store;
+  final DateTime Function() _now;
+
+  /// Told when the server says the sign-in is no longer good.
+  final VoidCallback? _onSignedOut;
+
+  /// Told when something about the shelves has changed: what is suggested
+  /// from them is then out of date.
+  final VoidCallback? _onChanged;
+
+  /// The moment it is. Screens word their dates ("3 days ago") from this.
+  DateTime get now => _now();
+
+  /// Every fic in the hoard. Null until the server has first answered.
+  List<Entry>? get entries => _entries;
+  List<Entry>? _entries;
+
+  /// Why the hoard could not be fetched, when it could not.
+  ApiFailure? get problem => _problem;
+  ApiFailure? _problem;
+
+  /// True while the hoard is being fetched.
+  bool get loading => _loading;
+  bool _loading = false;
+
+  /// How the reader has their hoard shown. A filter kept from before that
+  /// no longer matches anything (the last fic of a fandom unhoarded) is
+  /// off, not left hiding the hoard.
+  HoardView get view {
+    var view = _view;
+    if (_entries == null) return view;
+    if (view.fandom != null && !fandoms.contains(view.fandom)) {
+      view = view.inFandom(null);
+    }
+    if (view.site != null && !sites.contains(view.site)) {
+      view = view.onSite(null);
+    }
+    return view;
+  }
+
+  HoardView _view = const HoardView();
+
+  /// What is typed in the hoard's search box. Not kept between runs.
+  String get query => _query;
+  String _query = '';
+
+  Set<String> _asked = {};
+  bool _acting = false;
+
+  /// Fetches the hoard, and what the device kept about how to show it.
+  Future<void> load() async {
+    _loading = true;
+    notifyListeners();
+    try {
+      _view = HoardView.fromJson(await _store.read(StoreKey.hoardView));
+      _asked = _readAsked(await _store.read(StoreKey.asked));
+      _entries = await _guarded(_fics.library);
+      _problem = null;
+      _settle();
+    } on ApiFailure catch (e) {
+      _problem = e;
+    } finally {
+      _loading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Fetches the hoard again without a word: what is shown stays until the
+  /// answer is in, and a server that does not answer changes nothing. For
+  /// when the reader comes back to the app, having read somewhere else.
+  /// True when what came back was not what was held.
+  Future<bool> refresh() async {
+    final held = _entries;
+    if (held == null || _loading || _acting || _refreshing) return false;
+    _refreshing = true;
+    final puts = _puts;
+    try {
+      final fetched = await _guarded(_fics.library);
+      // Something was done here while the answer was on its way: what is
+      // held is newer than what was fetched.
+      if (puts != _puts || _acting || listEquals(fetched, _entries)) {
+        return false;
+      }
+      _entries = fetched;
+      _settle();
+      _onChanged?.call();
+      notifyListeners();
+      return true;
+    } on ApiFailure {
+      return false;
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  bool _refreshing = false;
+
+  // How many times something here has been changed by the reader.
+  int _puts = 0;
+
+  // --- what the screens show ---------------------------------------------
+
+  /// True for a fic with something new that the reader may still want:
+  /// new chapters, or newly complete, and not finished with or dropped.
+  static bool hasNews(Entry e) =>
+      e.status != Shelf.dropped &&
+      e.status != Shelf.finished &&
+      (e.newChapters > 0 || e.newlyComplete);
+
+  /// Fics with something new since the reader last looked.
+  List<Entry> get news => _some(hasNews);
+
+  /// Fics being read with chapters left, and no news (those are in [news]:
+  /// nothing is listed twice).
+  List<Entry> get toContinue => _some(
+    (e) => e.status == Shelf.reading && e.unreadChapters > 0 && !hasNews(e),
+  );
+
+  /// True when something being read is listed under [news] instead.
+  bool get readingHasNews =>
+      news.any((e) => e.status == Shelf.reading && e.unreadChapters > 0);
+
+  /// Finished within the last month with nothing said about it yet: the
+  /// moment to ask "more like this?". Asked once.
+  List<Entry> get justFinished => _some((e) {
+    final finished = DateTime.tryParse(e.finishedAt ?? '');
+    return e.status == Shelf.finished &&
+        e.signal == null &&
+        finished != null &&
+        now.difference(finished).inDays <= 30 &&
+        !_asked.contains(e.key);
+  });
+
+  /// The fics the hoard screen shows.
+  List<Entry> get shown =>
+      _inPlace(view.apply(_entries ?? const [], query: _query), _places);
+
+  /// How many fics are on [shelf] (null: in the whole hoard).
+  int count(Shelf? shelf) => (_entries ?? const [])
+      .where((e) => shelf == null || e.status == shelf)
+      .length;
+
+  /// Every fandom in the hoard, by name.
+  List<String> get fandoms =>
+      {...?_entries?.expand((e) => e.work.fandoms)}.toList()
+        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
+  /// Every site the hoard has fics from.
+  List<String> get sites => {...?_entries?.map((e) => e.work.site)}.toList();
+
+  List<Entry> _some(bool Function(Entry) test) => _inPlace(
+    (_entries ?? const <Entry>[]).where(test).toList()..sort(byRecent),
+    _recentPlaces,
+  );
+
+  // Where each fic stood when the screens were last put in order: in the
+  // hoard's order, and most recently read first. A fic the reader acts on
+  // keeps its place (marking a chapter read does not send its card to the
+  // top from under their hand) until the hoard is fetched, searched or
+  // shown another way. A fic hoarded since has no place yet: it is first.
+  Map<String, int> _places = const {};
+  Map<String, int> _recentPlaces = const {};
+
+  void _settle() {
+    Map<String, int> placesOf(List<Entry> ordered) => {
+      for (final (place, e) in ordered.indexed) e.key: place,
+    };
+    final entries = _entries ?? const <Entry>[];
+    _places = placesOf(view.unfiltered.onShelf(null).apply(entries));
+    _recentPlaces = placesOf([...entries]..sort(byRecent));
+  }
+
+  static List<Entry> _inPlace(List<Entry> ordered, Map<String, int> places) {
+    // [ordered] is already in the order asked for: that decides between
+    // fics that have no place yet.
+    final asked = {for (final (at, e) in ordered.indexed) e.key: at};
+    return ordered..sort((a, b) {
+      final byPlace = (places[a.key] ?? -1).compareTo(places[b.key] ?? -1);
+      return byPlace != 0 ? byPlace : asked[a.key]!.compareTo(asked[b.key]!);
+    });
+  }
+
+  // --- how it is shown ------------------------------------------------------
+
+  /// Shows the hoard as [view], and keeps that for the next run.
+  Future<void> show(HoardView view) async {
+    _view = view;
+    _settle();
+    notifyListeners();
+    await _store.write(StoreKey.hoardView, view.toJson());
+  }
+
+  void search(String query) {
+    _query = query;
+    _settle();
+    notifyListeners();
+  }
+
+  /// Does not ask "more like this?" about the fics now in [justFinished].
+  Future<void> stopAsking() async {
+    _asked = {..._asked, ...justFinished.map((e) => e.key)};
+    notifyListeners();
+    // The newest 500: a list that only grows is not kept for ever.
+    final kept = _asked.toList();
+    await _store.write(
+      StoreKey.asked,
+      jsonEncode(kept.sublist(kept.length > 500 ? kept.length - 500 : 0)),
+    );
+  }
+
+  // --- what the reader does -------------------------------------------------
+
+  /// Hoards the fic at the link in [text] (a share often carries a title
+  /// with the link somewhere in it), on [shelf]. A fic already hoarded is
+  /// left exactly as it is: `had` says so. Null: another action was on its
+  /// way.
+  Future<({Entry entry, bool had})?> add(String text, Shelf shelf) async {
+    ({Entry entry, bool had})? result;
+    await _act(() async {
+      final link =
+          RegExp(r'https?://\S+').firstMatch(text)?.group(0) ?? text.trim();
+      // First without a shelf: that adds a new fic and leaves one already
+      // hoarded exactly as it is.
+      var entry = await _fics.hoard(WorkRef.url(link));
+      final had = _entries?.any((e) => e.key == entry.key) ?? false;
+      if (!had && entry.status != shelf) {
+        entry = await _fics.move(entry.work.id, shelf);
+      }
+      _put(entry);
+      result = (entry: entry, had: had);
+    });
+    return result;
+  }
+
+  /// Asks the server what bringing [found] in would do. Nothing changes.
+  Future<ImportCheck> checkList(FoundWorks found) => _guarded(() async {
+    final fresh = <String>{};
+    final have = <String>{};
+    var unsupported = 0;
+    for (final part in found.parts) {
+      final preview = await _fics.previewImport(part);
+      fresh.addAll(preview.fresh);
+      have.addAll(preview.have);
+      unsupported += preview.unsupportedCount;
+    }
+    return ImportCheck(fresh: fresh, have: have, unsupportedCount: unsupported);
+  });
+
+  /// Brings [found] into the hoard: an export's fics on the shelves they
+  /// come with, a list's on [shelf]. It only adds. Answers how many came
+  /// in; null: another action was on its way.
+  Future<int?> bringIn(FoundWorks found, Shelf shelf) async {
+    int? added;
+    await _act(() async {
+      var count = 0;
+      try {
+        for (final part in found.parts) {
+          final done = await _fics.importWorks(
+            part,
+            shelf: found.export ? null : shelf,
+          );
+          count += done.added;
+        }
+      } finally {
+        // A long list goes in pieces: whatever came in before a refusal
+        // is in the hoard, and is shown.
+        try {
+          _entries = await _fics.library();
+          _settle();
+        } on ApiFailure {
+          // What is shown stays as it was.
+        }
+      }
+      added = count;
+    });
+    return added;
+  }
+
+  /// Says the reader has reached [chapter]. Going back needs [reread].
+  Future<bool> reach(Entry e, int chapter, {bool reread = false}) => _act(
+    () async =>
+        _put(await _fics.progress(e.work.id, chapter: chapter, reread: reread)),
+  );
+
+  Future<bool> move(Entry e, Shelf shelf) =>
+      _act(() async => _put(await _fics.move(e.work.id, shelf)));
+
+  Future<bool> rate(Entry e, int? rating) =>
+      _act(() async => _put(await _fics.rate(e.work.id, rating)));
+
+  Future<bool> annotate(Entry e, String? note) =>
+      _act(() async => _put(await _fics.annotate(e.work.id, note)));
+
+  Future<bool> unhoard(Entry e) => _act(() async {
+    await _fics.unhoard(e.work.id);
+    _entries = [...?_entries?.where((held) => held.key != e.key)];
+  });
+
+  /// Stops showing [e] (or, without it, everything) as new. The fics stay.
+  Future<bool> markSeen([Entry? e]) => _act(() async {
+    await _fics.markSeen(works: e == null ? null : [e.work.id]);
+    _entries = await _fics.library();
+  });
+
+  Future<bool> steer(Entry e, Steer? signal) =>
+      _act(() async => _steered(e, await _steering.steer(e.work.id, signal)));
+
+  Future<bool> steerBy(Entry e, List<String> aspects) => _act(
+    () async => _steered(e, await _steering.steerBy(e.work.id, aspects)),
+  );
+
+  void _steered(Entry e, Steering said) {
+    final held = _entries?.where((h) => h.key == e.key).firstOrNull ?? e;
+    _put(held.copyWith(signal: said.signal, aspects: said.aspects));
+  }
+
+  /// Takes in what the server now says about one fic.
+  void _put(Entry entry) {
+    _puts++;
+    final entries = [...?_entries];
+    final at = entries.indexWhere((e) => e.key == entry.key);
+    if (at < 0) {
+      entries.insert(0, entry);
+    } else {
+      entries[at] = entry;
+    }
+    _entries = entries;
+  }
+
+  /// Takes in a fic hoarded somewhere else in the app (from Discover).
+  void adopt(Entry entry) {
+    _put(entry);
+    _onChanged?.call();
+    notifyListeners();
+  }
+
+  /// What was said about the fic called [key] has been taken back
+  /// somewhere else in the app.
+  void unsteered(String key) {
+    final held = _entries?.where((e) => e.key == key).firstOrNull;
+    if (held == null) return;
+    _put(held.copyWith(signal: null, aspects: const []));
+    notifyListeners();
+  }
+
+  Future<bool> _act(Future<void> Function() action) async {
+    if (_acting) return false;
+    _acting = true;
+    try {
+      await _guarded(action);
+      _onChanged?.call();
+      return true;
+    } finally {
+      _acting = false;
+      notifyListeners();
+    }
+  }
+
+  Future<T> _guarded<T>(Future<T> Function() ask) async {
+    try {
+      return await ask();
+    } on ApiError catch (e) {
+      if (e.signedOut) _onSignedOut?.call();
+      rethrow;
+    }
+  }
+
+  static Set<String> _readAsked(String? kept) {
+    try {
+      return {...(jsonDecode(kept ?? '[]') as List).whereType<String>()};
+    } on Object {
+      // A damaged list is an empty one.
+      return {};
+    }
+  }
+}

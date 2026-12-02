@@ -1,4 +1,4 @@
-import 'package:fic_hoard/core/theme.dart';
+import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// One thing chosen from a few, with its name beside it: read out as one

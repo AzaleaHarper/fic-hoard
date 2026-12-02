@@ -28,7 +28,7 @@ in_browser() {
     CHROME_EXECUTABLE="$(ls -d "$HOME"/.cache/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell 2>/dev/null | tail -1)"
     export CHROME_EXECUTABLE
   fi
-  flutter test --platform chrome test/core
+  flutter test --platform chrome test/domain test/application test/infrastructure
 }
 run "test (logic, in a browser)" in_browser
 if ((${#failed[@]})); then

@@ -1,5 +1,5 @@
-import 'package:fic_hoard/core/theme.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
+import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The frame of every screen shown before the reader is in: the app's name,

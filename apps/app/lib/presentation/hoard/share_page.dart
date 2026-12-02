@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:fic_hoard/core/api/api_failure.dart';
-import 'package:fic_hoard/core/api/models.dart';
-import 'package:fic_hoard/core/hoard.dart';
+import 'package:fic_hoard/application/hoard/hoard.dart';
+import 'package:fic_hoard/domain/api_failure.dart';
+import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';

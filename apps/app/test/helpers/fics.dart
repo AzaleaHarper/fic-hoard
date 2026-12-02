@@ -1,5 +1,7 @@
-import 'package:fic_hoard/core/api/models.dart';
-import 'package:fic_hoard/core/app_store.dart';
+import 'package:fic_hoard/application/app_store.dart';
+import 'package:fic_hoard/domain/hoard/entry.dart';
+import 'package:fic_hoard/domain/work/work.dart';
+import 'package:fic_hoard/infrastructure/memory_store.dart';
 
 import 'fake_hoard.dart';
 import 'pump_app.dart';

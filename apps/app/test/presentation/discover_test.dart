@@ -4,9 +4,13 @@
 
 import 'dart:async';
 
-import 'package:fic_hoard/core/api/hoard_api.dart';
-import 'package:fic_hoard/core/api/models.dart';
-import 'package:fic_hoard/core/app_store.dart';
+import 'package:fic_hoard/application/app_store.dart';
+import 'package:fic_hoard/application/hoard_api.dart';
+import 'package:fic_hoard/domain/discover/catalogue.dart';
+import 'package:fic_hoard/domain/hoard/entry.dart';
+import 'package:fic_hoard/domain/work/steer.dart';
+import 'package:fic_hoard/domain/work/work.dart';
+import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:fic_hoard/presentation/discover/discover_page.dart';
 import 'package:fic_hoard/presentation/discover/found_card.dart';
 import 'package:flutter_test/flutter_test.dart';

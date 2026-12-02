@@ -1,7 +1,7 @@
 // The privacy page: what a server keeps and never keeps, readable from
 // Account and, before there is an account, from the sign-in screen.
 
-import 'package:fic_hoard/core/app_store.dart';
+import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

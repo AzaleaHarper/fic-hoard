@@ -1,13 +1,13 @@
 import 'dart:async';
 
-import 'package:fic_hoard/core/api/models.dart';
-import 'package:fic_hoard/core/my_account.dart';
-import 'package:fic_hoard/core/session.dart';
-import 'package:fic_hoard/core/theme.dart';
+import 'package:fic_hoard/application/account/my_account.dart';
+import 'package:fic_hoard/application/account/session.dart';
+import 'package:fic_hoard/domain/account/account.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/fic_parts.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shared/visits.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
@@ -26,7 +26,7 @@ class PeoplePage extends StatefulWidget {
 
 class _PeoplePageState extends State<PeoplePage> with Visits {
   late final People _people = People(
-    api: context.read<Session>().api!,
+    people: context.read<Session>().api!,
     session: context.read<Session>(),
   );
 

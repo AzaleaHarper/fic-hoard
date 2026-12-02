@@ -1,4 +1,4 @@
-import 'package:fic_hoard/core/api/api_failure.dart';
+import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 

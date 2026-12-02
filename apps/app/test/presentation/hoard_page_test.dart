@@ -1,8 +1,10 @@
 // The hoard: by shelf, searched, filtered, in order, and what can be done
 // to a fic from its card.
 
-import 'package:fic_hoard/core/api/models.dart';
-import 'package:fic_hoard/core/app_store.dart';
+import 'package:fic_hoard/application/app_store.dart';
+import 'package:fic_hoard/domain/hoard/entry.dart';
+import 'package:fic_hoard/domain/work/steer.dart';
+import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:fic_hoard/presentation/hoard/fic_card.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

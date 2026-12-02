@@ -1,6 +1,7 @@
-import 'package:fic_hoard/core/api/hoard_api.dart';
-import 'package:fic_hoard/core/api/models.dart';
-import 'package:fic_hoard/core/app_store.dart';
+import 'package:fic_hoard/application/app_store.dart';
+import 'package:fic_hoard/application/hoard_api.dart';
+import 'package:fic_hoard/domain/account/account.dart';
+import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

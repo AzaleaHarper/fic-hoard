@@ -1,14 +1,14 @@
 import 'dart:async';
 
-import 'package:fic_hoard/core/api/models.dart';
-import 'package:fic_hoard/core/hoard.dart';
-import 'package:fic_hoard/core/hoard_view.dart';
-import 'package:fic_hoard/core/theme.dart';
+import 'package:fic_hoard/application/hoard/hoard.dart';
+import 'package:fic_hoard/domain/hoard/entry.dart';
+import 'package:fic_hoard/domain/hoard/hoard_view.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/hoard/add_dialog.dart';
 import 'package:fic_hoard/presentation/hoard/fic_card.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:fic_hoard/presentation/shared/tab_chip.dart';
+import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
 import 'package:material_ui/material_ui.dart';

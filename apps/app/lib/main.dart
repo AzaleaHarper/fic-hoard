@@ -1,14 +1,14 @@
 import 'dart:async';
 
 import 'package:fic_hoard/app.dart';
-import 'package:fic_hoard/core/api/api_client.dart';
-import 'package:fic_hoard/core/app_store.dart';
-import 'package:fic_hoard/core/browser_kept_stub.dart'
-    if (dart.library.js_interop) 'package:fic_hoard/core/browser_kept_web.dart';
-import 'package:fic_hoard/core/old_web_app.dart';
-import 'package:fic_hoard/core/pick_file.dart';
-import 'package:fic_hoard/core/save_file.dart';
-import 'package:fic_hoard/core/session.dart';
+import 'package:fic_hoard/application/account/old_web_app.dart';
+import 'package:fic_hoard/application/account/session.dart';
+import 'package:fic_hoard/infrastructure/api_client.dart';
+import 'package:fic_hoard/infrastructure/browser_kept_stub.dart'
+    if (dart.library.js_interop) 'package:fic_hoard/infrastructure/browser_kept_web.dart';
+import 'package:fic_hoard/infrastructure/device_store.dart';
+import 'package:fic_hoard/infrastructure/pick_file.dart';
+import 'package:fic_hoard/infrastructure/save_file.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';

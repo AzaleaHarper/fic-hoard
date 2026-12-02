@@ -2,9 +2,11 @@
 
 import 'dart:convert';
 
-import 'package:fic_hoard/core/api/models.dart';
-import 'package:fic_hoard/core/app_store.dart';
-import 'package:fic_hoard/core/pick_file.dart';
+import 'package:fic_hoard/application/app_store.dart';
+import 'package:fic_hoard/application/files.dart';
+import 'package:fic_hoard/domain/hoard/entry.dart';
+import 'package:fic_hoard/domain/work/work.dart';
+import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

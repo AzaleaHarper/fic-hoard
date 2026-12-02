@@ -1,8 +1,9 @@
 // Home: what is new, what to carry on with, what was just finished.
 
-import 'package:fic_hoard/core/api/models.dart';
-import 'package:fic_hoard/core/app_store.dart';
-import 'package:fic_hoard/core/session.dart';
+import 'package:fic_hoard/application/account/session.dart';
+import 'package:fic_hoard/application/app_store.dart';
+import 'package:fic_hoard/domain/work/steer.dart';
+import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/fake_hoard.dart';

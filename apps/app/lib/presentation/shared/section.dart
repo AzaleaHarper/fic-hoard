@@ -1,5 +1,5 @@
-import 'package:fic_hoard/core/theme.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// One part of a screen that does several things, with its name.

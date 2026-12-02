@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:fic_hoard/core/api/models.dart';
+import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:flutter/widgets.dart';
 import 'package:intl/date_symbol_data_local.dart';

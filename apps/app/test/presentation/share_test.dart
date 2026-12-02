@@ -2,8 +2,10 @@
 // sheet), and an address asked for before the reader is in: both arrive
 // where they were going.
 
-import 'package:fic_hoard/core/api/models.dart';
-import 'package:fic_hoard/core/app_store.dart';
+import 'package:fic_hoard/application/app_store.dart';
+import 'package:fic_hoard/domain/account/account.dart';
+import 'package:fic_hoard/domain/hoard/entry.dart';
+import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:fic_hoard/presentation/hoard/share_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

@@ -1,5 +1,5 @@
-import 'package:fic_hoard/core/api/api_failure.dart';
-import 'package:fic_hoard/core/my_account.dart';
+import 'package:fic_hoard/application/account/my_account.dart';
+import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
