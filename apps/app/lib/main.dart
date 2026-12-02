@@ -6,6 +6,7 @@ import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/infrastructure/api_client.dart';
 import 'package:fic_hoard/infrastructure/browser_kept_stub.dart'
     if (dart.library.js_interop) 'package:fic_hoard/infrastructure/browser_kept_web.dart';
+import 'package:fic_hoard/infrastructure/device_links.dart';
 import 'package:fic_hoard/infrastructure/device_shares.dart';
 import 'package:fic_hoard/infrastructure/device_store.dart';
 import 'package:fic_hoard/infrastructure/pick_file.dart';
@@ -53,6 +54,7 @@ Future<void> main() async {
   }
 
   final site = await siteWindowHere();
+  final links = openedLinksHere();
   runApp(
     FicHoardApp(
       session: session,
@@ -65,8 +67,11 @@ Future<void> main() async {
           : ReaderDevice(
               openSite: site,
               openOutside: outside,
-              openInBrowser: outside,
+              // On Android the phone's browser is asked for by name: the
+              // reader may have set this app to open a fic site's links.
+              openInBrowser: links?.openInBrowser ?? outside,
             ),
+      openedLinks: links,
       pickFile: pickListFile,
       saveFile: saveFileHere(),
       sharedLinks: sharedLinksHere(),

@@ -1,6 +1,8 @@
 package app.fichoard
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -8,12 +10,17 @@ import io.flutter.plugin.common.MethodChannel
 
 /**
  * The app is drawn by Flutter. What is here is the little that only Android can do for it:
- * taking what another app shares to it, and saving a file where the reader chooses.
+ * taking what another app shares to it, taking a link the reader opens with it, opening a page in
+ * the phone's browser, and saving a file where the reader chooses.
  */
 class MainActivity : FlutterActivity() {
     /** What was shared and the app has not taken yet. */
     private var shared: String? = null
     private var shares: MethodChannel? = null
+
+    /** A link opened with the app that it has not taken yet. */
+    private var opened: String? = null
+    private var opens: MethodChannel? = null
 
     /** A save the reader is being asked about: what to write, and who to tell. */
     private var saving: MethodChannel.Result? = null
@@ -23,6 +30,7 @@ class MainActivity : FlutterActivity() {
         val again = savedInstanceState != null ||
             (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
         shared = take(intent, again)
+        opened = link(intent, again)
         super.onCreate(savedInstanceState)
     }
 
@@ -40,6 +48,21 @@ class MainActivity : FlutterActivity() {
                     shared = null
                 } else {
                     result.notImplemented()
+                }
+            }
+        }
+
+        // The same for a link opened with the app ("take", "opened"); and "browser" opens a page
+        // in the phone's browser.
+        opens = MethodChannel(messenger, "app.fichoard/open").also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "take" -> {
+                        result.success(opened)
+                        opened = null
+                    }
+                    "browser" -> result.success(openInBrowser(call.argument<String>("url")))
+                    else -> result.notImplemented()
                 }
             }
         }
@@ -71,9 +94,40 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val text = take(intent, again = false) ?: return
-        shared = text
-        shares?.invokeMethod("shared", null)
+        take(intent, again = false)?.let {
+            shared = it
+            shares?.invokeMethod("shared", null)
+        }
+        link(intent, again = false)?.let {
+            opened = it
+            opens?.invokeMethod("opened", null)
+        }
+    }
+
+    /** The link [intent] opens with the app, taken out of it: a link is opened once. */
+    private fun link(intent: Intent?, again: Boolean): String? {
+        if (intent == null) return null
+        val address = Opened.linkOf(intent.action, intent.dataString, again)
+        if (address != null) intent.data = null
+        return address
+    }
+
+    /**
+     * Opens [address] in the phone's browser, and not in this app even where the reader has set
+     * it to open such links. False: no browser took it.
+     */
+    private fun openInBrowser(address: String?): Boolean {
+        if (address == null || !Opened.forBrowser(address)) return false
+        val view = Intent(Intent.ACTION_VIEW, Uri.parse(address)).addCategory(Intent.CATEGORY_BROWSABLE)
+        val probe = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com/")).addCategory(Intent.CATEGORY_BROWSABLE)
+        val browser = packageManager.resolveActivity(probe, 0)?.activityInfo?.packageName
+        if (browser != null && browser != packageName && browser != "android") view.setPackage(browser)
+        return try {
+            startActivity(view)
+            true
+        } catch (e: ActivityNotFoundException) {
+            false
+        }
     }
 
     /** The text [intent] shares, taken out of it: a share is used once. */

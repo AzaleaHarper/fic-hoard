@@ -5,6 +5,7 @@ library;
 
 import 'dart:io';
 
+import 'package:fic_hoard/domain/reader/story_site.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -60,6 +61,64 @@ void main() {
     expect(
       File('android/app/src/main/res/values/strings.xml').readAsStringSync(),
       contains('<string name="share_label">Add to Fic Hoard</string>'),
+    );
+  });
+
+  test('the app can be chosen to open a link to a fic site’s page, under '
+      'its own words: protected pages of the sites the reader opens, and '
+      'no others', () {
+    final read = RegExp(
+      '<intent-filter android:label="@string/read_label">(.*?)</intent-filter>',
+      dotAll: true,
+    ).firstMatch(activity)!.group(1)!;
+    expect(read, contains('android.intent.action.VIEW'));
+    expect(read, contains('android.intent.category.DEFAULT'));
+    expect(read, contains('android.intent.category.BROWSABLE'));
+    expect(
+      RegExp('android:scheme="([^"]*)"').allMatches(read).map((m) => m[1]),
+      ['https'],
+    );
+    final hosts = RegExp('android:host="([^"]*)"')
+        .allMatches(read)
+        .map((m) => m[1]!)
+        .toList();
+    expect(hosts, [
+      'archiveofourown.org',
+      'www.fanfiction.net',
+      'm.fanfiction.net',
+    ]);
+    expect(storyHosts, containsAll(hosts));
+    expect(
+      File('android/app/src/main/res/values/strings.xml').readAsStringSync(),
+      contains('<string name="read_label">Read with Fic Hoard</string>'),
+    );
+  });
+
+  test('such a link is the app’s own to take: Flutter does not go to it as '
+      'if it were one of the app’s screens', () {
+    expect(
+      activity.replaceAll(RegExp(r'\s+'), ' '),
+      contains(
+        '<meta-data android:name="flutter_deeplinking_enabled" '
+        'android:value="false" />',
+      ),
+    );
+  });
+
+  test('the app may ask which browser the phone has', () {
+    final queries = RegExp(
+      '<queries>(.*?)</queries>',
+      dotAll: true,
+    ).firstMatch(manifest)!.group(1)!;
+    expect(
+      queries.replaceAll(RegExp(r'\s+'), ''),
+      contains(
+        '<intent>'
+        '<actionandroid:name="android.intent.action.VIEW"/>'
+        '<categoryandroid:name="android.intent.category.BROWSABLE"/>'
+        '<dataandroid:scheme="https"/>'
+        '</intent>',
+      ),
     );
   });
 

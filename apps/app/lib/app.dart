@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/discover/discover.dart';
 import 'package:fic_hoard/application/files.dart';
+import 'package:fic_hoard/application/opened_links.dart';
 import 'package:fic_hoard/application/shared_links.dart';
 import 'package:fic_hoard/domain/reader/story_site.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
@@ -245,6 +246,7 @@ class FicHoardApp extends StatefulWidget {
     required this.pickFile,
     this.saveFile,
     this.sharedLinks,
+    this.openedLinks,
     this.reader,
     this.now = DateTime.now,
     this.initialLocation = '/',
@@ -267,6 +269,10 @@ class FicHoardApp extends StatefulWidget {
   /// What other apps share to this one. Null on a device that delivers a
   /// shared link another way (a browser: as the address `/share`).
   final SharedLinks? sharedLinks;
+
+  /// The links the reader opens with this app instead of a browser. Null
+  /// on a device that hands it none.
+  final OpenedLinks? openedLinks;
 
   /// What shows a fic site's page inside the app. Null on a device that
   /// cannot (a browser): a fic opens outside the app there.
@@ -314,6 +320,19 @@ class _FicHoardAppState extends State<FicHoardApp> {
     ReaderFonts.license();
     widget.sharedLinks?.listen(_takeShared);
     unawaited(_takeShared());
+    // A link to a fic's page opened with the app, to start it or while it
+    // is open, is read in it.
+    widget.openedLinks?.listen(_takeOpened);
+    unawaited(_takeOpened());
+  }
+
+  Future<void> _takeOpened() async {
+    final link = Uri.tryParse(await widget.openedLinks?.take() ?? '');
+    if (link == null || !mounted) return;
+    // Only a fic site's page, and only where there is a reader for it:
+    // anything else the device handed over is left alone.
+    if (widget.reader == null || !isStorySite(link)) return;
+    unawaited(_router.push<void>(readAddress(link)).whenComplete(_read.closed));
   }
 
   Future<void> _takeShared() async {

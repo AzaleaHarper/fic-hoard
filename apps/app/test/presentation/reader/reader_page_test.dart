@@ -680,6 +680,74 @@ void main() {
       expectOpenPlace(tester, 'Hoard');
     });
 
+    testWidgets('a link to a fic’s page opened with the app, to start it, '
+        'is read in it', (tester) async {
+      final at = chapter(longWay, 4);
+
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: store,
+        reader: phone.reader,
+        links: FakeLinks('$at'),
+      );
+      await seconds(tester, 1);
+
+      expect(find.text('Chapter 4'), findsOneWidget);
+      expect(find.text('Hoarded: Reading · chapter 3 of 7'), findsOneWidget);
+
+      // Closed, the app is there under it.
+      await pressOn(tester, find.byTooltip('Close reader'));
+      expectOpenPlace(tester, 'Home');
+    });
+
+    testWidgets('a link opened with the app while it is open is read over '
+        'wherever the reader was, once', (tester) async {
+      final links = FakeLinks();
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: store,
+        location: '/account',
+        reader: phone.reader,
+        links: links,
+      );
+      expect(find.byType(ChapterView), findsNothing);
+
+      links.open('${chapter(longWay, 4)}');
+      await tester.pumpAndSettle();
+      await seconds(tester, 1);
+
+      expect(find.text('Chapter 4'), findsOneWidget);
+      expect(await links.take(), isNull);
+
+      await pressOn(tester, find.byTooltip('Close reader'));
+      expectOpenPlace(tester, 'Account');
+      expect(phone.windows, 1);
+    });
+
+    testWidgets('a link that is not a fic site’s, handed to the app, opens '
+        'nothing', (tester) async {
+      for (final other in [
+        'https://example.org/works/1',
+        'http://archiveofourown.org/works/1',
+        'content://app.other/secret',
+        'not a link at all',
+      ]) {
+        await pumpApp(
+          tester,
+          hoard: hoard,
+          store: store,
+          reader: phone.reader,
+          links: FakeLinks(other),
+        );
+
+        expectOpenPlace(tester, 'Home');
+      }
+      expect(phone.windows, 0);
+      expect(opened, isEmpty);
+    });
+
     testWidgets('the reader opens only on a fic site’s page', (tester) async {
       for (final elsewhere in [
         'https://example.org/works/1',

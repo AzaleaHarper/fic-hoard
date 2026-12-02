@@ -2,4 +2,6 @@
 <resources>
     <!-- What the app is called in another app's "Share" list. -->
     <string name="share_label">Add to Fic Hoard</string>
+    <!-- What the app is called when a link to a fic's page asks what to open it with. -->
+    <string name="read_label">Read with Fic Hoard</string>
 </resources>

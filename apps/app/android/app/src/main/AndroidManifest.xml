@@ -40,6 +40,24 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="text/plain"/>
             </intent-filter>
+            <!-- A link to a page of a fic site, opened with the app: read in it. (Android offers
+                 the app for such links only once the reader has turned that on, under the
+                 system's "Open by default" settings for this app.) -->
+            <intent-filter android:label="@string/read_label">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"/>
+                <data android:host="archiveofourown.org"/>
+                <data android:host="www.fanfiction.net"/>
+                <data android:host="m.fanfiction.net"/>
+            </intent-filter>
+            <!-- Such a link is taken by the app's own code (MainActivity.kt) and opened in the
+                 reader: it is not an address of one of the app's screens for Flutter to go to. -->
+            <meta-data
+              android:name="flutter_deeplinking_enabled"
+              android:value="false"
+              />
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
@@ -56,6 +74,12 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- To find the phone's browser, for "Open in browser". -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <category android:name="android.intent.category.BROWSABLE"/>
+            <data android:scheme="https"/>
         </intent>
     </queries>
 </manifest>

@@ -2,6 +2,7 @@ import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/files.dart';
+import 'package:fic_hoard/application/opened_links.dart';
 import 'package:fic_hoard/application/shared_links.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:fic_hoard/presentation/discover/discover_page.dart';
@@ -94,6 +95,7 @@ Future<Session> pumpApp(
   PickFile? pickFile,
   SaveFile? saveFile,
   SharedLinks? shares,
+  OpenedLinks? links,
   ReaderDevice? reader,
 }) async {
   final server = hoard ?? FakeHoard();
@@ -122,6 +124,7 @@ Future<Session> pumpApp(
       // A phone, which has nowhere to save a file, unless the test says.
       saveFile: saveFile,
       sharedLinks: shares,
+      openedLinks: links,
       // A device with no reader (a browser), unless the test has one.
       reader: reader,
     ),
@@ -370,6 +373,30 @@ List<String> useClipboard(WidgetTester tester, {bool refuses = false}) {
 
 /// Another app's "Share", with Fic Hoard chosen: what the device then holds
 /// for the app, as the app's Android code keeps it.
+/// The links a phone hands the app to open, standing in for Android.
+class FakeLinks implements OpenedLinks {
+  new([this._waiting]);
+
+  String? _waiting;
+  void Function()? _onOpened;
+
+  /// Opens [link] with the app while it is open.
+  void open(String link) {
+    _waiting = link;
+    _onOpened?.call();
+  }
+
+  @override
+  Future<String?> take() async {
+    final link = _waiting;
+    _waiting = null;
+    return link;
+  }
+
+  @override
+  void listen(void Function() onOpened) => _onOpened = onOpened;
+}
+
 class FakeShares implements SharedLinks {
   new([this._waiting]);
 
