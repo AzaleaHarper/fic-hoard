@@ -46,15 +46,20 @@ shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "screenshot $MODE/$1"; 
 screen_text() { { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb shell cat /sdcard/ui.xml | tr '>' '>\n' | grep -o -E '(text|content-desc)="[^"]+"' | cut -d'"' -f2 | tr '\n' '|'; } || true; }
 # A failure keeps what was on the screen, as a picture and as the screen reader's own account of it.
 fail() { echo "FAIL: $1"; t="$(screen_text)"; echo "on screen: ${t:0:300} ... ${t: -300}"; adb exec-out screencap -p > "$OUT/failed.png" 2>/dev/null || true; adb shell cat /sdcard/ui.xml > "$OUT/failed-screen.xml" 2>/dev/null || true; curl -s -H "authorization: Bearer ${TOKEN:-}" "$API/library" | head -c 600; echo; exit 1; }
-# Tap the middle of whatever shows exactly these words. Fails when nothing does.
-tap_text() {
+# The middle ("x y") of the first thing showing exactly these words that is really on the screen.
+# A web view also lists what is scrolled away, with no size, at the top left corner: that is not a
+# place to press.
+spot() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  local bounds
-  bounds=$(adb shell cat /sdcard/ui.xml | sed 's/>/>\n/g' | grep -F "text=\"$1\"" | grep -o -E 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 | grep -o -E '[0-9]+' | tr '\n' ' ') || true
-  [ -n "$bounds" ] || return 1
+  { adb shell cat /sdcard/ui.xml | sed 's/>/>\n/g' | grep -F "text=\"$1\"" | grep -o -E 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | tr -c '0-9\n' ' ' | awk '$3 > $1 && $4 > $2 { print int(($1 + $3) / 2), int(($2 + $4) / 2); exit }'; } || true
+}
+# Tap the middle of whatever shows exactly these words. Fails when nothing on the screen does.
+tap_text() {
+  local at
+  at=$(spot "$1")
+  [ -n "$at" ] || return 1
   # shellcheck disable=SC2086
-  set -- $bounds
-  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+  adb shell input tap $at
 }
 # On a slow machine the emulator's own launcher can stop answering just after it starts, and Android
 # lays an "isn't responding" box over whatever is in front. That is not this app, and it hides this
@@ -291,7 +296,7 @@ appears '2 of the 2 fics on this page are hoarded' 10 || fail "the bar did not c
 # The sample listing has the site's pager under it: with the page done, the bar leads to the next one.
 # (Not pressed: the next page is the real site's.)
 appears 'Go to next page' 10 || fail "a listing that goes on did not offer its next page once this one was hoarded"
-shot 08b-next-page
+shot 08a2-next-page
 echo "PASS: the rest of a listing is hoarded at once, onto the shelf chosen"
 adb shell input keyevent 4   # Back: out of the reader
 
@@ -304,10 +309,18 @@ press_for 'Manage: shelf, chapter, rating, note, unhoard' 'Chapter reached' || f
 # The button is at the foot of the open card: scroll to it. (A web view reports places for things
 # that are off the screen too, so press, look for the question, and scroll further if it is not there.)
 asked=no
-for _ in 1 2 3 4; do
-  adb shell input swipe 540 1700 540 900 400
-  tap_text 'Unhoard' || true
-  if appears 'Unhoard this fic' 2; then asked=yes; break; fi
+for _ in $(seq 1 10); do
+  # A card that has shut again (the page redrew) is opened again.
+  screen_text | grep -q 'Unhoard' || press_for 'Manage: shelf, chapter, rating, note, unhoard' 'Chapter reached' || true
+  at=$(spot 'Unhoard')
+  # Pressed only where it can be: on the screen, and clear of the app's own tabs along the bottom.
+  if [ -n "$at" ] && [ "${at#* }" -lt 2000 ]; then
+    # shellcheck disable=SC2086
+    adb shell input tap $at
+    if appears 'Unhoard this fic' 2; then asked=yes; break; fi
+  else
+    adb shell input swipe 540 1500 540 1000 400
+  fi
 done
 [ "$asked" = yes ] || fail "Unhoard did not ask first"
 shot 08b-unhoard-asks
