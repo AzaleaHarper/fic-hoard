@@ -63,6 +63,9 @@ not once more through that client's screen.
   Violentmonkey or Tampermonkey, in Firefox, and in a phone browser is not
   automated.
 - **Android versions other than 15**, and real phones.
+- **The Kobo bridge's reading of calibre.** Its rules (what counts as the
+  same fic, what is handed over and when) are tested; finding books in a
+  real calibre or calibre-web library is not.
 - **A site's own sign-in and its questions** (AO3's adult-content question,
   FanFiction.Net's checks) inside the Android app.
 

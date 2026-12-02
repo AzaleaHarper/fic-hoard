@@ -15,7 +15,7 @@ e-reader or another tool. There is no second, private interface.
   browsers out, delete the account, or use the People routes (403).
 - Errors: `{"error": {"code": "...", "message": "..."}}` with a 4xx status.
   `401 unauthorized` means the token is not (or no longer) good; a wrong
-  password given to confirm something is `401 wrong_password`, and the
+  password given to confirm something is `401 bad_credentials`, and the
   token is as good as it was. `429` means too many tries: wait and try
   again. A request body over 1 MB is refused with `413`.
 - Limits: a list of tags holds at most 300 names of at most 200 characters

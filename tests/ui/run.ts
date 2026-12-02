@@ -433,16 +433,19 @@ try {
   text = await page.text();
   check('People lists accounts with who invited them, and nothing about their reading', joined === 201 && (await page.path()) === '/people' && text.includes('friend') && text.includes('invited by tester') && text.includes('never anyone\'s hoard'), text);
   await audit(page, 'people');
+  // The card keeps its "Manage" open across a redraw, so it is opened only when it is closed.
+  const openManage = () => page.eval(`(() => { const d = document.querySelector('main details'); if (d && !d.open) d.querySelector('summary').click(); })()`);
   const manage = async (label: string) => {
-    await page.clickSelector('main details summary');
+    await openManage();
     await page.click(label);
     await page.waitFor(`document.querySelector('.toast')`, 'a confirmation');
   };
   await manage('Suspend');
   check('suspending asks first, says what it does, and locks the account out', page.dialogs.at(-1)!.includes('Nothing else of theirs is deleted') && (await page.text()).includes('Suspended') && (await signIn()) === 403, [page.dialogs.at(-1), await page.text()]);
-  await page.clickSelector('main details summary');
+  await openManage();
+  const offered = await page.eval<string[]>(`[...document.querySelectorAll('main details[open] button')].map((b) => b.textContent)`);
+  check('managing a person offers every action by name', ['Sign friend out everywhere', "Lift friend's suspension", "Delete friend's account"].every((t) => offered.includes(t)), offered.join(' | '));
   await audit(page, 'people (manage open)');
-  await page.clickSelector('main details summary');
   await manage('Lift ');
   check('lifting the suspension lets them back in', (await signIn()) === 201);
   await manage('Delete ');

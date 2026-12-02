@@ -15,7 +15,7 @@ import { MARK_CSS, Panel } from './ui.ts';
 import { SHELF } from './words.ts';
 
 interface Entry {
-  work: { site: string; siteWorkId: string; chaptersPosted: number | null };
+  work: { site: string; siteWorkId: string; chaptersPosted: number | null; complete?: boolean };
   status: string;
   lastChapter: number;
   newChapters: number;
@@ -140,7 +140,7 @@ async function storyPage(server: Server, adapter: SiteAdapter, read: PageRead, d
   // The chapter this page gets the reader to: the one shown, or the last one when the whole fic is shown.
   const here = read.entireWork ? (work.chaptersPosted ?? 1) : (read.chapterIndex ?? 1);
 
-  const describe = (e: Entry) => `${SHELF[e.status] ?? e.status} · chapter ${e.lastChapter} of ${e.work.chaptersPosted ?? '?'}`;
+  const describe = (e: Entry) => `${SHELF[e.status] ?? e.status} · chapter ${e.lastChapter} of ${e.work.chaptersPosted ?? '?'}${e.work.complete === false && e.work.chaptersPosted ? ' so far' : ''}`;
   const track = told.guarded(async () => {
     await server.call('PUT', '/library', { work: refOf(work), status: 'reading', meta: work });
     // Everything before this page counts as read; this chapter is marked when its end is reached.

@@ -10,6 +10,7 @@
  *  - tap targets smaller than 24 x 24 CSS pixels (WCAG 2.2 AA "Target Size")
  *  - text contrast below WCAG AA (4.5:1, or 3:1 for large text)
  *  - images without alt text (decorative images use alt="")
+ *  - a one-line button narrower than its own words (text against or over its edge)
  */
 export const AUDIT = String.raw`(() => {
   const issues = [];
@@ -49,6 +50,21 @@ export const AUDIT = String.raw`(() => {
     const inlineLink = el.tagName === 'A' && getComputedStyle(el).display === 'inline' && el.parentElement.textContent.trim() !== el.textContent.trim();
     const r = el.getBoundingClientRect();
     if (!inlineLink && (r.width < 24 || r.height < 24)) issues.push('tap target ' + Math.round(r.width) + 'x' + Math.round(r.height) + 'px (minimum 24x24): ' + describe(el));
+  }
+  // --- words that do not fit their button ----------------------------------------
+  // A one-line button squeezed by its row keeps its words (they do not wrap) and loses its
+  // padding: the text ends up against the border or over it. Measured against a copy of the
+  // button left to take the width it wants, in the same place, so the same rules apply to it.
+  for (const el of document.querySelectorAll('button, a.button, .chip, nav a')) {
+    if (!visible(el) || getComputedStyle(el).whiteSpace !== 'nowrap') continue;
+    const copy = el.cloneNode(true);
+    copy.removeAttribute('id');
+    copy.style.cssText = 'position: absolute; visibility: hidden; flex: none; width: max-content; min-width: 0; max-width: none;';
+    el.parentElement.appendChild(copy);
+    const wants = copy.getBoundingClientRect().width;
+    copy.remove();
+    const has = el.getBoundingClientRect().width;
+    if (wants > has + 1) issues.push('words do not fit: ' + describe(el) + ' is ' + Math.round(has) + 'px wide and needs ' + Math.round(wants) + 'px');
   }
   for (const img of document.querySelectorAll('img')) if (visible(img) && !img.hasAttribute('alt')) issues.push('image without alt text: ' + img.getAttribute('src'));
 

@@ -102,7 +102,8 @@ How the voice is used:
 ## The review
 
 Automatic checks (`npm run test:ui`) catch what a machine can: broken flows,
-stray text, contrast, tap size, missing names, console errors. They cannot
+stray text, contrast, tap size, missing names, words that do not fit their
+button, console errors. They cannot
 tell whether the app is pleasant or sensible. So, for every UI change and
 every release, someone goes through the saved screenshots and the running app
 and answers these, screen by screen:

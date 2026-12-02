@@ -701,7 +701,7 @@ function discoverScreen(view) {
     drawFandoms();
     const tip = (example, means) => h('li', {}, h('code', {}, example), ` ${means}`);
     const tips = h('details', { class: 'tips', open: state.open.has('tips'), ontoggle: (ev) => (ev.target.open ? state.open.add('tips') : state.open.delete('tips')) },
-      h('summary', {}, 'Show search tips'),
+      h('summary', {}, h('span', { class: 'closed' }, 'Show search tips'), h('span', { class: 'opened' }, 'Hide search tips')),
       h('p', { class: 'sub' }, 'Words are looked for in titles, tags, authors and summaries, on every site at once. A fandom, character or pairing is found however its site writes it. To aim a word:'),
       h('ul', { class: 'tips' },
         tip('pairing:hermione/draco', 'a pairing, in either order'),
@@ -709,7 +709,7 @@ function discoverScreen(view) {
         tip('fandom:"owl house"', 'a fandom'),
         tip('tag:"slow burn" -tag:angst', 'with one tag and without another'),
         tip('author:someone', 'an author'),
-        tip('words>50k', 'or words<5000: by length'),
+        h('li', {}, h('code', {}, 'words>50k'), ' or ', h('code', {}, 'words<5000'), ' by length'),
         tip('complete:yes site:ao3', 'finished fics, from one site'),
       ));
     controls = h('form', { class: 'browse', role: 'search', onsubmit: (ev) => { ev.preventDefault(); apply(); } }, search, tips, fandom, sort, h('label', { class: 'check' }, complete, 'Complete only'));
@@ -782,7 +782,7 @@ function homeScreen() {
       h('p', { class: 'quiet' }, 'Your answer shapes what Discover suggests. Only you can see it.'),
       done.map(storyCard),
       // After the cards it is about, and saying what it does: these are not asked about again.
-      h('div', { class: 'actions end' }, h('button', { class: 'button', onclick: () => { localStorage.setItem(ASKED_KEY, JSON.stringify([...asked, ...done.map(keyOf)].slice(-500))); render(); } }, done.length > 1 ? 'Don\'t ask about these' : 'Don\'t ask about this one')),
+      h('div', { class: 'actions' }, h('button', { class: 'button', onclick: () => { localStorage.setItem(ASKED_KEY, JSON.stringify([...asked, ...done.map(keyOf)].slice(-500))); render(); } }, done.length > 1 ? 'Don\'t ask about these' : 'Don\'t ask about this one')),
     ),
   ];
 }
@@ -859,7 +859,8 @@ function accountScreen() {
         h('div', { class: 'actions' },
           // Signing out works without the server: this browser forgets the session whatever happens to the request.
           h('button', { class: 'button', onclick: () => { const told = api('DELETE', '/sessions/current').then(() => true, () => false); signedOut(); render(); told.then((ok) => toast(ok ? 'Signed out.' : 'Signed out of this browser. The server could not be told: use "Sign out everywhere else" from another sign-in to be sure.', !ok)); } }, 'Sign out'),
-          h('button', { class: 'button', onclick: () => act(() => api('DELETE', '/sessions/others'), (r) => toast(r.ended ? `Signed out of ${plural(r.ended, 'other browser')}.` : 'You are not signed in anywhere else.')) }, 'Sign out everywhere else')),
+          // Offered when there is somewhere else: with nowhere to sign out of, it could only answer "nothing to do".
+          elsewhere > 0 && h('button', { class: 'button', onclick: () => act(() => api('DELETE', '/sessions/others'), (r) => toast(r.ended ? `Signed out of ${plural(r.ended, 'other browser')}.` : 'You are not signed in anywhere else.')) }, 'Sign out everywhere else')),
       ),
       state.user?.admin && h('section', { class: 'card' },
         h('h3', {}, 'Running this server'),
@@ -882,7 +883,7 @@ function accountScreen() {
         h('h3', {}, 'Devices and bridges'),
         h('p', { class: 'sub' }, 'A device token is a long password made for one device or program, such as an e-reader bridge, so that it can report your reading. It works in your hoard only: it cannot change your account. Each can be removed without affecting the others.'),
         state.newToken && h('div', { class: 'notice' }, `Copy the token for "${state.newToken.name}" now. It is not shown again.`, h('div', { class: 'token' }, state.newToken.token),
-          navigator.clipboard && h('button', { class: 'button', onclick: () => copy(state.newToken.token, 'Token copied.') }, 'Copy token')),
+          navigator.clipboard && h('button', { class: 'button primary', onclick: () => copy(state.newToken.token, 'Token copied.') }, 'Copy token')),
         h('form', { class: 'inline', onsubmit: (ev) => { ev.preventDefault(); act(() => api('POST', '/tokens', { name: name.value }), (r) => { state.newToken = { name: r.name, token: r.token }; }); } },
           h('label', { for: 'token-name' }, 'Name for a new token'), name, h('button', { class: 'button primary' }, 'Create token')),
         tokens.length ? h('ul', { class: 'plain' }, tokens.map((t) => h('li', {}, h('span', {}, t.name, h('div', { class: 'sub' }, t.lastUsedAt ? `Last used ${longDay(t.lastUsedAt)}` : 'Never used')),
@@ -900,7 +901,7 @@ function accountScreen() {
         (state.user?.admin || left > 0) && h('form', { class: 'inline', onsubmit: (ev) => { ev.preventDefault(); act(() => api('POST', '/invites', { note: inviteNote.value.trim() || undefined }), (r) => { state.newInvite = r; }); } },
           h('label', { for: 'invite-note' }, 'New invite: who is it for? (optional)'), inviteNote, h('button', { class: 'button primary' }, 'Create invite'),
           h('span', { class: 'sub' }, 'A reminder for you. The people who run this server can see it too.')),
-        invites.length ? h('ul', { class: 'plain' }, invites.map((i) => h('li', {}, h('span', {}, i.note || 'No note', h('div', { class: 'sub' }, `${i.used ? (i.usedBy ? `Used by ${i.usedBy}` : 'Used') : 'Not used yet'} · made ${longDay(i.createdAt)}${state.user?.admin && i.by && i.by !== state.user.username ? ` by ${i.by}` : ''}`)),
+        invites.length ? h('ul', { class: 'plain' }, invites.map((i) => h('li', {}, h('span', {}, i.note || 'No note', h('div', { class: 'sub' }, `${i.used ? (i.usedBy ? `Used by ${i.usedBy}` : 'Used') : 'Not used yet'} · made `, h('span', { class: 'nowrap' }, longDay(i.createdAt)), state.user?.admin && i.by && i.by !== state.user.username ? ` by ${i.by}` : '')),
           !i.used && h('button', { class: 'button danger', 'aria-label': `Withdraw the invite ${i.note || 'with no note'}`, onclick: () => confirm('Withdraw this invite? A link already sent stops working.') && act(() => api('DELETE', `/invites/${i.id}`), () => toast('Invite withdrawn.')) }, 'Withdraw invite')))) : null,
       ),
       h('section', { class: 'card' },
@@ -1111,7 +1112,7 @@ function authScreen() {
       h('form', { onsubmit: submit }, labelled(user, 'Username'), labelled(pass, mode === 'in' ? 'Password' : 'Password (10 or more characters)'), labelled(invite, 'Invite code'),
         // Beside the button that was pressed, and under the fields it is about.
         state.error && h('div', { class: 'notice err', role: 'alert' }, state.error), button),
-      mode === 'up' && state.signup === 'invite' && h('p', { class: 'sub' }, 'This server is invite-only for now.'),
+      mode === 'up' && state.signup === 'invite' && !invited && h('p', { class: 'sub' }, 'This server is invite-only for now.'),
       state.signup === 'closed' && h('p', { class: 'sub' }, 'This server is not taking new accounts. To get one, ask the person who runs it.'),
       state.signup !== 'closed' && h('button', { class: 'linklike', type: 'button', onclick: () => { mode = mode === 'in' ? 'up' : 'in'; state.error = null; draw(); } }, mode === 'in' ? 'New here? Create an account' : 'Have an account? Sign in'),
       h('a', { class: 'linklike', href: '/privacy', onclick: (ev) => { ev.preventDefault(); go('/privacy'); } }, 'Read the privacy page'),

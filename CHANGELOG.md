@@ -52,6 +52,14 @@ Android app, site reading) and of every screen.
 - In the dark scheme the chosen shelf and tab can be seen. The "Put it on"
   list in the add dialog is no longer four rows tall. Small buttons on
   Discover cards are full-size tap targets.
+- "More like this", once pressed, no longer has its words against the
+  edge of the button on a phone. The tick box for "Complete only" can be
+  seen in the dark scheme. In a card's "Manage" the fields line up on a
+  wide screen. "Show search tips" becomes "Hide search tips" when open.
+  "Sign out everywhere else" is offered only when you are signed in
+  somewhere else.
+- The browser script's panel says "chapter 3 of 3 so far" for a fic that
+  is still being written.
 
 **Safety**
 

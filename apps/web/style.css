@@ -103,6 +103,10 @@ details summary { cursor: pointer; color: var(--muted); font-size: 14px; margin-
 @media (max-width: 719px) { .field.stack { flex-direction: column; align-items: stretch; } .field.stack select { flex: none; width: 100%; } }
 .tags .label { font-size: 14px; font-weight: 600; align-self: center; }
 .field label, .field .label { font-size: 14px; font-weight: 600; min-width: 120px; }
+/* One column of labels where there is room for it, so what they name lines up. */
+@media (min-width: 720px) { .card details .field:not(.column) > label, .card details .field:not(.column) > .label { min-width: 160px; } }
+/* A button under a field is as wide as its words: stretched, it reads as another field. */
+.field.column > .button { align-self: flex-start; }
 .stepper { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .stepper .button { min-width: 44px; }
 .stepper .value { min-width: 64px; text-align: center; }
@@ -182,6 +186,7 @@ details.about[open] summary::before { content: '\25BE'; }
 details.about summary > span { min-width: 0; }
 details.about .link { color: var(--ink); text-decoration: underline; white-space: nowrap; }
 details.about[open] summary .closed, details.about:not([open]) summary .opened { display: none; }
+details.tips[open] summary .closed, details.tips:not([open]) summary .opened { display: none; }
 p.summary { margin: 6px 0 8px; font-size: 14px; white-space: pre-line; }
 /* Two lines of the summary on the closed card; opening the card shows all of it instead. */
 p.teaser { margin: 6px 0 0; font-size: 14px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
@@ -190,11 +195,14 @@ p.fact { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
 p.fact b { color: var(--ink); font-weight: 600; }
 .badge.on-shelf { border-color: var(--accent); color: var(--accent); font-weight: 600; padding: 6px 12px; }
 .button.small { min-height: 40px; padding: 6px 12px; font-size: 14px; }
-.actions.steer { margin-top: 8px; flex-wrap: nowrap; gap: 6px; }
-.actions.steer .button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 4px; font-size: 13px; white-space: nowrap; }
+/* Each is as wide as its words need (more when it is the pressed one, with its tick), and they share
+   what is left; on a screen too narrow for the three, the last goes under rather than being squeezed. */
+.actions.steer { margin-top: 8px; gap: 6px; }
+.actions.steer .button { flex: 1 1 auto; min-height: 44px; padding: 4px 6px; font-size: 13px; white-space: nowrap; }
+/* On a wide screen they would be three long bars outweighing "Hoard it". */
+@media (min-width: 720px) { .actions.steer .button { flex: 0 1 auto; padding: 4px 14px; } }
 /* On a hoard card there are two of them, and they do not stretch to the width of the card. */
 .card:not(.found) > .actions.steer .button { flex: 0 1 auto; padding: 4px 14px; }
-@media (max-width: 359px) { .actions.steer { flex-wrap: wrap; } }
 details.steering summary { margin-top: 0; }
 details.steering .sub { margin-top: 6px; }
 details.steering { margin-bottom: 4px; }
@@ -213,6 +221,10 @@ form.browse .check { flex: none; }
 .list-foot { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 44px; padding-top: 4px; }
 label.check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
 label.check input, fieldset.aspects input { width: 24px; height: 24px; min-height: 0; padding: 0; flex: none; }
+/* Drawn here, not by the browser: its own empty box is a flat grey in the dark scheme and reads as switched off. */
+input[type="checkbox"] { appearance: none; -webkit-appearance: none; display: inline-grid; place-content: center; width: 24px; height: 24px; min-height: 0; padding: 0; flex: none; border: 2px solid var(--edge); border-radius: 6px; background: var(--card); cursor: pointer; }
+input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
+input[type="checkbox"]:checked::before { content: '\2713'; color: var(--accent-ink); font-size: 16px; font-weight: 700; line-height: 1; }
 fieldset.aspects { border: 1px solid var(--line); border-radius: 10px; margin: 10px 0 0; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 4px 16px; }
 fieldset.aspects legend { font-size: 14px; font-weight: 600; padding: 0 4px; }
 fieldset.aspects label { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; }
