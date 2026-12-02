@@ -1,5 +1,5 @@
 import type { WorkRef } from '@fic-hoard/core';
-import { authenticate, countInvitesBy, createInvite, deleteInvite, hashPassword, issueToken, listInvites, useInvite, verifyPassword } from './auth.ts';
+import { authenticate, countInvitesBy, createInvite, deleteInvite, hashPassword, issueToken, listInvites, unusedInvite, useInvite, verifyPasswordOf } from './auth.ts';
 import type { User } from './auth.ts';
 import { observe } from './catalogue.ts';
 import { ASPECTS, SIGNALS, clearSignal, getExclusions, listFandoms, listSignals, recommend, searchCatalogue, setExclusions, setSignal } from './discover.ts';
@@ -38,12 +38,31 @@ export function createApp(opts: AppOptions) {
   const now = () => clock().toISOString();
   const router = new Router<User>((req) => authenticate(db, req, now()));
   const signupLimit = new RateLimiter(10, 60 * 60_000);
+  // Guessing is counted three ways, because each alone can be walked around: one address trying
+  // one account, one address trying many accounts, and many addresses trying one account.
   const loginLimit = new RateLimiter(10, 15 * 60_000);
+  const loginByAddress = new RateLimiter(40, 15 * 60_000);
+  const loginByName = new RateLimiter(60, 15 * 60_000);
+  // A token holder asking "is this the password?" (deleting the account, changing the password).
+  const passwordLimit = new RateLimiter(10, 15 * 60_000);
 
   const admins = new Set((opts.admins ?? []).map((a) => a.toLowerCase()));
   const isAdmin = (user: User) => admins.has(user.username.toLowerCase());
   const invitesPerUser = Math.max(0, Math.floor(opts.invitesPerUser ?? 0));
+  /**
+   * What only the person themself may do, signed in with their password: a token made for a
+   * device or a bridge works in their own hoard and nowhere else, whoever comes to hold it.
+   */
+  const requireSession = (user: User) => {
+    if (user.kind !== 'session') throw new HttpError(403, 'not_allowed', 'A device token cannot do that. Sign in with your password.');
+  };
+  const checkPassword = (user: User, given: unknown, name = 'password') => {
+    passwordLimit.hit(String(user.id), clock().getTime());
+    const row = db.prepare('SELECT pw_hash FROM users WHERE id = ?').get(user.id) as { pw_hash: string };
+    if (!verifyPasswordOf(str(given, name, 200), row.pw_hash)) throw new HttpError(401, 'bad_credentials', 'Wrong password.');
+  };
   const requireAdmin = (user: User) => {
+    requireSession(user);
     if (!isAdmin(user)) throw new HttpError(403, 'not_allowed', 'Only the people who run this server can do that.');
   };
 
@@ -65,8 +84,15 @@ export function createApp(opts: AppOptions) {
     const email = optStr(body.email, 'email', 254);
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw bad('"email" does not look like an email address.');
     const at = now();
+    // The invite is looked at first: without one, nothing is said about which names are taken,
+    // and no password is hashed (the costly step) for someone with no way in.
+    const invited = invite === undefined ? undefined : unusedInvite(db, invite);
+    if (invite !== undefined && !invited) throw new HttpError(403, 'bad_invite', 'That invite code is not valid, or has been used.');
     return tx(db, () => {
       if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) throw new HttpError(409, 'username_taken', 'That username is taken.');
+      // A name on the admin list carries the running of the server with it. It can be taken by the
+      // first account on a new server, or with an invite made from the command line: not by whoever asks first.
+      if (admins.has(username.toLowerCase()) && invited?.createdBy !== null && db.prepare('SELECT 1 FROM users LIMIT 1').get()) throw new HttpError(409, 'username_taken', 'That username is taken.');
       const r = db.prepare('INSERT INTO users (username, pw_hash, email, created_at) VALUES (?, ?, ?, ?)').run(username, hashPassword(password), email ?? null, at);
       // Inside the transaction: a bad code rolls the new account back.
       if (invite !== undefined && !useInvite(db, invite, Number(r.lastInsertRowid), at)) throw new HttpError(403, 'bad_invite', 'That invite code is not valid, or has been used.');
@@ -78,9 +104,12 @@ export function createApp(opts: AppOptions) {
   router.on('POST', '/v1/sessions', ({ body, ip }) => {
     const username = str(body.username, 'username', 30);
     const password = str(body.password, 'password', 200);
-    loginLimit.hit(`${ip}|${username.toLowerCase()}`, clock().getTime());
+    const at = clock().getTime();
+    loginLimit.hit(`${ip}|${username.toLowerCase()}`, at);
+    loginByAddress.hit(ip, at);
+    loginByName.hit(username.toLowerCase(), at);
     const row = db.prepare('SELECT id, username, pw_hash, disabled_at FROM users WHERE username = ?').get(username) as { id: number; username: string; pw_hash: string; disabled_at: string | null } | undefined;
-    if (!row || !verifyPassword(password, row.pw_hash)) throw new HttpError(401, 'bad_credentials', 'Wrong username or password.');
+    if (!verifyPasswordOf(password, row?.pw_hash) || !row) throw new HttpError(401, 'bad_credentials', 'Wrong username or password.');
     if (row.disabled_at) throw new HttpError(403, 'suspended', 'This account has been suspended by the people who run this server.');
     const { token } = issueToken(db, row.id, 'session', optStr(body.device, 'device', 100) ?? 'sign-in', now());
     return json({ username: row.username, token }, 201);
@@ -90,7 +119,21 @@ export function createApp(opts: AppOptions) {
     db.prepare('DELETE FROM tokens WHERE id = ?').run(user.tokenId);
   });
 
-  router.on('DELETE', '/v1/sessions/others', ({ user }) => ({ ended: signOutEverywhere(db, user.id, user.tokenId) }));
+  router.on('DELETE', '/v1/sessions/others', ({ user }) => {
+    requireSession(user);
+    return { ended: signOutEverywhere(db, user.id, user.tokenId) };
+  });
+
+  // A new password also ends every other browser session: whoever had the old one is out.
+  router.on('POST', '/v1/account/password', ({ user, body }) => {
+    requireSession(user);
+    checkPassword(user, body.current, 'current');
+    const password = str(body.password, 'password', 200, 10);
+    return tx(db, () => {
+      db.prepare('UPDATE users SET pw_hash = ? WHERE id = ?').run(hashPassword(password), user.id);
+      return { ended: signOutEverywhere(db, user.id, user.tokenId) };
+    });
+  });
 
   router.on('GET', '/v1/account', ({ user }) => ({
     ...(db.prepare('SELECT username, email, rec_opt_in AS recOptIn, created_at AS createdAt FROM users WHERE id = ?').get(user.id) as object),
@@ -101,15 +144,20 @@ export function createApp(opts: AppOptions) {
 
   // --- Invites (for the people who run the instance) -------------------------------
 
-  router.on('GET', '/v1/invites', ({ user }) => ({ invites: listInvites(db, isAdmin(user) ? undefined : user.id) }));
+  router.on('GET', '/v1/invites', ({ user }) => {
+    requireSession(user);
+    return { invites: listInvites(db, isAdmin(user) ? undefined : user.id) };
+  });
 
   router.on('POST', '/v1/invites', ({ user, body }) => {
+    requireSession(user);
     if (!isAdmin(user) && countInvitesBy(db, user.id) >= invitesPerUser) throw new HttpError(403, 'not_allowed', invitesPerUser ? 'You have used all your invites.' : 'Only the people who run this server can invite.');
     const note = optStr(body.note, 'note', 100) ?? null;
     return json({ code: createInvite(db, note, now(), user.id), note }, 201);
   });
 
   router.on('DELETE', '/v1/invites/:id', ({ user, params }) => {
+    requireSession(user);
     if (!deleteInvite(db, Number(params.id) || 0, isAdmin(user) ? undefined : user.id)) throw notFound('No unused invite with that id.');
   });
 
@@ -157,24 +205,34 @@ export function createApp(opts: AppOptions) {
   router.on('GET', '/v1/account/export', ({ user }) => exportAccount(db, user.id));
 
   router.on('DELETE', '/v1/account', ({ user, body }) => {
-    const row = db.prepare('SELECT pw_hash FROM users WHERE id = ?').get(user.id) as { pw_hash: string };
-    if (!verifyPassword(str(body.password, 'password', 200), row.pw_hash)) throw new HttpError(401, 'bad_credentials', 'Wrong password.');
+    requireSession(user);
+    checkPassword(user, body.password);
+    // While a name is on the admin list, deleting its account would leave the name, and the
+    // running of the server with it, for the next person to sign up as.
+    if (isAdmin(user)) throw new HttpError(403, 'not_allowed', 'This account helps run this server. Take it off the admin list first.');
     tx(db, () => deleteAccount(db, user.id));
   });
 
   // --- API tokens for devices and bridges -------------------------------------
 
-  router.on('GET', '/v1/tokens', ({ user }) => ({
-    tokens: db.prepare("SELECT id, name, created_at AS createdAt, last_used_at AS lastUsedAt FROM tokens WHERE user_id = ? AND kind = 'api' ORDER BY id").all(user.id),
-  }));
+  router.on('GET', '/v1/tokens', ({ user }) => {
+    requireSession(user);
+    return {
+      tokens: db.prepare("SELECT id, name, created_at AS createdAt, last_used_at AS lastUsedAt FROM tokens WHERE user_id = ? AND kind = 'api' ORDER BY id").all(user.id),
+      // Browser sessions: how many places are signed in, and which was used last. "Sign out everywhere else" ends the others.
+      sessions: db.prepare("SELECT id, name, created_at AS createdAt, last_used_at AS lastUsedAt, id = ? AS current FROM tokens WHERE user_id = ? AND kind = 'session' ORDER BY id").all(user.tokenId, user.id).map((r) => ({ ...r, current: r.current === 1 })),
+    };
+  });
 
   router.on('POST', '/v1/tokens', ({ user, body }) => {
+    requireSession(user);
     const name = str(body.name, 'name', 100);
     const { id, token } = issueToken(db, user.id, 'api', name, now());
     return json({ id, name, token }, 201);
   });
 
   router.on('DELETE', '/v1/tokens/:id', ({ user, params }) => {
+    requireSession(user);
     const r = db.prepare("DELETE FROM tokens WHERE id = ? AND user_id = ? AND kind = 'api'").run(Number(params.id) || 0, user.id);
     if (r.changes === 0) throw notFound('No such token.');
   });
@@ -191,7 +249,7 @@ export function createApp(opts: AppOptions) {
     const status = body.status === undefined ? undefined : oneOf(body.status, 'status', STATUSES);
     const at = now();
     return tx(db, () => {
-      if (body.meta !== undefined) observe(db, sameWork(workMeta(body.meta), ref), at);
+      if (body.meta !== undefined) observe(db, sameWork(workMeta(body.meta, 'meta', clock()), ref), at);
       return upsertEntry(db, user.id, ref, status, at);
     });
   });
@@ -234,7 +292,7 @@ export function createApp(opts: AppOptions) {
     };
     const at = now();
     return tx(db, () => {
-      if (body.meta !== undefined) observe(db, sameWork(workMeta(body.meta), ref), at);
+      if (body.meta !== undefined) observe(db, sameWork(workMeta(body.meta, 'meta', clock()), ref), at);
       return reportProgress(db, user.id, input);
     });
   });
@@ -243,7 +301,7 @@ export function createApp(opts: AppOptions) {
 
   router.on('POST', '/v1/observations', ({ body }) => {
     if (!Array.isArray(body.works) || body.works.length === 0 || body.works.length > 100) throw bad('"works" must be a list of 1-100 works.');
-    const metas = body.works.map((w, i) => workMeta(w, `works[${i}]`));
+    const metas = body.works.map((w, i) => workMeta(w, `works[${i}]`, clock()));
     const at = now();
     tx(db, () => {
       for (const m of metas) observe(db, m, at);
@@ -264,8 +322,8 @@ export function createApp(opts: AppOptions) {
       complete: complete === null || complete === '' ? undefined : complete === '1',
       sort: sort ? oneOf(sort, 'sort', ['updated', 'longest', 'shortest', 'title'] as const) : undefined,
       hideMine: q.get('hideMine') === '1',
-      limit: Math.min(50, Math.max(1, Number(q.get('limit')) || 20)),
-      offset: Math.max(0, Number(q.get('offset')) || 0),
+      limit: page(q.get('limit'), 20, 1, 50),
+      offset: page(q.get('offset'), 0, 0, 1_000_000),
     });
   });
 
@@ -274,8 +332,8 @@ export function createApp(opts: AppOptions) {
   router.on('GET', '/v1/discover/recommendations', ({ user, url }) => {
     const complete = url.searchParams.get('complete');
     return recommend(db, user.id, {
-      limit: Math.min(50, Math.max(1, Number(url.searchParams.get('limit')) || 20)),
-      offset: Math.max(0, Number(url.searchParams.get('offset')) || 0),
+      limit: page(url.searchParams.get('limit'), 20, 1, 50),
+      offset: page(url.searchParams.get('offset'), 0, 0, 1_000_000),
       complete: complete === null || complete === '' ? undefined : complete === '1',
     });
   });
@@ -287,7 +345,8 @@ export function createApp(opts: AppOptions) {
     if (body.signal !== undefined) change.signal = body.signal === null ? null : oneOf(body.signal, 'signal', SIGNALS);
     if (body.aspects !== undefined) {
       if (!Array.isArray(body.aspects)) throw bad('"aspects" must be a list.');
-      change.aspects = body.aspects.map((a) => oneOf(a, 'aspects', ASPECTS));
+      if (body.aspects.length > ASPECTS.length * 4) throw bad('"aspects" has too many items.');
+      change.aspects = [...new Set(body.aspects.map((a) => oneOf(a, 'aspects', ASPECTS)))];
     }
     if (body.hidden !== undefined) change.hidden = body.hidden === true;
     return tx(db, () => setSignal(db, user.id, refFromParams(params), change, now()));
@@ -325,6 +384,12 @@ export function createApp(opts: AppOptions) {
       return router.handle(req, ip);
     },
   };
+}
+
+/** A whole number from a query string, kept inside its range ("1.5", "Infinity" and "x" are not errors, only wrong). */
+function page(given: string | null, fallback: number, min: number, max: number): number {
+  const n = Math.trunc(Number(given));
+  return Number.isFinite(n) && given !== null && given !== '' ? Math.min(max, Math.max(min, n)) : fallback;
 }
 
 /** Metadata attached to a request must describe the work the request is about. */

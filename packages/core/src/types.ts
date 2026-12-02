@@ -104,10 +104,16 @@ export interface SiteAdapter {
   /** Canonical URL for a work id on this site; null when the id is not valid here. */
   workUrl(siteWorkId: string): string | null;
   /**
-   * The best address for reading chapter `chapter` (1-based). Sites that cannot
-   * link to a chapter by number return their chapter list instead.
+   * The best address for reading chapter `chapter` (1-based). A site that cannot link to a
+   * chapter by number gives its chapter list, with the wanted chapter named after the "#":
+   * `forward` then finds the chapter from that list.
    */
   readUrl(siteWorkId: string, chapter: number): string | null;
+  /**
+   * For a page that is only the way to another: a chapter list opened for one chapter
+   * (see readUrl). The address of that chapter, or null when this page is not such a page.
+   */
+  forward?(doc: Document, url: string): string | null;
   /** Recognise a work URL on this site. */
   matchUrl(url: string): WorkRef | null;
   /** Read a work / chapter page. Null when the page is not a readable work. */

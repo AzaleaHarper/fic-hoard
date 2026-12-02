@@ -147,7 +147,7 @@ export function parseQuery(q: string): ParsedQuery {
     if (key === 'words' && size && op !== ':') {
       if (op!.startsWith('>')) out.minWords = amount(size[1]!, size[2]);
       else out.maxWords = amount(size[1]!, size[2]);
-    } else if (key && op === ':' && FIELD_KINDS[key]) out.fields.push({ kind: FIELD_KINDS[key]!, value, not });
+    } else if (key && op === ':' && Object.hasOwn(FIELD_KINDS, key)) out.fields.push({ kind: FIELD_KINDS[key]!, value, not });
     else if (key === 'site' && op === ':' && adapterFor(value.toLowerCase())) out.site = value.toLowerCase();
     else if (key === 'complete' && op === ':' && /^(yes|no|true|false)$/i.test(value)) out.complete = /^(yes|true)$/i.test(value) !== not;
     else if (key === 'rating' && op === ':') out.rating = value;
@@ -226,13 +226,32 @@ export function searchCatalogue(db: Db, userId: number, o: SearchOptions): { tot
  * however many names the sites have for it; shown under the name most fics use.
  */
 export function listFandoms(db: Db): { key: string; fandom: string; works: number; names: number }[] {
-  return db
-    .prepare(
-      `SELECT t.norm AS key, COUNT(DISTINCT t.work_id) AS works, COUNT(DISTINCT t.tag) AS names,
-              (SELECT n.tag FROM work_tags n WHERE n.kind = 'fandom' AND n.norm = t.norm GROUP BY n.tag ORDER BY COUNT(*) DESC, LENGTH(n.tag), n.tag LIMIT 1) AS fandom
-       FROM work_tags t WHERE t.kind = 'fandom' AND t.norm <> '' GROUP BY t.norm ORDER BY works DESC, fandom LIMIT 200`,
-    )
-    .all() as unknown as { key: string; fandom: string; works: number; names: number }[];
+  // One pass over the fandom tags, counted per name; the names are then gathered per fandom here.
+  // (Asking the database for "the most used name" once per fandom read every fandom tag each time:
+  // seconds at twenty thousand fics, with every other request waiting behind it.)
+  const rows = db
+    .prepare("SELECT norm AS key, tag, COUNT(DISTINCT work_id) AS n FROM work_tags WHERE kind = 'fandom' AND norm <> '' GROUP BY norm, tag")
+    .all() as unknown as { key: string; tag: string; n: number }[];
+  const works = new Map(
+    (db.prepare("SELECT norm AS key, COUNT(DISTINCT work_id) AS n FROM work_tags WHERE kind = 'fandom' AND norm <> '' GROUP BY norm").all() as unknown as { key: string; n: number }[]).map((r) => [r.key, r.n]),
+  );
+  const by = new Map<string, { key: string; fandom: string; top: number; works: number; names: number }>();
+  for (const r of rows) {
+    const cur = by.get(r.key);
+    if (!cur) by.set(r.key, { key: r.key, fandom: r.tag, top: r.n, works: works.get(r.key) ?? r.n, names: 1 });
+    else {
+      cur.names++;
+      // Most used name first; then the shorter; then the earlier in the alphabet.
+      if (r.n > cur.top || (r.n === cur.top && (r.tag.length < cur.fandom.length || (r.tag.length === cur.fandom.length && r.tag < cur.fandom)))) {
+        cur.fandom = r.tag;
+        cur.top = r.n;
+      }
+    }
+  }
+  return [...by.values()]
+    .sort((a, b) => b.works - a.works || (a.fandom < b.fandom ? -1 : a.fandom > b.fandom ? 1 : 0))
+    .slice(0, 200)
+    .map(({ key, fandom, works: w, names }) => ({ key, fandom, works: w, names }));
 }
 
 // --- recommendations ----------------------------------------------------------------------

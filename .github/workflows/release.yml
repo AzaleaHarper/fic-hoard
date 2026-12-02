@@ -1,7 +1,7 @@
 name: Release
 
-# On a version tag: build the browser script and attach it to the GitHub release,
-# so that ".../releases/latest/download/fic-hoard.user.js" always serves the newest one.
+# On a version tag: build the browser script and the Android app, and attach both to the GitHub
+# release, so that ".../releases/latest/download/fic-hoard.user.js" always serves the newest one.
 on:
   push:
     tags: ['v*']
@@ -11,21 +11,96 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: true
 
+# Each job asks for what it needs. The actions are named by the exact commit they were read at,
+# not by a tag that can be moved.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
+  # Everything that runs other people's code from npm happens here, with no secret in reach.
+  build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund --ignore-scripts
       - run: npm run build
-      - name: Attach the browser script
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: built
+          if-no-files-found: error
+          path: |
+            packages/content/dist/fic-hoard.user.js
+            apps/android/app/src/main/assets/reader-page.js
+
+  # The Android app, signed with the project's key, so installed copies update in place.
+  # The key is in this job only, and nothing from npm runs in it.
+  android:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: built
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Build and sign the Android app
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: fichoard
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          # The SHA-256 of the project's signing certificate. Installed copies only accept this one.
+          SIGNER: 9e74f43fe413bf25f18fa786556ac725c451577003e4b893b519d563885423e9
+        run: |
+          mkdir -p out
+          if [ -z "$ANDROID_KEYSTORE_B64" ]; then echo "no signing key configured: skipping the Android app"; exit 0; fi
+          test -s apps/android/app/src/main/assets/reader-page.js
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
+          echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$ANDROID_KEYSTORE_FILE"
+          version="${GITHUB_REF_NAME#v}"
+          gradle -p apps/android :app:assembleRelease -PappVersion="$version" --no-daemon
+          rm -f "$ANDROID_KEYSTORE_FILE"
+          cp apps/android/app/build/outputs/apk/release/app-release.apk "out/fic-hoard-$version.apk"
+          # Refuse to publish an app that is not signed with the project's key: by the key's own
+          # fingerprint, not by a name anyone can give a key.
+          apksigner="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          "$apksigner" verify --print-certs "out/fic-hoard-$version.apk" | tee "$RUNNER_TEMP/signer.txt" | grep -i -E 'certificate (DN|SHA-256)' || true
+          [ "$(grep -c 'certificate SHA-256 digest' "$RUNNER_TEMP/signer.txt")" = 1 ] || { echo "expected exactly one signer"; exit 1; }
+          grep -q "certificate SHA-256 digest: $SIGNER\$" "$RUNNER_TEMP/signer.txt" || { echo "the app is not signed with the project's key"; cat "$RUNNER_TEMP/signer.txt"; exit 1; }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: app
+          path: out/
+          if-no-files-found: ignore
+
+  # The only job that may write to the repository: it publishes what the others made.
+  publish:
+    needs: [build, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: built
+          path: built
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: app
+          path: app
+        continue-on-error: true   # no signing key configured: there is no app to attach
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -38,33 +113,5 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" --title "Fic Hoard $version" --notes-file "$RUNNER_TEMP/notes.md"
           fi
-          gh release upload "$GITHUB_REF_NAME" packages/content/dist/fic-hoard.user.js --clobber
-
-      # The Android app, signed with the project's key, so installed copies update in place.
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
-      - name: Build and attach the Android app
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: fichoard
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: |
-          if [ -z "$ANDROID_KEYSTORE_B64" ]; then echo "no signing key configured: skipping the Android app"; exit 0; fi
-          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
-          echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$ANDROID_KEYSTORE_FILE"
-          version="${GITHUB_REF_NAME#v}"
-          gradle -p apps/android :app:assembleRelease -PappVersion="$version" --no-daemon
-          cp apps/android/app/build/outputs/apk/release/app-release.apk "fic-hoard-$version.apk"
-          # Refuse to publish an app that is not signed with the project's key.
-          apksigner="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
-          "$apksigner" verify --print-certs "fic-hoard-$version.apk" | tee "$RUNNER_TEMP/signer.txt" | grep -i -E 'certificate (DN|SHA-256)' || true
-          grep -q 'CN=Fic Hoard' "$RUNNER_TEMP/signer.txt" || { echo "the app is not signed with the project's key"; cat "$RUNNER_TEMP/signer.txt"; exit 1; }
-          gh release upload "$GITHUB_REF_NAME" "fic-hoard-$version.apk" --clobber
-          rm -f "$ANDROID_KEYSTORE_FILE"
+          gh release upload "$GITHUB_REF_NAME" built/packages/content/dist/fic-hoard.user.js --clobber
+          if [ -f "app/fic-hoard-$version.apk" ]; then gh release upload "$GITHUB_REF_NAME" "app/fic-hoard-$version.apk" --clobber; fi

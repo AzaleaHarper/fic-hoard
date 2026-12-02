@@ -51,6 +51,8 @@ export function makePageReader(doc: Document) {
     const end = adapter.chapterEnd(doc);
     if (!end || doc.visibilityState !== 'visible') return false;
     const r = end.element.getBoundingClientRect();
+    // Something that is not drawn (a site skin can hide anything) sits nowhere: it has not been reached.
+    if (!r.width && !r.height && !end.element.getClientRects().length) return false;
     return (end.edge === 'top' ? r.top : r.bottom) < view.innerHeight;
   };
 
@@ -68,7 +70,9 @@ export function makePageReader(doc: Document) {
       if (seen.kind === 'story') return JSON.stringify({ kind: 'story', site: seen.adapter.site, work: seen.work, here: seen.here, end: endOnScreen(seen.adapter) });
       if (seen.kind === 'listing') return JSON.stringify({ kind: 'listing', site: seen.adapter.site, works: seen.works, wanted: wanted.splice(0) });
       // `fic` says the address is a fic's even though no fic could be read: the site is asking something first.
-      return JSON.stringify({ kind: 'other', fic: !!siteOf(url)?.matchUrl(url) });
+      // `forward` is the chapter this page is only the way to (a chapter list opened for one chapter).
+      const adapter = siteOf(url);
+      return JSON.stringify({ kind: 'other', fic: !!adapter?.matchUrl(url), forward: adapter?.forward?.(doc, url) ?? null });
     },
 
     /**
@@ -130,6 +134,8 @@ export function makePageReader(doc: Document) {
           button.title = 'Hoard it: it goes on your To read shelf';
           button.addEventListener('click', (ev) => {
             ev.preventDefault();
+            // The button sits in the site's own page: only a press by the reader counts.
+            if (!ev.isTrusted || button.disabled) return;
             button.disabled = true;
             button.textContent = 'Hoarding…';
             wanted.push(siteWorkId);
@@ -143,4 +149,5 @@ export function makePageReader(doc: Document) {
   };
 }
 
-(globalThis as any).FicHoardPage ??= makePageReader(document);
+// Set, not "set unless there": whatever the page may have put under this name first is not this.
+(globalThis as any).FicHoardPage = makePageReader(document);

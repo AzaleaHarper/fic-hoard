@@ -1,17 +1,94 @@
 # Changelog
 
-## 0.12.1
+## 0.13.0
 
-Android reader view, from its first day on a real phone:
+After a review of the whole project (server, web app, browser script,
+Android app, site reading) and of every screen.
 
-- **The buttons over a chapter say what they do**: "Adjust text" (was
-  "Text"), "View site page" (was "Site page"), "Use reader view" and
-  "‹ Back". On a narrow screen or with large type a label takes two lines
-  instead of pushing another off the screen.
-- **Advertisements are no longer shown as links inside a chapter.**
-  FanFiction.Net puts them between paragraphs; the reader view showed each
-  as a link to the advertiser. They are left out, and so is the empty box
-  one leaves behind.
+**Reading**
+
+- **"Continue at chapter 12" on Archive of Our Own opens chapter 12.** It
+  used to stop at the fic's chapter list. The Android app and the browser
+  script now go straight on from that list to the chapter. (A browser
+  without the script still lands on the list: AO3 has no address for
+  "chapter 12".)
+- The Android reader's buttons say what they do: "Adjust text" (was
+  "Text"), "View site page" (was "Site page"), "Use reader view", "‹ Back".
+- Advertisements are no longer shown as links inside a chapter in the
+  reader view.
+- A footnote link inside a chapter no longer leads out of the reader view.
+  A numbered list that starts at 4 starts at 4.
+- The Android app keeps your place when the system puts it away and brings
+  it back, and when you go to the site's page and return. "Match phone"
+  follows the phone going dark while a chapter is open.
+- The browser script says when a chapter could not be marked read, and
+  tries again by itself.
+
+**Web app**
+
+- Every button says what it does: "Mark as seen" (was "Dismiss"), "Manage:
+  shelf, chapter, rating, note, unhoard" (was "More: …"), "Show details",
+  "Refresh suggestions", "Remove token", "Withdraw invite", "Read the
+  privacy page", "Don't ask about these" (was "Not now").
+- **Change password** on the Account screen. It signs every other browser
+  out.
+- Hoarding a fic that is already in your hoard no longer moves it to
+  another shelf: you are told where it is.
+- When the server cannot be reached you are told so, in words, where you
+  are looking, with "Try again". A list that could not be loaded no longer
+  shows as empty and no longer retries without end. A wrong password typed
+  to confirm something no longer signs you out.
+- Pressing a button on a card no longer loses a note you were typing, your
+  place on the page, or the keyboard's focus. Moving a fic to Finished
+  with chapters unread asks first.
+- Home and Hoard catch up when you come back from reading.
+- Signing out leaves nothing of you in the browser: not your filters,
+  your search, or your suggestions.
+- Home no longer says "You are caught up" under a fic with chapters to
+  read. "Complete · last chapter 6 May 2024" for a fic that is complete;
+  "You finished it …" for one you have read.
+- Fields on the sign-in screen have labels that stay when filled. A server
+  that takes no new accounts says so.
+- In the dark scheme the chosen shelf and tab can be seen. The "Put it on"
+  list in the add dialog is no longer four rows tall. Small buttons on
+  Discover cards are full-size tap targets.
+
+**Safety**
+
+- A sign-in that is not used for 90 days ends by itself.
+- A device token (the browser script's, a bridge's) reaches your hoard and
+  nothing else: it cannot change your account, make tokens or invites, or
+  use the People screen.
+- Sign-in tries are limited per address and per username, and the limit
+  cannot be reset by flooding the server with made-up addresses.
+  `TRUST_PROXY` is now the number of proxies in front of the server (`1`
+  works as before).
+- A malformed request can no longer stop the server.
+- An account on the admin list can only be created by the first person to
+  sign up or with an invite made from the command line. Suspending someone
+  withdraws the invites they have not handed out.
+- What a writer types into a fic is never taken for part of the site's
+  page: a list item dressed as "Next chapter" or a summary dressed as
+  another fic's entry is text.
+- The browser script keeps apart from the page it runs in: its panel is
+  closed to the site's scripts, it acts only on a real press, and the
+  connection code is asked for in the browser's own box.
+- The Android app takes the site and the fic from a page's address, not
+  from what the page says, and a "+ Hoard" counts only when the screen was
+  touched. The app's sign-in is not copied to a new phone.
+- Releases: the signing key is used in a job of its own, which runs
+  nothing from npm and checks the app against the key's fingerprint.
+
+**For people running a server or writing a client**
+
+- `POST /v1/account/password`. `GET /v1/tokens` also lists sign-ins.
+- A report that leaves a detail out no longer erases it.
+- Dates must be real days and not in the future.
+- A database last opened by a newer release is refused instead of written
+  to.
+- Tests: the example Kobo bridge has its own; a database from every
+  earlier release is opened by this one. `docs/TESTING.md` lists what is
+  automatic and what is checked by hand.
 
 ## 0.12.0
 

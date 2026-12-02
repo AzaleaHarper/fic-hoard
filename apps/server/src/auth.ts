@@ -6,6 +6,11 @@ export interface User {
   username: string;
   /** The token used for this request. */
   tokenId: number;
+  /**
+   * How that token came to be: 'session' = the person signed in with their password;
+   * 'api' = a token they made for a device or a bridge, which works in their own hoard only.
+   */
+  kind: 'session' | 'api';
 }
 
 const SCRYPT = { N: 16384, r: 8, p: 1 };
@@ -25,6 +30,19 @@ export function verifyPassword(password: string, stored: string): boolean {
   return timingSafeEqual(got, want);
 }
 
+/**
+ * Check a password for an account that may not exist. The work is done either way, so how
+ * long a refusal takes does not say whether the username is real.
+ */
+const NOBODY = hashPassword(randomBytes(18).toString('base64'));
+export function verifyPasswordOf(password: string, stored: string | undefined): boolean {
+  const ok = verifyPassword(password, stored ?? NOBODY);
+  return stored !== undefined && ok;
+}
+
+/** A browser session nobody has used for this long is over: a copied token does not work for ever. */
+export const SESSION_IDLE_DAYS = 90;
+
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 /** Create a token and return it. This is the only time the token itself exists server-side. */
@@ -39,12 +57,16 @@ export function authenticate(db: Db, req: Request, now: string): User | null {
   const m = /^Bearer\s+(fh_[A-Za-z0-9_-]{20,})$/.exec(req.headers.get('authorization') ?? '');
   if (!m) return null;
   const row = db
-    .prepare('SELECT t.id AS tokenId, t.last_used_at AS lastUsed, u.id AS id, u.username AS username FROM tokens t JOIN users u ON u.id = t.user_id WHERE t.hash = ? AND u.disabled_at IS NULL')
-    .get(hashToken(m[1]!)) as { tokenId: number; lastUsed: string | null; id: number; username: string } | undefined;
+    .prepare('SELECT t.id AS tokenId, t.kind AS kind, t.created_at AS createdAt, t.last_used_at AS lastUsed, u.id AS id, u.username AS username FROM tokens t JOIN users u ON u.id = t.user_id WHERE t.hash = ? AND u.disabled_at IS NULL')
+    .get(hashToken(m[1]!)) as { tokenId: number; kind: 'session' | 'api'; createdAt: string; lastUsed: string | null; id: number; username: string } | undefined;
   if (!row) return null;
+  if (row.kind === 'session' && Date.parse(now) - Date.parse(row.lastUsed ?? row.createdAt) > SESSION_IDLE_DAYS * 86_400_000) {
+    db.prepare('DELETE FROM tokens WHERE id = ?').run(row.tokenId);
+    return null;
+  }
   // Day precision is enough to show "last used", and avoids a write on every request.
   if (row.lastUsed?.slice(0, 10) !== now.slice(0, 10)) db.prepare('UPDATE tokens SET last_used_at = ? WHERE id = ?').run(now, row.tokenId);
-  return { id: row.id, username: row.username, tokenId: row.tokenId };
+  return { id: row.id, username: row.username, tokenId: row.tokenId, kind: row.kind };
 }
 
 /** Create a single-use invite code and return it (shown once; only its hash is stored). */
@@ -84,6 +106,12 @@ export function deleteInvite(db: Db, id: number, createdBy?: number): boolean {
 
 export function countInvitesBy(db: Db, userId: number): number {
   return (db.prepare('SELECT COUNT(*) AS n FROM invites WHERE created_by = ?').get(userId) as { n: number }).n;
+}
+
+/** An invite code nobody has used yet: who made it (null = made from the command line). Undefined = no such code. */
+export function unusedInvite(db: Db, code: string): { createdBy: number | null } | undefined {
+  const row = db.prepare('SELECT created_by AS createdBy FROM invites WHERE hash = ? AND used_at IS NULL').get(hashToken(code.trim())) as { createdBy: number | null } | undefined;
+  return row;
 }
 
 /** Spend an invite code for a new account. Returns false when it is unknown or already used. */

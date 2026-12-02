@@ -2,11 +2,13 @@ package app.fichoard;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ResolveInfo;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Insets;
@@ -23,6 +25,9 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
+import android.webkit.JsResult;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -46,8 +51,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -72,6 +80,10 @@ public class ReaderActivity extends Activity {
     static final String EXTRA_READ_AS = "pretend";
 
     private static final Set<String> STORY_SITES = new HashSet<>(Arrays.asList("archiveofourown.org", "www.fanfiction.net", "m.fanfiction.net", "fanfiction.net"));
+    private static final Pattern AO3_FIC = Pattern.compile("/works/(\\d{1,12})(?:/|$)");
+    private static final Pattern FFN_FIC = Pattern.compile("^/s/(\\d{1,12})(?:/|$)");
+    /** A "+ Hoard" on a listing counts only if the screen was touched this recently. */
+    private static final long TOUCH_MS = 6000;
     /** How long a chapter's end must have been reachable before it counts as read (as in the browser script). */
     private static final long DWELL_MS = 4000;
     private static final long ASK_EVERY_MS = 1000;
@@ -127,22 +139,36 @@ public class ReaderActivity extends Activity {
     private JSONObject chapter;
     /** How many times in a row the finished page has turned out not to be a chapter. */
     private int notChapter;
+    /** When this page was left for the chapter it is only the way to (0: it was not). */
+    private long forwardedAt;
+    /** When the site's page was last touched. */
+    private long touchedAt;
+    /** How far through the chapter to open the reader view, once: the place kept when the screen was rebuilt. */
+    private float resume;
+    private int night;
 
     static boolean isStorySite(Uri u) {
-        return u != null && "https".equalsIgnoreCase(u.getScheme()) && u.getHost() != null && STORY_SITES.contains(u.getHost().toLowerCase());
+        return u != null && "https".equalsIgnoreCase(u.getScheme()) && u.getHost() != null && STORY_SITES.contains(u.getHost().toLowerCase(Locale.ROOT));
     }
 
     @Override
-    @SuppressLint("SetJavaScriptEnabled")
+    @SuppressLint({"SetJavaScriptEnabled", "ClickableViewAccessibility"})
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         Intent intent = getIntent();
         Uri target = intent.getData();
-        if (target == null && intent.getStringExtra("url") != null) target = Uri.parse(intent.getStringExtra("url"));
+        if (BuildConfig.DEBUG && target == null && intent.getStringExtra("url") != null) target = Uri.parse(intent.getStringExtra("url"));
         if (BuildConfig.DEBUG && target != null && intent.getStringExtra(EXTRA_READ_AS) != null) {
             readAs = intent.getStringExtra(EXTRA_READ_AS);
             testHost = target.getHost();
         }
+        // The screen was rebuilt (the system took the app's memory back while it was out of sight):
+        // the page the reader was on, and how far through it, not the page they first opened.
+        if (saved != null && saved.getString("url") != null) {
+            target = Uri.parse(saved.getString("url"));
+            resume = saved.getFloat("place", 0f);
+        }
+        night = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         if (target == null || !stays(target)) {
             finish();
             return;
@@ -189,8 +215,11 @@ public class ReaderActivity extends Activity {
             prefs.edit().putBoolean("reader.view", preferReader).apply();
             if (preferReader) {
                 showReader();
-                render(0);
-            } else showSite();
+                render(restore); // back where the reader view was left
+            } else {
+                restore = place();
+                showSite();
+            }
         });
         top.addView(back, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         top.addView(gap, new LinearLayout.LayoutParams(0, 1, 1f));
@@ -213,12 +242,25 @@ public class ReaderActivity extends Activity {
         s.setBuiltInZoomControls(true);
         s.setDisplayZoomControls(false);
         // Deliberately no addJavascriptInterface here: the page cannot call the app.
+        web.setOnTouchListener((v, ev) -> {
+            touchedAt = SystemClock.elapsedRealtime();
+            return false;
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri next = request.getUrl();
                 if (stays(next)) return false;
-                openOutside(next);
+                // Out to the browser only for a link the reader pressed, and only to a web page or an
+                // email address: a page cannot start another app by itself.
+                String scheme = next == null || next.getScheme() == null ? "" : next.getScheme().toLowerCase(Locale.ROOT);
+                if (request.hasGesture() && (scheme.equals("https") || scheme.equals("http") || scheme.equals("mailto"))) openOutside(next);
+                return true;
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                finish(); // the page's own process died (the system needed its memory): close the reader, not the app
                 return true;
             }
 
@@ -231,6 +273,26 @@ public class ReaderActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 view.evaluateJavascript(pageScript, null);
                 finished = true;
+            }
+        });
+
+        // A site's page asks before some things ("Are you sure?"). A web view answers "no" by itself.
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+                new AlertDialog.Builder(ReaderActivity.this).setMessage(message)
+                        .setPositiveButton(R.string.ask_yes, (d, w) -> result.confirm())
+                        .setNegativeButton(R.string.ask_no, (d, w) -> result.cancel())
+                        .setOnCancelListener(d -> result.cancel()).show();
+                return true;
+            }
+
+            @Override
+            public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+                new AlertDialog.Builder(ReaderActivity.this).setMessage(message)
+                        .setPositiveButton(R.string.ask_ok, (d, w) -> result.confirm())
+                        .setOnCancelListener(d -> result.cancel()).show();
+                return true;
             }
         });
 
@@ -261,6 +323,12 @@ public class ReaderActivity extends Activity {
             }
 
             @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                finish();
+                return true;
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
                 final int showing = page;
                 final float to = restore;
@@ -286,6 +354,7 @@ public class ReaderActivity extends Activity {
         bar.setMinimumHeight(dp(56)); // the same height with or without a button, and clear of the gesture bar
         bar.setVisibility(View.GONE);
         status = new TextView(this);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); // a screen reader says it when it changes
         status.setTextColor(Color.WHITE);
         status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         action = new Button(this);
@@ -327,6 +396,25 @@ public class ReaderActivity extends Activity {
     }
 
     @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        String at = web == null ? null : web.getUrl();
+        if (at == null) return;
+        out.putString("url", at);
+        out.putFloat("place", readerShowing ? place() : 0f);
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration now) {
+        super.onConfigurationChanged(now);
+        int mode = now.uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        if (mode == night) return;
+        night = mode;
+        // "Match phone": the phone went dark or light while the chapter was open.
+        if (reading != null && style != null && readerShowing) restyle();
+    }
+
+    @Override
     protected void onDestroy() {
         ui.removeCallbacks(ask);
         io.shutdownNow();
@@ -354,7 +442,9 @@ public class ReaderActivity extends Activity {
     private final Runnable ask = new Runnable() {
         @Override
         public void run() {
-            if (web != null && !isFinishing()) {
+            String at = web == null ? null : web.getUrl();
+            // Only a page of a fic site is ever asked: whatever else the view may have been taken to is not.
+            if (at != null && stays(Uri.parse(at)) && !isFinishing()) {
                 final int asking = page;
                 String as = readAs == null ? "null" : JSONObject.quote(readAs);
                 web.evaluateJavascript("(function(){try{return typeof FicHoardPage==='undefined'?'':FicHoardPage.read(" + as + ")}catch(e){return ''}})()",
@@ -382,6 +472,8 @@ public class ReaderActivity extends Activity {
         chapterAsked = false;
         chapter = null;
         notChapter = 0;
+        forwardedAt = 0;
+        restore = 0; // a place kept in one chapter is not a place in the next
         say("", null, null);
         // Going from one chapter to the next: the reader view stays, and says the chapter is on its way.
         if (readerShowing) render(0);
@@ -450,7 +542,8 @@ public class ReaderActivity extends Activity {
                 if (readerShowing) showSite(); // a fic page whose text could not be read: its own page is the fallback
             } else if (preferReader) {
                 showReader();
-                render(0);
+                render(resume);
+                resume = 0;
                 // The time a short chapter must stay on screen runs from when it can be read.
                 loadedAt = SystemClock.elapsedRealtime();
                 due = 0;
@@ -465,10 +558,15 @@ public class ReaderActivity extends Activity {
         void at(int index);
     }
 
+    /** How far through the chapter the reader view is, 0 to 1. */
+    private float place() {
+        int range = readingRange();
+        return readingReady && range > 0 ? Math.max(0f, Math.min(1f, reading.getScrollY() / (float) range)) : restore;
+    }
+
     private void restyle() {
         style.save(prefs);
-        int range = readingRange();
-        render(readingReady && range > 0 ? Math.min(1f, reading.getScrollY() / (float) range) : restore);
+        render(place());
     }
 
     private void textPanel() {
@@ -612,8 +710,23 @@ public class ReaderActivity extends Activity {
             Object value = new JSONTokener(answer == null ? "null" : answer).nextValue();
             if (!(value instanceof String) || ((String) value).isEmpty()) return; // the page is not ready to be asked yet
             JSONObject shown = new JSONObject((String) value);
+            // The page's scripts could have written this answer. So which site this is, and which fic,
+            // is taken from the address the page was loaded from: the answer is used only where it agrees.
+            String[] where = where();
+            if (where == null) return;
             String kind = shown.optString("kind");
             boolean isStory = "story".equals(kind);
+            if (!isStory && !"listing".equals(kind)) {
+                // A chapter list opened for one chapter ("Continue at chapter 12"): on to that chapter,
+                // in place of the list, so that Back does not come back to it.
+                String onward = shown.isNull("forward") ? "" : shown.optString("forward");
+                if (forwardedAt == 0 && !onward.isEmpty() && leadsOn(where, Uri.parse(onward))) {
+                    forwardedAt = SystemClock.elapsedRealtime();
+                    web.evaluateJavascript("location.replace(" + JSONObject.quote(onward) + ")", null);
+                    return;
+                }
+                if (forwardedAt != 0 && SystemClock.elapsedRealtime() - forwardedAt < 8000) return; // on its way
+            }
             // The reader view was waiting for a chapter, and the page turned out to be something else
             // (a question the site asks first, a sign-in, a listing): show the site's page.
             if (!isStory && finished && readerShowing && ++notChapter >= 2) {
@@ -631,8 +744,8 @@ public class ReaderActivity extends Activity {
                 say(getString(R.string.reader_signed_out), getString(R.string.reader_open_app), this::finish);
                 return;
             }
-            if ("story".equals(kind)) story(shown);
-            else listing(shown);
+            if (isStory) story(shown, where);
+            else listing(shown, where);
         } catch (JSONException e) {
             // Not something the page reader says: ignore it and ask again.
         }
@@ -640,11 +753,36 @@ public class ReaderActivity extends Activity {
 
     // --- a story page --------------------------------------------------------------------------
 
-    private void story(JSONObject shown) throws JSONException {
+    /**
+     * The site and, when the address names one, the fic of the page on screen: {site, id or null}.
+     * Null when the page is not on a fic site.
+     */
+    private String[] where() {
+        String at = readAs != null ? readAs : (web == null ? null : web.getUrl());
+        Uri u = at == null ? null : Uri.parse(at);
+        if (u == null || u.getHost() == null || u.getPath() == null) return null;
+        String host = u.getHost().toLowerCase(Locale.ROOT);
+        if (!STORY_SITES.contains(host)) return null;
+        boolean ao3 = host.equals("archiveofourown.org");
+        Matcher m = (ao3 ? AO3_FIC : FFN_FIC).matcher(u.getPath());
+        return new String[] { ao3 ? "ao3" : "ffn", m.find() ? m.group(1) : null };
+    }
+
+    /** True for the address of a chapter of the fic whose chapter list is on screen, and nothing else. */
+    private boolean leadsOn(String[] where, Uri to) {
+        return "ao3".equals(where[0]) && where[1] != null && isStorySite(to) && "archiveofourown.org".equalsIgnoreCase(to.getHost())
+                && to.getPath() != null && to.getPath().matches("/works/" + where[1] + "/chapters/\\d{1,12}");
+    }
+
+    private void story(JSONObject shown, String[] where) throws JSONException {
         if (!asked) {
+            JSONObject said = shown.getJSONObject("work");
+            int at = shown.optInt("here", 0);
+            // A page that claims to be another fic than its address says, or a chapter no fic has: nothing is reported.
+            if (where[1] == null || !where[0].equals(said.optString("site")) || !where[1].equals(said.optString("siteWorkId")) || at < 1 || at > 100_000) return;
             asked = true;
-            work = shown.getJSONObject("work");
-            here = shown.getInt("here");
+            work = said;
+            here = at;
             say(getString(R.string.reader_looking), null, null);
             final JSONObject w = work;
             background(() -> {
@@ -712,11 +850,18 @@ public class ReaderActivity extends Activity {
 
     // --- a listing page ------------------------------------------------------------------------
 
-    private void listing(JSONObject shown) throws JSONException {
+    private void listing(JSONObject shown, String[] where) throws JSONException {
         if (!asked) {
+            JSONArray said = shown.getJSONArray("works");
+            JSONArray real = new JSONArray();
+            for (int i = 0; i < said.length() && real.length() < 500; i++) {
+                JSONObject w = said.optJSONObject(i);
+                if (w != null && where[0].equals(w.optString("site")) && w.optString("siteWorkId").matches("\\d{1,12}")) real.put(w);
+            }
+            if (real.length() == 0) return;
             asked = true;
-            listed = shown.getJSONArray("works");
-            site = shown.getString("site");
+            listed = real;
+            site = where[0];
             say(getString(R.string.reader_looking), null, null);
             final JSONArray all = listed;
             background(() -> {
@@ -741,8 +886,11 @@ public class ReaderActivity extends Activity {
             return;
         }
         if (!ready) return;
+        // "+ Hoard" is pressed with a finger: a page that says it was pressed, when the screen was not
+        // touched, is not believed.
         JSONArray wanted = shown.optJSONArray("wanted");
-        for (int i = 0; wanted != null && i < wanted.length(); i++) want(wanted.getString(i));
+        if (wanted == null || SystemClock.elapsedRealtime() - touchedAt > TOUCH_MS) return;
+        for (int i = 0; i < wanted.length() && i < 3; i++) want(wanted.getString(i));
     }
 
     /** The reader pressed "+ Hoard" beside a listed story. */
@@ -753,7 +901,8 @@ public class ReaderActivity extends Activity {
         }
         if (meta == null) return;
         final JSONObject m = meta;
-        background(() -> api.call("PUT", "/library", new JSONObject().put("work", ref(m)).put("status", "to_read").put("meta", m)),
+        // No shelf is named: a new fic lands on To read, and one hoarded since the page was drawn stays where it is.
+        background(() -> api.call("PUT", "/library", new JSONObject().put("work", ref(m)).put("meta", m)),
                 done -> {
                     mine.put(id, done);
                     drawMarks();

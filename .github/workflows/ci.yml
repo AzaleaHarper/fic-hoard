@@ -17,14 +17,16 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
+      - name: The example bridge's own tests
+        run: python3 -m unittest discover -s examples/kobo-bridge
 
       # The UI and UX check (docs/RELEASING.md) on every change.
       - name: Start a browser
@@ -34,7 +36,7 @@ jobs:
       - run: npm run test:ui   # builds the browser script first
       - name: Keep the screenshots for review
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ui-screenshots
           path: tests/ui/out/

@@ -8,7 +8,8 @@ const port = Number(process.env.PORT ?? 8787);
 const host = process.env.HOST ?? '127.0.0.1';
 const dbPath = process.env.FICHOARD_DB ?? 'fic-hoard.db';
 // Behind a reverse proxy the client address is in X-Forwarded-For; trust it only when told to.
-const trustProxy = process.env.TRUST_PROXY === '1';
+// TRUST_PROXY is how many proxies stand in front (1 for the usual single one).
+const trustProxy = Math.max(0, Math.floor(Number(process.env.TRUST_PROXY ?? 0)) || 0);
 
 const web = loadWeb(
   process.env.FICHOARD_WEB ?? fileURLToPath(new URL('../../web', import.meta.url)),

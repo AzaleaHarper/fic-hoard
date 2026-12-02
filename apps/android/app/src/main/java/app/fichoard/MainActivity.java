@@ -22,9 +22,11 @@ import android.view.inputmethod.EditorInfo;
 import android.webkit.JavascriptInterface;
 import android.webkit.JsPromptResult;
 import android.webkit.JsResult;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -71,6 +73,9 @@ public class MainActivity extends Activity {
     private String server;
     /** Debug builds only: a sign-in handed to the app by a test, applied once the page is up. */
     private String pendingToken;
+    /** The page being opened, for "Try again"; the front page once something has loaded. */
+    private String opening;
+    private boolean loadFailed;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -95,8 +100,27 @@ public class MainActivity extends Activity {
 
         server = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY_SERVER, null);
         applyTestExtras(getIntent());
+        // Rebuilt by the system, or reopened from the list of recent apps: what was shared the first
+        // time is not shared again.
+        boolean again = saved != null || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
         if (server == null) showSetup(null);
-        else showApp(startUrl(getIntent()));
+        else showApp(again ? server + "/" : startUrl(getIntent()));
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (web != null) web.destroy();
+        web = null;
+        super.onDestroy();
+    }
+
+    /** Take the web view off the screen for good. (Not ended on the spot: this can be called from inside one of its own calls.) */
+    private void dropWeb() {
+        final WebView old = web;
+        web = null;
+        if (old == null) return;
+        root.removeView(old);
+        root.post(old::destroy);
     }
 
     @Override
@@ -127,6 +151,7 @@ public class MainActivity extends Activity {
     private String startUrl(Intent intent) {
         if (intent != null && Intent.ACTION_SEND.equals(intent.getAction())) {
             String text = intent.getStringExtra(Intent.EXTRA_TEXT);
+            intent.removeExtra(Intent.EXTRA_TEXT); // used once
             if (text != null && !text.trim().isEmpty()) return server + "/share?text=" + Uri.encode(text);
         }
         return server + "/";
@@ -156,7 +181,7 @@ public class MainActivity extends Activity {
     }
 
     private void showSetup(String problem) {
-        web = null;
+        dropWeb();
         LinearLayout box = column();
         box.setBackgroundColor(PAPER);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -253,6 +278,9 @@ public class MainActivity extends Activity {
 
     @SuppressLint("SetJavaScriptEnabled")
     private void showApp(String url) {
+        dropWeb();
+        opening = url;
+        loadFailed = false;
         web = new WebView(this);
         web.setBackgroundColor(PAPER);
         WebSettings s = web.getSettings();
@@ -276,12 +304,40 @@ public class MainActivity extends Activity {
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request.isForMainFrame()) showOffline();
+                if (view != web || !request.isForMainFrame()) return;
+                loadFailed = true;
+                showOffline();
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse answer) {
+                // The server is there but cannot serve the app (it is restarting, or what stands in front of it is alone).
+                if (view != web || !request.isForMainFrame() || answer.getStatusCode() < 500) return;
+                loadFailed = true;
+                showOffline();
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                // The page's own process died (the system needed its memory): start the page again, not the app.
+                if (view == web) showApp(server + "/");
+                return true;
             }
 
             @Override
             public void onPageFinished(WebView view, String finished) {
-                if (pendingToken == null || !sameServer(Uri.parse(finished))) return;
+                if (view != web || loadFailed) return;
+                Uri at = Uri.parse(finished);
+                if (!sameServer(at)) return;
+                opening = server + "/"; // it arrived: what was being opened (something shared) is done with
+                // A server that has moved from http to https: remember where it lives now.
+                if ("https".equalsIgnoreCase(at.getScheme()) && server.startsWith("http://")) {
+                    SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+                    String signedIn = prefs.getString(KEY_SESSION, null); // the page may already have said who is signed in
+                    saveServer("https://" + at.getEncodedAuthority());
+                    if (signedIn != null) prefs.edit().putString(KEY_SESSION, signedIn).apply();
+                }
+                if (pendingToken == null) return;
                 String token = pendingToken;
                 pendingToken = null;
                 view.evaluateJavascript("localStorage.setItem('fichoard.token','" + token + "');location.replace('/');", null);
@@ -332,8 +388,10 @@ public class MainActivity extends Activity {
 
     private boolean sameServer(Uri u) {
         Uri home = Uri.parse(server);
-        return u != null && home.getScheme().equalsIgnoreCase(String.valueOf(u.getScheme()))
-                && home.getEncodedAuthority().equalsIgnoreCase(String.valueOf(u.getEncodedAuthority()));
+        if (u == null || u.getHost() == null || home.getHost() == null) return false;
+        if (home.getScheme().equalsIgnoreCase(String.valueOf(u.getScheme()))) return home.getEncodedAuthority().equalsIgnoreCase(String.valueOf(u.getEncodedAuthority()));
+        // An address typed as http that the server itself sends on to https is still the same server.
+        return "http".equalsIgnoreCase(home.getScheme()) && "https".equalsIgnoreCase(u.getScheme()) && home.getHost().equalsIgnoreCase(u.getHost());
     }
 
     /** Links that are neither the server's nor a story site's open in the device's browser. */
@@ -346,7 +404,7 @@ public class MainActivity extends Activity {
     }
 
     private void showOffline() {
-        web = null;
+        dropWeb();
         LinearLayout box = column();
         box.setBackgroundColor(PAPER);
         box.setGravity(Gravity.CENTER);
@@ -357,7 +415,7 @@ public class MainActivity extends Activity {
         retry.setTextColor(Color.WHITE);
         retry.setBackgroundColor(ACCENT);
         retry.setMinHeight(dp(52));
-        retry.setOnClickListener(v -> showApp(startUrl(getIntent())));
+        retry.setOnClickListener(v -> showApp(opening != null ? opening : server + "/"));
         Button change = new Button(this);
         change.setText(R.string.offline_change);
         change.setAllCaps(false);

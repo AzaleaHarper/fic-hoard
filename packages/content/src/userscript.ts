@@ -16,7 +16,8 @@ const KEY = 'connection';
 const platform: Platform = {
   async getConfig() {
     try {
-      return JSON.parse(GM_getValue(KEY) ?? 'null') as Config | null;
+      const held = JSON.parse(GM_getValue(KEY) ?? 'null') as Config | null;
+      return held && typeof held.server === 'string' && typeof held.token === 'string' ? { server: held.server, token: held.token } : null;
     } catch {
       return null;
     }
@@ -44,6 +45,9 @@ const platform: Platform = {
   },
   pageUrl: () => location.href,
   menu: (label, run) => GM_registerMenuCommand?.(label, run),
+  // The browser's own box: it is not part of the page, and nothing in the page sees what goes into it.
+  askCode: async (message) => prompt(message),
+  leave: (url) => location.replace(url),
 };
 
 void start(platform);

@@ -50,11 +50,15 @@ final class Api {
                 }
             }
             int status = c.getResponseCode();
+            // Sent elsewhere (a sign-in page in front of the server, an address that has moved): not an answer.
+            if (status >= 300 && status < 400) throw new Refused(status, "The server sent the app to another address (" + status + ").");
             String text = read(status >= 400 ? c.getErrorStream() : c.getInputStream());
             JSONObject json;
             try {
                 json = text.isEmpty() ? new JSONObject() : new JSONObject(text);
             } catch (JSONException e) {
+                // A page that is not the server's own answer (a proxy's, a hotspot's) is not "done".
+                if (status < 400) throw new IOException("not an answer from a Fic Hoard server");
                 json = new JSONObject();
             }
             if (status >= 400) {

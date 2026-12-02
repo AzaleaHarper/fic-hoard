@@ -4,6 +4,7 @@
 // and the page reader the Android app carries (apps/android/app/src/main/assets/reader-page.js).
 import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const dir = new URL('.', import.meta.url);
 const { version } = JSON.parse(readFileSync(new URL('./package.json', dir), 'utf8'));
@@ -28,13 +29,16 @@ const header = `// ==UserScript==
 // @grant        GM_registerMenuCommand
 // @grant        GM_xmlhttpRequest
 // @connect      *
+// @sandbox      DOM
+// @inject-into  content
 // @run-at       document-idle
 // @noframes
 // ==/UserScript==
 `;
 
 const common = { bundle: true, format: 'iife', target: 'es2020', legalComments: 'none', logLevel: 'warning' };
-await build({ ...common, entryPoints: [new URL('./src/userscript.ts', dir).pathname], outfile: new URL('./dist/fic-hoard.user.js', dir).pathname, banner: { js: header } });
-await build({ ...common, entryPoints: [new URL('./src/testing.ts', dir).pathname], outfile: new URL('./dist/content.test.js', dir).pathname });
-await build({ ...common, entryPoints: [new URL('./src/page.ts', dir).pathname], outfile: new URL('../../apps/android/app/src/main/assets/reader-page.js', dir).pathname, minify: true });
+const at = (path) => fileURLToPath(new URL(path, dir)); // (a folder with a space in its name is still a folder)
+await build({ ...common, entryPoints: [at('./src/userscript.ts')], outfile: at('./dist/fic-hoard.user.js'), banner: { js: header } });
+await build({ ...common, entryPoints: [at('./src/testing.ts')], outfile: at('./dist/content.test.js') });
+await build({ ...common, entryPoints: [at('./src/page.ts')], outfile: at('../../apps/android/app/src/main/assets/reader-page.js'), minify: true });
 console.log(`built fic-hoard.user.js and the Android page reader ${version}`);

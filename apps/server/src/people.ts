@@ -65,16 +65,22 @@ export function findUser(db: Db, username: string): { id: number; username: stri
  * catalogue are not about a person and stay.
  */
 export function deleteAccount(db: Db, userId: number): void {
+  // The people this account let in stay answerable to whoever let THIS account in: taking one
+  // link out of the chain must not cut everyone below it loose from the person at the top.
+  db.prepare('UPDATE users SET invited_by = (SELECT invited_by FROM users WHERE id = ?) WHERE invited_by = ?').run(userId, userId);
   db.prepare('DELETE FROM invites WHERE created_by = ? AND used_at IS NULL').run(userId);
   db.prepare('DELETE FROM signals WHERE user_id = ?').run(userId);
   db.prepare('DELETE FROM library WHERE user_id = ?').run(userId);
   db.prepare('DELETE FROM users WHERE id = ?').run(userId); // tokens, reads, exclusions go with it
 }
 
-/** Suspend (or restore) an account. Suspending also ends every session and token it has. */
+/** Suspend (or restore) an account. Suspending also ends every session and token it has, and withdraws its unused invites. */
 export function setSuspended(db: Db, userId: number, suspended: boolean, now: string): void {
   db.prepare('UPDATE users SET disabled_at = ? WHERE id = ?').run(suspended ? now : null, userId);
-  if (suspended) db.prepare('DELETE FROM tokens WHERE user_id = ?').run(userId);
+  if (!suspended) return;
+  db.prepare('DELETE FROM tokens WHERE user_id = ?').run(userId);
+  // An invite already handed out would be this person's way back in under another name.
+  db.prepare('DELETE FROM invites WHERE created_by = ? AND used_at IS NULL').run(userId);
 }
 
 export function signOutEverywhere(db: Db, userId: number, exceptTokenId?: number): number {

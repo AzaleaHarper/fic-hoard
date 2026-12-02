@@ -121,7 +121,7 @@ try {
   await page.goto(main.url);
   check('sign-in screen shows', (await page.text()).includes('Keep track of the fics'));
   await audit(page, 'sign-in');
-  await page.click('Privacy', 'a');
+  await page.click('Read the privacy page', 'a');
   check('privacy can be read before signing in', (await page.text()).includes('What is never kept') && (await page.path()) === '/privacy');
   await page.click('Back to sign in');
   check('and it leads back to sign-in', (await page.text()).includes('Keep track of the fics'));
@@ -171,7 +171,7 @@ try {
   text = await page.text();
   check('Home offers the fic under "Continue reading" with position and last update',
     text.includes('Continue reading') && ['An Invented Title', 'Chapter 1 of 5 · 4 chapters to read', 'In progress · updated 3 days ago'].every((s) => text.includes(s)), text);
-  check('the prominent action opens the fic where the reader left off', (await page.eval<string>(`(() => { const a = document.querySelector('article a.button.primary'); return a.textContent + ' -> ' + a.getAttribute('href'); })()`)) === 'Continue at chapter 2 -> https://archiveofourown.org/works/700001/navigate');
+  check('the prominent action opens the fic where the reader left off', (await page.eval<string>(`(() => { const a = document.querySelector('article a.button.primary'); return a.textContent + ' -> ' + a.getAttribute('href'); })()`)) === 'Continue at chapter 2 -> https://archiveofourown.org/works/700001/navigate#chapter-2');
   await page.click('Mark chapter 2 read');
   check('one button marks the next chapter read', (await page.text()).includes('Chapter 2 of 5 · 3 chapters to read'), await page.text());
   await audit(page, 'home (continue reading)');
@@ -183,7 +183,7 @@ try {
   check('Home leads with what is new, with the size of the update', text.indexOf('New since you last looked') < text.indexOf('1 new chapter · 2,500 words') && text.indexOf('1 new chapter') < text.indexOf('Continue reading'), text);
   check('the Home tab shows how many fics have news', (await page.eval<string>(`document.querySelector('nav.main .dot')?.textContent ?? ''`)) === '1');
   await audit(page, 'home (something new)');
-  await page.click('Dismiss');
+  await page.click('Mark as seen');
   text = await page.text();
   check('dismissing clears the news but keeps the fic under "Continue reading"', text.includes('Nothing new') && text.includes('An Invented Title') && !(await page.eval(`Boolean(document.querySelector('nav.main .dot'))`)), text);
 
@@ -211,7 +211,7 @@ try {
   text = await page.text();
   check('an unfinished fic shows when it last updated', text.includes('In progress · updated 3 days ago'), text);
   check('a long-silent unfinished fic is flagged', text.includes('updated 6 years ago') && text.includes('may be abandoned'), text);
-  check('a finished fic says Complete with its date', text.includes('Complete · finished') && text.includes('2024'), text);
+  check('a finished fic says Complete with its date', text.includes('Complete · last chapter') && text.includes('2024'), text);
   check('an unread fic says so, with its length', text.includes('Not started · 4 chapters so far · 9,000 words'), text);
   await audit(page, 'hoard');
   const named = async () => (await titles(page)).filter((t) => ['Alpha Fic', 'Beta Tale', 'Gamma Saga'].includes(t));
@@ -262,7 +262,7 @@ try {
   check('"Not interested" removes that suggestion where it stood, and confirms', !(await titles(page)).includes(before[0]!) && (await titles(page)).length === before.length - 1 && (await page.text()).includes('will not be shown this one again'), [before, await titles(page)]);
   const second = (await titles(page))[0]!;
   await page.click('More like this');
-  await page.waitFor(`document.querySelector('details.steering summary').textContent.includes('2 said')`, 'the count of what the reader has said');
+  await page.waitFor(`document.querySelector('details.steering summary').textContent.includes('2 choices')`, 'the count of what the reader has said');
   check('"More like this" shows as chosen on its card, and the list waits to be refreshed', (await page.eval<string>(`document.querySelector('article .steer button').getAttribute('aria-pressed')`)) === 'true' && (await titles(page))[0] === second && (await page.eval<boolean>(`Boolean(document.querySelector('button.refresh'))`)), await page.text());
   await page.clickSelector('details.steering summary');
   text = await page.text();
@@ -365,14 +365,14 @@ try {
   await page.click('Hoard', 'a');
   await page.click('To read', 'button.chip');
   await page.clickSelector('article summary');
-  await page.choose('Suggestions', 'less');
+  await page.choose('Use for suggestions', 'less');
   await page.waitFor(`document.querySelector('fieldset.aspects')`, 'the choice of which part');
   await page.clickSelector('fieldset.aspects input');
   await page.settle();
   const steered = (await api(page, 'GET', '/library')).entries.find((e: { signal: string | null }) => e.signal);
   check('a library fic can be marked "less like this", narrowed to one part', steered?.signal === 'less' && steered?.aspects.join() === 'pairing' && (await page.eval(`document.querySelector('article details').open`)), steered);
   await audit(page, 'card (suggestions control)');
-  await page.choose('Suggestions', '');
+  await page.choose('Use for suggestions', '');
   await page.clickSelector('article summary');
 
   // Private rating and note, inside "More".
@@ -428,7 +428,7 @@ try {
   const joined = await closedPage.eval<number>(`fetch('/v1/accounts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'friend', password: 'correct horse battery', invite: new URLSearchParams(location.search).get('invite') }) }).then((r) => r.status)`);
   const signIn = () => closedPage.eval<number>(`fetch('/v1/sessions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'friend', password: 'correct horse battery' }) }).then((r) => r.status)`);
   await page.goto(`${main.url}/account`);
-  await page.click('People on this server', 'a');
+  await page.click('Manage people', 'a');
   await page.waitFor(`document.body.innerText.includes('invited by tester')`, 'the list of people');
   text = await page.text();
   check('People lists accounts with who invited them, and nothing about their reading', joined === 201 && (await page.path()) === '/people' && text.includes('friend') && text.includes('invited by tester') && text.includes('never anyone\'s hoard'), text);
@@ -439,18 +439,18 @@ try {
     await page.waitFor(`document.querySelector('.toast')`, 'a confirmation');
   };
   await manage('Suspend');
-  check('suspending asks first, says what it does, and locks the account out', page.dialogs.at(-1)!.includes('Nothing of theirs is deleted') && (await page.text()).includes('Suspended') && (await signIn()) === 403, [page.dialogs.at(-1), await page.text()]);
+  check('suspending asks first, says what it does, and locks the account out', page.dialogs.at(-1)!.includes('Nothing else of theirs is deleted') && (await page.text()).includes('Suspended') && (await signIn()) === 403, [page.dialogs.at(-1), await page.text()]);
   await page.clickSelector('main details summary');
   await audit(page, 'people (manage open)');
   await page.clickSelector('main details summary');
-  await manage('Lift suspension');
+  await manage('Lift ');
   check('lifting the suspension lets them back in', (await signIn()) === 201);
-  await manage('Delete account');
+  await manage('Delete ');
   await page.waitFor(`!document.body.innerText.includes('invited by tester')`, 'the deleted account to leave the list');
   check('deleting asks first, says what is erased, and removes the account', page.dialogs.at(-1)!.includes('cannot be undone') && (await page.text()).includes('friend has been deleted') && (await signIn()) === 401, [page.dialogs.at(-1), await page.text()]);
 
   await page.goto(`${main.url}/account`);
-  await page.click('What is kept about me', 'a');
+  await page.click('Read the privacy page', 'a');
   text = await page.text();
   check('the privacy screen shows what is kept, what the server\'s operators can see, and who to contact', (await page.path()) === '/privacy' && text.includes('What is never kept') && text.includes('It does not show your hoard') && text.includes('the project page'), text);
   await audit(page, 'privacy');
@@ -517,21 +517,24 @@ try {
         getConfig: async () => window.__cfg,
         setConfig: async (c) => { window.__cfg = c; },
         pageUrl: () => ${JSON.stringify(pretend)},
+        askCode: async () => window.__code ?? null,
+        leave: (to) => { window.__left = to; },
         request: async (method, url, token, body) => {
           const r = await fetch(url, { method, headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
           const t = await r.text();
           return { status: r.status, body: t ? JSON.parse(t) : null };
         },
-      }, document, { dwellMs: 300 });
+      }, document, { dwellMs: 300, retryMs: 600, open: true });
     })()`);
     await site.settle();
   };
   const panel = (expr: string) => site.eval<any>(`(() => { const root = document.querySelector('#fichoard-panel')?.shadowRoot; if (!root) return null; ${expr} })()`);
   const panelText = () => panel(`return root.querySelector('.box').innerText;`) as Promise<string>;
   const panelClick = async (label: string) => {
-    const ok = await panel(`const b = [...root.querySelectorAll('button')].find((b) => b.textContent === ${JSON.stringify(label)}); if (!b) return false; b.click(); return true;`);
-    if (!ok) throw new Error(`no "${label}" button in the Fic Hoard panel`);
-    await site.settle();
+    // Pressed for real, where the button is: the panel takes no notice of a click a script made up.
+    const at = await panel(`const b = [...root.querySelectorAll('button')].find((b) => b.textContent === ${JSON.stringify(label)}); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 };`);
+    if (!at) throw new Error(`no "${label}" button in the Fic Hoard panel`);
+    await site.tapAt(at.x, at.y);
   };
 
   // A fic page, in a browser that is not connected yet.
@@ -540,14 +543,17 @@ try {
   await site.eval(`document.querySelector('#chapters .userstuff').style.minHeight = '2400px'`);
   await inject('https://archiveofourown.org/works/1234567/chapters/333', false);
   check('on a fic page, an unconnected browser is invited to connect', (await panelText()).includes('Track your reading here'), await panelText());
+  // The code is asked for outside the page (the browser's own box), never typed into it.
+  await panel(`[...root.querySelectorAll('button')].find((b) => b.textContent === 'Connect').click();`);
+  await site.settle();
+  check('a click made up by a script on the page does nothing: only the reader can press the panel', (await panelText()).includes('Track your reading here'), await panelText());
+  await site.eval(`window.__code = 'not a code'`);
   await panelClick('Connect');
-  await site.insertText('not a code');
-  await panelClick('Connect');
-  check('a wrong connection code is explained', (await panelText()).includes('not a connection code'), await panelText());
+  check('a wrong connection code is explained', (await panelText()).includes('not a connection code') && !(await panelText()).includes('Connect a browser'), await panelText());
+  await site.eval(`window.__code = ${JSON.stringify(code)}`);
   await panelClick('Try again');
-  await site.insertText(code);
-  await panelClick('Connect');
   check('the real code connects, and the fic is offered for tracking', (await panelText()).includes('not in your hoard'), await panelText());
+  check('the code was never in the page: the panel has no field to type into', (await panel(`return root.querySelectorAll('input, textarea').length;`)) === 0);
   writeFileSync(`${OUT}content--fic-not-tracked.png`, await site.screenshot());
   await panelClick('Hoard it');
   await new Promise((r) => setTimeout(r, 900));
@@ -567,6 +573,8 @@ try {
   const marks = () => site.eval<string[]>(`[...document.querySelectorAll('.fichoard-mark')].map((e) => e.tagName + ':' + e.textContent)`);
   check('a listing shows an add button on each fic not in the hoard', (await marks()).join() === 'BUTTON:+ Hoard,BUTTON:+ Hoard' && (await panelText()).includes('0 of the 2 fics'), await marks());
   await site.clickSelector('button.fichoard-mark');
+  check('a "+ Hoard" pressed by a script on the page, not by the reader, adds nothing', (await marks()).join() === 'BUTTON:+ Hoard,BUTTON:+ Hoard', await marks());
+  await site.tap('button.fichoard-mark');
   check('adding from a listing turns the button into the shelf name', (await marks()).join() === 'SPAN:To read,BUTTON:+ Hoard' && (await panelText()).includes('1 of the 2 fics'), await marks());
   const added = await api(page, 'GET', '/library/ao3/111');
   check('the fic arrives with its details from the listing', added.status === 'to_read' && added.work.title === 'First Listed' && added.work.chaptersPosted === 20, added);
@@ -594,12 +602,32 @@ try {
   await new Promise((r) => setTimeout(r, 1800));
   check('re-opening an earlier chapter does not move progress back', (await api(page, 'GET', '/library/ffn/9876543')).lastChapter === 4 && (await panelText()).includes('chapter 4 of 12'), await panelText());
 
+  // The server cannot be told: the reader is, and it is tried again without being asked.
+  await site.goto(`${fixtureUrl}/ffn-work.html`);
+  await site.eval(`document.querySelector('#storytext').style.minHeight = '2400px'`);
+  await inject('https://www.fanfiction.net/s/9876543/5/An-Invented-Story', true);
+  await site.offline(true);
+  await site.eval(`window.scrollTo(0, document.documentElement.scrollHeight)`);
+  await site.waitFor(`document.querySelector('#fichoard-panel').shadowRoot.querySelector('.box').innerText.includes('could not be marked read')`, 'the failure to be said');
+  check('a chapter that could not be marked read says so, and offers to try now', (await panelText()).includes('Chapter 5 could not be marked read') && (await panelText()).includes('Try now'), await panelText());
+  await site.offline(false);
+  await site.waitFor(`document.querySelector('#fichoard-panel').shadowRoot.querySelector('.box').innerText.includes('Chapter 5 marked read')`, 'the mark to be tried again by itself', 8000);
+  check('it is tried again by itself once the server answers', (await api(page, 'GET', '/library/ffn/9876543')).lastChapter === 5);
+
+  // AO3 cannot be asked for "chapter 3" by number: its chapter list, opened for chapter 3, leads straight on.
+  await site.goto(`${fixtureUrl}/ao3-navigate.html`);
+  await inject('https://archiveofourown.org/works/1234567/navigate#chapter-3', true);
+  check('a chapter list opened for one chapter goes straight to that chapter', (await site.eval<string>(`window.__left`)) === 'https://archiveofourown.org/works/1234567/chapters/333' && (await site.eval<boolean>(`!document.querySelector('#fichoard-panel')`)), await site.eval(`window.__left`));
+  await site.goto(`${fixtureUrl}/ao3-navigate.html`);
+  await inject('https://archiveofourown.org/works/1234567/navigate', true);
+  check('the chapter list opened by hand is left alone', (await site.eval(`window.__left`)) === undefined);
+
   await site.goto(`${fixtureUrl}/ffn-listing.html`);
   await inject('https://www.fanfiction.net/u/1/someone', true);
   // Fic 555 was shared to the app earlier, so it already carries its shelf; 666 is new.
   check('FanFiction.Net: a listing shows the shelf of a fic already in the hoard, and an add button on the rest', (await marks()).join() === 'SPAN:To read,BUTTON:+ Hoard', await marks());
   check('a fic added earlier by its link alone has now gained its details from the listing', (await api(page, 'GET', '/library/ffn/555')).work.title === 'A Favourite');
-  await site.clickSelector('button.fichoard-mark');
+  await site.tap('button.fichoard-mark');
   const ffnAdded = await api(page, 'GET', '/library/ffn/666');
   check('FanFiction.Net: adding from a listing brings the fic\'s details', (await marks()).join() === 'SPAN:To read,SPAN:To read' && ffnAdded.work.title === 'Single' && ffnAdded.work.language === undefined && ffnAdded.work.meta.language === 'Spanish', [await marks(), ffnAdded.work]);
 
@@ -607,7 +635,7 @@ try {
   await site.goto(`${fixtureUrl}/ao3-listing.html`);
   await site.front();
   await site.eval(CONTENT);
-  await site.eval(`(() => { window.__cfg = { server: ${JSON.stringify(main.url)}, token: 'fh_this-token-was-removed-000000' }; return FicHoardContent.start({ getConfig: async () => window.__cfg, setConfig: async (c) => { window.__cfg = c; }, pageUrl: () => 'https://archiveofourown.org/tags/Example/works', request: async (method, url, token, body) => { const r = await fetch(url, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: body === undefined ? undefined : JSON.stringify(body) }); const t = await r.text(); return { status: r.status, body: t ? JSON.parse(t) : null }; } }); })()`);
+  await site.eval(`(() => { window.__cfg = { server: ${JSON.stringify(main.url)}, token: 'fh_this-token-was-removed-000000' }; return FicHoardContent.start({ getConfig: async () => window.__cfg, setConfig: async (c) => { window.__cfg = c; }, pageUrl: () => 'https://archiveofourown.org/tags/Example/works', askCode: async () => null, leave: () => {}, request: async (method, url, token, body) => { const r = await fetch(url, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: body === undefined ? undefined : JSON.stringify(body) }); const t = await r.text(); return { status: r.status, body: t ? JSON.parse(t) : null }; } }, document, { open: true }); })()`);
   await site.settle();
   check('a withdrawn connection is explained and forgotten', (await panelText()).includes('no longer connected') && (await site.eval(`window.__cfg`)) === null, await panelText());
 
@@ -633,19 +661,104 @@ try {
   await site.eval(`FicHoardPage.mark('{}')`);
   check('asked to mark a listing with nothing hoarded, it offers "+ Hoard" on each fic', (await marks()).join() === 'BUTTON:+ Hoard,BUTTON:+ Hoard', await marks());
   await site.clickSelector('button.fichoard-mark');
+  check('in the app too, a "+ Hoard" pressed by a script on the page leaves no note', (await ask('https://archiveofourown.org/tags/Example/works')).wanted.length === 0);
+  await site.tap('button.fichoard-mark');
   shown = await ask('https://archiveofourown.org/tags/Example/works');
   check('pressing "+ Hoard" only leaves a note for the app to collect, once', shown.wanted.join() === '111' && (await ask('https://archiveofourown.org/tags/Example/works')).wanted.length === 0 && (await marks())[0] === 'BUTTON:Hoarding…', [shown.wanted, await marks()]);
   await site.eval(`FicHoardPage.mark(${JSON.stringify(JSON.stringify({ 111: { status: 'to_read', lastChapter: 0, chaptersPosted: 5, newChapters: 0 } }))})`);
   check('told the fic is now hoarded, it shows the shelf instead', (await marks()).join() === 'SPAN:To read,BUTTON:+ Hoard', await marks());
   check('a page that is neither a fic nor a listing is left alone', JSON.parse(await site.eval<string>(`FicHoardPage.read('https://example.org/somewhere-else')`)).kind === 'other');
+  await site.goto(`${fixtureUrl}/ao3-navigate.html`);
+  await site.eval(`window.FicHoardPage = { read: () => '{"kind":"story","site":"ao3","work":{"siteWorkId":"1"},"here":99,"end":true}', chapter: () => '', mark: () => 0 }`);
+  await site.eval(PAGE_READER);
+  const onward = await ask('https://archiveofourown.org/works/1234567/navigate#chapter-2');
+  check('a page that had put its own answers under the reader\'s name is not believed: the reader replaces them', onward.kind === 'other');
+  check('in the app, a chapter list opened for one chapter names the chapter to go on to', onward.forward === 'https://archiveofourown.org/works/1234567/chapters/222' && (await ask('https://archiveofourown.org/works/1234567/navigate')).forward === null, onward);
 
   check('no script errors from the content script', site.errors.length === 0, site.errors.join('\n       '));
   await page.front();
 
-  // Sign out.
+  // Text from the sites and from other people is shown as text, whatever it looks like.
+  const hostile = await page.eval<number>(`fetch('/v1/library', { method: 'PUT', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + localStorage.getItem('fichoard.token') }, body: JSON.stringify({ work: { site: 'ao3', siteWorkId: '424242' }, meta: { site: 'ao3', siteWorkId: '424242', title: '<img src=x onerror=window.pwned=1> & <b>bold</b>', authors: [{ name: '<script>window.pwned=2</script>' }], fandoms: ['<i>f</i>'], tags: ['"><svg onload=window.pwned=3>'], summary: '<a href="javascript:window.pwned=4">x</a>', complete: false, chaptersPosted: 1 } }) }).then((r) => r.status)`);
+  await page.goto(`${main.url}/hoard`);
+  await page.click('All', 'button.chip');
+  text = await page.text();
+  check('a title, author or tag that looks like HTML is shown as the text it is, and runs nothing', hostile === 200 && text.includes('<img src=x onerror=window.pwned=1> & <b>bold</b>') && text.includes('<script>window.pwned=2</script>')
+    && (await page.eval<boolean>(`window.pwned === undefined && !document.querySelector('main img[src="x"], main svg[onload], main b, main i, main a[href^="javascript"]')`)), text);
+  await page.eval(`fetch('/v1/library/ao3/424242', { method: 'DELETE', headers: { authorization: 'Bearer ' + localStorage.getItem('fichoard.token') } }).then((r) => r.status)`);
+
+  // When the server cannot be reached, the reader is told so, in words, where they are looking; nothing tries again by itself.
+  await page.goto(`${main.url}/hoard`);
+  await page.offline(true);
+  await page.clickSelector('article .actions button.button');
+  await page.waitFor(`document.querySelector('.toast.bad')`, 'a message that the action failed');
+  check('an action that fails says so where the reader is looking, in plain words', (await page.eval<string>(`document.querySelector('.toast.bad').textContent`)).includes('Could not reach the server') && !(await page.text()).includes('Failed to fetch'), await page.text());
+  await page.click('Discover', 'a');
+  await page.click('Browse', 'a');
+  await page.waitFor(`document.querySelector('.list-foot button')`, 'the list to say it could not be loaded');
+  text = await page.text();
+  const asked = await page.eval<number>(`performance.getEntriesByType('resource').filter((r) => r.name.includes('/v1/discover/search')).length`);
+  await new Promise((r) => setTimeout(r, 2500));
+  check('a list that cannot be loaded says so and offers "Try again": it does not claim to be empty, and does not keep asking', text.includes('Could not load') && !text.includes('has not seen any fics') && !text.includes('Nothing unhoarded')
+    && (await page.eval<number>(`performance.getEntriesByType('resource').filter((r) => r.name.includes('/v1/discover/search')).length`)) === asked, text);
+  await page.offline(false);
+  await page.click('Try again');
+  await page.waitFor(`document.querySelector('.found-list article')`, 'the list after trying again');
+  check('"Try again" loads it once the server is back', true);
+
+  // Hoarding a fic that is already hoarded says so, and moves nothing.
+  await page.goto(`${main.url}/hoard`);
+  const shelfBefore = (await api(page, 'GET', '/library/ao3/700001')).status;
+  await page.click('Hoard a fic');
+  await page.type('#add-link', `Look at this ${URL_1}/chapters/9 it is good`);
+  await page.choose('Put it on', shelfBefore === 'dropped' ? 'waiting' : 'dropped');
+  await page.clickSelector('dialog button.primary');
+  await page.waitFor(`document.querySelector('.toast')?.textContent.includes('Already in your hoard')`, 'the note that the fic is already hoarded');
+  check('hoarding a fic that is already hoarded says so and leaves it on its shelf; a link pasted with words around it is found', (await api(page, 'GET', '/library/ao3/700001')).status === shelfBefore, shelfBefore);
+
+  // Your data, as a file.
+  await page.goto(`${main.url}/account`);
+  await page.waitFor(`document.querySelector('#pw-current')`, 'the account screen');
+  await page.click('Download my data');
+  await page.waitFor(`document.querySelector('.toast')?.textContent.includes('Download started')`, 'the download to start');
+  check('"Download my data" hands over a file', true);
+
+  // Account: a new password, and a wrong one typed to confirm something does not sign the reader out.
+  await page.goto(`${main.url}/account`);
+  await page.waitFor(`document.querySelector('#pw-current')`, 'the account screen');
+  await page.type('#pw-current', 'correct horse battery');
+  await page.type('#pw-new', 'a different long password');
+  await page.click('Change password');
+  await page.waitFor(`document.querySelector('.toast')?.textContent.includes('Password changed')`, 'the password to be changed');
+  check('the password can be changed from Account', true);
+  await page.type('#pw-current', 'not my password at all');
+  await page.type('#pw-new', 'yet another long password');
+  await page.click('Change password');
+  await page.waitFor(`document.querySelector('.toast.bad')`, 'the refusal');
+  check('a wrong password typed to confirm something is refused in words, and the reader stays signed in', (await page.eval<string>(`document.querySelector('.toast.bad').textContent`)).includes('Wrong password')
+    && (await page.eval(`localStorage.getItem('fichoard.token')`)) !== null && (await page.text()).includes('Signed in as tester'), await page.text());
+  check('an account that helps run the server is told why it cannot delete itself here', (await page.text()).includes('admin list') && !(await page.eval<boolean>(`[...document.querySelectorAll('button')].some((b) => b.textContent === 'Delete my account')`)));
+
+  // Sign out: nothing of this reader stays in the browser for the next one.
+  await page.goto(`${main.url}/hoard`);
+  await page.type('input[type=search]', 'private search');
   await page.goto(`${main.url}/account`);
   await page.click('Sign out');
   check('signing out returns to the sign-in screen and forgets the token', (await page.text()).includes('Keep track of the fics') && (await page.eval(`localStorage.getItem('fichoard.token')`)) === null);
+  check('signing out leaves nothing of the reader behind: no saved filters, no answers', (await page.eval<boolean>(`localStorage.getItem('fichoard.prefs') === null && localStorage.getItem('fichoard.asked') === null`)));
+
+  // Signing in with the form: a wrong password is refused in words, with what was typed kept; the right one opens the app.
+  check('the sign-in fields have labels that stay when they are filled', (await page.eval<string>(`[...document.querySelectorAll('.auth form label')].map((l) => l.textContent).join()`)) === 'Username,Password');
+  await page.type('input[name=username]', 'tester');
+  await page.type('input[name=password]', 'correct horse battery');
+  await page.click('Sign in');
+  await page.waitFor(`document.querySelector('.auth [role=alert]')`, 'the refusal of the old password');
+  check('the old password no longer works, and the refusal keeps the username', (await page.text()).includes('Wrong username or password') && (await page.eval<string>(`document.querySelector('input[name=username]').value`)) === 'tester', await page.text());
+  await page.type('input[name=password]', 'a different long password');
+  await page.click('Sign in');
+  await page.waitFor(`document.querySelector('nav.main')`, 'the app after signing in');
+  await page.click('Hoard', 'a');
+  check('signing in with the form opens the app, with no search or filter left over from before', (await page.eval<string>(`document.querySelector('input[type=search]').value`)) === '' && (await page.eval<string>(`document.querySelector('.chip[aria-pressed=true]').textContent`)).startsWith('All'));
 
   const errors = [...page.errors, ...closedPage.errors];
   check('no script errors in the browser console', errors.length === 0, errors.join('\n       '));

@@ -1,0 +1,81 @@
+# Testing
+
+What is checked automatically, where, and what is still checked by hand.
+A flow that is in neither list is not claimed to work.
+
+## What runs on every push
+
+| Suite | Command | Where | What it drives |
+|---|---|---|---|
+| Unit and API | `npm test` | Node | The server through its HTTP API with a real database in memory; the site adapters and the reader-view sanitiser on sample pages. |
+| Types | `npm run typecheck` | Node | Every TypeScript package. |
+| Bridge | `python3 -m unittest discover -s examples/kobo-bridge` | Python | The example Kobo bridge: what it hands over, how often, and what it refuses. |
+| UI and UX | `npm run test:ui` | Chrome | The web app as a reader uses it, and the browser script on sample fic pages. Phone and desktop, light and dark. Screenshots are kept. |
+| Android | `apps/android/ci-smoke.sh` | Emulator, Android 15 | The app built from this commit, and the last released signed app. Screenshots are kept. |
+
+The sample pages in `packages/core/test/fixtures` are hand-written copies
+of each site's markup. No test on GitHub touches the real sites: they
+refuse visitors from there.
+
+## Flow by flow
+
+**A** = automatic, on every push. **H** = by hand before a release (below).
+**–** = not something that client does.
+
+| Flow | Web app | Browser script | Android app | Bridge |
+|---|---|---|---|---|
+| Create an account by invite; refused without one | A | – | – | – |
+| Sign in; wrong password refused; sign out leaves nothing behind | A | – | A (debug sign-in) | – |
+| Change password; other sign-ins end | A | – | – | – |
+| Choose a server at first start | – | – | A | – |
+| Connect with a connection code; wrong code explained | – | A | – | – |
+| A withdrawn connection is said and forgotten | – | A | – | A (API) |
+| Hoard by link | A | – | – | – |
+| Hoard by share | A (`/share`) | – | A | – |
+| Hoard from a fic page | – | A | A | – |
+| Hoard from a listing | – | A | A | – |
+| Hoard from Discover | A | – | – | – |
+| Already hoarded: nothing is moved | A (API) | A (API) | A (API) | A (API) |
+| Open at the next unread chapter | A (link) | A (AO3 chapter list) | H | – |
+| Chapter marked read at its end; Undo | A (buttons) | A | A | – |
+| A report that fails is said and tried again | A | A | A (server gone) | A |
+| New chapters shown; mark as seen | A | A (listing marks) | – | – |
+| Shelves, search, filters, sorting | A | – | – | – |
+| Discover: suggestions, steering, Browse | A | – | – | – |
+| Reader view; "Adjust text"; site page and back | – | – | A | – |
+| A question from the web app ("Unhoard this fic?") | A | – | A | – |
+| Invites; People: suspend, sign out, delete | A | – | – | – |
+| Download my data; privacy page | A | – | – | – |
+| Hand over hoarded fics to be fetched | – | – | – | A |
+| Reading progress from an e-reader | – | – | – | A (API) |
+| Text that looks like HTML is shown as text | A | A (sanitiser) | A (sanitiser) | – |
+| A database from every earlier release opens | A (API) | – | – | – |
+
+"A (API)" means the rule is tested where it is enforced, on the server,
+not once more through that client's screen.
+
+## Not automatic
+
+- **The real sites.** Archive of Our Own and FanFiction.Net change their
+  pages without notice, and neither can be reached from GitHub.
+- **The script inside a userscript manager.** The suite runs the script's
+  code in Chrome with a stand-in for the manager. Installing it in
+  Violentmonkey or Tampermonkey, in Firefox, and in a phone browser is not
+  automated.
+- **Android versions other than 15**, and real phones.
+- **A site's own sign-in and its questions** (AO3's adult-content question,
+  FanFiction.Net's checks) inside the Android app.
+
+## By hand before a release
+
+1. Review every screenshot from the UI run and the emulator run
+   ([RELEASING.md](RELEASING.md#2-the-review)).
+2. With the newly built script, on the real sites: a fic page and a listing
+   on Archive of Our Own, and on FanFiction.Net's wide and phone pages.
+   Every fic is read with its title, author, chapter count and summary; the
+   marks are drawn.
+3. On a real phone, with the signed app from the release: open a fic from
+   Home on each site, at a chapter past the first; read to the end of a
+   chapter; "Adjust text"; "View site page" and back; a listing.
+4. Install the released script in a userscript manager: connect, open a
+   fic, see the panel.

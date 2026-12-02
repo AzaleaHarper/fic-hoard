@@ -20,21 +20,25 @@ const CSS = `
 .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 button { font: inherit; min-height: 36px; padding: 6px 12px; border-radius: 9px; border: 1px solid #ffffff66; background: transparent; color: #ffffff; cursor: pointer; }
 button.primary { background: #ffffff; color: #2a1f45; border-color: #ffffff; font-weight: 600; }
-button.x { min-width: 36px; padding: 0; border-color: transparent; font-size: 18px; }
-input { font: inherit; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 8px; border-radius: 8px; border: 1px solid #ffffff66; background: #ffffff; color: #1f1a2e; }
-button:focus-visible, input:focus-visible { outline: 3px solid #f2b441; outline-offset: 2px; }
+button.x { padding: 4px 10px; border-color: transparent; text-decoration: underline; }
+button:disabled { opacity: 0.6; cursor: default; }
+button:focus-visible { outline: 3px solid #f2b441; outline-offset: 2px; }
 `;
 
 export class Panel {
   private box: HTMLElement;
   private msg: HTMLElement;
   private row: HTMLElement;
-  private extra: HTMLElement;
 
-  constructor(doc: Document) {
+  /**
+   * `open` is for tests, which need to look inside (they still have to press for real). In use the panel is closed to the page it
+   * sits in: the site's scripts cannot read it or reach its buttons.
+   */
+  constructor(doc: Document, open = false) {
+    doc.getElementById('fichoard-panel')?.remove();
     const host = doc.createElement('div');
     host.id = 'fichoard-panel';
-    const root = host.attachShadow({ mode: 'open' });
+    const root = host.attachShadow({ mode: open ? 'open' : 'closed' });
     const style = doc.createElement('style');
     style.textContent = CSS;
     this.box = doc.createElement('div');
@@ -46,48 +50,42 @@ export class Panel {
     title.textContent = 'Fic Hoard';
     const close = doc.createElement('button');
     close.className = 'x';
-    close.textContent = '×';
-    close.setAttribute('aria-label', 'Hide Fic Hoard on this page');
-    close.addEventListener('click', () => host.remove());
+    close.textContent = 'Hide';
+    close.title = 'Hide Fic Hoard on this page. Your reading is still tracked.';
+    close.addEventListener('click', (ev) => { if (ev.isTrusted) host.remove(); });
     head.append(title, close);
     this.msg = doc.createElement('div');
     this.msg.className = 'msg';
-    this.extra = doc.createElement('div');
     this.row = doc.createElement('div');
     this.row.className = 'row';
-    this.box.append(head, this.msg, this.extra, this.row);
+    this.box.append(head, this.msg, this.row);
+    this.real = (ev) => ev.isTrusted;
     root.append(style, this.box);
     doc.documentElement.append(host);
   }
 
+  /** A press by the reader, not one a script on the page made up. */
+  private real: (ev: Event) => boolean;
+
   /** Show a message and, optionally, the actions that go with it. */
   show(message: string, actions: Action[] = []): void {
     this.msg.textContent = message;
-    this.extra.replaceChildren();
-    this.setActions(actions);
-  }
-
-  /** Ask for one line of text (the connection code). */
-  ask(message: string, label: string, submitLabel: string, onSubmit: (value: string) => void): void {
-    this.msg.textContent = message;
-    const input = this.box.ownerDocument.createElement('input');
-    input.placeholder = label;
-    input.setAttribute('aria-label', label);
-    input.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Enter') onSubmit(input.value);
-    });
-    this.extra.replaceChildren(input);
-    this.setActions([{ label: submitLabel, primary: true, run: () => onSubmit(input.value) }]);
-    input.focus();
-  }
-
-  private setActions(actions: Action[]): void {
     this.row.replaceChildren(
       ...actions.map((a) => {
         const b = this.box.ownerDocument.createElement('button');
         b.textContent = a.label;
         if (a.primary) b.className = 'primary';
-        b.addEventListener('click', () => void a.run());
+        b.addEventListener('click', async (ev) => {
+          if (!this.real(ev) || b.disabled) return;
+          b.disabled = true;
+          try {
+            await a.run();
+          } catch (e) {
+            // Whatever went wrong is said, and the same buttons are there to press again.
+            this.show(`That did not work: ${(e as Error).message}`, actions);
+          }
+          b.disabled = false;
+        });
         return b;
       }),
     );

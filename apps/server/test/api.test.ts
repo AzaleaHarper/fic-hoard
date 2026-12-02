@@ -8,7 +8,7 @@ import { loadWeb } from '../src/static.ts';
 
 /** A fresh in-memory server with a controllable clock. */
 function setup(opts: { signup?: SignupMode; admins?: string[]; invitesPerUser?: number } = {}) {
-  let t = Date.parse('2026-01-01T00:00:00Z');
+  let t = Date.parse('2026-01-10T00:00:00Z'); // after every date the sample fics carry: a date still to come is refused
   const db = openDb(':memory:');
   const app = createApp({ db, now: () => new Date(t), ...opts });
   const call = async (method: string, path: string, body?: unknown, token?: string, ip = '10.0.0.1') => {
@@ -199,7 +199,7 @@ test('library: add by URL, set status, rate privately, remove', async () => {
 
   const patched = await s.call('PATCH', '/v1/library/ao3/1234', { status: 'reading', rating: 4, note: 'mine' }, t);
   assert.equal(patched.body.rating, 4);
-  assert.equal(patched.body.startedAt, '2026-01-01T00:00:00.000Z');
+  assert.equal(patched.body.startedAt, '2026-01-10T00:00:00.000Z');
   assert.equal((await s.call('PATCH', '/v1/library/ao3/1234', { rating: 9 }, t)).status, 400);
 
   // Another reader sees neither the entry nor the rating.
@@ -235,7 +235,7 @@ test('progress: forward only, idempotent, adds the work, finishes a complete wor
   const first = await s.call('POST', '/v1/progress', { work: AO3, chapter: 2, meta: meta(), client: 'browser' }, t);
   assert.equal(first.status, 200);
   assert.deepEqual([first.body.moved, first.body.status, first.body.lastChapter, first.body.unreadChapters], [true, 'reading', 2, 3]);
-  assert.equal(first.body.work.readUrl, 'https://archiveofourown.org/works/1234/navigate');
+  assert.equal(first.body.work.readUrl, 'https://archiveofourown.org/works/1234/navigate#chapter-3');
 
   const again = await s.call('POST', '/v1/progress', { work: AO3, chapter: 2 }, t);
   assert.equal(again.body.moved, false, 'the same report twice changes nothing');
@@ -278,7 +278,7 @@ test('progress: metadata for a different work is refused; event times cannot be 
   const t = await s.signUp();
   assert.equal((await s.call('POST', '/v1/progress', { work: AO3, chapter: 1, meta: meta({ siteWorkId: '999' }) }, t)).status, 400);
   const r = await s.call('POST', '/v1/progress', { work: AO3, chapter: 1, at: '2030-01-01T00:00:00Z' }, t);
-  assert.equal(r.body.progressAt, '2026-01-01T00:00:00.000Z');
+  assert.equal(r.body.progressAt, '2026-01-10T00:00:00.000Z');
 });
 
 test('updates: new chapters and completion are announced once, with unread words', async () => {

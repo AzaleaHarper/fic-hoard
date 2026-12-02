@@ -63,8 +63,11 @@ function splitGenres(field: string): string[] | null {
 
 /** "34,567" is exact; the phone pages round to "34k+". */
 function parseWords(value: string | undefined): { words?: number; rounded: boolean } {
-  const k = /^([\d,.]+)\s*k\+?$/i.exec(clean(value));
-  if (k) return { words: Math.round(Number(k[1]!.replace(/,/g, '')) * 1000), rounded: true };
+  const k = /^([\d,.]+)\s*([km])\+?$/i.exec(clean(value));
+  if (k) {
+    const n = Math.round(Number(k[1]!.replace(/,/g, '')) * (k[2]!.toLowerCase() === 'm' ? 1_000_000 : 1000));
+    return Number.isFinite(n) ? { words: n, rounded: true } : { rounded: false };
+  }
   return { words: parseCount(value), rounded: false };
 }
 
@@ -123,14 +126,16 @@ export function parseInfoLine(line: string): InfoLine {
  *   T, English, Adventure & Family, chapters: 7, words: 39k+, favs: 1, follows: 1, A, B
  */
 export function parseMobileInfo(line: string): InfoLine {
-  // Split on commas, but not inside a "[A, B]" pairing.
+  // Split on commas, but not inside a "[A, B]" pairing, and not inside a number ("favs: 1,234").
   const fields: string[] = [];
   let depth = 0;
   let cur = '';
-  for (const ch of clean(line)) {
+  const text = clean(line);
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
     if (ch === '[') depth++;
     else if (ch === ']') depth = Math.max(0, depth - 1);
-    if (ch === ',' && depth === 0) {
+    if (ch === ',' && depth === 0 && !(/\d/.test(text[i - 1] ?? '') && /\d/.test(text[i + 1] ?? ''))) {
       fields.push(cur);
       cur = '';
     } else cur += ch;
@@ -146,7 +151,8 @@ function dates(root: ParentNode): { updatedAt?: string; publishedAt?: string } {
   const stamps = [...root.querySelectorAll('span[data-xutime]')]
     .map((s) => Number(s.getAttribute('data-xutime')))
     .filter((n) => Number.isFinite(n) && n > 0)
-    .map(unixToIsoDate);
+    .map(unixToIsoDate)
+    .filter((d): d is string => !!d);
   if (stamps.length === 0) return {};
   if (stamps.length === 1) return { publishedAt: stamps[0], updatedAt: stamps[0] };
   return { updatedAt: stamps[0], publishedAt: stamps[1] };
@@ -157,10 +163,11 @@ function labelledDates(root: ParentNode): { updatedAt?: string; publishedAt?: st
   const out: { updatedAt?: string; publishedAt?: string } = {};
   for (const s of root.querySelectorAll('span[data-xutime]')) {
     const n = Number(s.getAttribute('data-xutime'));
-    if (!Number.isFinite(n) || n <= 0) continue;
+    const day = Number.isFinite(n) && n > 0 ? unixToIsoDate(n) : undefined;
+    if (!day) continue;
     const label = /(updated|published):\s*$/i.exec(s.previousSibling?.textContent ?? '')?.[1]?.toLowerCase();
-    if (label === 'updated') out.updatedAt = unixToIsoDate(n);
-    else out.publishedAt ??= unixToIsoDate(n); // a lone, unlabelled date is when it was published
+    if (label === 'updated') out.updatedAt = day;
+    else out.publishedAt ??= day; // a lone, unlabelled date is when it was published
   }
   out.updatedAt ??= out.publishedAt;
   return out;
@@ -178,6 +185,16 @@ function looseText(el: Element, from?: Element | null): string {
 }
 
 const DONE_ICON = 'img[src*="script-attribute-c"]';
+
+/** A listed fic's title: the link's own words, without the mark this project draws inside it. */
+function titleOf(link: Element): string {
+  let out = '';
+  for (const n of link.childNodes) if (n.nodeType === 3 || (n.nodeType === 1 && !(n as Element).classList.contains('fichoard-mark'))) out += n.textContent ?? '';
+  return clean(out);
+}
+
+/** "Harry Potter" / "X + Y Crossover" (story pages) -> the fandoms. */
+const fandomsOf = (crumb: string | undefined): string[] => (crumb ? crumb.replace(/\s+Crossover$/i, '').split(' + ').map(clean).filter(Boolean) : []);
 
 function buildFrom(id: string, title: string, author: { name: string; url?: string } | null, fandoms: string[], info: InfoLine, when: { updatedAt?: string; publishedAt?: string }): WorkMeta {
   const meta = build(id, title, author, fandoms, null, info);
@@ -221,16 +238,18 @@ function mobileWork(doc: Document, url: string, p: { id: string; chapter: number
   if (!top || !line || !doc.querySelector('#storycontent')) return null;
   const info = parseMobileInfo(line.replace(/,?\s*Published:[\s\S]*$/, ''));
   info.complete = !!top.querySelector(DONE_ICON);
-  // "Ch 2 of 9" under the text; a story with one chapter has no such line.
+  // "Ch 2 of 9" under the text, between the links to the chapters either side; a story with one
+  // chapter has no such line (and its title, in a centred line of its own, may well say "Ch 1 of 50").
   for (const d of doc.querySelectorAll('div[align="center"]')) {
-    const m = /Ch\s+\d+\s+of\s+(\d+)/.exec(d.textContent ?? '');
-    if (m) info.chapters = Number(m[1]);
+    const m = d.querySelector('a[href^="/s/"]') ? /Ch\s+[\d,]+\s+of\s+([\d,]+)/.exec(d.textContent ?? '') : null;
+    const count = m ? parseCount(m[1]) : undefined;
+    if (count && count >= p.chapter) info.chapters = count;
   }
   // "Books » Harry Potter", as links; a crossover is one "X + Y Crossover" link.
   const crumbs = [...top.children].filter((e) => e.tagName === 'A').map((e) => clean(e.textContent)).filter(Boolean);
-  const last = crumbs.length > 1 ? crumbs[crumbs.length - 1] : undefined;
-  const fandoms = last ? last.replace(/\s+Crossover$/i, '').split(' + ').map(clean).filter(Boolean) : [];
-  const work = buildFrom(p.id, clean(top.querySelector('b')?.textContent), author(top.querySelector('a[href^="/u/"]'), url), fandoms, info, labelledDates(top));
+  const title = clean(top.querySelector('b')?.textContent);
+  if (!title) return null;
+  const work = buildFrom(p.id, title, author(top.querySelector('a[href^="/u/"]'), url), fandomsOf(crumbs.length > 1 ? crumbs[crumbs.length - 1] : undefined), info, labelledDates(top));
   return { work, chapterIndex: p.chapter, entireWork: false };
 }
 
@@ -259,7 +278,7 @@ export const ffn: SiteAdapter = {
   },
 
   readUrl(siteWorkId, chapter) {
-    return this.workUrl(siteWorkId) ? `${ORIGIN}/s/${siteWorkId}/${Math.max(1, Math.floor(chapter))}/` : null;
+    return this.workUrl(siteWorkId) ? `${ORIGIN}/s/${siteWorkId}/${Number.isFinite(chapter) ? Math.max(1, Math.floor(chapter)) : 1}/` : null;
   },
 
   matchUrl(url) {
@@ -276,9 +295,9 @@ export const ffn: SiteAdapter = {
     const a = top.querySelector('a[href^="/u/"]');
     // Breadcrumb: "Books > Harry Potter"; crossovers show one "X + Y Crossover" link.
     const crumbs = [...doc.querySelectorAll('#pre_story_links a')].map((x) => clean(x.textContent)).filter(Boolean);
-    const last = crumbs[crumbs.length - 1];
-    const fandoms = last ? last.replace(/\s+Crossover$/i, '').split(' + ').map(clean).filter(Boolean) : [];
-    const work = build(p.id, clean(top.querySelector('b.xcontrast_txt')?.textContent), a ? { name: clean(a.textContent), url: absUrl(a.getAttribute('href'), url) } : null, fandoms, infoRoot);
+    const title = clean(top.querySelector('b.xcontrast_txt')?.textContent);
+    if (!title) return null;
+    const work = build(p.id, title, a ? { name: clean(a.textContent), url: absUrl(a.getAttribute('href'), url) } : null, fandomsOf(crumbs[crumbs.length - 1]), infoRoot);
     work.summary = prose(top.querySelector(':scope > div.xcontrast_txt') ?? [...top.children].find((e) => e.tagName === 'DIV' && e.classList.contains('xcontrast_txt')));
     return { work, chapterIndex: p.chapter, entireWork: false };
   },
@@ -311,7 +330,9 @@ export const ffn: SiteAdapter = {
     const last = read.work.chaptersPosted ?? 1;
     // The wide site names the chapter in its chapter picker ("3. The Name"); the phone site, in a loose line.
     const picked = clean(doc.querySelector('#chap_select option[selected]')?.textContent).replace(/^\d+\.\s*/, '');
-    const loose = /Chapter\s+\d+:\s*(.+)$/.exec(clean(looseText(doc.querySelector('#content') ?? text)))?.[1];
+    // (Only there: loose text in the story itself is the story.)
+    const top = doc.querySelector('#content');
+    const loose = top ? /Chapter\s+\d+:\s*(.{1,200})$/.exec(clean(looseText(top)))?.[1] : undefined;
     const name = picked || clean(loose);
     const title = last > 1 ? `Chapter ${here}${name && name !== `Chapter ${here}` ? `: ${name}` : ''}` : undefined;
     return {
@@ -335,8 +356,12 @@ export const ffn: SiteAdapter = {
       // ("Harry Potter - Rated: T - ..."); on a fandom's own page they start at "Rated:".
       const text = clean(infoRoot.textContent);
       const lead = /^(.*?) - Rated:/.exec(text);
-      const fandoms = lead ? lead[1]!.replace(/^Crossover - /, '').split(' & ').map(clean).filter(Boolean) : [];
-      const work = build(p.id, clean(link.textContent), a ? { name: clean(a.textContent), url: absUrl(a.getAttribute('href'), url) } : null, fandoms, infoRoot);
+      // "Crossover - X & Y" names two; without that word the whole lead is one name ("Rizzoli & Isles").
+      const crossover = lead ? /^Crossover - (.*)$/.exec(lead[1]!) : null;
+      const fandoms = crossover ? crossover[1]!.split(' & ').map(clean).filter(Boolean) : lead && clean(lead[1]) ? [clean(lead[1])] : [];
+      const title = titleOf(link);
+      if (!title) continue;
+      const work = build(p.id, title, a ? { name: clean(a.textContent), url: absUrl(a.getAttribute('href'), url) } : null, fandoms, infoRoot);
       if (lead) {
         // Re-parse without the fandom prefix so it is not mistaken for the language.
         const info = parseInfoLine(text.slice(lead[1]!.length + 3));
@@ -360,7 +385,9 @@ export const ffn: SiteAdapter = {
       const by = row.querySelector('a[href^="/u/"]');
       const info = parseMobileInfo(looseText(gray));
       info.complete = !!row.querySelector(DONE_ICON);
-      const work = buildFrom(p.id, clean(link.textContent), author(by, url), heading ? heading.replace(/\s+Crossover$/i, '').split(' + ').map(clean).filter(Boolean) : [], info, labelledDates(gray));
+      const title = titleOf(link);
+      if (!title) continue;
+      const work = buildFrom(p.id, title, author(by, url), fandomsOf(heading), info, labelledDates(gray));
       const summary = clean(looseText(row, by));
       if (summary) work.summary = summary;
       out.push(work);

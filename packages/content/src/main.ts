@@ -21,19 +21,35 @@ interface Entry {
   newChapters: number;
 }
 
+/** What runs for one connection. Ended when the browser is disconnected: nothing is sent after that. */
+class Session {
+  live = true;
+  private stops: (() => void)[] = [];
+  onEnd(stop: () => void): void {
+    this.stops.push(stop);
+  }
+  end(): void {
+    this.live = false;
+    for (const stop of this.stops.splice(0)) stop();
+  }
+}
+
 class Server {
   private platform: Platform;
   private config: Config;
+  private session: Session;
 
-  constructor(platform: Platform, config: Config) {
+  constructor(platform: Platform, config: Config, session: Session) {
     this.platform = platform;
     this.config = config;
+    this.session = session;
   }
 
   async call(method: string, path: string, body?: unknown): Promise<any> {
+    if (!this.session.live) throw new Error('this browser is disconnected from your hoard');
     const r = await this.platform.request(method, `${this.config.server}/v1${path}`, this.config.token, body);
-    if (r.status === 401) throw new Unauthorised();
-    if (r.status >= 400) throw new Error(r.body?.error?.message ?? `The server answered ${r.status}.`);
+    if (r.status === 401) throw new Unauthorised('this browser is no longer connected to your hoard');
+    if (r.status >= 400) throw new Error(r.body?.error?.message ?? `the server answered ${r.status}`);
     return r.body;
   }
 }
@@ -42,39 +58,71 @@ class Unauthorised extends Error {}
 
 /** How long a chapter's end must have been reachable before it counts as read. */
 const DWELL_MS = 4000;
+/** How long to wait before trying again to mark a chapter the server could not be told about. */
+const RETRY_MS = 30_000;
 
-export async function start(platform: Platform, doc: Document = document, opts: { dwellMs?: number } = {}): Promise<void> {
+interface Told {
+  /** For an action behind a button: a connection that has been withdrawn is said, once, in its own words. */
+  guarded(run: () => Promise<void>): () => Promise<void>;
+  session: Session;
+}
+
+export async function start(platform: Platform, doc: Document = document, opts: { dwellMs?: number; retryMs?: number; open?: boolean } = {}): Promise<void> {
   const url = platform.pageUrl();
   const adapter = siteOf(url);
   if (!adapter) return;
+  // A chapter list that was opened for one chapter: go on to that chapter.
+  const onward = adapter.forward?.(doc, url);
+  if (onward) return platform.leave(onward);
   const read = adapter.parseWorkPage(doc, url);
   const listing = read ? [] : adapter.parseListing(doc, url);
   if (!read && !listing.length) return; // nothing on this page for us
 
-  const panel = new Panel(doc);
-  const connect = () =>
-    panel.ask('Paste the connection code from your Fic Hoard Account screen.', 'Connection code', 'Connect', async (value) => {
-      const config = parseConnectionCode(value);
-      if (!config) return panel.show('That is not a connection code. Copy it from Account, "Connect a browser".', [{ label: 'Try again', run: connect, primary: true }]);
-      await platform.setConfig(config);
-      void run(config);
-    });
-  platform.menu?.('Connect to a Fic Hoard server', connect);
+  const panel = new Panel(doc, opts.open);
+  let session: Session | null = null;
+  const connect = async () => {
+    const value = await platform.askCode('Paste the connection code from your Fic Hoard Account screen ("Create connection code").');
+    if (value === null || !value.trim()) return; // they changed their mind: everything stays as it was
+    const config = parseConnectionCode(value);
+    if (!config) return panel.show('That is not a connection code. Copy it from your Fic Hoard Account screen: "Create connection code".', [{ label: 'Try again', run: connect, primary: true }]);
+    await platform.setConfig(config);
+    void run(config);
+  };
+  platform.menu?.('Connect to a Fic Hoard server', () => void connect());
   platform.menu?.('Disconnect from Fic Hoard', async () => {
+    session?.end();
+    session = null;
     await platform.setConfig(null);
     panel.show('Disconnected. Nothing more is sent from this browser.', [{ label: 'Connect', run: connect }]);
   });
 
   const run = async (config: Config) => {
-    const server = new Server(platform, config);
+    session?.end();
+    const mine = (session = new Session());
+    const server = new Server(platform, config, mine);
+    const withdrawn = async () => {
+      mine.end();
+      await platform.setConfig(null);
+      panel.show('This browser is no longer connected to your hoard.', [{ label: 'Connect again', run: connect, primary: true }]);
+    };
+    const told: Told = {
+      session: mine,
+      guarded: (action) => async () => {
+        try {
+          await action();
+        } catch (e) {
+          if (!(e instanceof Unauthorised)) throw e;
+          await withdrawn();
+        }
+      },
+    };
     try {
-      if (read) await storyPage(server, adapter, read, doc, panel, opts.dwellMs ?? DWELL_MS);
-      else await listingPage(server, adapter, listing, doc, panel);
+      if (read) await storyPage(server, adapter, read, doc, panel, told, opts.dwellMs ?? DWELL_MS, opts.retryMs ?? RETRY_MS);
+      else await listingPage(server, adapter, listing, doc, panel, told);
     } catch (e) {
-      if (e instanceof Unauthorised) {
-        await platform.setConfig(null);
-        panel.show('This browser is no longer connected to your hoard.', [{ label: 'Connect again', run: connect, primary: true }]);
-      } else panel.show(`Fic Hoard could not be reached: ${(e as Error).message}`, [{ label: 'Try again', run: () => run(config) }]);
+      if (!mine.live) return;
+      if (e instanceof Unauthorised) await withdrawn();
+      else panel.show(`Fic Hoard could not be reached: ${(e as Error).message}.`, [{ label: 'Try again', run: () => run(config) }]);
     }
   };
 
@@ -85,7 +133,7 @@ export async function start(platform: Platform, doc: Document = document, opts: 
 
 const refOf = (w: { site: string; siteWorkId: string }) => ({ site: w.site, siteWorkId: w.siteWorkId });
 
-async function storyPage(server: Server, adapter: SiteAdapter, read: PageRead, doc: Document, panel: Panel, dwellMs: number): Promise<void> {
+async function storyPage(server: Server, adapter: SiteAdapter, read: PageRead, doc: Document, panel: Panel, told: Told, dwellMs: number, retryMs: number): Promise<void> {
   const work = read.work;
   await server.call('POST', '/observations', { works: [work] });
   let entry: Entry | undefined = (await server.call('POST', '/library/lookup', { works: [refOf(work)] })).entries[0];
@@ -93,13 +141,13 @@ async function storyPage(server: Server, adapter: SiteAdapter, read: PageRead, d
   const here = read.entireWork ? (work.chaptersPosted ?? 1) : (read.chapterIndex ?? 1);
 
   const describe = (e: Entry) => `${SHELF[e.status] ?? e.status} · chapter ${e.lastChapter} of ${e.work.chaptersPosted ?? '?'}`;
-  const track = async () => {
+  const track = told.guarded(async () => {
     await server.call('PUT', '/library', { work: refOf(work), status: 'reading', meta: work });
     // Everything before this page counts as read; this chapter is marked when its end is reached.
     entry = await server.call('POST', '/progress', { work: refOf(work), chapter: here - 1, client: 'browser' });
     show();
     watch();
-  };
+  });
   const show = () => {
     if (!entry) return panel.show('Unhoarded: this fic is not in your hoard.', [{ label: 'Hoard it', run: track, primary: true }]);
     panel.show(`Hoarded: ${describe(entry)}`);
@@ -108,38 +156,58 @@ async function storyPage(server: Server, adapter: SiteAdapter, read: PageRead, d
   let watching = false;
   const watch = () => {
     const end = adapter.chapterEnd(doc);
-    if (!end || watching || !entry) return;
+    if (!end || watching || !entry || here <= entry.lastChapter) return;
     watching = true;
     const loaded = Date.now();
-    const mark = async () => {
-      if (!entry || here <= entry.lastChapter) return;
-      const before = entry.lastChapter;
-      entry = await server.call('POST', '/progress', { work: refOf(work), chapter: here, client: 'browser', meta: work });
-      panel.show(`Chapter ${here} marked read. ${describe(entry!)}`, [
-        { label: 'Undo', run: async () => { entry = await server.call('POST', '/progress', { work: refOf(work), chapter: before, reread: true, client: 'browser' }); panel.show(`Undone. ${describe(entry!)}`); } },
-      ]);
-    };
-    // Checked on scroll and on a slow timer: simple, and it works wherever the page is shown
-    // (a browser tab, a phone's web view), including when nothing else is triggering a redraw.
     const view = doc.defaultView!;
     let timer = 0;
     let due = 0;
+    let busy = false;
+    let notBefore = 0;
+    const stop = () => {
+      view.clearInterval(timer);
+      view.removeEventListener('scroll', check);
+    };
+    const mark = async () => {
+      if (busy || !entry || !told.session.live) return;
+      busy = true;
+      try {
+        const before = entry.lastChapter;
+        if (here > before) {
+          entry = await server.call('POST', '/progress', { work: refOf(work), chapter: here, client: 'browser', meta: work });
+          panel.show(`Chapter ${here} marked read. ${describe(entry!)}`, [
+            { label: 'Undo', run: told.guarded(async () => { entry = await server.call('POST', '/progress', { work: refOf(work), chapter: before, reread: true, client: 'browser' }); panel.show(`Undone. ${describe(entry!)}`); }) },
+          ]);
+        }
+        stop();
+      } catch (e) {
+        // The watch stays on: it is tried again after a while, and at once if the reader asks.
+        notBefore = Date.now() + retryMs;
+        if (e instanceof Unauthorised) await told.guarded(async () => { throw e; })();
+        else if (told.session.live) panel.show(`Chapter ${here} could not be marked read: ${(e as Error).message}. It will be tried again shortly.`, [{ label: 'Try now', run: async () => { notBefore = 0; await mark(); }, primary: true }]);
+      } finally {
+        busy = false;
+      }
+    };
+    // Checked on scroll and on a slow timer: simple, and it works wherever the page is shown
+    // (a browser tab, a phone's web view), including when nothing else is triggering a redraw.
     const check = () => {
       const r = end.element.getBoundingClientRect();
       const y = end.edge === 'top' ? r.top : r.bottom;
-      // The end counts once it has come up into view, or been scrolled past.
-      const onScreen = y < view.innerHeight && doc.visibilityState === 'visible';
+      // The end counts once it has come up into view, or been scrolled past. Something that is
+      // not drawn at all (a site skin can hide anything) sits nowhere: it has not been reached.
+      const drawn = r.width > 0 || r.height > 0 || end.element.getClientRects().length > 0;
+      const onScreen = drawn && y < view.innerHeight && doc.visibilityState === 'visible';
       if (!onScreen) {
         due = 0; // scrolled away again before the dwell time passed
         return;
       }
       // A short chapter's end is on screen at once: give the reader time to actually read it.
       due ||= Math.max(Date.now(), loaded + dwellMs);
-      if (Date.now() < due) return;
-      view.clearInterval(timer);
-      view.removeEventListener('scroll', check);
-      void mark().catch(() => {});
+      if (Date.now() < due || Date.now() < notBefore) return;
+      void mark();
     };
+    told.session.onEnd(stop);
     view.addEventListener('scroll', check, { passive: true });
     timer = view.setInterval(check, 1000);
     check();
@@ -149,15 +217,18 @@ async function storyPage(server: Server, adapter: SiteAdapter, read: PageRead, d
   watch();
 }
 
-async function listingPage(server: Server, adapter: SiteAdapter, listing: WorkMeta[], doc: Document, panel: Panel): Promise<void> {
+async function listingPage(server: Server, adapter: SiteAdapter, listing: WorkMeta[], doc: Document, panel: Panel, told: Told): Promise<void> {
   for (let i = 0; i < listing.length; i += 100) await server.call('POST', '/observations', { works: listing.slice(i, i + 100) });
   const entries: Entry[] = (await server.call('POST', '/library/lookup', { works: listing.map(refOf) })).entries;
   const mine = new Map(entries.map((e) => [e.work.siteWorkId, e]));
   const byId = new Map(listing.map((w) => [w.siteWorkId, w]));
 
-  const style = doc.createElement('style');
-  style.textContent = MARK_CSS;
-  doc.head.append(style);
+  if (!doc.getElementById('fichoard-mark-style')) {
+    const style = doc.createElement('style');
+    style.id = 'fichoard-mark-style';
+    style.textContent = MARK_CSS;
+    doc.head.append(style);
+  }
 
   const mark = (anchor: Element, id: string) => {
     anchor.querySelector('.fichoard-mark')?.remove();
@@ -177,19 +248,27 @@ async function listingPage(server: Server, adapter: SiteAdapter, listing: WorkMe
     button.title = 'Hoard it: it goes on your To read shelf';
     button.addEventListener('click', async (ev) => {
       ev.preventDefault();
+      // These buttons sit in the site's own page: only a press by the reader counts.
+      if (!ev.isTrusted || button.disabled) return;
       button.disabled = true;
       try {
-        mine.set(id, await server.call('PUT', '/library', { work: { site: adapter.site, siteWorkId: id }, status: 'to_read', meta: byId.get(id) }));
-        mark(anchor, id);
-        summarise();
+        // No shelf is named: a new fic lands on To read, and one hoarded since this page was drawn stays where it is.
+        await told.guarded(async () => {
+          mine.set(id, await server.call('PUT', '/library', { work: { site: adapter.site, siteWorkId: id }, meta: byId.get(id) }));
+          mark(anchor, id);
+          summarise();
+        })();
       } catch (e) {
-        button.disabled = false;
-        panel.show(`Could not add it: ${(e as Error).message}`);
+        panel.show(`Could not hoard it: ${(e as Error).message}.`);
       }
+      button.disabled = false;
     });
     anchor.append(button);
   };
-  const summarise = () => panel.show(`${mine.size} of the ${listing.length} fics on this page are hoarded.`);
+  const summarise = () => panel.show(`Hoarded: ${mine.size} of the ${listing.length === 1 ? 'fic' : `${listing.length} fics`} on this page.`);
+  told.session.onEnd(() => {
+    for (const el of doc.querySelectorAll('.fichoard-mark')) el.remove();
+  });
   for (const { siteWorkId, anchor } of adapter.listingAnchors(doc)) mark(anchor, siteWorkId);
   summarise();
 }

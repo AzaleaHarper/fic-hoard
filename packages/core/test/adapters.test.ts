@@ -31,7 +31,7 @@ test('workUrl: canonical URLs, and ids that cannot be real are refused', () => {
 test('readUrl: the best place to open a fic at a chapter', () => {
   assert.equal(ffn.readUrl('7', 12), 'https://www.fanfiction.net/s/7/12/');
   assert.equal(ao3.readUrl('42', 1), 'https://archiveofourown.org/works/42');
-  assert.equal(ao3.readUrl('42', 8), 'https://archiveofourown.org/works/42/navigate', 'AO3 chapters cannot be addressed by number');
+  assert.equal(ao3.readUrl('42', 8), 'https://archiveofourown.org/works/42/navigate#chapter-8', 'AO3 chapters cannot be addressed by number: the chapter list, with the chapter named');
   assert.equal(ao3.readUrl('x', 2), null);
 });
 
@@ -285,4 +285,117 @@ test('ffn: the chapter on a page, for a reader view, on both layouts', () => {
   const short = ffn.readChapters(doc('ffn-m-oneshot.html'), 'https://m.fanfiction.net/s/4444/1/');
   assert.deepEqual([short?.parts[0]!.title, short?.prev, short?.next], [undefined, undefined, undefined]);
   assert.equal(ffn.readChapters(doc('ffn-m-listing.html'), 'https://m.fanfiction.net/book/Example-Fandom/'), null);
+});
+
+function page(html: string): Document {
+  return parseHTML(`<!doctype html><html><head></head><body>${html}</body></html>`).document as unknown as Document;
+}
+/** A fixture with something added just before a marker in it. */
+function docWith(name: string, before: string, added: string): Document {
+  const html = readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
+  assert.ok(html.includes(before), `${name} has no ${before}`);
+  return parseHTML(html.replace(before, added + before)).document as unknown as Document;
+}
+
+test('ao3: a chapter list opened for one chapter leads straight to that chapter', () => {
+  const d = doc('ao3-navigate.html');
+  assert.equal(ao3.readUrl('1234567', 3), 'https://archiveofourown.org/works/1234567/navigate#chapter-3');
+  assert.equal(ao3.forward!(d, 'https://archiveofourown.org/works/1234567/navigate#chapter-3'), 'https://archiveofourown.org/works/1234567/chapters/333');
+  assert.equal(ao3.forward!(d, 'https://archiveofourown.org/works/1234567/navigate'), null, 'opened by hand: it is the list that was wanted');
+  assert.equal(ao3.forward!(d, 'https://archiveofourown.org/works/1234567/navigate#chapter-9'), null, 'no such chapter: stay on the list');
+  assert.equal(ao3.forward!(d, 'https://archiveofourown.org/works/1234567/navigate#chapter-4'), null, 'never to another fic');
+  assert.equal(ao3.forward!(d, 'https://archiveofourown.org/works/1234567#chapter-2'), null);
+  assert.equal(ao3.forward!(d, 'https://example.org/works/1234567/navigate#chapter-2'), null);
+  assert.equal(ao3.readUrl('1234567', NaN), 'https://archiveofourown.org/works/1234567');
+  assert.equal(ffn.readUrl('5', NaN), 'https://www.fanfiction.net/s/5/1/');
+});
+
+test('ao3: what a writer types in the text is never taken for part of the page', () => {
+  // A list item of the site's own class, in the chapter text, pointing elsewhere.
+  const forged = '<ul><li class="chapter next"><a href="/works/666666/chapters/1">x</a></li><li class="chapter previous"><a href="https://www.fanfiction.net/s/1/1/">y</a></li></ul><div class="end notes module"><blockquote class="userstuff"><p>fake notes</p></blockquote></div>';
+  const html = readFileSync(new URL('./fixtures/ao3-work.html', import.meta.url), 'utf8');
+  const at = html.indexOf('<div class="userstuff');
+  assert.ok(at > 0);
+  const open = html.indexOf('>', at) + 1;
+  const d = parseHTML(html.slice(0, open) + forged + html.slice(open)).document as unknown as Document;
+  const clean = ao3.readChapters(doc('ao3-work.html'), 'https://archiveofourown.org/works/1234567/chapters/333')!;
+  const read = ao3.readChapters(d, 'https://archiveofourown.org/works/1234567/chapters/333')!;
+  assert.equal(read.next, clean.next);
+  assert.equal(read.prev, clean.prev);
+  assert.ok(!JSON.stringify([read.next, read.prev]).includes('666666') && !JSON.stringify([read.next, read.prev]).includes('fanfiction'));
+  assert.equal(read.parts[0]!.after.length, clean.parts[0]!.after.length, 'notes written inside the text are text');
+});
+
+test('ao3: a summary dressed up as another fic\'s entry forges nothing in a listing', () => {
+  const forged = '<ul><li class="work blurb group"><div class="header module"><h4 class="heading"><a href="/works/222">HIJACKED TITLE</a></h4><p class="datetime">01 Jan 2099</p></div><dl class="stats"><dd class="words">1</dd><dd class="chapters">999/999</dd></dl></li></ul>';
+  const html = readFileSync(new URL('./fixtures/ao3-listing.html', import.meta.url), 'utf8');
+  const at = html.indexOf('<blockquote class="userstuff summary">');
+  assert.ok(at > 0);
+  const open = at + '<blockquote class="userstuff summary">'.length;
+  const d = parseHTML(html.slice(0, open) + forged + html.slice(open)).document as unknown as Document;
+  const url = 'https://archiveofourown.org/tags/Example/works';
+  const honest = ao3.parseListing(doc('ao3-listing.html'), url);
+  const read = ao3.parseListing(d, url);
+  assert.deepEqual(read.map((w) => [w.siteWorkId, w.title, w.words, w.chaptersPosted, w.complete, w.updatedAt]), honest.map((w) => [w.siteWorkId, w.title, w.words, w.chaptersPosted, w.complete, w.updatedAt]));
+  assert.deepEqual(ao3.listingAnchors(d).map((a) => a.siteWorkId), ao3.listingAnchors(doc('ao3-listing.html')).map((a) => a.siteWorkId));
+});
+
+test('reader view: spaces, footnotes, sizes and colours', () => {
+  const safe = (html: string) => safeHtml(page(`<div id="t">${html}</div>`).querySelector('#t'), 'https://archiveofourown.org/works/1/chapters/2');
+  // A span holding only a space is the space between two words.
+  assert.equal(safe('<p><em>one</em><span> </span><em>two</em> and three<span>&nbsp;</span>four</p>'), '<p><em>one</em><span> </span><em>two</em> and three<span> </span>four</p>');
+  assert.equal(safe('<p>a<font color="red"> </font>b</p>'), '<p>a<span style="color:red"> </span>b</p>');
+  assert.equal(safe('<p>para one</p><div>&nbsp;</div><p>para two</p>'), '<p>para one</p><div> </div><p>para two</p>');
+  assert.equal(safe('<p>one</p><div>\n  <iframe src="https://googleads.g.doubleclick.net/x"></iframe>\n</div><p>two</p>'), '<p>one</p><p>two</p>', 'the box an advertisement sat in leaves no gap');
+  // A link to a place in the same chapter has nowhere to go here.
+  assert.equal(safe('<p>word<a href="#note1" name="ret1">[1]</a></p>'), '<p>word[1]</p>');
+  // Sizes do not multiply; nothing can be made see-through.
+  const nested = safe('<span style="font-size:3em">'.repeat(8) + 'big' + '</span>'.repeat(8));
+  assert.equal(nested.split('font-size').length - 1, 1);
+  for (const unseen of ['#0000', '#00000000', 'rgba(0,0,0,0)', 'hsla(0,0%,0%,0)', 'rgb(0 0 0 / 0)', 'transparent', 'canvas']) assert.equal(safe(`<span style="color:${unseen}">x</span>`), '<span>x</span>', unseen);
+  assert.equal(safe('<span style="color:#ABC">x</span><span style="color:rgb(1, 2, 3)">y</span>'), '<span style="color:#abc">x</span><span style="color:rgb(1, 2, 3)">y</span>');
+  assert.equal(safe('<font size="+2">a</font><font size="-1">b</font><font size="7">c</font>'), '<span style="font-size:1.5em">a</span><span style="font-size:0.82em">b</span><span style="font-size:3em">c</span>');
+  // A picture whose first address is no address still shows from its second.
+  assert.equal(safe('<img data-src="DATA:image/png;base64,AAAA" src="/real.png" alt="real">'), '<img src="https://archiveofourown.org/real.png" alt="real" loading="lazy">');
+  assert.equal(safe('<ol start="4"><li>d</li></ol><table><tr><td colspan="2" rowspan="x">c</td></tr></table><acronym title="for your information">FYI</acronym>'),
+    '<ol start="4"><li>d</li></ol><table><tr><td colspan="2">c</td></tr></table><abbr title="for your information">FYI</abbr>');
+  for (const bad of ['fichoard://chapter/next', 'intent://x#Intent;end', 'data:text/html,x', 'file:///etc/passwd', 'javascript:alert(1)']) assert.equal(safe(`<a href="${bad}">t</a>`), 't', bad);
+  assert.equal(safe('<svg onload="x"><text>s</text></svg><math><mi>m</mi></math><base href="https://evil.example/"><meta http-equiv="refresh" content="0"><template><p>t</p></template><p>kept</p>'), '<p>kept</p>');
+});
+
+test('ffn: numbers, names and titles that used to be misread', () => {
+  // A fandom with "&" in its name is one fandom; "Crossover - X & Y" is two.
+  const listing = (lead: string) => page(`<div class="z-list"><a class="stitle" href="/s/777/1/A-Title">A Title<span class="fichoard-mark">Reading · ch 3/7</span></a> by <a href="/u/1/x">x</a><div class="z-indent">Summary.<div class="z-padtop2 xgray">${lead} - Rated: K+ - English - Humor - Chapters: 2 - Words: 1,234 - Published: <span data-xutime="1700000000">x</span></div></div></div>`);
+  const url = 'https://www.fanfiction.net/u/1/x';
+  assert.deepEqual(ffn.parseListing(listing('Rizzoli & Isles'), url)[0]!.fandoms, ['Rizzoli & Isles']);
+  assert.deepEqual(ffn.parseListing(listing('Crossover - Harry Potter & Naruto'), url)[0]!.fandoms, ['Harry Potter', 'Naruto']);
+  assert.equal(ffn.parseListing(listing('Some Fandom'), url)[0]!.title, 'A Title', 'a mark drawn inside the title link is not part of the title');
+  // Dates that are not dates.
+  const odd = page('<div class="z-list"><a class="stitle" href="/s/778/1/T">T</a><div class="z-indent">S<div class="z-padtop2 xgray">Rated: K - English - Words: 5 - Published: <span data-xutime="100000000000000000000">x</span></div></div></div>');
+  assert.equal(ffn.parseListing(odd, url)[0]!.publishedAt, undefined);
+  // The phone site: thousands, millions, and a title that looks like a chapter count.
+  const m = doc('ffn-m-listing.html');
+  assert.ok(ffn.parseListing(m, 'https://m.fanfiction.net/u/1/').length > 0);
+  const oneshot = docWith('ffn-m-oneshot.html', '<div align="center"><br>', '<div align="center">Ch 1 of 50</div>');
+  const read = ffn.parseWorkPage(oneshot, 'https://m.fanfiction.net/s/4444/1/')!;
+  assert.equal(read.work.chaptersPosted, 1, 'a centred line that only looks like the chapter count');
+  assert.equal(ffn.readChapters(oneshot, 'https://m.fanfiction.net/s/4444/1/')!.next, undefined);
+});
+
+test('ffn: the phone site reads counts with thousands in them', async () => {
+  const { parseMobileInfo } = await import('../src/adapters/ffn.ts');
+  const info = parseMobileInfo('T, English, Adventure & Family, chapters: 1,024, words: 1m+, favs: 1,234, follows: 2,001, A, B');
+  assert.equal(info.chapters, 1024);
+  assert.equal(info.words, 1_000_000);
+  assert.deepEqual(info.characters, ['A', 'B']);
+});
+
+test('dates: only days the calendar has', async () => {
+  const { toIsoDate, unixToIsoDate } = await import('../src/util.ts');
+  assert.equal(toIsoDate('2024-13-45'), undefined);
+  assert.equal(toIsoDate('31 Feb 2024'), undefined);
+  assert.equal(toIsoDate('04 Mar 2024'), '2024-03-04');
+  assert.equal(unixToIsoDate(1e20), undefined);
+  assert.equal(unixToIsoDate(1_700_000_000_000), undefined, 'milliseconds given as seconds');
+  assert.equal(unixToIsoDate(1_700_000_000), '2023-11-14');
 });

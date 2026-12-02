@@ -124,7 +124,7 @@ final class ReaderStyle {
 
     private String shell(Context c, String body) {
         return "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-                + "<meta name=\"referrer\" content=\"no-referrer\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src https:; style-src 'unsafe-inline'\">"
+                + "<meta name=\"referrer\" content=\"no-referrer\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src https:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'\">"
                 + "<style>" + css(c) + "</style></head><body>" + body + "</body></html>";
     }
 

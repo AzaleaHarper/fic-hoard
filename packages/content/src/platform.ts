@@ -14,6 +14,13 @@ export interface Platform {
   pageUrl(): string;
   /** Add an entry to the host's menu, where it has one. */
   menu?(label: string, run: () => void): void;
+  /**
+   * Ask the reader for their connection code, outside the page: what is typed or pasted into
+   * a field in the page can be read by the site's own scripts. Null when they changed their mind.
+   */
+  askCode(message: string): Promise<string | null>;
+  /** Go to another address in place of this page (so that Back does not return to it). */
+  leave(url: string): void;
 }
 
 const PREFIX = 'fichoard1.';

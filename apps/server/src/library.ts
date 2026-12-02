@@ -234,7 +234,9 @@ export function reportProgress(db: Db, userId: number, input: ProgressInput): Pr
 
   const atEnd = posted != null && chapter >= posted;
   let status: Status | undefined;
-  if (work.complete === 1 && atEnd && (moved || input.finished)) status = 'finished';
+  // A report that moves nothing changes nothing, with one exception: "finished" for a fic still being
+  // read. It never takes a fic back off a shelf the reader has since chosen by hand (Dropped, Waiting).
+  if (work.complete === 1 && atEnd && (moved || (input.finished && (lib.status === 'reading' || lib.status === 'to_read')))) status = 'finished';
   else if (back && lib.status === 'finished') status = 'reading';
   else if (forward && (lib.status === 'to_read' || lib.status === 'dropped')) status = 'reading';
   if (status && status !== lib.status) applyStatus(db, userId, work, status, input.at);
@@ -284,7 +286,8 @@ export function markSeen(db: Db, userId: number, refs?: WorkRef[]): void {
 
 /** Everything held about one person, for export. */
 export function exportAccount(db: Db, userId: number): unknown {
-  const user = db.prepare('SELECT username, email, rec_opt_in AS recOptIn, created_at AS createdAt FROM users WHERE id = ?').get(userId);
+  const user = db.prepare('SELECT u.username, u.email, u.rec_opt_in AS recOptIn, u.created_at AS createdAt, i.username AS invitedBy FROM users u LEFT JOIN users i ON i.id = u.invited_by WHERE u.id = ?').get(userId);
+  const invites = db.prepare('SELECT i.note, i.created_at AS createdAt, i.used_at AS usedAt, u.username AS usedBy FROM invites i LEFT JOIN users u ON u.id = i.used_by WHERE i.created_by = ? ORDER BY i.id').all(userId);
   const tokens = db.prepare('SELECT kind, name, created_at AS createdAt, last_used_at AS lastUsedAt FROM tokens WHERE user_id = ?').all(userId);
   const signals = db
     .prepare('SELECT w.site, w.site_work_id AS siteWorkId, s.signal, s.aspects, s.hidden, s.updated_at AS updatedAt FROM signals s JOIN works w ON w.id = s.work_id WHERE s.user_id = ?')
@@ -296,5 +299,5 @@ export function exportAccount(db: Db, userId: number): unknown {
        FROM reads r JOIN works w ON w.id = r.work_id WHERE r.user_id = ? ORDER BY r.id`,
     )
     .all(userId);
-  return { user, tokens, library: listLibrary(db, userId), reads, signals, exclusions };
+  return { user, tokens, invites, library: listLibrary(db, userId), reads, signals, exclusions };
 }

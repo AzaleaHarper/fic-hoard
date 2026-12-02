@@ -186,6 +186,25 @@ export class Page {
     await this.settle(1500);
   }
 
+  /** Press at a point of the page as a finger or mouse does: the page sees a real (trusted) click. */
+  async tapAt(x: number, y: number): Promise<void> {
+    for (const type of ['mousePressed', 'mouseReleased']) await this.cmd('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+    await this.settle();
+  }
+
+  /** Press the first visible element matching `selector`, for real. */
+  async tap(selector: string): Promise<void> {
+    const at = await this.eval<{ x: number; y: number } | null>(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(selector)})].find((e) => e.getClientRects().length); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+    if (!at) throw new Error(`nothing to press: ${selector}`);
+    await this.tapAt(at.x, at.y);
+  }
+
+  /** Cut this tab off from the network, or put it back: what a phone in a tunnel does to the app. */
+  async offline(off: boolean): Promise<void> {
+    await this.cmd('Network.enable');
+    await this.cmd('Network.emulateNetworkConditions', { offline: off, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  }
+
   /** Make this the tab on screen: a browser does not lay out or scroll-track a background tab. */
   async front(): Promise<void> {
     await this.cmd('Page.bringToFront');

@@ -49,6 +49,8 @@ SITES = {"archiveofourown.org": "ao3", "fanfiction.net": "ffn"}
 WANTED_PER_RUN = 5          # fics handed over per run
 WANTED_RETRY_S = 24 * 3600  # ask again if one still has not arrived after a day...
 WANTED_TRIES = 3            # ...at most this many times
+WANTED_CMD_TIMEOUT_S = 120  # a hand-over command that hangs must not hold every later run
+LIST_MAX, ITEM_MAX = 300, 200  # the server's limits for a list of tags and for one tag
 
 
 def setting(name, default=None):
@@ -137,9 +139,14 @@ def story_details():
             "tags": split(d.get("freeformtags") if key[0] == "ao3" else d.get("genre")),
             "warnings": split(d.get("warnings")),
             "chaptersPosted": chapters,
-            "chaptersPlanned": chapters if complete else None,
             "complete": complete,
         }
+        # A finished fic has as many chapters as it will ever have. For one still being written the
+        # file does not say how many are planned, so nothing is said: the server keeps what it knows.
+        if complete:
+            meta["chaptersPlanned"] = chapters
+        for k in ("fandoms", "relationships", "characters", "tags", "warnings"):
+            meta[k] = [t[:ITEM_MAX] for t in meta[k] if t][:LIST_MAX]
         for k, src in (("rating", "rating"), ("language", "language")):
             if d.get(src):
                 meta[k] = d[src][:100]
@@ -197,6 +204,9 @@ def call(tok, method, path, body=None):
             return json.load(r)
     except urllib.error.HTTPError as e:
         raise RuntimeError(f"HTTP {e.code}: {e.read().decode(errors='replace')[:200]}") from None
+    except ValueError:
+        # A proxy's own page (a sign-in wall, "service unavailable") arrives as 200 and is not JSON.
+        raise RuntimeError("the answer was not from a Fic Hoard server (not JSON)") from None
 
 
 def iso(mod):
@@ -233,9 +243,20 @@ def hand_over_wanted(tok, state, dry):
             log(f"DRY would hand over {name} ({w['title'] or w['url']})")
             sent += 1
             continue
-        r = subprocess.run([*cmd, w["url"]], capture_output=True, text=True)
+        # The address goes to a command: only one that names the very fic the entry is about.
+        if work_key(w.get("url")) != key or not str(w["url"]).startswith("https://"):
+            failed += 1
+            log(f"HAND-OVER SKIPPED {name}: the server gave an address that is not this fic's")
+            continue
+        # Counted before the command runs: if this run dies half way, the try is not forgotten.
+        asked[name] = {"at": now, "tries": last["tries"] + 1}
+        try:
+            r = subprocess.run([*cmd, w["url"]], capture_output=True, text=True, timeout=WANTED_CMD_TIMEOUT_S)
+        except (subprocess.TimeoutExpired, OSError) as e:
+            failed += 1
+            log(f"HAND-OVER FAILED {name}: {e}")
+            continue
         if r.returncode == 0:
-            asked[name] = {"at": now, "tries": last["tries"] + 1}
             sent += 1
             log(f"{name}: handed over (try {last['tries'] + 1}) - {w['title'] or w['url']}")
         else:
@@ -244,12 +265,46 @@ def hand_over_wanted(tok, state, dry):
     return sent, failed
 
 
+def save(state_file, state):
+    state_file.parent.mkdir(parents=True, exist_ok=True)
+    tmp = state_file.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state))
+    tmp.replace(state_file)
+
+
 def main():
     dry = "--dry" in sys.argv
     state_file = Path(os.environ.get("BRIDGE_STATE", "kobo-bridge-state.json"))
+    # One run at a time: two at once would both hand the same fics over, and the slower would
+    # write its older state last.
+    state_file.parent.mkdir(parents=True, exist_ok=True)
+    lock = open(state_file.with_suffix(".lock"), "w")
+    try:
+        import fcntl
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except ImportError:
+        pass  # no file locks on this system: run it from one scheduler only
+    except OSError:
+        log("another run is still going: nothing done")
+        return 0
     state = json.loads(state_file.read_text()) if state_file.exists() else {}
+    try:
+        return run(state, dry)
+    finally:
+        # Whatever stopped the run, what it did manage is remembered: above all how often a fic
+        # has been handed over, or the limit on asking again would never be reached.
+        if not dry:
+            save(state_file, state)
+
+
+def run(state, dry):
     if "--all" in sys.argv:
-        state = {"pull": state.get("pull", {})}  # report everything again, but remember what was handed over
+        pull = state.get("pull", {})  # report everything again, but remember what was handed over
+        state.clear()
+        state["pull"] = pull
+    url = setting("FICHOARD_URL")
+    if url.startswith("http://") and not re.match(r"http://(localhost|127\.0\.0\.1|\[::1\])(:|/|$)", url):
+        log("warning: FICHOARD_URL is http, so your token crosses the network unprotected. Use https if the server has it.")
     details = story_details()
     tok = token()
     sent = failed = 0
@@ -296,13 +351,8 @@ def main():
         except (RuntimeError, OSError) as e:
             failed += 1
             log(f"HAND-OVER FAILED: {e}")
-    if not dry:
-        state_file.parent.mkdir(parents=True, exist_ok=True)
-        tmp = state_file.with_suffix(".tmp")
-        tmp.write_text(json.dumps(state))
-        tmp.replace(state_file)
-        if sent or failed:
-            log(f"done: {sent} sent, {failed} failed")
+    if not dry and (sent or failed):
+        log(f"done: {sent} sent, {failed} failed")
     return 1 if failed else 0
 
 

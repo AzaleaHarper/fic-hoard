@@ -12,7 +12,7 @@ export function parseCount(s: string | null | undefined): number | undefined {
 /** Text of every element matching `selector` under `root`, cleaned, without blanks or repeats. */
 export function texts(root: ParentNode, selector: string): string[] {
   const out: string[] = [];
-  for (const el of root.querySelectorAll(selector)) {
+  for (const el of ownAll(root, selector)) {
     const t = clean(el.textContent);
     if (t && !out.includes(t)) out.push(t);
   }
@@ -25,18 +25,48 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
 export function toIsoDate(s: string | null | undefined): string | undefined {
   const t = clean(s);
   const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
-  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  if (iso) return realDay(`${iso[1]}-${iso[2]}-${iso[3]}`);
   const dmy = /^(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{4})$/.exec(t);
   if (dmy) {
     const m = MONTHS.indexOf(dmy[2]!.toLowerCase());
-    if (m >= 0) return `${dmy[3]}-${String(m + 1).padStart(2, '0')}-${dmy[1]!.padStart(2, '0')}`;
+    if (m >= 0) return realDay(`${dmy[3]}-${String(m + 1).padStart(2, '0')}-${dmy[1]!.padStart(2, '0')}`);
   }
   return undefined;
 }
 
-/** Unix seconds -> "YYYY-MM-DD" (UTC). */
-export function unixToIsoDate(seconds: number): string {
-  return new Date(seconds * 1000).toISOString().slice(0, 10);
+/** A date only if the calendar has it: "2024-13-45" is nothing. */
+function realDay(day: string): string | undefined {
+  const t = Date.parse(`${day}T00:00:00Z`);
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === day ? day : undefined;
+}
+
+/** Unix seconds -> "YYYY-MM-DD" (UTC). Undefined for a number that is not a moment in a four-digit year. */
+export function unixToIsoDate(seconds: number): string | undefined {
+  const d = new Date(seconds * 1000);
+  const year = d.getUTCFullYear();
+  return Number.isFinite(year) && year >= 1970 && year <= 9999 ? d.toISOString().slice(0, 10) : undefined;
+}
+
+/** The first element under `root` matching `selector` that is the site's own: not inside text a writer typed. */
+export function own(root: ParentNode, selector: string): Element | null {
+  for (const el of root.querySelectorAll(selector)) if (isOwn(root, el)) return el;
+  return null;
+}
+
+/** Every such element. */
+export function ownAll(root: ParentNode, selector: string): Element[] {
+  return [...root.querySelectorAll(selector)].filter((el) => isOwn(root, el));
+}
+
+/**
+ * Sites let writers use some HTML, with class names, in their text, notes and summaries
+ * (all of it inside a box with the class "userstuff"). Anything found in there is the writer's,
+ * however much it looks like part of the page.
+ */
+function isOwn(root: ParentNode, el: Element): boolean {
+  // (The box itself is the site's; what is inside it is the writer's.)
+  const box = el.parentElement?.closest('.userstuff');
+  return !box || box === root || ((root as Node).nodeType !== 9 && box.contains(root as Node));
 }
 
 /** "3/?" -> {posted: 3, planned: null}; "12/12" -> {posted: 12, planned: 12}. */

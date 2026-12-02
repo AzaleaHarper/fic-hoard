@@ -59,10 +59,21 @@ reader view (hoarding it, reaching the end of a chapter, Undo, the "Adjust text"
 settings, the site's page and back, and a listing), unhoards a fic,
 and keeps a screenshot of each screen. Those screenshots are looked at before a release.
 
+What is and is not covered by automatic tests, and the checks done by hand
+before a release, are listed in [TESTING.md](TESTING.md).
+
 ## Release steps
 
 1. `npm test` and `npm run typecheck` pass.
 2. The UI and UX check above passes, and the review has been done.
 3. `docs/` and the README match what was built.
 4. Set the version in the four `package.json` files and add the release to `CHANGELOG.md`.
-5. Tag `vX.Y.Z`. The release workflow publishes the release with that changelog section as its notes, and attaches the browser script and the signed Android app.
+5. Do the by-hand checks in [TESTING.md](TESTING.md#by-hand-before-a-release).
+6. Tag `vX.Y.Z`. The release workflow publishes the release with that changelog section as its notes, and attaches the browser script and the signed Android app.
+
+The release workflow has three jobs. `build` runs everything that comes
+from npm, with no secret in reach. `android` holds the signing key, runs
+nothing from npm, and refuses an app whose signing certificate is not the
+project's own (by its SHA-256 fingerprint). `publish` is the only job that
+may write to the repository. Every action is named by the commit it was
+read at.

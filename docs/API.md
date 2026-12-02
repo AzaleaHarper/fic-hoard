@@ -8,7 +8,19 @@ e-reader or another tool. There is no second, private interface.
 - Authentication: `Authorization: Bearer <token>`. A token comes from signing
   in, or from `POST /v1/tokens` (a named token for one device or bridge, which
   can be revoked without changing the password).
+- A **sign-in token** (from `POST /v1/sessions` or `/v1/accounts`) can do
+  everything. It ends by itself when it has not been used for 90 days. A
+  **device token** (from `POST /v1/tokens`) works in the hoard only: it
+  cannot make or remove tokens or invites, change the password, sign other
+  browsers out, delete the account, or use the People routes (403).
 - Errors: `{"error": {"code": "...", "message": "..."}}` with a 4xx status.
+  `401 unauthorized` means the token is not (or no longer) good; a wrong
+  password given to confirm something is `401 wrong_password`, and the
+  token is as good as it was. `429` means too many tries: wait and try
+  again. A request body over 1 MB is refused with `413`.
+- Limits: a list of tags holds at most 300 names of at most 200 characters
+  each; `limit` on lists is 1 to 100; dates are real calendar days, not in
+  the future; a time is an ISO 8601 UTC time (`2026-01-02T03:04:05Z`).
 - Only what describes a fic is accepted: its details and the author's
   summary (`summary`, plain text, at most 5,000 characters). Unknown fields
   are dropped, so fic text cannot be stored even by mistake. A report
@@ -124,7 +136,16 @@ new chapters. `meta` is the `WorkMeta` shape from `packages/core`
 (`site`, `siteWorkId`, `title`, `authors`, `fandoms`, `relationships`,
 `characters`, `tags`, `warnings`, `categories`, `rating`, `language`, `words`,
 `chaptersPosted`, `chaptersPlanned`, `complete`, `publishedAt`, `updatedAt`,
-`series`).
+`series`, and optionally `summary` and `wordsRounded`).
+
+- `wordsRounded: true` says the site gave only a rounded count ("13k+"):
+  `words` is then "at least this many", and an exact count already held is
+  not replaced by it.
+- What a report leaves out is kept as it was: a page that shows less (a
+  listing, a phone page) does not erase what a fuller page reported.
+  `chaptersPlanned: null` is itself a statement (the writer has not said how
+  many chapters there will be); leave the field out when it is not known.
+- A report older than what is held (by `updatedAt`) changes nothing.
 
 ## Accounts and tokens
 
@@ -136,8 +157,9 @@ new chapters. `meta` is the `WorkMeta` shape from `packages/core`
 | `DELETE /v1/sessions/current` | Sign out (revokes the token used). |
 | `GET /v1/account` | Username, optional email, settings. |
 | `GET /v1/account/export` | Everything held about the account. |
-| `DELETE /v1/account` `{password}` | Delete the account and all its data. |
-| `GET /v1/tokens` · `POST /v1/tokens` `{name}` · `DELETE /v1/tokens/:id` | Device / bridge tokens. A token is shown once, when created. |
+| `POST /v1/account/password` `{current, password}` | Change the password. Every other sign-in ends (`{ended}`); device tokens keep working. |
+| `DELETE /v1/account` `{password}` | Delete the account and all its data. An account on the server's admin list cannot delete itself. |
+| `GET /v1/tokens` · `POST /v1/tokens` `{name}` · `DELETE /v1/tokens/:id` | Device / bridge tokens. A token is shown once, when created. `GET` also lists the account's sign-ins (`sessions`: when each was made and last used, and which one is asking). |
 
 `DELETE /v1/sessions/others` signs out every other browser.
 
@@ -160,7 +182,13 @@ An admin cannot act on themselves or on another admin.
 
 ## Writing a bridge
 
-A bridge for a device or app needs only: a token from `POST /v1/tokens`, a way
-to know which work each of its books is (the source URL), and
-`POST /v1/progress`. How the device stores positions is the bridge's own
-business and never reaches the server.
+A bridge for a device or app needs only: a token made on the Account screen
+("Devices and bridges"), a way to know which work each of its books is (the
+source URL), and `POST /v1/progress`. How the device stores positions is the
+bridge's own business and never reaches the server.
+
+`work.readUrl` in a library entry is the address to open the fic at the next
+unread chapter. Archive of Our Own cannot be asked for a chapter by number,
+so there it is the fic's chapter list with the chapter named after the `#`
+(`…/works/1234/navigate#chapter-12`); the browser script and the Android app
+go on from that list to the chapter itself.

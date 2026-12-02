@@ -1,5 +1,5 @@
 import type { Author, ChapterNote, ChapterPart, ChapterRead, PageRead, SeriesRef, SiteAdapter, WorkMeta, WorkRef } from '../types.ts';
-import { absUrl, clean, parseChapters, parseCount, texts, toIsoDate, prose } from '../util.ts';
+import { absUrl, clean, own, ownAll, parseChapters, parseCount, texts, toIsoDate, prose } from '../util.ts';
 
 const HOSTS = /(^|\.)(archiveofourown\.org|archiveofourown\.gay|ao3\.org)$/;
 const ORIGIN = 'https://archiveofourown.org';
@@ -16,7 +16,7 @@ function ref(id: string): WorkRef {
 
 function authorsFrom(root: ParentNode, base: string): Author[] {
   const out: Author[] = [];
-  for (const a of root.querySelectorAll('a[rel="author"]')) {
+  for (const a of ownAll(root, 'a[rel="author"]')) {
     const name = clean(a.textContent);
     if (name && !out.some((x) => x.name === name)) out.push({ name, url: absUrl(a.getAttribute('href'), base) });
   }
@@ -45,8 +45,24 @@ export const ao3: SiteAdapter = {
 
   readUrl(siteWorkId, chapter) {
     const url = this.workUrl(siteWorkId);
-    // AO3 chapter addresses use ids that cannot be worked out from the number: offer the chapter index.
-    return url && chapter > 1 ? `${url}/navigate` : url;
+    // AO3 chapter addresses use ids that cannot be worked out from the number. The chapter index
+    // lists them in order: the wanted chapter is named after the "#", and `forward` picks it out.
+    return url && Number.isInteger(chapter) && chapter > 1 && chapter < 100_000 ? `${url}/navigate#chapter-${chapter}` : url;
+  },
+
+  forward(doc, url) {
+    let u: URL;
+    try {
+      u = new URL(url);
+    } catch {
+      return null;
+    }
+    const id = /^\/works\/(\d+)\/navigate\/?$/.exec(u.pathname)?.[1];
+    const n = Number(/^#chapter-(\d{1,5})$/.exec(u.hash)?.[1]);
+    if (!id || !HOSTS.test(u.hostname) || !(n >= 1)) return null;
+    const to = absUrl(doc.querySelectorAll('ol.chapter.index li > a[href]')[n - 1]?.getAttribute('href'), `${ORIGIN}/`);
+    // Only ever to a chapter of the same fic, on the site itself.
+    return to && new RegExp(`^${ORIGIN}/works/${id}/chapters/\\d+$`).test(to) ? to : null;
   },
 
   matchUrl(url) {
@@ -62,13 +78,13 @@ export const ao3: SiteAdapter = {
   },
 
   parseWorkPage(doc, url): PageRead | null {
-    const meta = doc.querySelector('dl.work.meta');
+    const meta = own(doc, 'dl.work.meta');
     if (!meta) return null; // adult-content gate, error page, restricted work while signed out
 
     // On /chapters/456 URLs the work id is only in the page (kudos form / share link).
     const id =
       workIdFromPath(new URL(url).pathname) ??
-      workIdFromPath(doc.querySelector('li.share a, a[href*="/works/"][href$="/navigate"]')?.getAttribute('href') ?? '') ??
+      workIdFromPath(own(doc, 'li.share a, a[href*="/works/"][href$="/navigate"]')?.getAttribute('href') ?? '') ??
       workIdFromPath(doc.querySelector('form#new_kudo, form#kudo-form')?.getAttribute('action') ?? '') ??
       doc.querySelector('#kudo_commentable_id')?.getAttribute('value') ??
       null;
@@ -85,10 +101,12 @@ export const ao3: SiteAdapter = {
     }
 
     const preface = doc.querySelector('#workskin .preface') ?? doc;
+    const title = clean(own(preface, 'h2.title')?.textContent);
+    if (!title) return null; // not a page as this site draws a fic: better nothing than a fic with no name
     const work: WorkMeta = {
       ...ref(id),
-      title: clean(preface.querySelector('h2.title')?.textContent),
-      authors: authorsFrom(preface.querySelector('h3.byline') ?? preface, url),
+      title,
+      authors: authorsFrom(own(preface, 'h3.byline') ?? preface, url),
       fandoms: texts(meta, 'dd.fandom a.tag'),
       relationships: texts(meta, 'dd.relationship a.tag'),
       characters: texts(meta, 'dd.character a.tag'),
@@ -125,8 +143,8 @@ export const ao3: SiteAdapter = {
 
   listingAnchors(doc) {
     const out: { siteWorkId: string; anchor: Element }[] = [];
-    for (const li of doc.querySelectorAll('li.blurb')) {
-      const heading = li.querySelector('.header h4.heading');
+    for (const li of ownAll(doc, 'li.blurb')) {
+      const heading = own(li, '.header h4.heading');
       const id = workIdFromPath(heading?.querySelector('a[href*="/works/"]')?.getAttribute('href') ?? '');
       if (heading && id) out.push({ siteWorkId: id, anchor: heading });
     }
@@ -135,8 +153,9 @@ export const ao3: SiteAdapter = {
 
   chapterEnd(doc) {
     // The kudos / comments block follows the last chapter shown.
+    // (A site skin can hide that block: something not drawn has no place on the page to reach.)
     const after = doc.querySelector('#feedback');
-    if (after) return { element: after, edge: 'top' };
+    if (after && (typeof after.getClientRects !== 'function' || after.getClientRects().length)) return { element: after, edge: 'top' };
     const text = doc.querySelector('#chapters');
     return text ? { element: text, edge: 'bottom' } : null;
   },
@@ -154,10 +173,10 @@ export const ao3: SiteAdapter = {
       const text = [...c.children].find((e) => e.classList.contains('userstuff'));
       if (!text) continue;
       parts.push({
-        title: clean(c.querySelector('h3.title')?.textContent) || undefined,
-        before: [...note('Summary', c.querySelector('#summary')), ...note('Notes', c.querySelector('#notes'))],
+        title: clean(own(c, 'h3.title')?.textContent) || undefined,
+        before: [...note('Summary', own(c, '#summary')), ...note('Notes', own(c, '#notes'))],
         text,
-        after: note('Notes', c.querySelector('div.end.notes')),
+        after: note('Notes', own(c, 'div.end.notes')),
       });
     }
     if (parts.length === 0) {
@@ -168,43 +187,51 @@ export const ao3: SiteAdapter = {
     }
     // The work's own notes sit outside the chapters, above the first and below the last one shown.
     const preface = [...(doc.querySelector('#workskin')?.children ?? [])].find((e) => e.classList.contains('preface') && !e.classList.contains('afterword'));
-    parts[0]!.before.unshift(...note('Notes', preface?.querySelector('div.notes')));
-    parts[parts.length - 1]!.after.push(...note('Notes', doc.querySelector('#work_endnotes')));
-    const go = (which: string): string | undefined => absUrl(doc.querySelector(`li.chapter.${which} a`)?.getAttribute('href'), url);
+    parts[0]!.before.unshift(...note('Notes', preface && own(preface, 'div.notes')));
+    parts[parts.length - 1]!.after.push(...note('Notes', own(doc, '#work_endnotes')));
+    // The site's own links to the chapters either side, and only to chapters of this fic: a writer
+    // can put a list item of the same class in the text, pointing anywhere.
+    const id = this.parseWorkPage(doc, url)?.work.siteWorkId;
+    const go = (which: string): string | undefined => {
+      const to = absUrl(own(doc, `li.chapter.${which} a`)?.getAttribute('href'), url);
+      return to && id && this.matchUrl(to)?.siteWorkId === id ? to : undefined;
+    };
     return { parts, skip: '.landmark', prev: go('previous'), next: go('next') };
   },
 
   parseListing(doc, url): WorkMeta[] {
     const out: WorkMeta[] = [];
     // Works appear as li.work.blurb (searches, tags) and li.bookmark.blurb / li.reading.blurb.
-    for (const li of doc.querySelectorAll('li.blurb')) {
-      const link = li.querySelector('.header h4.heading a[href*="/works/"]');
+    // A summary can hold a list item dressed as another fic's entry, with numbers of its own:
+    // only what the site itself drew counts (see `own`).
+    for (const li of ownAll(doc, 'li.blurb')) {
+      const link = own(li, '.header h4.heading a[href*="/works/"]');
       const id = workIdFromPath(link?.getAttribute('href') ?? '');
-      if (!link || !id) continue; // series and external-work bookmarks
-      const stats = li.querySelector('dl.stats');
+      if (!link || !id || !clean(link.textContent)) continue; // series and external-work bookmarks
+      const stats = own(li, 'dl.stats');
       const { posted, planned } = parseChapters(stats?.querySelector('dd.chapters')?.textContent);
       out.push({
         ...ref(id),
         title: clean(link.textContent),
-        authors: authorsFrom(li.querySelector('.header h4.heading') ?? li, url),
+        authors: authorsFrom(own(li, '.header h4.heading') ?? li, url),
         fandoms: texts(li, '.header h5.fandoms a.tag'),
         relationships: texts(li, 'ul.tags li.relationships a.tag'),
         characters: texts(li, 'ul.tags li.characters a.tag'),
         tags: texts(li, 'ul.tags li.freeforms a.tag'),
         warnings: texts(li, 'ul.tags li.warnings a.tag'),
-        categories: (li.querySelector('ul.required-tags span.category')?.getAttribute('title') ?? '')
+        categories: (own(li, 'ul.required-tags span.category')?.getAttribute('title') ?? '')
           .split(',')
           .map(clean)
           .filter(Boolean),
-        rating: clean(li.querySelector('ul.required-tags span.rating')?.getAttribute('title')) || undefined,
+        rating: clean(own(li, 'ul.required-tags span.rating')?.getAttribute('title')) || undefined,
         language: clean(stats?.querySelector('dd.language')?.textContent) || undefined,
-        summary: prose(li.querySelector('blockquote.userstuff.summary')),
+        summary: prose(own(li, 'blockquote.userstuff.summary')),
         words: parseCount(stats?.querySelector('dd.words')?.textContent),
         chaptersPosted: posted,
         chaptersPlanned: planned,
         complete: isComplete(posted, planned),
-        updatedAt: toIsoDate(li.querySelector('.header p.datetime')?.textContent),
-        series: [...li.querySelectorAll('ul.series li')].flatMap((s) => {
+        updatedAt: toIsoDate(own(li, '.header p.datetime')?.textContent),
+        series: ownAll(li, 'ul.series li').flatMap((s) => {
           const a = s.querySelector('a');
           return a ? [{ name: clean(a.textContent), url: absUrl(a.getAttribute('href'), url), position: parseCount(s.querySelector('strong')?.textContent) }] : [];
         }),

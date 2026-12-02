@@ -7,7 +7,7 @@ export type Db = DatabaseSync;
  * Schema steps, applied in order. Never edit a published step: add a new one.
  * Everything stored about a person is listed in docs/HOW-IT-WORKS.md.
  */
-const MIGRATIONS: string[] = [
+export const MIGRATIONS: string[] = [
   `
   CREATE TABLE users (
     id          INTEGER PRIMARY KEY,
@@ -156,6 +156,9 @@ export function openDb(path: string): Db {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   const row = db.prepare('PRAGMA user_version').get() as { user_version: number };
+  if (row.user_version > MIGRATIONS.length) {
+    throw new Error(`${path} was last opened by a newer Fic Hoard (its layout is version ${row.user_version}, this release knows ${MIGRATIONS.length}). Run that release, or restore a backup made before the upgrade.`);
+  }
   for (let v = row.user_version; v < MIGRATIONS.length; v++) {
     tx(db, () => {
       db.exec(MIGRATIONS[v]!);

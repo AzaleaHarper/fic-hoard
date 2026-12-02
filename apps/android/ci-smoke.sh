@@ -73,7 +73,19 @@ adb shell input keyevent 66
 shot 02-sign-in 15
 text="$(screen_text)"
 case "$text" in *'Server address'*) fail "typing the address and pressing Go did not leave the first-start screen";; esac
-case "$text" in *'Keep track of the fics'*) echo "PASS: the server's sign-in screen is showing";; *) echo "note: could not read the web view's text; see the screenshot ($text)";; esac
+# The web app has to have come up: its sign-in screen, not the app's own "could not reach your server".
+# (A web view's text takes a moment to be readable from outside; an app that never shows it fails here.)
+up=""
+for _ in $(seq 1 15); do
+  text="$(screen_text)"
+  case "$text" in
+    *'Keep track of the fics'*) up=yes; break;;
+    *'could not reach your server'*) fail "the app could not show the server's sign-in screen";;
+  esac
+  sleep 2
+done
+[ -n "$up" ] || fail "the server's sign-in screen never appeared"
+echo "PASS: the server's sign-in screen is showing"
 
 if [ "$MODE" != debug ]; then exit 0; fi
 
@@ -136,7 +148,14 @@ screen_text | grep -q '0 of the 2 fics on this page are hoarded' || fail "the re
 curl -s -H "authorization: Bearer $TOKEN" "$API/discover/search?q=listed" | grep -q '"siteWorkId":"111"' || fail "the listing's fics did not reach the catalogue"
 echo "PASS: a listing is counted and its fics reach the catalogue"
 if tap_text '+ Hoard'; then
-  chapter_is ao3/111 0 || fail "+ Hoard on a listing did not add the fic"
+  # One press is not always felt: the web view tells the test where a button is a moment before the
+  # page has drawn it there. Three runs gave three results, so: press, look, and press again if not.
+  added=no
+  for _ in 1 2 3 4; do
+    if chapter_is ao3/111 0 6; then added=yes; break; fi
+    tap_text '+ Hoard' || true
+  done
+  [ "$added" = yes ] || chapter_is ao3/111 0 6 || fail "+ Hoard on a listing did not add the fic"
   shot 08-reader-listing-hoarded 3
   echo "PASS: + Hoard on a listing adds the fic"
 else
@@ -147,7 +166,7 @@ adb shell input keyevent 4   # Back: out of the reader
 # 6b. A question from the web app is asked, and its answer is carried back: Unhoard, from a card.
 adb shell am start -W -n app.fichoard/.MainActivity
 sleep 6
-tap_text 'More: shelf, chapter, rating, note' || fail "there was no card to open"
+tap_text 'Manage: shelf, chapter, rating, note, unhoard' || fail "there was no card to open"
 sleep 2
 # The button is at the foot of the open card: scroll to it. (A web view reports places for things
 # that are off the screen too, so press, look for the question, and scroll further if it is not there.)

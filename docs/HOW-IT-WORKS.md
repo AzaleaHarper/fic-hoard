@@ -59,7 +59,30 @@ a percentage but not a chapter.
 - The same report can be sent twice without harm.
 - The browser script marks a chapter read once the end of the chapter has
   been on screen for a few seconds, for fics already in the hoard, and
-  offers Undo.
+  offers Undo. If the server cannot be told, the script says so and tries
+  again by itself.
+- "Continue at chapter 12" opens that chapter. FanFiction.Net numbers its
+  chapters in their addresses. Archive of Our Own does not, so the link
+  goes to the fic's chapter list with the chapter named in it, and the
+  browser script or the Android app goes straight on to the chapter. In a
+  browser without the script, the list is where the link ends.
+
+## The browser script and the page it runs in
+
+The script shares a page with the site's own scripts, and with whatever
+advertising the site carries. So:
+
+- It asks its userscript manager to keep it apart from the page's scripts.
+- Its panel is closed to the page, and it acts only on a press made by the
+  reader, never on one a script made up. The same goes for "+ Hoard" on a
+  listing.
+- The connection code is asked for in the browser's own box, not in a
+  field in the page, where the page could read what is pasted.
+- What a writer types into a fic (sites allow some HTML there) is never
+  taken for part of the page: a list item dressed as "Next chapter", or a
+  summary dressed as another fic's entry, is text.
+- "Disconnect from Fic Hoard" in the manager's menu stops everything the
+  script was doing on the page and removes its marks.
 
 ## Reading inside the Android app
 
@@ -99,6 +122,14 @@ it is given nothing worth taking. It gets no server address and no sign-in,
 and it has no way to call the app. The app asks the page what it shows and
 sends every report to the reader's server itself. Signing in to a fic site
 happens on that site's own page; Fic Hoard never sees it.
+
+The page's answers could have been written by those scripts, so the app
+believes them only so far. Which site and which fic a page is about is
+taken from its address, and an answer naming another fic is dropped. A
+"+ Hoard" counts only when the screen was really touched. The reader view
+can neither run a script nor send a form, whatever the text handed to it
+holds. The app's place in a chapter survives the system putting the app
+away while it is out of sight.
 
 ## How it learns about new chapters
 
@@ -180,7 +211,14 @@ for each account, when it joined and was last active and who invited it.
 It never shows anyone's hoard. From it an account can be signed out, suspended,
 or erased, alone or together with everyone it let in.
 
-Settings are listed in the [README](../README.md).
+A sign-in that is not used for 90 days ends by itself. A password can be
+changed on the Account screen, which signs every other browser out. A
+device token (for the browser script or a bridge) reaches the hoard and
+nothing else: it cannot change the account, make tokens or invites, or use
+the People screen. Sign-in tries are limited per address and per username.
+
+Settings are listed in the [README](../README.md). What is tested, and how,
+is in [TESTING.md](TESTING.md).
 
 ## Not built yet
 

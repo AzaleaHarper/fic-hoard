@@ -138,10 +138,28 @@ export class RateLimiter {
   hit(key: string, nowMs: number): void {
     const cur = this.hits.get(key);
     if (!cur || cur.resetAt <= nowMs) {
-      if (this.hits.size > 50_000) this.hits.clear(); // bound memory under a flood
+      if (this.hits.size >= RateLimiter.MAX_KEYS) this.makeRoom(nowMs);
+      this.hits.delete(key); // so that the newest window is also the last in the map's order
       this.hits.set(key, { count: 1, resetAt: nowMs + this.windowMs });
       return;
     }
     if (++cur.count > this.limit) throw new HttpError(429, 'rate_limited', 'Too many attempts. Try again later.');
+  }
+
+  static MAX_KEYS = 50_000;
+
+  /**
+   * Bound memory under a flood without forgetting who is being limited: windows that have run
+   * out go first, and only if that is not enough, the oldest tenth of the rest. (Emptying the
+   * whole map, as this once did, let a flood of junk keys wipe a guesser's own count.)
+   */
+  private makeRoom(nowMs: number): void {
+    for (const [k, v] of this.hits) if (v.resetAt <= nowMs) this.hits.delete(k);
+    if (this.hits.size < RateLimiter.MAX_KEYS) return;
+    let drop = Math.ceil(RateLimiter.MAX_KEYS / 10);
+    for (const [k, v] of this.hits) {
+      if (drop-- <= 0) break;
+      if (v.count <= this.limit) this.hits.delete(k); // a key already over its limit stays limited
+    }
   }
 }

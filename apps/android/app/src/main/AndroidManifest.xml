@@ -13,9 +13,11 @@
     </queries>
 
     <!-- usesCleartextTraffic: people run their own servers, some on a home network without TLS.
-         allowBackup off: the sign-in held by the app should not travel in a device backup. -->
+         allowBackup off, and the rules beside it: the sign-in held by the app does not travel in a backup
+         or to a new phone. -->
     <application
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:theme="@style/AppTheme"
@@ -23,7 +25,7 @@
 
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
@@ -45,7 +47,7 @@
              the system's "Open by default" settings for this app. -->
         <activity
             android:name=".ReaderActivity"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|uiMode"
             android:exported="true"
             android:label="@string/reader_label">
             <intent-filter>

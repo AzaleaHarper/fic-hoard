@@ -71,7 +71,7 @@ Settings (environment variables):
 | `FICHOARD_ADMINS` | Usernames who run the server, separated by commas: unlimited invites and the People screen. |
 | `FICHOARD_INVITES_PER_USER` | Invites every other account may make. Default `0`. |
 | `FICHOARD_CONTACT` | How to reach whoever runs the server; shown on the privacy page. |
-| `TRUST_PROXY` | Set to `1` behind a reverse proxy that sets `X-Forwarded-For`. |
+| `TRUST_PROXY` | How many reverse proxies stand in front of the server (usually `1`); each must add the address it was called from to `X-Forwarded-For`. Unset when there is none: the header is then ignored. Sign-in limits count tries by this address, so a number that is too high lets a caller pretend to be someone else. |
 
 Invite codes can also be made from the command line:
 `node apps/server/src/invite.ts 3 "for friends"`.

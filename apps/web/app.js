@@ -58,15 +58,21 @@ const state = {
   newToken: null,
   newInvite: null,
   newCode: null,
+  /** What the Account and People screens last showed, so a redraw has something to show while it asks again. */
+  account: null,
+  people: null,
   /** The Discover screen's own data, kept while moving between screens. */
-  discover: {
-    you: { items: [], total: 0, fetched: 0, catalogue: 0, turn: 0, loaded: false, loading: false, done: false, stale: false, steered: false },
-    browse: { items: [], total: 0, fetched: 0, inLibrary: 0, turn: 0, loaded: false, loading: false, done: false, stale: false, steered: false, q: '', fandom: '', complete: false, sort: 'updated' },
+  discover: freshDiscover(),
+};
+function freshDiscover() {
+  return {
+    you: { items: [], total: 0, fetched: 0, catalogue: 0, turn: 0, loaded: false, loading: false, done: false, failed: null, stale: false, steered: false },
+    browse: { items: [], total: 0, fetched: 0, inLibrary: 0, turn: 0, loaded: false, loading: false, done: false, failed: null, stale: false, steered: false, q: '', fandom: '', complete: false, sort: 'updated' },
     fandoms: [], fandomsLoaded: false, signals: [], exclusions: [],
     /** Set by the list on screen: called on scroll, to load more when its end comes near. */
     near: null,
-  },
-};
+  };
+}
 const root = document.getElementById('app');
 const savePrefs = () => localStorage.setItem(PREFS_KEY, JSON.stringify(state.prefs));
 
@@ -117,15 +123,27 @@ class ApiError extends Error {
 }
 
 async function api(method, path, body) {
-  const res = await fetch(API + path, {
-    method,
-    headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(state.token ? { authorization: `Bearer ${state.token}` } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let res;
+  try {
+    res = await fetch(API + path, {
+      method,
+      headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(state.token ? { authorization: `Bearer ${state.token}` } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    // A browser's own words for this ("Failed to fetch", "Load failed") say nothing to a reader.
+    throw new ApiError(0, 'Could not reach the server. Check your connection and try again.');
+  }
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
-    if (res.status === 401 && state.token && path !== '/sessions') signedOut();
-    throw new ApiError(res.status, data?.error?.message ?? `Request failed (${res.status}).`);
+    // Only "this session is over" signs the browser out: a wrong password typed to confirm
+    // something is also a 401, and the session is as good as it was.
+    if (res.status === 401 && data?.error?.code === 'unauthorized' && state.token) {
+      signedOut();
+      queueMicrotask(render);
+      throw new ApiError(401, 'You were signed out. Sign in again.');
+    }
+    throw new ApiError(res.status, data?.error?.message ?? (res.status >= 500 ? 'The server had a problem. Try again in a moment.' : `Request failed (${res.status}).`));
   }
   return data;
 }
@@ -135,32 +153,43 @@ async function api(method, path, body) {
  * clearing one never redraws what the reader is looking at or typing into.
  */
 const toasts = document.body.appendChild(h('div', { id: 'toasts', role: 'status' }));
-function toast(text) {
-  const el = h('div', { class: 'toast' }, text);
+function toast(text, bad = false) {
+  const el = h('div', { class: bad ? 'toast bad' : 'toast' }, text);
   fill(toasts, el);
-  setTimeout(() => el.remove(), 4000);
+  setTimeout(() => el.remove(), bad ? 7000 : 4000);
 }
 
-/** Run an action; on failure show why and leave everything else as it was. */
+/**
+ * Run an action; on failure say why, where the reader is looking, and leave everything else
+ * as it was. One action at a time: a second press while the first is still on its way (a double
+ * tap on "Create invite") is not a second request.
+ */
+let acting = false;
 async function act(fn, done) {
+  if (acting) return;
+  acting = true;
   try {
     state.error = null;
     const out = await fn();
     if (done) await done(out);
   } catch (e) {
-    state.error = e.message;
+    toast(`That did not work: ${e.message}`, true);
+  } finally {
+    acting = false;
   }
   render();
 }
 
+/** Nothing of the last reader stays in this browser: not their suggestions, searches, filters or answers. */
 function signedOut() {
-  localStorage.removeItem(TOKEN_KEY);
-  Object.assign(state, { token: null, user: null, entries: [], newToken: null, newInvite: null, newCode: null, open: new Set() });
+  for (const key of [TOKEN_KEY, PREFS_KEY, ASKED_KEY]) localStorage.removeItem(key);
+  Object.assign(state, { token: null, user: null, entries: [], newToken: null, newInvite: null, newCode: null, open: new Set(), query: '', prefs: defaultPrefs(), discover: freshDiscover(), account: null, people: null, unreachable: null });
 }
 
 function go(path) {
   if (location.pathname !== path) history.pushState(null, '', path);
   Object.assign(state, { error: null, newToken: null, newInvite: null, newCode: null });
+  toasts.replaceChildren(); // a confirmation belongs to the screen it was earned on
   render();
   window.scrollTo(0, 0);
 }
@@ -169,6 +198,8 @@ const fmt = (n) => (n == null ? '?' : n.toLocaleString());
 const plural = (n, one, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`;
 const daysSince = (isoDate) => (isoDate ? Math.floor((Date.now() - Date.parse(isoDate)) / 86_400_000) : null);
 const longDate = (isoDate) => new Date(`${isoDate}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+/** A moment (not a site's bare date): shown as the day it was where the reader is, not in UTC. */
+const longDay = (isoTime) => new Date(isoTime).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** "2026-03-04" -> "3 days ago". Dates only, so anything inside a day is "today". */
 function ago(isoDate) {
@@ -178,8 +209,8 @@ function ago(isoDate) {
   if (days === 1) return 'yesterday';
   if (days < 14) return `${days} days ago`;
   if (days < 60) return `${Math.floor(days / 7)} weeks ago`;
-  if (days < 730) return `${Math.floor(days / 30.44)} months ago`;
-  return `${Math.floor(days / 365.25)} years ago`;
+  if (days < 730) return `${plural(Math.floor(days / 30.44), 'month')} ago`;
+  return `${plural(Math.floor(days / 365.25), 'year')} ago`;
 }
 
 /** Find a fic link in whatever a share sheet sent (the URL may be inside the text). */
@@ -192,10 +223,13 @@ function sharedUrl(params) {
 
 // --- data ----------------------------------------------------------------------
 
+let loadedAt = 0;
 async function load() {
   const [account, library] = await Promise.all([api('GET', '/account'), api('GET', '/library')]);
   state.user = account;
   state.entries = library.entries;
+  state.unreachable = null;
+  loadedAt = Date.now();
 }
 
 const keyOf = (e) => `${e.work.site}:${e.work.siteWorkId}`;
@@ -238,17 +272,17 @@ function applyFilters(entries, p, query) {
 
 // --- describing a fic ------------------------------------------------------------
 
-/** "Complete · finished 6 May 2024" / "In progress · updated 3 days ago". `w` needs complete and updatedAt. */
+/** "Complete · last chapter 6 May 2024" / "In progress · updated 3 days ago". `w` needs complete and updatedAt. */
 function stateLine(w, brief = false) {
   // An unfinished fic with no update for over a year is flagged, not hidden.
   const stale = !w.complete && (daysSince(w.updatedAt) ?? 0) > 365;
   return h('div', { class: `state ${w.complete ? 'done' : stale ? 'stale' : 'wip'}`, title: w.updatedAt ? `Last updated ${longDate(w.updatedAt)}` : '' },
     w.complete
-      ? ['Complete', w.updatedAt && h('span', {}, ` · finished ${longDate(w.updatedAt)}`)]
-      : ['In progress', w.updatedAt ? h('span', {}, ` · updated ${ago(w.updatedAt)}${brief ? '' : ` (${longDate(w.updatedAt)})`}`) : h('span', {}, ' · last update unknown'), stale && h('span', {}, ' · may be abandoned')]);
+      ? ['Complete', w.updatedAt && h('span', {}, ` · last chapter ${longDate(w.updatedAt)}`)]
+      : ['In progress', w.updatedAt ? h('span', {}, ` · updated ${ago(w.updatedAt)}`, !brief && [' ', h('span', { class: 'nowrap' }, `(${longDate(w.updatedAt)})`)]) : h('span', {}, ' · last update unknown'), stale && h('span', {}, ' · may be abandoned')]);
 }
 const byline = (meta) => [(meta.authors ?? []).map((a) => a.name).join(', ') || 'Anonymous', (meta.fandoms ?? []).slice(0, 2).join(', ')].filter(Boolean).join(' · ');
-const SIGNAL_TEXT = { more: 'More like this', less: 'Less like this', exclude: 'Not used for suggestions' };
+const SIGNAL_TEXT = { more: 'More like this', less: 'Less like this', exclude: 'Do not learn from this one' };
 const ASPECTS = [['pairing', 'pairing'], ['tropes', 'tropes and tags'], ['fandom', 'fandom'], ['author', 'author'], ['length', 'length']];
 const signalPath = (w) => `/signals/${w.site}/${encodeURIComponent(w.siteWorkId)}`;
 
@@ -256,19 +290,20 @@ const signalPath = (w) => `/signals/${w.site}/${encodeURIComponent(w.siteWorkId)
 
 function storyCard(e) {
   const w = e.work;
+  const key = keyOf(e);
   const known = w.observedAt !== null;
   const meta = w.meta ?? {};
   const posted = w.chaptersPosted ?? 0;
   const pct = posted ? Math.min(100, Math.round((e.lastChapter / posted) * 100)) : 0;
   const setChapter = (chapter, reread = false) => act(() => api('POST', '/progress', { work: refOf(e), chapter, reread, client: 'web' }), replaceEntry);
+  const titleId = `title-${key}`;
   const patch = (body, message) => act(() => api('PATCH', entryPath(e), body), (entry) => { replaceEntry(entry); if (message) toast(message); });
-  const key = keyOf(e);
   const words = w.words != null ? ` · ${fmt(w.words)} words` : '';
 
   const position = !known
     ? null
     : e.status === 'finished'
-      ? `Finished${e.finishedAt ? ` ${longDate(e.finishedAt.slice(0, 10))}` : ''} · ${plural(posted, 'chapter')}${words}${e.unreadChapters > 0 ? ` · ${plural(e.unreadChapters, 'chapter')} added since` : ''}`
+      ? `You finished it${e.finishedAt ? ` ${longDay(e.finishedAt)}` : ''} · ${plural(posted, 'chapter')}${words}${e.unreadChapters > 0 ? ` · ${plural(e.unreadChapters, 'chapter')} added since` : ''}`
     : e.status === 'dropped'
       ? `Dropped at chapter ${e.lastChapter} of ${fmt(posted)}${words}`
     : e.lastChapter === 0
@@ -277,16 +312,27 @@ function storyCard(e) {
         ? `Caught up · chapter ${e.lastChapter} of ${fmt(posted)}${words}`
         : `Chapter ${e.lastChapter} of ${fmt(posted)} · ${plural(e.unreadChapters, 'chapter')} to read${e.unreadWords ? ` (${fmt(e.unreadWords)} words)` : ''}`;
 
-  const note = h('textarea', { placeholder: 'A note only you can see', 'aria-label': 'Private note', value: e.note ?? '' });
+  const noteId = `note-${key}`;
+  const note = h('textarea', { id: noteId, placeholder: 'A note only you can see', value: e.note ?? '' });
   const shelfId = `shelf-${key}`;
+  // Finished says "I have read all of it", and counts every chapter as read: with chapters still
+  // unread that is asked first (a keyboard stepping through the list passes over Finished).
+  const moveTo = (ev) => {
+    const to = ev.target.value;
+    if (to === 'finished' && e.unreadChapters > 0 && !confirm(`Move to Finished? That counts all ${plural(posted, 'chapter')} as read.`)) {
+      ev.target.value = e.status;
+      return;
+    }
+    patch({ status: to }, `Moved to ${shelfName(to)}.`);
+  };
 
-  return h('article', { class: 'card', 'data-work': key },
+  return h('article', { class: 'card', 'data-work': key, 'aria-labelledby': titleId },
     hasUpdate(e) && h('div', { class: 'news' },
       e.newChapters > 0 && h('span', { class: 'badge new' }, `${plural(e.newChapters, 'new chapter')}${e.newWords ? ` · ${fmt(e.newWords)} words` : ''}`),
       e.newlyComplete && h('span', { class: 'badge new' }, 'Now complete'),
-      h('button', { class: 'button quiet-button', title: 'Stop showing this as new', onclick: () => act(() => api('POST', '/updates/seen', { works: [refOf(e)] }).then(load)) }, 'Dismiss'),
+      h('button', { class: 'button quiet-button', title: 'Stop showing this as new. The fic stays in your hoard.', onclick: () => act(() => api('POST', '/updates/seen', { works: [refOf(e)] }).then(load)) }, 'Mark as seen'),
     ),
-    h('h3', {}, h('a', { href: w.url, target: '_blank', rel: 'noopener noreferrer', title: 'Open the fic on its site' }, known && w.title ? w.title : w.url)),
+    h('h3', { id: titleId }, h('a', { href: w.url, target: '_blank', rel: 'noopener noreferrer', title: 'Open the fic on its site' }, known && w.title ? w.title : w.url)),
     known
       ? h('div', { class: 'sub' }, byline(meta))
       : h('div', { class: 'sub' }, 'Its title and details will appear once its page has been opened with the Fic Hoard browser script, or a bridge has reported it.'),
@@ -304,38 +350,42 @@ function storyCard(e) {
       [['more', 'More like this'], ['less', 'Less like this']].map(([v, label]) =>
         h('button', { class: 'button small', 'aria-pressed': String(e.signal === v), onclick: () => setSignal(e, { signal: e.signal === v ? null : v }) }, label))),
     h('details', { open: state.open.has(key), ontoggle: (ev) => (ev.target.open ? state.open.add(key) : state.open.delete(key)) },
-      h('summary', {}, 'More: shelf, chapter, rating, note'),
+      h('summary', {}, 'Manage: shelf, chapter, rating, note, unhoard'),
       h('div', { class: 'field' },
         h('label', { for: shelfId }, 'Shelf'),
-        h('select', { id: shelfId, onchange: (ev) => patch({ status: ev.target.value }, `Moved to ${shelfName(ev.target.value)}.`) },
+        h('select', { id: shelfId, onchange: moveTo },
           SHELVES.map(([v, , long]) => h('option', { value: v, selected: v === e.status }, long))),
       ),
       h('div', { class: 'field' },
         h('span', { class: 'label' }, 'Chapter reached'),
         h('span', { class: 'stepper' },
-          h('button', { class: 'button', 'aria-label': 'Back one chapter', disabled: e.lastChapter <= 0, onclick: () => setChapter(e.lastChapter - 1, true) }, '−'),
+          h('button', { class: 'button', 'aria-label': 'Back one chapter', disabled: e.lastChapter <= 0, onclick: () => setChapter(e.lastChapter - 1, true) }, '− 1'),
           h('span', { class: 'value' }, `${e.lastChapter}${posted ? ` of ${fmt(posted)}` : ''}`),
-          h('button', { class: 'button', 'aria-label': 'Forward one chapter', onclick: () => setChapter(e.lastChapter + 1) }, '+'),
-          e.unreadChapters > 1 && h('button', { class: 'button', onclick: () => setChapter(posted) }, 'Mark all read'),
+          h('button', { class: 'button', 'aria-label': 'Forward one chapter', onclick: () => setChapter(e.lastChapter + 1) }, '+ 1'),
+          e.unreadChapters > 1 && h('button', { class: 'button', onclick: () => confirm(`Mark all ${plural(posted, 'chapter')} read?`) && setChapter(posted) }, 'Mark all read'),
         ),
       ),
       h('div', { class: 'field' },
         h('span', { class: 'label' }, 'Your rating'),
         h('span', { class: 'stars' },
           [1, 2, 3, 4, 5].map((n) => h('button', { class: e.rating >= n ? 'on' : '', 'aria-label': `${n} star${n > 1 ? 's' : ''}`, 'aria-pressed': String(e.rating === n), onclick: () => patch({ rating: e.rating === n ? null : n }) }, e.rating >= n ? '★' : '☆'))),
-        h('span', { class: 'sub' }, 'Only you can see it'),
       ),
-      h('div', { class: 'field column' }, note, h('button', { class: 'button', onclick: () => patch({ note: note.value.trim() || null }, 'Note saved.') }, 'Save note')),
-      known && h('div', { class: 'field' },
-        h('label', { for: `signal-${key}` }, 'Suggestions'),
+      h('div', { class: 'field column' }, h('label', { for: noteId }, 'Your note'), note, h('span', { class: 'sub' }, 'Your rating and note are seen by you alone.'),
+        h('button', { class: 'button', onclick: () => patch({ note: note.value.trim() || null }, 'Note saved.') }, 'Save note')),
+      known && h('div', { class: 'field stack' },
+        h('label', { for: `signal-${key}` }, 'Use for suggestions'),
         h('select', { id: `signal-${key}`, onchange: (ev) => setSignal(e, { signal: ev.target.value || null }) },
           [['', 'Learn from this fic as usual'], ['more', 'More like this'], ['less', 'Less like this'], ['exclude', 'Do not learn from this one']].map(([v, text]) => h('option', { value: v, selected: (e.signal ?? '') === v }, text))),
       ),
       known && (e.signal === 'more' || e.signal === 'less') && h('fieldset', { class: 'aspects' },
-        h('legend', {}, `${SIGNAL_TEXT[e.signal]}: all of it, or only its`),
+        h('legend', {}, `${SIGNAL_TEXT[e.signal]} because of its… (tick none for all of it)`),
         ASPECTS.map(([id, label]) => h('label', {}, h('input', { type: 'checkbox', checked: e.aspects.includes(id), onchange: (ev) => setSignal(e, { aspects: ev.target.checked ? [...e.aspects, id] : e.aspects.filter((x) => x !== id) }) }), label))),
       known && meta.summary ? h('p', { class: 'summary' }, meta.summary) : null,
-      known && (meta.relationships?.length || meta.tags?.length) ? h('div', { class: 'tags' }, [...(meta.relationships ?? []), ...(meta.tags ?? [])].slice(0, 30).map((t) => h('span', { class: 'badge' }, t))) : null,
+      known && (meta.authors?.length > 2 || meta.fandoms?.length > 2) ? h('p', { class: 'fact' }, [meta.authors?.length > 2 && `By ${meta.authors.map((a) => a.name).join(', ')}.`, meta.fandoms?.length > 2 && `Fandoms: ${meta.fandoms.join(' · ')}.`].filter(Boolean).join(' ')) : null,
+      known && (meta.relationships?.length || meta.tags?.length) ? (() => {
+        const all = [...(meta.relationships ?? []), ...(meta.tags ?? [])];
+        return h('div', { class: 'tags', role: 'group', 'aria-label': 'Tags' }, h('span', { class: 'label' }, 'Tags:'), all.slice(0, 30).map((t) => h('span', { class: 'badge' }, t)), all.length > 30 && h('span', { class: 'sub' }, `+${all.length - 30} more on its site`));
+      })() : null,
       h('div', { class: 'field' }, h('button', { class: 'button danger', onclick: () => confirm('Unhoard this fic? It leaves your hoard, and its reading log goes with it.') && act(() => api('DELETE', entryPath(e)), () => { state.entries = state.entries.filter((x) => keyOf(x) !== key); toast('Unhoarded.'); }) }, 'Unhoard')),
     ),
   );
@@ -346,7 +396,7 @@ function setSignal(e, change) {
   return act(() => api('PUT', signalPath(e.work), change), (f) => {
     Object.assign(e, { signal: f.signal, aspects: f.aspects });
     discoverStale();
-    if (change.signal !== undefined) toast(f.signal ? `${SIGNAL_TEXT[f.signal]}.` : 'Back to learning from it as usual.');
+    if (change.signal !== undefined) toast(f.signal ? `Noted: ${SIGNAL_TEXT[f.signal].toLowerCase()}.` : 'Noted: back to learning from it as usual.');
   });
 }
 
@@ -357,7 +407,7 @@ function setSignal(e, change) {
 
 const PAGE = 20;
 const foundKey = (f) => `${f.site}:${f.siteWorkId}`;
-const BROWSE_SORTS = [['updated', 'Latest update'], ['longest', 'Longest first'], ['shortest', 'Shortest first'], ['title', 'Title, A to Z']];
+const BROWSE_SORTS = [['updated', 'Newest update'], ['longest', 'Longest first'], ['shortest', 'Shortest first'], ['title', 'Title, A to Z']];
 
 /** The shelves changed somewhere else: fetch both lists again at the next visit. */
 function discoverStale() {
@@ -403,14 +453,21 @@ function foundCard(item, on = {}) {
   const f = item.work;
   const meta = f.meta ?? {};
   const el = h('article', { class: 'card found' });
+  let busy = false;
   const run = async (request, done) => {
+    if (busy) return;
+    busy = true;
     try {
       done(await request());
     } catch (e) {
-      toast(`That did not work: ${e.message}`);
+      toast(`That did not work: ${e.message}`, true);
+    } finally {
+      busy = false;
     }
   };
-  const add = () => run(() => api('PUT', '/library', { work: { site: f.site, siteWorkId: f.siteWorkId }, status: 'to_read' }), (entry) => {
+  // No shelf is named: a new fic lands on To read, and one already hoarded (this card may be older
+  // than that) stays on the shelf it is on, with its dates.
+  const add = () => run(() => api('PUT', '/library', { work: { site: f.site, siteWorkId: f.siteWorkId } }), (entry) => {
     replaceEntry(entry);
     f.shelf = entry.status;
     on.added?.(item);
@@ -421,7 +478,7 @@ function foundCard(item, on = {}) {
     f.signal = out.signal;
     on.steered?.(item);
     draw();
-    toast(out.signal ? `${SIGNAL_TEXT[out.signal]}: noted.` : 'Cleared.');
+    toast(out.signal ? `Noted: ${SIGNAL_TEXT[out.signal].toLowerCase()}.` : 'Noted: back to learning from it as usual.');
   });
   const hide = () => run(() => api('PUT', signalPath(f), { hidden: true }), () => {
     el.remove();
@@ -444,7 +501,7 @@ function foundCard(item, on = {}) {
   };
   // Sites allow any number of fandoms, pairings and tags, some of them very long: a card shows
   // enough to recognise the fic by, and says how many more there are.
-  const authors = (meta.authors ?? []).map((a) => a.name).slice(0, 2).join(', ') || 'Anonymous';
+  const authors = (meta.authors ?? []).map((a) => a.name).slice(0, 2).join(', ') + (meta.authors?.length > 2 ? ` +${meta.authors.length - 2} more` : '') || 'Anonymous';
   const fandoms = meta.fandoms?.length ? meta.fandoms[0] + (meta.fandoms.length > 1 ? ` +${meta.fandoms.length - 1} more` : '') : '';
   const tags = [...(meta.relationships ?? []), ...(meta.tags ?? [])];
   const shown = [];
@@ -458,11 +515,12 @@ function foundCard(item, on = {}) {
   const more = () => h('details', { class: 'about', open, ontoggle: (ev) => { open = ev.target.open; } },
     h('summary', {},
       // The line of tags is the way in: its last words say there is more, and are the thing to press.
-      h('span', { class: 'closed' }, shown.length ? `${shown.join(' · ')} · ` : '', h('span', { class: 'link' }, !shown.length ? 'More about this fic' : tags.length > shown.length ? `+${tags.length - shown.length} more` : 'More')),
-      h('span', { class: 'opened link' }, 'Less')),
+      h('span', { class: 'closed' }, shown.length ? `${shown.join(' · ')} · ` : '', h('span', { class: 'link' }, tags.length > shown.length ? `Show details, +${tags.length - shown.length} more` : 'Show details')),
+      h('span', { class: 'opened link' }, 'Hide details')),
     meta.summary ? h('p', { class: 'summary' }, meta.summary) : null,
     fact(meta.fandoms?.length > 1 ? 'Fandoms' : 'Fandom', meta.fandoms),
     fact(meta.relationships?.length > 1 ? 'Pairings' : 'Pairing', meta.relationships),
+    fact(meta.authors?.length > 1 ? 'Authors' : 'Author', (meta.authors ?? []).map((a) => a.name)),
     fact('Characters', meta.characters),
     fact('Tags', meta.tags),
     fact('Rating', meta.rating && [meta.rating]),
@@ -514,20 +572,22 @@ function discoverScreen(view) {
   const card = (item) => foundCard(item, {
     // What the reader does to a card is shown on that card; the list is not fetched again
     // under their finger. Suggestions catch up on "Refresh" or at the next visit.
-    added: () => { l.stale = false; l.fetched = Math.max(0, l.fetched - 1); },
+    added: () => { l.stale = false; l.fetched = Math.max(0, l.fetched - 1); if (view === 'browse') { l.total = Math.max(0, l.total - 1); l.inLibrary = (l.inLibrary ?? 0) + 1; drawCount(); } },
     steered: () => { l.steered = true; drawCount(); loadSteering(); },
     hidden: (it) => { l.items = l.items.filter((x) => x !== it); l.total = Math.max(0, l.total - 1); l.fetched = Math.max(0, l.fetched - 1); if (!l.items.length) drawList(); else drawCount(); loadSteering(); near(); },
   });
 
   function drawCount() {
     fill(count, !l.loaded ? '' : view === 'you' ? plural(l.total, 'suggestion') : plural(l.total, 'unhoarded fic', 'unhoarded fics'),
-      view === 'you' && l.steered && h('button', { class: 'quiet-button refresh', 'aria-label': 'Refresh suggestions', onclick: reload }, 'Refresh'));
+      view === 'you' && l.steered && h('button', { class: 'quiet-button refresh', onclick: reload }, 'Refresh suggestions'));
   }
   function drawFoot() {
     fill(foot,
-      !l.loaded ? h('p', { class: 'quiet' }, 'Looking…')
-        : l.done ? (l.items.length > PAGE ? h('p', { class: 'quiet' }, 'That is all of them.') : null)
-          : h('p', { class: 'quiet' }, 'Loading more…'));
+      // A list that could not be fetched says so and waits to be asked: it never tries again by itself.
+      l.failed ? [h('p', { class: 'quiet', role: 'alert' }, `${l.loaded ? 'Could not load more' : 'Could not load this list'}: ${l.failed}`), h('button', { class: 'button', onclick: () => { l.failed = null; drawFoot(); if (l.loaded) more(); else reload(); } }, 'Try again')]
+        : !l.loaded ? h('p', { class: 'quiet' }, 'Looking…')
+          : l.done ? (l.items.length > PAGE ? h('p', { class: 'quiet' }, 'That is all of them.') : null)
+            : h('p', { class: 'quiet' }, 'Loading more…'));
   }
   function drawList() {
     const empty = view === 'you'
@@ -551,12 +611,14 @@ function discoverScreen(view) {
   /** Start the list again (first visit, a changed filter, "Refresh"). What is shown stays until the answer arrives. */
   async function reload() {
     list.setAttribute('aria-busy', 'true');
+    l.failed = null;
     try {
       if ((await fetchPage(view, true)) === false) return;
     } catch (e) {
-      Object.assign(l, { loaded: true, stale: false });
-      state.error = e.message;
-      if (location.pathname.startsWith('/discover')) render();
+      // Not "loaded": an empty list here would read as "there is nothing", which is not known.
+      Object.assign(l, { stale: false, failed: e.message });
+      list.removeAttribute('aria-busy');
+      if (here()) drawFoot();
       return;
     }
     if (!here()) {
@@ -569,13 +631,15 @@ function discoverScreen(view) {
   }
   /** Add the next page to the end of the list. */
   async function more() {
-    if (l.loading || l.done) return;
+    if (l.loading || l.done || l.failed) return;
     try {
       const added = await fetchPage(view, false);
       if (added === false || !here()) return;
       list.append(...added.map(card));
     } catch (e) {
-      toast(`Could not load more: ${e.message}`);
+      l.failed = e.message;
+      if (here()) drawFoot();
+      return;
     }
     drawCount();
     drawFoot();
@@ -583,7 +647,7 @@ function discoverScreen(view) {
   }
   /** Lists keep loading as the reader scrolls: fetch the next page when the end of the list comes near. */
   function near() {
-    if (here() && l.loaded && !l.loading && !l.done && foot.getBoundingClientRect().top < window.innerHeight + 600) more();
+    if (here() && l.loaded && !l.loading && !l.done && !l.failed && foot.getBoundingClientRect().top < window.innerHeight + 600) more();
   }
   d.near = near;
 
@@ -592,16 +656,19 @@ function discoverScreen(view) {
   const steeringBody = h('div', {});
   function drawSteering() {
     const said = d.signals.length + d.exclusions.length;
-    fill(summary, `What steers your suggestions${said ? ` (${said} said)` : ''}`);
-    const excl = h('input', { id: 'never-tags', placeholder: 'Major Character Death, Unhappy Ending', value: d.exclusions.join(', ') });
+    // A list being typed into is not rebuilt under the reader's fingers when an answer arrives.
+    const typing = steeringBody.querySelector('#never-tags');
+    if (typing && (document.activeElement === typing || typing.value !== d.exclusions.join(', ')) && typing.dataset.for === d.exclusions.join(', ')) return fill(summary, `What steers your suggestions${said ? ` (${plural(said, 'choice')})` : ''}`);
+    fill(summary, `What steers your suggestions${said ? ` (${plural(said, 'choice')})` : ''}`);
+    const excl = h('input', { id: 'never-tags', placeholder: 'Major Character Death, Unhappy Ending', value: d.exclusions.join(', '), 'data-for': d.exclusions.join(', ') });
     fill(steeringBody,
       h('p', { class: 'sub' }, 'Your shelves and private ratings, plus anything you say here. It only affects what you are shown, never anyone else.'),
       h('form', { class: 'inline', onsubmit: (ev) => { ev.preventDefault(); act(() => api('PUT', '/exclusions', { tags: excl.value.split(',').map((t) => t.trim()).filter(Boolean) }), (out) => { d.exclusions = out.tags; l.stale = true; toast('Saved.'); }); } },
         h('label', { for: 'never-tags' }, 'Never suggest fics with these tags (separate with commas)'), excl, h('button', { class: 'button' }, 'Save')),
       d.signals.length
         ? h('ul', { class: 'plain' }, d.signals.map((f) => h('li', {}, h('span', {}, f.title || f.url, h('div', { class: 'sub' }, [f.signal && SIGNAL_TEXT[f.signal] + (f.aspects.length ? ` (only its ${f.aspects.join(', ')})` : ''), f.hidden && 'Not interested'].filter(Boolean).join(' · '))),
-            h('button', { class: 'button', onclick: () => act(() => api('DELETE', signalPath(f)), () => { d.signals = d.signals.filter((x) => x !== f); l.stale = true; const mine = state.entries.find((e) => e.work.site === f.site && e.work.siteWorkId === f.siteWorkId); if (mine) Object.assign(mine, { signal: null, aspects: [] }); toast('Cleared.'); }) }, 'Clear'))))
-        : h('p', { class: 'sub' }, 'You have not said anything yet. Use "More like this", "Less like this" and "Not interested" on suggestions, or under "More" on any fic in your hoard.'),
+            h('button', { class: 'button', onclick: () => act(() => api('DELETE', signalPath(f)), () => { d.signals = d.signals.filter((x) => x !== f); l.stale = true; const mine = state.entries.find((e) => e.work.site === f.site && e.work.siteWorkId === f.siteWorkId); if (mine) Object.assign(mine, { signal: null, aspects: [] }); toast('Cleared.'); }) }, 'Clear choice'))))
+        : h('p', { class: 'sub' }, 'You have not said anything yet. Use "More like this", "Less like this" and "Not interested" on suggestions, or under "Manage" on any fic in your hoard.'),
     );
   }
   async function loadSteering() {
@@ -634,7 +701,7 @@ function discoverScreen(view) {
     drawFandoms();
     const tip = (example, means) => h('li', {}, h('code', {}, example), ` ${means}`);
     const tips = h('details', { class: 'tips', open: state.open.has('tips'), ontoggle: (ev) => (ev.target.open ? state.open.add('tips') : state.open.delete('tips')) },
-      h('summary', {}, 'Search tips'),
+      h('summary', {}, 'Show search tips'),
       h('p', { class: 'sub' }, 'Words are looked for in titles, tags, authors and summaries, on every site at once. A fandom, character or pairing is found however its site writes it. To aim a word:'),
       h('ul', { class: 'tips' },
         tip('pairing:hermione/draco', 'a pairing, in either order'),
@@ -683,33 +750,39 @@ function homeScreen() {
   const updates = state.entries.filter(hasUpdate).sort(byRecent);
   const next = state.entries.filter((e) => e.status === 'reading' && e.unreadChapters > 0 && !hasUpdate(e)).sort(byRecent);
   // Finished in the last month and nothing said about it yet: ask once, where it will be seen.
-  const asked = new Set(JSON.parse(localStorage.getItem(ASKED_KEY) ?? '[]'));
-  const done = state.entries.filter((e) => e.status === 'finished' && !e.signal && e.finishedAt && (daysSince(e.finishedAt.slice(0, 10)) ?? 99) <= 30 && !asked.has(keyOf(e)));
+  let asked = new Set();
+  try {
+    asked = new Set(JSON.parse(localStorage.getItem(ASKED_KEY) ?? '[]'));
+  } catch { /* a damaged list is an empty one */ }
+  const done = state.entries.filter((e) => e.status === 'finished' && !e.signal && e.finishedAt && (daysSince(e.finishedAt) ?? 99) <= 30 && !asked.has(keyOf(e)));
+  // Fics with news are shown in the first section, not twice: but they are still being read.
+  const newToRead = updates.some((e) => e.status === 'reading' && e.unreadChapters > 0);
   if (!state.entries.length) {
     return h('div', { class: 'empty' },
       h('img', { src: '/icons/icon-192.png', alt: '', width: 96, height: 96 }),
       h('h2', {}, 'Your hoard is empty'),
       h('p', {}, 'Hoard a fic you are reading or want to read. Fic Hoard remembers where you are and tells you when it updates.'),
       h('button', { class: 'button primary', onclick: openAdd }, 'Hoard your first fic'),
-      h('p', { class: 'sub' }, 'On a phone: install this app from your browser menu, then use Share on any fic page.'),
+      h('p', { class: 'sub' }, window.FicHoardApp ? 'From a browser or another app: use Share on any fic page, and choose "Add to Fic Hoard".' : 'On a phone: install this app from your browser menu, then use Share on any fic page.'),
     );
   }
   return [
     h('section', {},
       h('div', { class: 'heading' }, h('h2', {}, 'New since you last looked'),
-        updates.length > 1 && h('button', { class: 'button', onclick: () => act(() => api('POST', '/updates/seen', {}).then(load), () => toast('All dismissed.')) }, 'Dismiss all')),
-      updates.length ? updates.map(storyCard) : h('p', { class: 'quiet' }, 'Nothing new. Fics on your shelves appear here when they get new chapters or are finished.'),
+        updates.length > 1 && h('button', { class: 'button', onclick: () => act(() => api('POST', '/updates/seen', {}).then(load), () => toast('All marked as seen. The fics stay in your hoard.')) }, 'Mark all as seen')),
+      updates.length ? updates.map(storyCard) : h('p', { class: 'quiet' }, 'Nothing new. Fics on your shelves appear here when they get new chapters or are completed.'),
     ),
     h('section', {},
       h('div', { class: 'heading' }, h('h2', {}, 'Continue reading')),
-      next.length ? next.map(storyCard) : h('p', { class: 'quiet' }, 'You are caught up on everything you are reading. ',
+      next.length ? next.map(storyCard) : h('p', { class: 'quiet' }, newToRead ? 'Nothing else in progress: what you are reading is above, with its new chapters. ' : 'You are caught up on everything you are reading. ',
         h('a', { href: '/hoard', onclick: (ev) => { ev.preventDefault(); state.prefs.shelf = 'to_read'; savePrefs(); go('/hoard'); } }, 'Pick something from To read')),
     ),
     done.length > 0 && h('section', {},
-      h('div', { class: 'heading' }, h('h2', {}, 'Just finished: want more like it?'),
-        h('button', { class: 'button', onclick: () => { localStorage.setItem(ASKED_KEY, JSON.stringify([...asked, ...done.map(keyOf)].slice(-500))); render(); } }, 'Not now')),
+      h('div', { class: 'heading' }, h('h2', {}, 'Just finished: want more like it?')),
       h('p', { class: 'quiet' }, 'Your answer shapes what Discover suggests. Only you can see it.'),
       done.map(storyCard),
+      // After the cards it is about, and saying what it does: these are not asked about again.
+      h('div', { class: 'actions end' }, h('button', { class: 'button', onclick: () => { localStorage.setItem(ASKED_KEY, JSON.stringify([...asked, ...done.map(keyOf)].slice(-500))); render(); } }, done.length > 1 ? 'Don\'t ask about these' : 'Don\'t ask about this one')),
     ),
   ];
 }
@@ -726,7 +799,7 @@ function libraryScreen() {
   const list = h('div', {});
   const count = h('p', { class: 'quiet', 'aria-live': 'polite' });
   const summary = h('summary', {});
-  const reset = h('button', { class: 'button', onclick: () => { Object.assign(p, { ...defaultPrefs(), shelf: p.shelf, sort: p.sort }); state.query = ''; savePrefs(); render(); } }, 'Clear search and filters');
+  const reset = h('button', { class: 'button', id: 'clear-filters', onclick: () => { Object.assign(p, { ...defaultPrefs(), shelf: p.shelf, sort: p.sort }); state.query = ''; savePrefs(); render(); } }, 'Clear search and filters');
   const narrowing = h('div', { class: 'heading' }, count, reset);
   const draw = () => {
     const shown = applyFilters(all, p, state.query);
@@ -746,15 +819,15 @@ function libraryScreen() {
     const id = `filter-${key}`;
     return h('div', { class: 'field' }, h('label', { for: id }, label), h('select', { id, onchange: set(key) }, options.map(([v, text]) => h('option', { value: v, selected: p[key] === v }, text))));
   };
-  const chip = (id, label) => h('button', { class: 'chip', 'aria-pressed': String(p.shelf === id), onclick: () => { p.shelf = id; savePrefs(); render(); } },
+  const chip = (id, label) => h('button', { class: 'chip', id: `shelf-chip-${id}`, 'aria-pressed': String(p.shelf === id), onclick: () => { p.shelf = id; savePrefs(); render(); } },
     label, h('span', { class: 'count' }, id === 'all' ? all.length : all.filter((e) => e.status === id).length));
   draw();
 
   return [
     h('h2', {}, 'Your hoard'),
     h('div', { class: 'chips', role: 'group', 'aria-label': 'Shelf' }, chip('all', 'All'), SHELVES.map(([id, label]) => chip(id, label))),
-    h('input', { type: 'search', class: 'search', placeholder: 'Search title, author, fandom, tag', 'aria-label': 'Search your hoard', value: state.query, oninput: (ev) => { state.query = ev.target.value; draw(); } }),
-    h('details', { class: 'filters' }, summary,
+    h('input', { type: 'search', class: 'search', id: 'hoard-search', placeholder: 'Title, author, fandom, pairing or tag', 'aria-label': 'Search your hoard', value: state.query, oninput: (ev) => { state.query = ev.target.value; draw(); } }),
+    h('details', { class: 'filters', open: state.open.has('filters'), ontoggle: (ev) => (ev.target.open ? state.open.add('filters') : state.open.delete('filters')) }, summary,
       select('done', 'Completion', [['all', 'Complete or not'], ['complete', 'Complete only'], ['wip', 'In progress only']]),
       fandoms.length > 1 && select('fandom', 'Fandom', [['', 'All fandoms'], ...fandoms.map((x) => [x, x])]),
       sites.length > 1 && select('site', 'Site', [['', 'All sites'], ...sites.map((x) => [x, SITE_NAMES[x] ?? x])]),
@@ -767,33 +840,31 @@ function libraryScreen() {
 
 function accountScreen() {
   const box = h('div', {});
-  const draw = async () => {
-    let tokens = [];
-    let invites = [];
-    // The people who run the server invite freely; others may have a small allowance.
-    const left = state.user?.invitesLeft;
-    const canInvite = Boolean(state.user?.admin) || left > 0;
-    try {
-      tokens = (await api('GET', '/tokens')).tokens;
-      if (canInvite) invites = (await api('GET', '/invites')).invites;
-    } catch {
-      return;
-    }
+  // The people who run the server invite freely; others may have a small allowance.
+  const left = state.user?.invitesLeft;
+  const invitesShown = Boolean(state.user?.admin) || left != null;
+  const copy = (text, said) => navigator.clipboard.writeText(text).then(() => toast(said), () => toast('Could not copy. Select it and copy it by hand.', true));
+  const draw = ({ tokens, sessions, invites }) => {
     const inviteNote = h('input', { id: 'invite-note', placeholder: 'A friend' });
     const inviteLink = state.newInvite && `${location.origin}/?invite=${encodeURIComponent(state.newInvite.code)}`;
     const name = h('input', { id: 'token-name', placeholder: 'Kobo bridge', required: true });
+    const current = h('input', { id: 'pw-current', type: 'password', autocomplete: 'current-password', required: true });
+    const next = h('input', { id: 'pw-new', type: 'password', autocomplete: 'new-password', required: true, minLength: 10 });
+    const elsewhere = sessions.filter((x) => !x.current).length;
     fill(box,
       h('h2', {}, 'Account'),
       h('section', { class: 'card' },
         h('h3', {}, `Signed in as ${state.user?.username ?? ''}`),
+        h('p', { class: 'sub' }, elsewhere ? `Also signed in on ${plural(elsewhere, 'other browser or app', 'other browsers or apps')}. A sign-in nobody uses for 90 days ends by itself.` : 'Signed in here only.'),
         h('div', { class: 'actions' },
-          h('button', { class: 'button', onclick: () => act(() => api('DELETE', '/sessions/current'), signedOut) }, 'Sign out'),
+          // Signing out works without the server: this browser forgets the session whatever happens to the request.
+          h('button', { class: 'button', onclick: () => { const told = api('DELETE', '/sessions/current').then(() => true, () => false); signedOut(); render(); told.then((ok) => toast(ok ? 'Signed out.' : 'Signed out of this browser. The server could not be told: use "Sign out everywhere else" from another sign-in to be sure.', !ok)); } }, 'Sign out'),
           h('button', { class: 'button', onclick: () => act(() => api('DELETE', '/sessions/others'), (r) => toast(r.ended ? `Signed out of ${plural(r.ended, 'other browser')}.` : 'You are not signed in anywhere else.')) }, 'Sign out everywhere else')),
       ),
       state.user?.admin && h('section', { class: 'card' },
-        h('h3', {}, 'Run this server'),
-        h('p', { class: 'sub' }, 'See who has an account, suspend or remove accounts, and withdraw access someone has given.'),
-        h('div', { class: 'actions' }, h('a', { class: 'button', href: '/people', onclick: (ev) => { ev.preventDefault(); go('/people'); } }, 'People on this server')),
+        h('h3', {}, 'Running this server'),
+        h('p', { class: 'sub' }, 'See who has an account, suspend or delete accounts, and withdraw access someone has given.'),
+        h('div', { class: 'actions' }, h('a', { class: 'button', href: '/people', onclick: (ev) => { ev.preventDefault(); go('/people'); } }, 'Manage people')),
       ),
       h('section', { class: 'card' },
         h('h3', {}, 'Track reading in your browser'),
@@ -804,68 +875,121 @@ function accountScreen() {
           h('li', {}, 'Create a connection code here, open any fic page, choose Connect in the Fic Hoard panel, and paste it.'),
         ),
         state.newCode && h('div', { class: 'notice' }, 'Your connection code. It is not shown again.', h('div', { class: 'token' }, state.newCode),
-          navigator.clipboard && h('button', { class: 'button', onclick: () => navigator.clipboard.writeText(state.newCode).then(() => { toast('Code copied.'); render(); }) }, 'Copy code')),
-        h('div', { class: 'actions' }, h('button', { class: 'button primary', onclick: () => act(() => api('POST', '/tokens', { name: 'Browser script' }), (r) => { state.newCode = connectionCode(r.token); }) }, 'Create connection code')),
+          navigator.clipboard && h('button', { class: 'button primary', onclick: () => copy(state.newCode, 'Code copied.') }, 'Copy code')),
+        h('div', { class: 'actions' }, h('button', { class: state.newCode ? 'button' : 'button primary', onclick: () => act(() => api('POST', '/tokens', { name: 'Browser script' }), (r) => { state.newCode = connectionCode(r.token); }) }, state.newCode ? 'Create another code' : 'Create connection code')),
       ),
       h('section', { class: 'card' },
         h('h3', {}, 'Devices and bridges'),
-        h('p', { class: 'sub' }, 'A token lets one device or program, such as an e-reader bridge, report your reading. Each can be removed without affecting the others.'),
+        h('p', { class: 'sub' }, 'A device token is a long password made for one device or program, such as an e-reader bridge, so that it can report your reading. It works in your hoard only: it cannot change your account. Each can be removed without affecting the others.'),
         state.newToken && h('div', { class: 'notice' }, `Copy the token for "${state.newToken.name}" now. It is not shown again.`, h('div', { class: 'token' }, state.newToken.token),
-          navigator.clipboard && h('button', { class: 'button', onclick: () => navigator.clipboard.writeText(state.newToken.token).then(() => { toast('Token copied.'); render(); }) }, 'Copy token')),
+          navigator.clipboard && h('button', { class: 'button', onclick: () => copy(state.newToken.token, 'Token copied.') }, 'Copy token')),
         h('form', { class: 'inline', onsubmit: (ev) => { ev.preventDefault(); act(() => api('POST', '/tokens', { name: name.value }), (r) => { state.newToken = { name: r.name, token: r.token }; }); } },
           h('label', { for: 'token-name' }, 'Name for a new token'), name, h('button', { class: 'button primary' }, 'Create token')),
-        tokens.length ? h('ul', { class: 'plain' }, tokens.map((t) => h('li', {}, h('span', {}, t.name, h('div', { class: 'sub' }, t.lastUsedAt ? `Last used ${longDate(t.lastUsedAt.slice(0, 10))}` : 'Never used')),
-          h('button', { class: 'button danger', onclick: () => confirm(`Remove the token "${t.name}"? The device using it will stop syncing.`) && act(() => api('DELETE', `/tokens/${t.id}`), () => toast('Token removed.')) }, 'Remove')))) : null,
+        tokens.length ? h('ul', { class: 'plain' }, tokens.map((t) => h('li', {}, h('span', {}, t.name, h('div', { class: 'sub' }, t.lastUsedAt ? `Last used ${longDay(t.lastUsedAt)}` : 'Never used')),
+          h('button', { class: 'button danger', 'aria-label': `Remove the token ${t.name}`, onclick: () => confirm(`Remove the token "${t.name}"? The device using it will stop syncing.`) && act(() => api('DELETE', `/tokens/${t.id}`), () => toast('Token removed.')) }, 'Remove token')))) : null,
       ),
-      (canInvite || invites.length > 0) && h('section', { class: 'card' },
+      invitesShown && h('section', { class: 'card' },
         h('h3', {}, 'Invite people'),
         h('p', { class: 'sub' }, state.signup === 'invite' ? 'This server takes new accounts by invite only. Each invite works once.' : 'Invites are only needed while sign-up is by invite. Right now sign-up is ' + state.signup + '.',
-          left != null && ` You can make ${plural(left, 'more invite')}.`,
+          left != null && (left > 0 ? ` You can make ${plural(left, 'more invite')}.` : ' You have used all your invites. Withdrawing one nobody has used gives it back.'),
           ' You answer for the people you invite: if you are removed for misuse, they can be too.'),
         state.newInvite && h('div', { class: 'notice' }, 'Send this link. It is not shown again.',
           h('div', { class: 'token' }, inviteLink),
           h('div', { class: 'sub' }, `Or the code by itself: ${state.newInvite.code}`),
-          navigator.clipboard && h('button', { class: 'button', onclick: () => navigator.clipboard.writeText(inviteLink).then(() => { toast('Link copied.'); render(); }) }, 'Copy link')),
-        h('form', { class: 'inline', onsubmit: (ev) => { ev.preventDefault(); act(() => api('POST', '/invites', { note: inviteNote.value.trim() || undefined }), (r) => { state.newInvite = r; }); } },
-          h('label', { for: 'invite-note' }, 'New invite: who is it for? (optional)'), inviteNote, h('button', { class: 'button primary' }, 'Create invite')),
-        invites.length ? h('ul', { class: 'plain' }, invites.map((i) => h('li', {}, h('span', {}, i.note || 'No note', h('div', { class: 'sub' }, `${i.used ? (i.usedBy ? `Used by ${i.usedBy}` : 'Used') : 'Not used yet'} · made ${longDate(i.createdAt.slice(0, 10))}${state.user?.admin && i.by && i.by !== state.user.username ? ` by ${i.by}` : ''}`)),
-          !i.used && h('button', { class: 'button danger', onclick: () => act(() => api('DELETE', `/invites/${i.id}`), () => toast('Invite withdrawn.')) }, 'Withdraw')))) : null,
+          navigator.clipboard && h('button', { class: 'button primary', onclick: () => copy(inviteLink, 'Link copied.') }, 'Copy link')),
+        (state.user?.admin || left > 0) && h('form', { class: 'inline', onsubmit: (ev) => { ev.preventDefault(); act(() => api('POST', '/invites', { note: inviteNote.value.trim() || undefined }), (r) => { state.newInvite = r; }); } },
+          h('label', { for: 'invite-note' }, 'New invite: who is it for? (optional)'), inviteNote, h('button', { class: 'button primary' }, 'Create invite'),
+          h('span', { class: 'sub' }, 'A reminder for you. The people who run this server can see it too.')),
+        invites.length ? h('ul', { class: 'plain' }, invites.map((i) => h('li', {}, h('span', {}, i.note || 'No note', h('div', { class: 'sub' }, `${i.used ? (i.usedBy ? `Used by ${i.usedBy}` : 'Used') : 'Not used yet'} · made ${longDay(i.createdAt)}${state.user?.admin && i.by && i.by !== state.user.username ? ` by ${i.by}` : ''}`)),
+          !i.used && h('button', { class: 'button danger', 'aria-label': `Withdraw the invite ${i.note || 'with no note'}`, onclick: () => confirm('Withdraw this invite? A link already sent stops working.') && act(() => api('DELETE', `/invites/${i.id}`), () => toast('Invite withdrawn.')) }, 'Withdraw invite')))) : null,
+      ),
+      h('section', { class: 'card' },
+        h('h3', {}, 'Change password'),
+        h('form', { class: 'inline', onsubmit: (ev) => { ev.preventDefault(); act(() => api('POST', '/account/password', { current: current.value, password: next.value }), (r) => toast(`Password changed.${r.ended ? ` Signed out of ${plural(r.ended, 'other browser')}.` : ''}`)); } },
+          h('label', { for: 'pw-current' }, 'Current password'), current,
+          h('label', { for: 'pw-new' }, 'New password (10 or more characters)'), next,
+          h('span', { class: 'sub' }, 'Every other browser signed in to your account is signed out. Device tokens keep working.'),
+          h('button', { class: 'button' }, 'Change password')),
       ),
       h('section', { class: 'card' },
         h('h3', {}, 'Your data'),
-        h('p', { class: 'sub' }, 'Everything this server holds about you, as one file.'),
+        h('p', { class: 'sub' }, window.FicHoardApp ? 'Everything this server holds about you, as one file. To download it, open your server in a browser: the app cannot save files.' : 'Everything this server holds about you, as one file.'),
         h('div', { class: 'actions' },
-          h('button', { class: 'button', onclick: () => act(() => api('GET', '/account/export'), download) }, 'Download my data'),
-          h('a', { class: 'button', href: '/privacy', onclick: (ev) => { ev.preventDefault(); go('/privacy'); } }, 'What is kept about me'),
+          !window.FicHoardApp && h('button', { class: 'button', onclick: () => act(() => api('GET', '/account/export'), download) }, 'Download my data'),
+          h('a', { class: 'button', href: '/privacy', onclick: (ev) => { ev.preventDefault(); go('/privacy'); } }, 'Read the privacy page'),
         ),
       ),
       // Inside the Android app: which server it is using, and the way to point it at another.
       window.FicHoardApp && h('section', { class: 'card' },
         h('h3', {}, 'This app'),
         h('p', { class: 'sub' }, `Fic Hoard for Android ${window.FicHoardApp.version()}, connected to ${window.FicHoardApp.server()}.`),
-        window.FicHoardApp.session && h('p', { class: 'sub' }, 'Fics open inside the app, on their own site\'s pages, and your place is kept as you read. Your sign-in for a fic site stays between you and that site: Fic Hoard never sees it. Fic Hoard is unofficial: it is not connected to Archive of Our Own or FanFiction.Net.'),
+        window.FicHoardApp.session && h('p', { class: 'sub' }, 'Fics open inside the app as their text alone, in colours and type you choose, and your place is kept as you read. The text goes from its site to your screen and nowhere else. Your sign-in for a fic site stays between you and that site: Fic Hoard never sees it. Fic Hoard is unofficial: it is not connected to Archive of Our Own or FanFiction.Net.'),
         h('div', { class: 'actions' }, h('button', { class: 'button', onclick: () => confirm('Disconnect this app from this server and choose another? Your account here is not affected.') && window.FicHoardApp.changeServer() }, 'Use a different server')),
       ),
       h('section', { class: 'card' },
         h('h3', {}, 'Delete account'),
-        h('p', { class: 'sub' }, 'Removes your account, hoard and reading log from this server. This cannot be undone.'),
-        h('div', { class: 'actions' }, h('button', { class: 'button danger', onclick: () => { const pw = prompt('Type your password to delete your account.'); if (pw) act(() => api('DELETE', '/account', { password: pw }), () => { signedOut(); toast('Your account has been deleted.'); }); } }, 'Delete my account')),
+        h('p', { class: 'sub' }, state.user?.admin ? 'Your account helps run this server, so it cannot be deleted here: take it off the server\'s admin list first.' : 'Removes your account, hoard and reading log from this server. This cannot be undone.'),
+        !state.user?.admin && h('div', { class: 'actions' }, h('button', { class: 'button danger', onclick: openDelete }, 'Delete my account')),
       ),
     );
   };
-  draw();
+  const refresh = async () => {
+    try {
+      const [t, i] = await Promise.all([api('GET', '/tokens'), invitesShown ? api('GET', '/invites') : { invites: [] }]);
+      state.account = { tokens: t.tokens, sessions: t.sessions ?? [], invites: i.invites };
+    } catch (e) {
+      if (!box.isConnected || !state.user) return;
+      // Nothing to show yet: say why, and offer the way on (and the way out).
+      if (!state.account) {
+        fill(box, h('h2', {}, 'Account'), h('div', { class: 'notice err', role: 'alert' }, h('span', {}, `Could not load your account: ${e.message}`), h('button', { class: 'button', onclick: () => { fill(box, h('h2', {}, 'Account'), h('p', { class: 'quiet' }, 'Looking…')); refresh(); } }, 'Try again')),
+          h('div', { class: 'actions' }, h('button', { class: 'button', onclick: () => { signedOut(); render(); } }, 'Sign out of this browser')));
+      }
+      return;
+    }
+    if (box.isConnected) keepingFocus(box, () => draw(state.account));
+  };
+  // What was last known is shown at once, so the screen does not collapse and jump while it asks again.
+  if (state.account) draw(state.account);
+  else fill(box, h('h2', {}, 'Account'), h('p', { class: 'quiet' }, 'Looking…'));
+  refresh();
   return box;
+}
+
+/** Deleting an account asks for the password in a field a password manager can fill, and that hides what is typed. */
+function openDelete() {
+  const pw = h('input', { id: 'delete-pw', type: 'password', autocomplete: 'current-password', required: true });
+  const problem = h('div', { class: 'notice err', role: 'alert', hidden: true });
+  const dialog = h('dialog', { 'aria-labelledby': 'delete-title', onclose: () => dialog.remove() },
+    h('form', {
+      onsubmit: async (ev) => {
+        ev.preventDefault();
+        try {
+          await api('DELETE', '/account', { password: pw.value });
+          dialog.close();
+          signedOut();
+          render();
+          toast('Your account has been deleted.');
+        } catch (e) {
+          problem.textContent = e.message;
+          problem.hidden = false;
+        }
+      },
+    },
+      h('h2', { id: 'delete-title' }, 'Delete your account?'),
+      h('p', { class: 'sub' }, 'Your account, hoard and reading log are removed from this server. This cannot be undone.'),
+      h('div', { class: 'field column' }, h('label', { for: 'delete-pw' }, 'Your password'), pw),
+      problem,
+      h('div', { class: 'actions end' }, h('button', { class: 'button', type: 'button', onclick: () => dialog.close() }, 'Cancel'), h('button', { class: 'button danger' }, 'Delete my account')),
+    ),
+  );
+  document.body.append(dialog);
+  dialog.showModal();
+  pw.focus();
 }
 
 function peopleScreen() {
   const box = h('div', {}, h('h2', {}, 'People on this server'), h('p', { class: 'quiet' }, 'Looking…'));
-  const draw = async () => {
-    let people;
-    try {
-      people = (await api('GET', '/admin/people')).people;
-    } catch (e) {
-      return fill(box, h('h2', {}, 'People on this server'), h('p', { class: 'quiet' }, e.message));
-    }
+  const draw = (people) => {
     const path = (p) => `/admin/people/${encodeURIComponent(p.username)}`;
     const doIt = (question, request, said) => confirm(question) && act(request, (r) => toast(said(r)));
     fill(box,
@@ -875,33 +999,45 @@ function peopleScreen() {
         const mine = p.username === state.user.username;
         return h('section', { class: 'card' },
           h('h3', {}, p.username, mine && h('span', { class: 'badge' }, 'You'), p.admin && !mine && h('span', { class: 'badge' }, 'Runs this server'), p.suspended && h('span', { class: 'badge warn' }, 'Suspended')),
-          h('div', { class: 'sub' }, [`Joined ${longDate(p.createdAt.slice(0, 10))}`, p.lastActiveAt ? `last active ${longDate(p.lastActiveAt)}` : 'not active yet',
-            p.invitedBy && `invited by ${p.invitedBy}`, p.invited > 0 && `has let in ${plural(p.invited, 'person', 'people')}`].filter(Boolean).join(' · ')),
-          !mine && !p.admin && h('details', {},
+          h('div', { class: 'sub' }, [`Joined ${longDay(p.createdAt)}`, p.lastActiveAt ? `last active ${longDate(p.lastActiveAt)}` : 'not active yet',
+            p.invitedBy && `invited by ${p.invitedBy}`, p.invited > 0 && `has invited ${plural(p.invited, 'person', 'people')}, directly or through them`].filter(Boolean).join(' · ')),
+          !mine && !p.admin && h('details', { open: state.open.has(`person-${p.username}`), ontoggle: (ev) => (ev.target.open ? state.open.add(`person-${p.username}`) : state.open.delete(`person-${p.username}`)) },
             h('summary', {}, `Manage ${p.username}`),
             h('div', { class: 'actions' },
-              h('button', { class: 'button', onclick: () => doIt(`Sign ${p.username} out of every browser and device? They can sign in again with their password.`, () => api('POST', `${path(p)}/sign-out`), (r) => `Signed ${p.username} out of ${plural(r.ended, 'place')}.`) }, 'Sign out everywhere'),
+              h('button', { class: 'button', onclick: () => doIt(`Sign ${p.username} out of every browser and device? They can sign in again with their password.`, () => api('POST', `${path(p)}/sign-out`), (r) => `Signed ${p.username} out of ${plural(r.ended, 'place')}.`) }, `Sign ${p.username} out everywhere`),
               p.suspended
-                ? h('button', { class: 'button', onclick: () => act(() => api('POST', `${path(p)}/suspend`, { suspended: false }), () => toast(`${p.username} can sign in again.`)) }, 'Lift suspension')
-                : h('button', { class: 'button', onclick: () => doIt(`Suspend ${p.username}? They are signed out everywhere and cannot sign in until you lift it. Nothing of theirs is deleted.`, () => api('POST', `${path(p)}/suspend`, {}), () => `${p.username} is suspended.`) }, 'Suspend'),
+                ? h('button', { class: 'button', onclick: () => act(() => api('POST', `${path(p)}/suspend`, { suspended: false }), () => toast(`${p.username} can sign in again.`)) }, `Lift ${p.username}'s suspension`)
+                : h('button', { class: 'button', onclick: () => doIt(`Suspend ${p.username}? They are signed out everywhere and cannot sign in until you lift it. Invites they have not handed out are withdrawn. Nothing else of theirs is deleted.`, () => api('POST', `${path(p)}/suspend`, {}), () => `${p.username} is suspended.`) }, `Suspend ${p.username}`),
             ),
             h('div', { class: 'actions' },
-              h('button', { class: 'button danger', onclick: () => doIt(`Delete ${p.username}'s account? Their hoard, reading log and unused invites are erased. This cannot be undone.`, () => api('DELETE', path(p)), () => `${p.username} has been deleted.`) }, 'Delete account'),
-              p.invited > 0 && h('button', { class: 'button danger', onclick: () => doIt(`Delete ${p.username} AND the ${plural(p.invited, 'person', 'people')} they let in (directly or through others)? All of their data is erased. This cannot be undone.`, () => api('DELETE', `${path(p)}?invited=1`), (r) => `Deleted ${r.deleted.join(', ')}.`) }, `Delete with the ${plural(p.invited, 'person', 'people')} they let in`),
+              h('button', { class: 'button danger', onclick: () => doIt(`Delete ${p.username}'s account? Their hoard, reading log and unused invites are erased. This cannot be undone.`, () => api('DELETE', path(p)), () => `${p.username} has been deleted.`) }, `Delete ${p.username}'s account`),
+              p.invited > 0 && h('button', { class: 'button danger', onclick: () => doIt(`Delete ${p.username} AND the ${plural(p.invited, 'person', 'people')} they invited (directly or through others)? All of their data is erased. This cannot be undone.`, () => api('DELETE', `${path(p)}?invited=1`), (r) => `Deleted ${r.deleted.join(', ')}.`) }, `Delete ${p.username} and the ${plural(p.invited, 'person', 'people')} they invited`),
             ),
           ),
         );
       }),
     );
   };
-  draw();
+  const refresh = async () => {
+    try {
+      state.people = (await api('GET', '/admin/people')).people;
+    } catch (e) {
+      if (box.isConnected && !state.people) fill(box, h('h2', {}, 'People on this server'), h('div', { class: 'notice err', role: 'alert' }, h('span', {}, `Could not load the list: ${e.message}`), h('button', { class: 'button', onclick: refresh }, 'Try again')));
+      return;
+    }
+    if (box.isConnected) keepingFocus(box, () => draw(state.people));
+  };
+  if (state.people) draw(state.people);
+  refresh();
   return box;
 }
 
 function download(data) {
   const a = h('a', { href: URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })), download: 'fic-hoard-export.json' });
+  document.body.append(a);
   a.click();
-  URL.revokeObjectURL(a.href);
+  // Not at once: some browsers have not begun the download by the time the next line runs.
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 60_000);
   toast('Download started.');
 }
 
@@ -913,6 +1049,7 @@ function privacyScreen() {
     h('section', { class: 'card' }, h('h3', {}, 'What is kept'),
       h('ul', { class: 'plain' },
         item('Your account', 'A username and a scrambled form of your password that cannot be turned back into the password. An email address only if you choose to give one. Who invited you, if you joined by invite.'),
+        item('Invites you make', 'When you made each one, the reminder you wrote on it if any, and who used it.'),
         item('Your hoard', 'For each fic on your shelves: its shelf, the chapter you have reached, the dates you added, started and finished it, and your own rating and note.'),
         item('Your reading log', 'When your position in a fic moved, and which app or device reported it.'),
         item('What steers your suggestions', 'Each "more like this", "less like this" and "not interested" you have chosen, and your list of tags never to suggest.'),
@@ -927,11 +1064,12 @@ function privacyScreen() {
     h('section', { class: 'card' }, h('h3', {}, 'Who can see it'),
       h('p', {}, 'Only you. Your hoard, ratings and notes are private. Nothing is sold or shared. Details about fics themselves (title, tags, chapter counts) go into a catalogue shared by everyone on this server, without any link to who reads them.')),
     h('section', { class: 'card' }, h('h3', {}, 'What the people running this server can see and do'),
-      h('p', {}, 'Their screen shows your username, when you joined and were last active, and who invited you. It does not show your hoard, ratings or notes. They can sign you out, suspend your account, or delete it with everything in it.'),
+      h('p', {}, 'Their screen shows your username, when you joined and were last active, who invited you, and the invites you have made with the reminders you wrote on them. It does not show your hoard, ratings or notes. They can sign you out, suspend your account, or delete it with everything in it.'),
       h('p', {}, 'Whoever runs a server also controls the computer it is on. Use a server run by someone you trust, or run your own.')),
     h('section', { class: 'card' }, h('h3', {}, 'Your controls'),
-      h('p', {}, 'On the Account screen you can download everything held about you, and delete your account, which removes your hoard and reading log from this server.')),
-    state.contact && h('section', { class: 'card' }, h('h3', {}, 'Contact'), h('p', {}, `The person running this server can be reached at: ${state.contact}`)),
+      h('p', {}, 'On the Account screen you can change your password, sign out everywhere else, download everything held about you, and delete your account, which removes your hoard and reading log from this server.')),
+    state.contact && h('section', { class: 'card' }, h('h3', {}, 'Contact'), h('p', {}, 'The person running this server can be reached at: ',
+      /^(https:\/\/|mailto:)/.test(state.contact) ? h('a', { href: state.contact, target: '_blank', rel: 'noopener noreferrer' }, state.contact.replace(/^mailto:/, '')) : state.contact)),
     h('p', { class: 'sub' }, 'Fic Hoard is free, open-source software. Each server is run independently.'),
   ];
 }
@@ -945,11 +1083,14 @@ function authScreen() {
   const keep = (key) => (ev) => { typed[key] = ev.target.value; };
   const box = h('div', { class: 'auth' });
   const draw = () => {
-    const user = h('input', { name: 'username', placeholder: 'Username', 'aria-label': 'Username', autocomplete: 'username', required: true, autocapitalize: 'none', value: typed.username, oninput: keep('username') });
-    const pass = h('input', { name: 'password', type: 'password', 'aria-label': 'Password', placeholder: mode === 'in' ? 'Password' : 'Password (10 or more characters)', autocomplete: mode === 'in' ? 'current-password' : 'new-password', required: true, value: typed.password, oninput: keep('password') });
-    const invite = mode === 'up' && state.signup === 'invite' ? h('input', { name: 'invite', placeholder: 'Invite code', 'aria-label': 'Invite code', required: true, autocapitalize: 'none', autocomplete: 'off', value: typed.invite, oninput: keep('invite') }) : null;
+    const user = h('input', { id: 'auth-username', name: 'username', autocomplete: 'username', required: true, autocapitalize: 'none', value: typed.username, oninput: keep('username') });
+    const pass = h('input', { id: 'auth-password', name: 'password', type: 'password', autocomplete: mode === 'in' ? 'current-password' : 'new-password', required: true, value: typed.password, oninput: keep('password') });
+    const invite = mode === 'up' && state.signup === 'invite' ? h('input', { id: 'auth-invite', name: 'invite', required: true, autocapitalize: 'none', autocomplete: 'off', value: typed.invite, oninput: keep('invite') }) : null;
+    const button = h('button', { class: 'button primary' }, mode === 'in' ? 'Sign in' : 'Create account');
     const submit = async (ev) => {
       ev.preventDefault();
+      if (button.disabled) return;
+      button.disabled = true;
       try {
         state.error = null;
         const r = await api('POST', mode === 'in' ? '/sessions' : '/accounts', { username: user.value, password: pass.value, ...(invite ? { invite: invite.value } : {}) });
@@ -961,16 +1102,19 @@ function authScreen() {
         draw();
       }
     };
+    const labelled = (input, text) => input && h('div', { class: 'field column' }, h('label', { for: input.id }, text), input);
     fill(box,
       h('img', { src: '/icons/icon-192.png', alt: '' }),
       h('h1', {}, 'Fic Hoard'),
       h('p', {}, 'Keep track of the fics you are reading.'),
-      invited && mode === 'up' && h('div', { class: 'notice' }, 'You have been invited. Choose a username and password to start.'),
-      state.error && h('div', { class: 'notice err', role: 'alert' }, state.error),
-      h('form', { onsubmit: submit }, user, pass, invite, h('button', { class: 'button primary' }, mode === 'in' ? 'Sign in' : 'Create account')),
+      invited && mode === 'up' && h('p', { class: 'welcome' }, 'You have been invited. Choose a username and password to start.'),
+      h('form', { onsubmit: submit }, labelled(user, 'Username'), labelled(pass, mode === 'in' ? 'Password' : 'Password (10 or more characters)'), labelled(invite, 'Invite code'),
+        // Beside the button that was pressed, and under the fields it is about.
+        state.error && h('div', { class: 'notice err', role: 'alert' }, state.error), button),
       mode === 'up' && state.signup === 'invite' && h('p', { class: 'sub' }, 'This server is invite-only for now.'),
+      state.signup === 'closed' && h('p', { class: 'sub' }, 'This server is not taking new accounts. To get one, ask the person who runs it.'),
       state.signup !== 'closed' && h('button', { class: 'linklike', type: 'button', onclick: () => { mode = mode === 'in' ? 'up' : 'in'; state.error = null; draw(); } }, mode === 'in' ? 'New here? Create an account' : 'Have an account? Sign in'),
-      h('a', { class: 'linklike', href: '/privacy', onclick: (ev) => { ev.preventDefault(); go('/privacy'); } }, 'Privacy'),
+      h('a', { class: 'linklike', href: '/privacy', onclick: (ev) => { ev.preventDefault(); go('/privacy'); } }, 'Read the privacy page'),
     );
   };
   draw();
@@ -981,23 +1125,33 @@ function authScreen() {
 
 let addDialog = null;
 function openAdd() {
-  const link = h('input', { type: 'url', id: 'add-link', placeholder: 'https://archiveofourown.org/works/…', required: true, inputmode: 'url' });
+  // Plain text, not "url": a share sheet often pastes a title with the link somewhere in it.
+  const link = h('input', { type: 'text', id: 'add-link', placeholder: 'https://archiveofourown.org/works/…', required: true, inputmode: 'url', autocapitalize: 'none', autocomplete: 'off', spellcheck: false });
   const shelf = h('select', { id: 'add-shelf' }, SHELVES.slice(0, 3).map(([v, , long]) => h('option', { value: v, selected: v === 'to_read' }, long)));
   const problem = h('div', { class: 'notice err', role: 'alert', hidden: true });
   const close = () => addDialog?.close();
+  let adding = false;
   addDialog = h('dialog', { 'aria-labelledby': 'add-title', onclose: () => { addDialog?.remove(); addDialog = null; } },
     h('form', {
       onsubmit: async (ev) => {
         ev.preventDefault();
+        if (adding) return;
+        adding = true;
         try {
-          const entry = await api('PUT', '/library', { work: { url: link.value.trim() }, status: shelf.value });
+          const url = /https?:\/\/\S+/.exec(link.value)?.[0] ?? link.value.trim();
+          // First without a shelf: that adds a new fic and leaves one already hoarded exactly as it is.
+          let entry = await api('PUT', '/library', { work: { url } });
+          const had = state.entries.some((x) => keyOf(x) === keyOf(entry));
+          if (!had && entry.status !== shelf.value) entry = await api('PATCH', entryPath(entry), { status: shelf.value });
           replaceEntry(entry);
           close();
-          toast(`Hoarded: ${shelfName(entry.status)}.`);
+          toast(had ? `Already in your hoard, on ${shelfName(entry.status)}. Nothing was changed.` : `Hoarded: ${shelfName(entry.status)}.`);
           render();
         } catch (e) {
           problem.textContent = e.message;
           problem.hidden = false;
+        } finally {
+          adding = false;
         }
       },
     },
@@ -1018,7 +1172,7 @@ function openAdd() {
 
 function frame(path, content) {
   const news = state.entries.filter(hasUpdate).length;
-  const tab = (to, label, ico, badge) => h('a', { href: to, 'aria-current': path === to ? 'page' : null, onclick: (ev) => { ev.preventDefault(); go(to); } },
+  const tab = (to, label, ico, badge) => h('a', { href: to, 'aria-current': path === to ? 'page' : null, 'aria-label': badge ? `${label}, ${plural(badge, 'fic', 'fics')} with something new` : null, onclick: (ev) => { ev.preventDefault(); go(to); } },
     icon(ico), h('span', {}, label), badge ? h('span', { class: 'dot', title: `${badge} with something new` }, badge) : null);
   return [
     h('header', { class: 'top' },
@@ -1027,7 +1181,7 @@ function frame(path, content) {
       h('button', { class: 'button add', onclick: openAdd }, icon(ICONS.add), h('span', {}, 'Hoard a fic')),
     ),
     h('main', {},
-      state.error && h('div', { class: 'notice err', role: 'alert' }, h('span', {}, state.error), h('button', { class: 'button', onclick: () => { state.error = null; render(); } }, 'Dismiss')),
+      state.error && h('div', { class: 'notice err', role: 'alert' }, h('span', {}, state.error), h('button', { class: 'button', onclick: () => { state.error = null; render(); } }, 'Hide this message')),
       content,
     ),
   ];
@@ -1047,12 +1201,66 @@ function tellApp() {
   } catch { /* an older app without a reader */ }
 }
 
+/** What has the focus, in words that still find it after the screen is rebuilt. */
+function focusMark(within) {
+  const el = document.activeElement;
+  if (!el || el === document.body || !within.contains(el)) return null;
+  if (el.id) return { id: el.id };
+  const card = el.closest('[data-work]');
+  const scope = card ?? within;
+  const all = [...scope.querySelectorAll('a[href], button, input, select, textarea, summary')];
+  return { work: card?.dataset.work ?? null, index: all.indexOf(el), text: el.textContent };
+}
+function refocus(within, mark) {
+  if (!mark) return;
+  let el = null;
+  if (mark.id) el = document.getElementById(mark.id);
+  else {
+    const scope = mark.work ? [...within.querySelectorAll('[data-work]')].find((c) => c.dataset.work === mark.work) : within;
+    const all = scope ? [...scope.querySelectorAll('a[href], button, input, select, textarea, summary')] : [];
+    // The same control if it is still there (its label may have changed: "Mark chapter 4 read" is now 5), else its neighbour.
+    el = all[mark.index] ?? all.at(-1) ?? scope;
+  }
+  if (el && el !== document.activeElement) {
+    if (!el.matches?.('a[href], button, input, select, textarea, summary')) el.tabIndex = -1;
+    el.focus({ preventScroll: true });
+  }
+}
+/** Rebuild part of the screen without losing the reader's place in it: the focus, and any note half typed. */
+function keepingFocus(within, redraw) {
+  const mark = focusMark(within);
+  const typed = new Map([...within.querySelectorAll('[data-work] textarea')].map((t) => [t.closest('[data-work]').dataset.work, t.value]));
+  const y = window.scrollY;
+  redraw();
+  for (const t of within.querySelectorAll('[data-work] textarea')) {
+    const was = typed.get(t.closest('[data-work]').dataset.work);
+    if (was !== undefined && was !== t.value && was.trim() !== t.value.trim()) t.value = was;
+  }
+  refocus(within, mark);
+  if (window.scrollY !== y) window.scrollTo(0, y);
+}
+
 function render() {
+  keepingFocus(root, draw);
+}
+
+function draw() {
   tellApp();
   // The hoard used to be called the library: old links and bookmarks still arrive.
   if (location.pathname === '/library') history.replaceState(null, '', '/hoard');
   const path = location.pathname;
   state.discover.near = null;
+  // Signed in, but the server could not be asked who as: that is not "signed out", and not the moment for a password.
+  if (state.token && !state.user && state.unreachable) {
+    fill(root, h('div', { class: 'auth' },
+      h('img', { src: '/icons/icon-192.png', alt: '' }),
+      h('h1', {}, 'Fic Hoard'),
+      h('div', { class: 'notice err', role: 'alert' }, `Could not reach your server: ${state.unreachable}`),
+      h('button', { class: 'button primary', onclick: (ev) => { ev.target.disabled = true; start(); } }, 'Try again'),
+      h('button', { class: 'linklike', type: 'button', onclick: () => { signedOut(); render(); } }, 'Sign out of this browser instead')));
+    document.title = 'Fic Hoard';
+    return;
+  }
   if (!(state.token && state.user)) {
     fill(root, path === '/privacy' ? h('main', { class: 'solo' }, privacyScreen(), h('button', { class: 'button', onclick: () => go('/') }, 'Back to sign in')) : authScreen());
     document.title = 'Fic Hoard';
@@ -1078,11 +1286,14 @@ async function start() {
     try {
       await load();
     } catch (e) {
-      if (state.token) state.error = e.message;
+      // (A session that is over has already been dropped, and the sign-in form says so.)
+      if (state.token) state.unreachable = e.message;
+      else state.error = e.message;
     }
   }
-  // Opened from a phone's share sheet (see manifest share_target).
-  if (location.pathname === '/share') {
+  // Opened from a phone's share sheet (see manifest share_target). While the server cannot be
+  // reached the address is left as it is, so that "Try again" still knows what was shared.
+  if (location.pathname === '/share' && !state.unreachable) {
     const url = sharedUrl(new URLSearchParams(location.search));
     history.replaceState(null, '', '/hoard');
     if (url && state.token && state.user) {
@@ -1101,5 +1312,18 @@ async function start() {
 }
 
 window.addEventListener('popstate', render);
+// Coming back to the app (from reading a chapter in another tab, or in the Android app's reader):
+// what is shown may be behind. Ask again, unless the reader is in the middle of something.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !state.token || !state.user || Date.now() - loadedAt < 5000) return;
+  if (document.querySelector('dialog[open]') || document.activeElement?.matches?.('input, textarea, select')) return;
+  const sign = () => JSON.stringify(state.entries.map((e) => [keyOf(e), e.status, e.lastChapter, e.newChapters, e.work.chaptersPosted]));
+  const before = sign();
+  load().then(() => {
+    if (sign() === before) return; // nothing moved: leave the screen alone
+    discoverStale();
+    render();
+  }, () => { /* still showing what it had */ });
+});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 start();

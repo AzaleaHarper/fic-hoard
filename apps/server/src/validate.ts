@@ -32,11 +32,20 @@ export function oneOf<T extends string>(v: unknown, name: string, allowed: reado
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
 
-function optDate(v: unknown, name: string): string | undefined {
+/**
+ * A day a site gave for a fic. It has to be a real day (2026-02-31 is not), and not one that
+ * has yet to come: the catalogue ignores any report older than the newest it holds, so a date
+ * far in the future would shut out every true report after it.
+ */
+function optDate(v: unknown, name: string, now: Date): string | undefined {
   if (v === undefined || v === null) return undefined;
-  if (typeof v !== 'string' || !ISO_DATE.test(v) || Number.isNaN(Date.parse(v))) throw bad(`"${name}" must be a date like 2024-03-04.`);
-  return v;
+  const t = typeof v === 'string' && ISO_DATE.test(v) ? Date.parse(`${v}T00:00:00Z`) : NaN;
+  if (Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== v || v < '1970-01-01') throw bad(`"${name}" must be a date like 2024-03-04.`);
+  // Two days of room: the sites keep their own clocks, in their own time zones.
+  if (t > now.getTime() + 2 * 86_400_000) throw bad(`"${name}" is a date that has not come yet.`);
+  return v as string;
 }
 
 function strList(v: unknown, name: string, maxItems = 300, maxLen = 200): string[] {
@@ -76,7 +85,7 @@ export function workRef(v: unknown, name = 'work'): WorkRef {
  * so fic text cannot be smuggled into the catalogue. The author's summary is kept, as
  * plain text of limited length.
  */
-export function workMeta(v: unknown, name = 'meta'): WorkMeta {
+export function workMeta(v: unknown, name = 'meta', now: Date = new Date()): WorkMeta {
   if (!isObj(v)) throw bad(`"${name}" must be an object.`);
   const ref = workRef(v, name);
   const authors: Author[] = [];
@@ -115,8 +124,8 @@ export function workMeta(v: unknown, name = 'meta'): WorkMeta {
     chaptersPosted,
     chaptersPlanned,
     complete: v.complete === true,
-    publishedAt: optDate(v.publishedAt, `${name}.publishedAt`),
-    updatedAt: optDate(v.updatedAt, `${name}.updatedAt`),
+    publishedAt: optDate(v.publishedAt, `${name}.publishedAt`, now),
+    updatedAt: optDate(v.updatedAt, `${name}.updatedAt`, now),
     series,
   };
 }
@@ -124,8 +133,8 @@ export function workMeta(v: unknown, name = 'meta'): WorkMeta {
 /** An event time from a client: ISO timestamp, never in the future. Falls back to now. */
 export function eventTime(v: unknown, now: Date): string {
   if (v === undefined || v === null) return now.toISOString();
-  if (typeof v !== 'string') throw bad('"at" must be an ISO timestamp.');
+  if (typeof v !== 'string' || !ISO_TIME.test(v)) throw bad('"at" must be an ISO timestamp, like 2024-03-04T05:06:07Z.');
   const t = Date.parse(v);
-  if (Number.isNaN(t)) throw bad('"at" must be an ISO timestamp.');
+  if (Number.isNaN(t) || t < Date.UTC(2000, 0, 1)) throw bad('"at" must be an ISO timestamp, like 2024-03-04T05:06:07Z.');
   return new Date(Math.min(t, now.getTime())).toISOString();
 }
