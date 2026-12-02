@@ -188,11 +188,45 @@ class ApiClient implements HoardApi {
   }
 
   @override
-  Future<Entry> hoard(WorkRef work, {Shelf? shelf}) async => Entry.fromJson(
+  Future<Entry> hoard(
+    WorkRef work, {
+    Shelf? shelf,
+    Map<String, dynamic>? meta,
+  }) async => Entry.fromJson(
     await _object(
       'PUT',
       '/library',
-      body: {'work': work.toJson(), 'status': ?_shelfName(shelf)},
+      body: {
+        'work': work.toJson(),
+        'status': ?_shelfName(shelf),
+        'meta': ?meta,
+      },
+    ),
+  );
+
+  @override
+  Future<List<Entry>> lookup(List<WorkId> works) async {
+    final answer = await _object(
+      'POST',
+      '/library/lookup',
+      body: {'works': works.map((work) => work.toJson()).toList()},
+    );
+    return [
+      for (final entry in answer['entries'] as List<dynamic>)
+        Entry.fromJson(entry as Map<String, dynamic>),
+    ];
+  }
+
+  @override
+  Future<Entry> keepPlace(
+    WorkId work, {
+    required int chapter,
+    required double fraction,
+  }) async => Entry.fromJson(
+    await _object(
+      'PUT',
+      '${_entryPath(work)}/place',
+      body: {'chapter': chapter, 'fraction': fraction},
     ),
   );
 
@@ -208,6 +242,7 @@ class ApiClient implements HoardApi {
     WorkId work, {
     required int chapter,
     bool reread = false,
+    Map<String, dynamic>? meta,
   }) async => Entry.fromJson(
     await _object(
       'POST',
@@ -217,6 +252,7 @@ class ApiClient implements HoardApi {
         'chapter': chapter,
         'reread': reread,
         'client': readingIn,
+        'meta': ?meta,
       },
     ),
   );

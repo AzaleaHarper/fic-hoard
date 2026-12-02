@@ -23,4 +23,11 @@ enum StoreKey {
   /// The reader's name on Archive of Our Own, typed to make the links to
   /// their lists there. Never sent to the server.
   ao3Name,
+
+  /// How the reader view's text is set: typeface, size, paper.
+  readerLook,
+
+  /// `site` when the reader would rather see a chapter as its site shows
+  /// it than in the reader view.
+  readerView,
 }

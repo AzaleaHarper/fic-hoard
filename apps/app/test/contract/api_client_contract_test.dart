@@ -1032,6 +1032,53 @@ void _contract(HoardApi Function() connect) {
     );
   });
 
+  test('hoarding from a page of the fic tells the catalogue what the page '
+      'said', () async {
+    await join('reader');
+    final story = fic();
+
+    final entry = await api.hoard(
+      idOf(story),
+      shelf: Shelf.reading,
+      meta: story,
+    );
+
+    expect(entry.status, Shelf.reading);
+    expect(entry.work.title, 'The Long Way Round');
+    expect(entry.work.chaptersPosted, 5);
+    expect(entry.newChapters, 0);
+  });
+
+  test('reading from a page of the fic tells the catalogue what the page '
+      'said', () async {
+    await join('reader');
+    final story = fic();
+
+    final entry = await api.progress(idOf(story), chapter: 2, meta: story);
+
+    expect(entry.lastChapter, 2);
+    expect(entry.work.title, 'The Long Way Round');
+    expect(entry.unreadChapters, 3);
+  });
+
+  test(
+    'what a page says is taken only for the fic it is the page of',
+    () async {
+      await join('reader');
+      const another = WorkId(site: 'ao3', siteWorkId: '777');
+
+      await expectLater(
+        api.hoard(another, meta: fic()),
+        throwsA(isA<ApiError>().having((e) => e.status, 'status', 400)),
+      );
+      await expectLater(
+        api.progress(another, chapter: 1, meta: fic()),
+        throwsA(isA<ApiError>().having((e) => e.status, 'status', 400)),
+      );
+      expect(await api.library(), isEmpty);
+    },
+  );
+
   test('a fic nobody has opened is known only by where it is', () async {
     await join('reader');
 
@@ -1107,6 +1154,102 @@ void _contract(HoardApi Function() connect) {
 
       expect(entry.status, Shelf.reading);
       expect(await api.library(), hasLength(1));
+    });
+
+    test('where the reader stopped inside a chapter is kept, and it marks '
+        'nothing read', () async {
+      await api.hoard(id);
+      await api.progress(id, chapter: 2);
+      expect((await api.entry(id)).place, isNull);
+
+      final kept = await api.keepPlace(id, chapter: 3, fraction: 0.425);
+
+      expect(kept.place?.chapter, 3);
+      expect(kept.place?.fraction, 0.425);
+      expect(kept.place?.at, isNotEmpty);
+      expect(kept.lastChapter, 2);
+      expect((await api.entry(id)).place?.fraction, 0.425);
+      expect((await api.library()).single.place?.chapter, 3);
+    });
+
+    test('the newest place wins, scrolling back included', () async {
+      await api.hoard(id);
+      await api.keepPlace(id, chapter: 1, fraction: 0.8);
+
+      final back = await api.keepPlace(id, chapter: 1, fraction: 0.2);
+
+      expect(back.place?.fraction, 0.2);
+    });
+
+    test('a place in a chapter already read is not kept, and a place is '
+        'gone once its chapter is read', () async {
+      await api.hoard(id);
+      await api.progress(id, chapter: 2);
+
+      expect((await api.keepPlace(id, chapter: 2, fraction: 0.5)).place, null);
+      expect((await api.keepPlace(id, chapter: 1, fraction: 0.5)).place, null);
+
+      await api.keepPlace(id, chapter: 3, fraction: 0.5);
+      final read = await api.progress(id, chapter: 3);
+
+      expect(read.place, isNull);
+      expect((await api.entry(id)).place, isNull);
+    });
+
+    test('a place further on outlasts reading up to before it', () async {
+      await api.hoard(id);
+      await api.keepPlace(id, chapter: 4, fraction: 0.5);
+
+      final read = await api.progress(id, chapter: 2);
+
+      expect(read.place?.chapter, 4);
+    });
+
+    test('a fic outside the hoard has no place, and a place has to be '
+        'somewhere in a chapter', () async {
+      await expectLater(
+        api.keepPlace(id, chapter: 1, fraction: 0.5),
+        throwsA(isA<ApiError>().having((e) => e.status, 'status', 404)),
+      );
+      await api.hoard(id);
+      for (final (chapter, fraction) in [(0, 0.5), (1, 1.5), (1, -0.1)]) {
+        await expectLater(
+          api.keepPlace(id, chapter: chapter, fraction: fraction),
+          throwsA(isA<ApiError>().having((e) => e.status, 'status', 400)),
+          reason: '$chapter, $fraction',
+        );
+      }
+      expect((await api.entry(id)).place, isNull);
+    });
+
+    test('the fics of a list that are hoarded are looked up together, in '
+        'the order asked', () async {
+      const other = WorkId(site: 'ffn', siteWorkId: '424242');
+      const stranger = WorkId(site: 'ao3', siteWorkId: '999');
+      await api.hoard(other);
+      await api.hoard(id);
+      await api.progress(id, chapter: 2);
+
+      final found = await api.lookup([id, stranger, other]);
+
+      expect(found.map((entry) => entry.key), ['ao3:1234567', 'ffn:424242']);
+      expect(found.first.lastChapter, 2);
+      expect(found.first.work.title, 'The Long Way Round');
+      expect(await api.lookup([stranger]), isEmpty);
+      expect(await api.lookup([]), isEmpty);
+    });
+
+    test('no more than 200 are looked up at once', () async {
+      List<WorkId> many(int count) => [
+        for (var at = 1; at <= count; at++)
+          WorkId(site: 'ao3', siteWorkId: '$at'),
+      ];
+
+      expect(await api.lookup(many(200)), isEmpty);
+      await expectLater(
+        api.lookup(many(201)),
+        throwsA(isA<ApiError>().having((e) => e.status, 'status', 400)),
+      );
     });
 
     test('chapters posted since are news until they are marked seen', () async {

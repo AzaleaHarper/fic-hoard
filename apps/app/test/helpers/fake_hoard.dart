@@ -265,6 +265,11 @@ class _Held {
   String? startedAt;
   String? finishedAt;
   String? progressAt;
+
+  /// Where the reader stopped inside a chapter not yet read.
+  int? placeChapter;
+  double placeFraction = 0;
+  String? placeAt;
 }
 
 /// What one reader has said about one fic to steer what is suggested.
@@ -816,8 +821,13 @@ class _FakeApi implements HoardApi {
   });
 
   @override
-  Future<Entry> hoard(WorkRef work, {Shelf? shelf}) => _answer(() {
+  Future<Entry> hoard(
+    WorkRef work, {
+    Shelf? shelf,
+    Map<String, dynamic>? meta,
+  }) => _answer(() {
     final key = _key(_resolve(work));
+    if (meta != null) _at.observe(_sameWork(meta, key));
     final held = _hoard[key];
     if (held == null) {
       _add(key, shelf ?? Shelf.toRead);
@@ -843,10 +853,72 @@ class _FakeApi implements HoardApi {
     WorkId work, {
     required int chapter,
     bool reread = false,
+    Map<String, dynamic>? meta,
   }) => _answer(() {
     final key = _key(work);
+    if (meta != null) _at.observe(_sameWork(meta, key));
     return _entry(key, _reach(key, chapter, reread: reread));
   });
+
+  @override
+  Future<List<Entry>> lookup(List<WorkId> works) => _answer(() {
+    if (works.length > 200) {
+      throw const ApiError(
+        status: 400,
+        code: 'bad_request',
+        message: '"works" must be a list of at most 200 works.',
+      );
+    }
+    return [
+      for (final work in works)
+        if (_hoard[_key(work)] case final held?) _entry(_key(work), held),
+    ];
+  });
+
+  @override
+  Future<Entry> keepPlace(
+    WorkId work, {
+    required int chapter,
+    required double fraction,
+  }) => _answer(() {
+    if (chapter < 1 || chapter > 100000) {
+      throw const ApiError(
+        status: 400,
+        code: 'bad_request',
+        message: 'Send "chapter": the chapter the place is in.',
+      );
+    }
+    if (!(fraction >= 0 && fraction <= 1)) {
+      throw const ApiError(
+        status: 400,
+        code: 'bad_request',
+        message: '"fraction" must be a number from 0 to 1.',
+      );
+    }
+    final held = _held(work);
+    // The newest report wins; one for a chapter already read is ignored.
+    if (chapter > held.lastChapter &&
+        (held.placeAt == null || _at._stamp.compareTo(held.placeAt!) >= 0)) {
+      held
+        ..placeChapter = chapter
+        ..placeFraction = fraction
+        ..placeAt = _at._stamp;
+    }
+    return _entry(_key(work), held);
+  });
+
+  /// What a page said of a fic, as the server takes it: only if it is of
+  /// the fic it came with.
+  Map<String, dynamic> _sameWork(Map<String, dynamic> meta, String key) {
+    if ('${meta['site']}:${meta['siteWorkId']}' != key) {
+      throw const ApiError(
+        status: 400,
+        code: 'bad_request',
+        message: '"meta" describes a different work than "work".',
+      );
+    }
+    return meta;
+  }
 
   _Held _reach(String key, int chapter, {bool reread = false}) {
     final known = _at._catalogue[key];
@@ -862,6 +934,13 @@ class _FakeApi implements HoardApi {
         ..progressAt = _at._stamp
         // Reading past a chapter means having seen that it exists.
         ..seenChapters = math.max(held.seenChapters, chapter);
+      // A place inside a chapter that is now read is no longer a place to
+      // come back to.
+      if ((held.placeChapter ?? chapter + 1) <= chapter) {
+        held
+          ..placeChapter = null
+          ..placeAt = null;
+      }
     }
     final atEnd = posted != null && chapter >= posted;
     Shelf? shelf;
@@ -1490,6 +1569,14 @@ class _FakeApi implements HoardApi {
       unreadChapters: math.max(0, posted - held.lastChapter),
       newChapters: math.max(0, posted - held.seenChapters),
       newlyComplete: (known?.complete ?? false) && !held.seenComplete,
+      place: switch (held.placeChapter) {
+        final int chapter when chapter > held.lastChapter => Place(
+          chapter: chapter,
+          fraction: held.placeFraction,
+          at: held.placeAt ?? held.addedAt,
+        ),
+        _ => null,
+      },
       rating: held.rating,
       note: held.note,
       signal: _sayings[key]?.signal,

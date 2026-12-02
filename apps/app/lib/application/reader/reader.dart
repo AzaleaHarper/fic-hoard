@@ -1,0 +1,730 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:fic_hoard/application/reader/chapter_screen.dart';
+import 'package:fic_hoard/application/reader/reader_settings.dart';
+import 'package:fic_hoard/application/reader/site_view.dart';
+import 'package:fic_hoard/domain/api_failure.dart';
+import 'package:fic_hoard/domain/discover/catalogue_repository.dart';
+import 'package:fic_hoard/domain/hoard/entry.dart';
+import 'package:fic_hoard/domain/hoard/hoard_repository.dart';
+import 'package:fic_hoard/domain/hoard/import_work.dart';
+import 'package:fic_hoard/domain/reader/chapter.dart';
+import 'package:fic_hoard/domain/reader/reading.dart';
+import 'package:fic_hoard/domain/reader/site_page.dart';
+import 'package:fic_hoard/domain/reader/story_site.dart';
+import 'package:fic_hoard/domain/work/work.dart';
+import 'package:flutter/foundation.dart';
+
+/// What the line under the page says, and what it offers to do.
+sealed class ReaderLine {
+  const new();
+}
+
+/// The reader is not signed in to Fic Hoard: nothing is kept.
+class SignInLine extends ReaderLine {
+  const new();
+}
+
+/// The hoard is being asked about what is on the page.
+class LookingLine extends ReaderLine {
+  const new();
+}
+
+/// The fic on the page is not in the hoard. Offers to hoard it.
+class NotHoardedLine extends ReaderLine {
+  const new();
+}
+
+/// The fic on the page is in the hoard.
+class HoardedLine extends ReaderLine {
+  const new(this.entry);
+
+  final Entry entry;
+}
+
+/// The chapter was opened where the reader stopped in it. Offers its
+/// start.
+class BackWhereLine extends ReaderLine {
+  const new({required this.percent, required this.chapter});
+
+  final int percent;
+  final int chapter;
+}
+
+/// The chapter was marked read. Offers to undo that.
+class MarkedLine extends ReaderLine {
+  const new({required this.chapter, required this.of});
+
+  final int chapter;
+  final int? of;
+}
+
+/// Marking the chapter read was undone.
+class UndoneLine extends ReaderLine {
+  const new({required this.chapter, required this.of});
+
+  /// The chapter the reader is back at.
+  final int chapter;
+  final int? of;
+}
+
+/// The site wants something of the reader before it shows the chapter.
+class SiteAsksLine extends ReaderLine {
+  const new();
+}
+
+/// The page is a list of fics.
+class ListingLine extends ReaderLine {
+  const new({required this.hoarded, required this.fics, required this.next});
+
+  /// How many of the list's fics are in the hoard.
+  final int hoarded;
+  final int fics;
+
+  /// True when there is a page after this one.
+  final bool next;
+}
+
+/// The server could not be asked. Offers to try again.
+class FailedLine extends ReaderLine {
+  const new(this.failure);
+
+  final ApiFailure failure;
+}
+
+/// Reading a fic on its own site, inside the app: which of the two views
+/// shows (the site's page, or the chapter drawn by the app), what the hoard
+/// says of what is on the page, and the keeping of the reader's place.
+///
+/// It looks at the page once a second ([look]). Everything it learns from
+/// the page, the page could be lying about: see `SitePage`.
+class Reader extends ChangeNotifier implements SiteEvents {
+  new({
+    required this._site,
+    required this._screen,
+    required this._settings,
+    required this._fics,
+    required this._catalogue,
+    required this._openOutside,
+    this._now = DateTime.now,
+    this._onSignedOut,
+  }) {
+    _site.events = this;
+    _showsChapter = _settings.prefersReaderView;
+    _end = EndWatch(_now());
+  }
+
+  /// How long after a touch the page is taken to be doing what the reader
+  /// asked for: leaving for another site, or hoarding from a list.
+  static const touchLasts = Duration(seconds: 6);
+
+  /// How long a chapter list sending the reader on is waited for.
+  static const forwardLasts = Duration(seconds: 8);
+
+  /// The most fics of one list that are told to the catalogue and looked
+  /// up, and how many go in one request of each.
+  static const mostListed = 500;
+  static const observedAtOnce = 100;
+  static const lookedUpAtOnce = 200;
+
+  final SiteView _site;
+  final ChapterScreen _screen;
+  final ReaderSettings _settings;
+
+  /// The reader's hoard, or null while nobody is signed in: asked each
+  /// time, so a sign-in elsewhere in the app is found.
+  final HoardRepository? Function() _fics;
+  final CatalogueRepository? Function() _catalogue;
+  final Future<void> Function(Uri address) _openOutside;
+  final DateTime Function() _now;
+  final VoidCallback? _onSignedOut;
+
+  /// Which page this is, counted: an answer about an earlier page is
+  /// dropped.
+  var _page = 0;
+  var _finished = false;
+  var _disposed = false;
+  var _looking = false;
+
+  // --- what shows ---
+
+  /// True: the chapter drawn by the app shows. False: the site's page.
+  bool get showsChapter => _showsChapter;
+  late bool _showsChapter;
+
+  /// The chapter read out of the page. Null: none (yet).
+  Chapter? get chapter => _chapter;
+  Chapter? _chapter;
+
+  /// True where the reader can choose between the two views: a chapter
+  /// has been read out of the page, or its view shows (waiting for one).
+  bool get canSwitch => _showsChapter || _chapter != null;
+
+  ReaderLine? get line => _line;
+  ReaderLine? _line;
+
+  /// True while the server is being asked to change something: what the
+  /// line offers has to wait.
+  bool get busy => _busy;
+  var _busy = false;
+
+  // --- what is known of the page ---
+
+  var _askedChapter = false;
+  var _asked = false;
+  var _ready = false;
+  var _marked = false;
+  var _others = 0;
+  var _forwarded = false;
+  DateTime? _forwardUntil;
+  StoryPage? _story;
+  ListingPage? _listing;
+  Entry? _entry;
+  int? _before;
+  final _marks = <String, Entry>{};
+  late EndWatch _end;
+  var _place = PlaceWatch();
+  DateTime? _touched;
+
+  /// The fic on the page, as the hoard has it. Null: not hoarded, or not
+  /// known yet.
+  Entry? get entry => _entry;
+
+  /// How many of the list's fics are not hoarded.
+  int get unhoarded {
+    final listing = _listing;
+    if (listing == null) return 0;
+    return listing.fics
+        .where((listed) => !_marks.containsKey(listed.fic.siteWorkId))
+        .length;
+  }
+
+  // --- the page ---
+
+  @override
+  void pageStarted() {
+    _page++;
+    _finished = false;
+    _askedChapter = false;
+    _asked = false;
+    _ready = false;
+    _marked = false;
+    _others = 0;
+    _forwarded = false;
+    _story = null;
+    _listing = null;
+    _entry = null;
+    _before = null;
+    _marks.clear();
+    _busy = false;
+    _end = EndWatch(_now());
+    _place = PlaceWatch();
+    // (A chapter list sending the reader on is still being waited for
+    // on the page it sends them to.)
+    _chapter = null;
+    _line = null;
+    _changed();
+  }
+
+  @override
+  void pageFinished() => _finished = true;
+
+  /// The chapter has been drawn: the time it has to be there to count as
+  /// read runs from now.
+  void laidOut() => _end.restart(_now());
+
+  @override
+  void wentOutside(Uri address) {
+    // Only where the reader was going themselves: a page cannot send them
+    // to a browser.
+    if (!_touchedLately) return;
+    _touched = null;
+    if (address.isScheme('https') ||
+        address.isScheme('http') ||
+        address.isScheme('mailto')) {
+      unawaited(_openOutside(address));
+    }
+  }
+
+  /// The reader touched the site's page.
+  void touched() => _touched = _now();
+
+  bool get _touchedLately {
+    final touched = _touched;
+    return touched != null && _now().difference(touched) <= touchLasts;
+  }
+
+  /// Opens [address] to read.
+  Future<void> open(Uri address) async {
+    if (!isStorySite(address)) return;
+    await _site.open(address);
+  }
+
+  /// Looks at the page, and does what follows from what it is now. Once a
+  /// second while the reader is here; a look that is still going when the
+  /// next is due is not doubled.
+  Future<void> look() async {
+    if (_looking || _disposed) return;
+    _looking = true;
+    try {
+      await _look();
+    } finally {
+      _looking = false;
+    }
+  }
+
+  Future<void> _look() async {
+    final page = _page;
+    final address = await _site.address();
+    if (_gone(page) || address == null || !isStorySite(address)) return;
+    final seen = await _site.look();
+    if (_gone(page) || seen == null) return;
+    switch (seen) {
+      case OtherPage():
+        await _other(seen, address, page);
+      case StoryPage():
+        await _onStory(seen, page);
+      case ListingPage():
+        _notAChapter(ofFic: false);
+        await _onListing(seen, page);
+    }
+  }
+
+  bool _gone(int page) => _disposed || page != _page;
+
+  Future<void> _other(OtherPage seen, Uri address, int page) async {
+    final forward = seen.forward;
+    final fic = ficAt(address);
+    if (forward != null &&
+        !_forwarded &&
+        fic != null &&
+        leadsOn(forward, fic)) {
+      // A chapter list that names the chapter meant: on to it, and the
+      // reader never sees the list.
+      _forwarded = true;
+      _forwardUntil = _now().add(forwardLasts);
+      await _site.replace(forward);
+      return;
+    }
+    final until = _forwardUntil;
+    if (until != null && _now().isBefore(until)) return;
+    _notAChapter(ofFic: seen.ofFic);
+  }
+
+  /// The page is not a chapter. Twice running, once it has loaded, and the
+  /// site's own page is what the reader needs to see.
+  void _notAChapter({required bool ofFic}) {
+    if (!_finished || !_showsChapter) return;
+    if (++_others < 2) return;
+    _showsChapter = false;
+    if (ofFic) _line = const SiteAsksLine();
+    _changed();
+  }
+
+  Future<void> _onStory(StoryPage seen, int page) async {
+    _others = 0;
+    _forwardUntil = null;
+    _story = seen;
+    if (!_askedChapter) {
+      _askedChapter = true;
+      final chapter = await _site.chapter();
+      if (_gone(page)) return;
+      if (chapter == null) {
+        // A fic's page with no chapter to be read out of it: as its site
+        // shows it. Its place and its end are still kept from there.
+        _showsChapter = false;
+      } else {
+        _chapter = chapter;
+        _showsChapter = _settings.prefersReaderView;
+        // The time a chapter has to be there to count as read runs from
+        // when it can be read.
+        _end.restart(_now());
+      }
+      _changed();
+    }
+    // Which fic it is cannot be told from where it is: shown, and nothing
+    // kept about it.
+    final fic = seen.fic;
+    if (fic == null) return;
+    final fics = _fics();
+    if (fics == null) {
+      _say(const SignInLine());
+      return;
+    }
+    if (!_asked) {
+      _asked = true;
+      _say(const LookingLine());
+      await _asking(page, () async {
+        await _catalogue()?.observe([seen.meta]);
+        final found = await fics.lookup([fic]);
+        if (_gone(page)) return;
+        _entry = found.firstOrNull;
+        _ready = true;
+        _sayHoarded();
+      });
+      return;
+    }
+    final entry = _entry;
+    if (!_ready || _busy || entry == null || _marked) return;
+    final onScreen = _showsChapter;
+    if (onScreen && !_screen.ready) return;
+    final atEnd = onScreen ? _screen.atEnd : seen.atEnd;
+    if (_end.look(atEnd: atEnd, now: _now())) {
+      _marked = true;
+      if (seen.here > entry.lastChapter) await _mark(seen, fic, fics, page);
+      return;
+    }
+    if (seen.whole || seen.here <= entry.lastChapter) return;
+    final through = onScreen ? _screen.through : seen.through;
+    if (through == null) return;
+    if (!_place.begun) {
+      final to = _place.begin(
+        through: through,
+        here: seen.here,
+        kept: entry.place,
+        now: _now(),
+      );
+      if (to != null) {
+        await _goTo(to);
+        if (_gone(page)) return;
+        _say(
+          BackWhereLine(
+            percent: math.max(1, (to * 100).round()),
+            chapter: seen.here,
+          ),
+        );
+      }
+      return;
+    }
+    final before = _place.told;
+    final place = _place.look(through: through, now: _now());
+    if (place != null) {
+      unawaited(_tellPlace(fics, fic, seen.here, place, before));
+    }
+  }
+
+  Future<void> _goTo(double fraction) async {
+    if (_showsChapter) {
+      _screen.goTo(fraction);
+    } else {
+      await _site.goTo(fraction);
+    }
+    _place.moved(fraction, _now());
+  }
+
+  /// Tells the server where the reader is. Nothing waits for it, and a
+  /// place that does not arrive is told again at the next rest.
+  Future<void> _tellPlace(
+    HoardRepository fics,
+    WorkId fic,
+    int chapter,
+    double place,
+    double before,
+  ) async {
+    final watch = _place;
+    try {
+      await fics.keepPlace(fic, chapter: chapter, fraction: place);
+    } on ApiFailure {
+      watch.untold(place, before);
+    }
+  }
+
+  Future<void> _mark(
+    StoryPage seen,
+    WorkId fic,
+    HoardRepository fics,
+    int page,
+  ) => _asking(page, () async {
+    final before = _entry!.lastChapter;
+    final entry = await fics.progress(fic, chapter: seen.here, meta: seen.meta);
+    if (_gone(page)) return;
+    _entry = entry;
+    _before = before;
+    _say(MarkedLine(chapter: seen.here, of: _posted(entry, seen)));
+  });
+
+  int? _posted(Entry entry, StoryPage seen) =>
+      entry.work.chaptersPosted ?? seen.posted;
+
+  void _sayHoarded() {
+    final entry = _entry;
+    _say(entry == null ? const NotHoardedLine() : HoardedLine(entry));
+  }
+
+  // --- what the line offers ---
+
+  /// Hoards the fic on the page, as being read, up to the chapter before
+  /// this one.
+  Future<void> hoardIt() async {
+    final seen = _story;
+    final fic = seen?.fic;
+    final fics = _fics();
+    if (seen == null || fic == null || fics == null || _busy) return;
+    final page = _page;
+    await _asking(page, () async {
+      var entry = await fics.hoard(fic, shelf: Shelf.reading, meta: seen.meta);
+      if (seen.here > 1) {
+        entry = await fics.progress(fic, chapter: seen.here - 1);
+      }
+      if (_gone(page)) return;
+      _entry = entry;
+      _end.restart(_now());
+      _sayHoarded();
+    });
+  }
+
+  /// Takes back the marking of this chapter as read.
+  Future<void> undo() async {
+    final seen = _story;
+    final fic = seen?.fic;
+    final before = _before;
+    final fics = _fics();
+    if (seen == null || fic == null || before == null || fics == null) return;
+    if (_busy) return;
+    final page = _page;
+    await _asking(page, () async {
+      final entry = await fics.progress(fic, chapter: before, reread: true);
+      if (_gone(page)) return;
+      _entry = entry;
+      _before = null;
+      _say(UndoneLine(chapter: before, of: _posted(entry, seen)));
+    });
+  }
+
+  /// Goes to the start of the chapter the reader was taken into.
+  Future<void> startAgain() async {
+    await _goTo(0);
+    _sayHoarded();
+  }
+
+  /// Asks the server again, after it could not be asked.
+  void tryAgain() {
+    _asked = false;
+    _ready = false;
+    _marked = false;
+    _marks.clear();
+    _say(const LookingLine());
+  }
+
+  /// Puts every fic of the list that is not hoarded on [shelf].
+  Future<void> hoardAll(Shelf shelf) async {
+    final listing = _listing;
+    final fics = _fics();
+    if (listing == null || fics == null || _busy) return;
+    final wanted = [
+      for (final listed in listing.fics)
+        if (!_marks.containsKey(listed.fic.siteWorkId)) listed.fic,
+    ];
+    if (wanted.isEmpty) return;
+    final page = _page;
+    await _asking(page, () async {
+      await fics.importWorks([
+        for (final fic in wanted) ImportWork(work: fic),
+      ], shelf: shelf);
+      await _lookUp(listing, fics, page);
+    });
+  }
+
+  /// Opens the next page of the list.
+  Future<void> nextPage() async {
+    final next = _listing?.next;
+    if (next != null) await open(next);
+  }
+
+  Future<void> _onListing(ListingPage seen, int page) async {
+    _listing = seen;
+    final fics = _fics();
+    if (fics == null) {
+      _say(const SignInLine());
+      return;
+    }
+    if (!_asked) {
+      _asked = true;
+      _say(const LookingLine());
+      await _asking(page, () async {
+        final catalogue = _catalogue();
+        final metas = [for (final listed in seen.fics) listed.meta];
+        for (var at = 0; at < metas.length; at += observedAtOnce) {
+          await catalogue?.observe(
+            metas.sublist(at, math.min(at + observedAtOnce, metas.length)),
+          );
+        }
+        await _lookUp(seen, fics, page);
+        _ready = true;
+      });
+      return;
+    }
+    if (!_ready || _busy || seen.wanted.isEmpty) return;
+    // "+ Hoard" pressed in the page: only where the reader has just
+    // touched it (a page can say anything was pressed), and a few at a
+    // time.
+    final wanted = _touchedLately
+        ? seen.fics
+              .where((listed) => seen.wanted.contains(listed.fic.siteWorkId))
+              .where((listed) => !_marks.containsKey(listed.fic.siteWorkId))
+              .take(3)
+              .toList()
+        : const <Listed>[];
+    await _asking(page, () async {
+      for (final listed in wanted) {
+        final entry = await fics.hoard(listed.fic, meta: listed.meta);
+        if (_gone(page)) return;
+        _marks[listed.fic.siteWorkId] = entry;
+      }
+      // Drawn again either way: a button pressed and not honoured goes
+      // back to being a button.
+      await _draw(seen, page);
+    });
+  }
+
+  Future<void> _lookUp(
+    ListingPage listing,
+    HoardRepository fics,
+    int page,
+  ) async {
+    final all = [for (final listed in listing.fics) listed.fic];
+    final found = <Entry>[];
+    for (var at = 0; at < all.length; at += lookedUpAtOnce) {
+      found.addAll(
+        await fics.lookup(
+          all.sublist(at, math.min(at + lookedUpAtOnce, all.length)),
+        ),
+      );
+    }
+    if (_gone(page)) return;
+    _marks
+      ..clear()
+      ..addEntries([
+        for (final entry in found)
+          if (entry.work.site == listing.site)
+            MapEntry(entry.work.siteWorkId, entry),
+      ]);
+    await _draw(listing, page);
+  }
+
+  Future<void> _draw(ListingPage listing, int page) async {
+    await _site.mark({
+      for (final MapEntry(key: id, value: entry) in _marks.entries)
+        id: ListingMark(
+          status: _statusName(entry.status),
+          lastChapter: entry.lastChapter,
+          chaptersPosted: entry.work.chaptersPosted,
+          newChapters: entry.newChapters,
+        ),
+    });
+    if (_gone(page)) return;
+    _say(
+      ListingLine(
+        hoarded: listing.fics.length - unhoarded,
+        fics: listing.fics.length,
+        next: listing.next != null,
+      ),
+    );
+  }
+
+  static String _statusName(Shelf shelf) => switch (shelf) {
+    Shelf.toRead => 'to_read',
+    Shelf.reading => 'reading',
+    Shelf.waiting => 'waiting',
+    Shelf.finished => 'finished',
+    Shelf.dropped => 'dropped',
+  };
+
+  /// Asks the server for something, with the line's offer held back
+  /// meanwhile, and what went wrong said in the line.
+  Future<void> _asking(int page, Future<void> Function() ask) async {
+    _busy = true;
+    _changed();
+    try {
+      await ask();
+    } on ApiFailure catch (failure) {
+      if (_gone(page)) return;
+      if (failure is ApiError && failure.signedOut) {
+        _onSignedOut?.call();
+        _say(const SignInLine());
+      } else {
+        _say(FailedLine(failure));
+      }
+    } finally {
+      if (!_gone(page)) {
+        _busy = false;
+        _changed();
+      }
+    }
+  }
+
+  // --- the two views ---
+
+  /// Shows the other view: the site's page for the chapter, or the
+  /// chapter for the site's page. The choice is kept for next time.
+  ///
+  /// The view shown is put where the one left was in the chapter, so the
+  /// reader's place is not lost (or told wrong) by looking at the other.
+  Future<void> switchView() async {
+    final seen = _story;
+    final from = _showsChapter ? _screen.through : seen?.through;
+    _showsChapter = !_showsChapter;
+    _settings.prefersReaderView = _showsChapter;
+    _others = 0;
+    _changed();
+    if (seen == null || seen.whole || from == null || _chapter == null) return;
+    await _goTo(from);
+  }
+
+  /// The reader pressed a link in the chapter.
+  Future<void> follow(Uri link) async {
+    if (isStorySite(link)) {
+      await _site.open(link);
+    } else if (link.isScheme('https') || link.isScheme('http')) {
+      await _openOutside(link);
+    }
+  }
+
+  /// Goes to the chapter after this one, or before it.
+  Future<void> next() => _beside(_chapter?.next);
+  Future<void> previous() => _beside(_chapter?.previous);
+
+  Future<void> _beside(Uri? address) async {
+    if (address != null && isStorySite(address)) await _site.open(address);
+  }
+
+  /// Goes back a page of the site. False: there is none, and back means
+  /// leaving the reader.
+  Future<bool> back() => _site.back();
+
+  /// The reader is leaving (the app, or the reader): where they are in
+  /// the chapter is told now, without waiting for the page to rest.
+  void leaving() {
+    final seen = _story;
+    final fic = seen?.fic;
+    final entry = _entry;
+    final fics = _fics();
+    if (seen == null || fic == null || entry == null || fics == null) return;
+    if (_marked || seen.whole || !_place.begun) return;
+    final through = _showsChapter ? _screen.through : seen.through;
+    if (through == null) return;
+    final before = _place.told;
+    final place = _place.leave(through);
+    if (place != null) {
+      unawaited(_tellPlace(fics, fic, seen.here, place, before));
+    }
+  }
+
+  void _say(ReaderLine line) {
+    if (identical(line, _line)) return;
+    _line = line;
+    _changed();
+  }
+
+  void _changed() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    if (identical(_site.events, this)) _site.events = null;
+    super.dispose();
+  }
+}

@@ -19,7 +19,10 @@ class StoryPage extends SitePage {
     required this.through,
   });
 
-  final WorkId fic;
+  /// Which fic, by the page's address. Null: the address does not say,
+  /// or the page says something else than its address does. Nothing is
+  /// kept about such a page.
+  final WorkId? fic;
 
   /// What the page says of the fic, as the server takes it.
   final Map<String, dynamic> meta;

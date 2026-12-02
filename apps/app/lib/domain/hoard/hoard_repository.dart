@@ -11,8 +11,13 @@ abstract interface class HoardRepository {
   /// The reader's hoard, or one shelf of it.
   Future<List<Entry>> library({Shelf? shelf});
 
-  /// Adds a fic to the hoard, or moves it to another shelf.
-  Future<Entry> hoard(WorkRef work, {Shelf? shelf});
+  /// Adds a fic to the hoard, or moves it to another shelf. [meta] is what
+  /// a page of the fic's site says of it, for the catalogue.
+  Future<Entry> hoard(WorkRef work, {Shelf? shelf, Map<String, dynamic>? meta});
+
+  /// The entries, if any, of up to 200 fics: the ones among [works] that
+  /// are in the hoard.
+  Future<List<Entry>> lookup(List<WorkId> works);
 
   Future<Entry> entry(WorkId work);
 
@@ -20,11 +25,23 @@ abstract interface class HoardRepository {
   Future<void> unhoard(WorkId work);
 
   /// Says the reader has reached [chapter] (0: not started). Progress only
-  /// goes forward unless [reread] says going back is meant.
+  /// goes forward unless [reread] says going back is meant. [meta] is what
+  /// a page of the fic's site says of it, for the catalogue.
   Future<Entry> progress(
     WorkId work, {
     required int chapter,
     bool reread = false,
+    Map<String, dynamic>? meta,
+  });
+
+  /// Remembers where the reader stopped inside [chapter], which they have
+  /// not finished: [fraction] of the way through it. It marks nothing
+  /// read. A place in a chapter already read is not kept, and a fic
+  /// outside the hoard has none (a 404).
+  Future<Entry> keepPlace(
+    WorkId work, {
+    required int chapter,
+    required double fraction,
   });
 
   /// Puts a hoarded fic on another shelf.
