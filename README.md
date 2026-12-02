@@ -14,7 +14,8 @@ What there is today:
 
 - **A server and web app**: your hoard (every fic you keep, on shelves), reading progress, what is new, steerable
   suggestions, search across everything the server has seen. A list of
-  links from anywhere can be imported in one go.
+  links from anywhere can be imported in one go, and your lists on Archive
+  of Our Own a page at a time.
 - **A browser script** for the fic sites: marks chapters read as you finish
   them, opens a chapter where you stopped in it, and shows your shelves on
   listings.
@@ -24,8 +25,7 @@ What there is today:
   devices. "Share" from a browser adds a fic.
 
 Not built yet: the server checking sites for updates by itself, the browser
-extension, importing your history straight from a site, and reading
-statistics. See
+extension, and reading statistics. See
 [CHANGELOG.md](CHANGELOG.md) and [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 
 Fic Hoard is unofficial. It is not connected to, or endorsed by, Archive of

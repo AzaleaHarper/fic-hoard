@@ -38,6 +38,8 @@ is given a proxy that leads there and nowhere else.
 | Hoard by share | A (`/share`) | – | A | – |
 | Hoard from a fic page | – | A | A | – |
 | Hoard from a listing | – | A | A | – |
+| Hoard the rest of a listing at once | – | A | A | – |
+| Import a list of links, or a Fic Hoard export | A | – | – | – |
 | Hoard from Discover | A | – | – | – |
 | Already hoarded: nothing is moved | A (API) | A (API) | A (API) | A (API) |
 | Open at the next unread chapter | A (link) | A (AO3 chapter list) | A (AO3 chapter list) | – |

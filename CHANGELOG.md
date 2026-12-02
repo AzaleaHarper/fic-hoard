@@ -15,6 +15,12 @@
   it does anything, and it only adds: a fic already in your hoard is never
   changed. A Fic Hoard export brings shelves, chapters reached, ratings and
   notes with it.
+- **Hoard a whole page at once.** On any listing (your bookmarks, your
+  history, a tag, a search) the browser script's panel and the Android
+  reader offer "Hoard all" for the fics on the page you do not have yet,
+  onto a shelf you choose. The import screen makes the links to your own
+  Marked for Later, History and Bookmarks on Archive of Our Own, which has
+  no export of its own.
 - The Android app explains a phone whose "Android System WebView" is too
   old to run it, and leads to the update, instead of showing an empty page.
 - The tests wait on what the app and the browser report, not on the clock.

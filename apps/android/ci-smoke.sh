@@ -276,6 +276,15 @@ if tap_text '+ Hoard'; then
 else
   echo "note: the web view did not expose its buttons to the test; + Hoard on a listing is covered by the browser suite"
 fi
+# The rest of the page at once, onto a shelf the reader chooses (how a page of bookmarks is brought in).
+{ tap_text 'Hoard the other one' || tap_text 'Hoard all 2'; } || fail "the bar under a listing did not offer to hoard the rest of the page"
+appears 'on which shelf' 10 || fail "hoarding the rest of a page did not ask which shelf"
+shot 08a-which-shelf
+tap_text 'Finished' || fail "the question had no Finished shelf to choose"
+on_finished() { curl -s -H "authorization: Bearer $TOKEN" "$API/library/ao3/222" | grep -q '"status":"finished"'; }
+until_ok 15 on_finished || fail "the rest of the listing was not hoarded onto the chosen shelf"
+appears '2 of the 2 fics on this page are hoarded' 10 || fail "the bar did not count the whole page as hoarded"
+echo "PASS: the rest of a listing is hoarded at once, onto the shelf chosen"
 adb shell input keyevent 4   # Back: out of the reader
 
 # 6b. A question from the web app is asked, and its answer is carried back: Unhoard, from a card.
