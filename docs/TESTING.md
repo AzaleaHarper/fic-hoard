@@ -9,7 +9,7 @@ A flow that is in neither list is not claimed to work.
 |---|---|---|---|
 | Unit and API | `npm test` | Node | The server through its HTTP API with a real database in memory; the site adapters and the reader-view sanitiser on sample pages. |
 | Types | `npm run typecheck` | Node | Every TypeScript package. |
-| Bridge | `python3 -m unittest discover -s examples/kobo-bridge` | Python | The example Kobo bridge: what it hands over, how often, and what it refuses. |
+| Bridge | `python3 -m unittest discover -s examples/kobo-bridge` | Python | The example Kobo bridge: a whole run against sample calibre and calibre-web databases (what is reported for each book, and that nothing about the reader leaves), what it hands over, how often, and what it refuses. |
 | UI and UX | `npm run test:ui` | Chrome | The web app as a reader uses it, and the browser script on sample fic pages. Phone and desktop, light and dark. Screenshots are kept. |
 | Android | `apps/android/ci-smoke.sh` | Emulator, Android 15 | The app built from this commit, and the last released signed app. Screenshots are kept. |
 | Managers | `node tests/managers/run.ts firefox\|chrome <manager>` | Firefox and Chrome, each with Violentmonkey | The built browser script, installed through the manager's own install page and used: connect with a code, a listing marked, "+ Hoard", a chapter marked read, on from a chapter list. Screenshots are kept. |
@@ -51,7 +51,7 @@ is given a proxy that leads there and nowhere else.
 | Invites; People: suspend, sign out, delete | A | – | – | – |
 | Download my data; privacy page | A | – | – | – |
 | Hand over hoarded fics to be fetched | – | – | – | A |
-| Reading progress from an e-reader | – | – | – | A (API) |
+| Reading progress from an e-reader | – | – | – | A |
 | Text that looks like HTML is shown as text | A | A (sanitiser) | A (sanitiser) | – |
 | A database from every earlier release opens | A (API) | – | – | – |
 
@@ -71,9 +71,9 @@ not once more through that client's screen.
   used inside Violentmonkey, in Firefox and in Chrome. Tampermonkey, other
   managers, and phone browsers are not automated.
 - **Android versions other than 15**, and real phones.
-- **The Kobo bridge's reading of calibre.** Its rules (what counts as the
-  same fic, what is handed over and when) are tested; finding books in a
-  real calibre or calibre-web library is not.
+- **The Kobo bridge against real calibre and calibre-web.** A whole run is
+  tested against small databases laid out as those programs lay theirs
+  out; a change in a newer calibre-web would not be seen.
 - **A site's own sign-in and its questions** (AO3's adult-content question,
   FanFiction.Net's checks) inside the Android app.
 

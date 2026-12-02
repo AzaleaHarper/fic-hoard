@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Tests for the example bridge. No server, no calibre: the parts that decide what is sent.
+"""Tests for the example bridge. No server and no calibre installed: the parts that decide what
+is sent, and a whole run against small calibre and calibre-web databases made for the test
+(their tables as those programs lay them out, holding invented books).
 
   python3 -m unittest discover -s examples/kobo-bridge
 """
 import json
 import os
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -146,6 +149,151 @@ class Server(unittest.TestCase):
             kb.save(f, {"pull": {"ao3:1": {"at": 1, "tries": 1}}})
             self.assertEqual(json.loads(f.read_text())["pull"]["ao3:1"]["tries"], 1)
             self.assertFalse(f.with_suffix(".tmp").exists())
+
+
+class AWholeRun(unittest.TestCase):
+    """`run()` from the databases to the reports, with only the sending replaced."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        d = Path(self.dir.name)
+        # calibre's library: the `url` identifier of a book is where it was fetched from.
+        lib = sqlite3.connect(d / "metadata.db")
+        lib.execute("CREATE TABLE identifiers (id INTEGER PRIMARY KEY, book INTEGER, type TEXT, val TEXT)")
+        lib.executemany("INSERT INTO identifiers (book, type, val) VALUES (?, ?, ?)", [
+            (1, "url", "https://archiveofourown.org/works/101"),        # half read
+            (2, "url", "https://www.fanfiction.net/s/202/1/A-Name"),     # finished
+            (3, "url", "https://archiveofourown.org/works/303"),        # on the Kobo, not opened
+            (4, "url", "https://archiveofourown.org/works/404"),        # no metadata file
+            (5, "url", "https://example.org/a-book-that-is-not-a-fic"),
+            (6, "isbn", "9780000000000"),
+            (7, "url", "https://archiveofourown.org/works/707"),        # read by somebody else only
+        ])
+        lib.commit()
+        lib.close()
+        # calibre-web: who read how far, as its Kobo sync keeps it.
+        app = sqlite3.connect(d / "app.db")
+        app.executescript("""
+            CREATE TABLE user (id INTEGER PRIMARY KEY, name TEXT);
+            CREATE TABLE kobo_reading_state (id INTEGER PRIMARY KEY, user_id INTEGER, book_id INTEGER, last_modified TEXT);
+            CREATE TABLE kobo_bookmark (id INTEGER PRIMARY KEY, kobo_reading_state_id INTEGER, progress_percent REAL);
+            CREATE TABLE book_read_link (id INTEGER PRIMARY KEY, book_id INTEGER, user_id INTEGER, read_status INTEGER);
+            INSERT INTO user (id, name) VALUES (1, 'reader'), (2, 'somebody else');
+            INSERT INTO kobo_reading_state (id, user_id, book_id, last_modified) VALUES
+              (10, 1, 1, '2026-03-04 05:06:07.000000'), (11, 1, 2, '2026-03-05 05:06:07.000000'), (12, 2, 7, '2026-03-06 05:06:07.000000');
+            INSERT INTO kobo_bookmark (kobo_reading_state_id, progress_percent) VALUES (10, 50.0), (11, 100.0), (12, 80.0);
+            INSERT INTO book_read_link (book_id, user_id, read_status) VALUES (1, 1, 2), (2, 1, 1), (7, 2, 2);
+        """)
+        app.commit()
+        app.close()
+        # FanFicFare's metadata files. They can also hold things about the reader: those must never leave.
+        (d / "meta").mkdir()
+        for work_id, url, extra in (
+            ("101", "https://archiveofourown.org/works/101", {"numChapters": "4", "status": "In-Progress", "freeformtags": "Slow Burn, Fluff", "genre": "not used for AO3",
+                                                             "bookmarked": True, "bookmarksummary": "MY PRIVATE NOTE", "bookmarktags": "to-reread", "kudos": "40"}),
+            ("202", "https://www.fanfiction.net/s/202/1/A-Name", {"numChapters": "10", "status": "Completed", "genre": "Adventure, Humor"}),
+            ("303", "https://archiveofourown.org/works/303", {"numChapters": "1", "status": "Completed"}),
+            ("707", "https://archiveofourown.org/works/707", {"numChapters": "2", "status": "Completed"}),
+        ):
+            (d / "meta" / f"{work_id}.json").write_text(json.dumps({"storyUrl": url, "title": f"Title {work_id}", "author": "someone", "category": "Example Fandom",
+                                                                   "description": "<p>An invented summary.</p>", "numWords": "12,345", "dateUpdated": "2026-01-02 00:00:00", **extra}))
+        (d / "meta" / "broken.json").write_text("{ not json")
+        self.env = mock.patch.dict(os.environ, {
+            "FICHOARD_URL": "https://hoard.example", "FICHOARD_TOKEN": "fh_test", "CALIBRE_LIBRARY_DB": str(d / "metadata.db"),
+            "CALIBRE_WEB_DB": str(d / "app.db"), "CALIBRE_WEB_USER": "reader", "FANFICFARE_META": str(d / "meta" / "*.json"),
+        })
+        self.env.start()
+        os.environ.pop("FICHOARD_WANTED_CMD", None)
+        self.sent = []
+
+        def call(tok, method, path, body=None):
+            self.sent.append((method, path, body))
+            return {"status": "reading", "lastChapter": 2, "work": {"chaptersPosted": 4}}
+
+        self.call = mock.patch.object(kb, "call", side_effect=call)
+        self.call.start()
+        self.argv = mock.patch.object(sys, "argv", ["kobo_bridge.py"])
+        self.argv.start()
+
+    def tearDown(self):
+        for p in (self.argv, self.call, self.env):
+            p.stop()
+        self.dir.cleanup()
+
+    def by_fic(self):
+        return {b["work"]["siteWorkId"]: (m, p, b) for m, p, b in self.sent}
+
+    def test_what_is_reported_for_each_book(self):
+        state = {}
+        self.assertEqual(kb.run(state, dry=False), 0)
+        sent = self.by_fic()
+        # Every fic in the library that has a metadata file, and nothing else: not the book with
+        # no file, not the book that is not a fic.
+        self.assertEqual(sorted(sent), ["101", "202", "303", "707"])
+        method, path, half = sent["101"]
+        self.assertEqual((method, path), ("POST", "/progress"))
+        self.assertEqual((half["fraction"], half["chaptersInCopy"], half["at"]), (0.5, 4, "2026-03-04T05:06:07Z"))
+        self.assertNotIn("finished", half)
+        method, path, done = sent["202"]
+        self.assertEqual((method, path, done["finished"], done["work"]["site"]), ("POST", "/progress", True, "ffn"))
+        self.assertNotIn("fraction", done)
+        method, path, unread = sent["303"]
+        self.assertEqual((method, path), ("PUT", "/library"))
+        self.assertNotIn("status", unread)  # hoarding it again must not move it to another shelf
+        # The library is shared, so a fic somebody else is reading is on this reader's Kobo too: for
+        # this reader it is a fic not opened yet. How far the other person has read goes nowhere.
+        method, path, theirs = sent["707"]
+        self.assertEqual((method, path), ("PUT", "/library"))
+        self.assertEqual(sorted(theirs), ["meta", "work"])
+
+    def test_what_describes_a_fic_is_sent_and_nothing_about_the_reader(self):
+        kb.run({}, dry=False)
+        meta = self.by_fic()["101"][2]["meta"]
+        self.assertEqual((meta["title"], meta["authors"], meta["fandoms"], meta["tags"]), ("Title 101", [{"name": "someone"}], ["Example Fandom"], ["Slow Burn", "Fluff"]))
+        self.assertEqual((meta["chaptersPosted"], meta["complete"], meta["words"], meta["updatedAt"], meta["summary"]), (4, False, 12345, "2026-01-02", "An invented summary."))
+        self.assertNotIn("chaptersPlanned", meta)  # still being written: the file does not say how many there will be
+        self.assertEqual(self.by_fic()["202"][2]["meta"]["chaptersPlanned"], 10)
+        self.assertEqual(self.by_fic()["202"][2]["meta"]["tags"], ["Adventure", "Humor"])
+        everything = json.dumps(self.sent)
+        for private in ("MY PRIVATE NOTE", "to-reread", "bookmark", "kudos"):
+            self.assertNotIn(private, everything)
+
+    def test_a_second_run_sends_only_what_changed(self):
+        state = {}
+        kb.run(state, dry=False)
+        self.sent.clear()
+        kb.run(state, dry=False)
+        self.assertEqual(self.sent, [])
+        app = sqlite3.connect(os.environ["CALIBRE_WEB_DB"])
+        app.execute("UPDATE kobo_bookmark SET progress_percent = 75.0 WHERE kobo_reading_state_id = 10")
+        app.commit()
+        app.close()
+        kb.run(state, dry=False)
+        self.assertEqual([(b["work"]["siteWorkId"], b["fraction"]) for _, _, b in self.sent], [("101", 0.75)])
+
+    def test_a_dry_run_sends_nothing_and_remembers_nothing(self):
+        state = {}
+        self.assertEqual(kb.run(state, dry=True), 0)
+        self.assertEqual((self.sent, state), ([], {}))
+
+    def test_a_report_that_fails_is_tried_again_next_time(self):
+        self.call.stop()
+        failing = mock.patch.object(kb, "call", side_effect=RuntimeError("HTTP 503"))
+        failing.start()
+        state = {}
+        try:
+            self.assertEqual(kb.run(state, dry=False), 1)
+        finally:
+            failing.stop()
+            self.call.start()
+        self.assertEqual(state, {})
+        self.assertEqual(kb.run(state, dry=False), 0)
+        self.assertEqual(len(self.sent), 4)
+
+    def test_a_user_calibre_web_does_not_have_stops_the_run(self):
+        with mock.patch.dict(os.environ, {"CALIBRE_WEB_USER": "nobody"}):
+            with self.assertRaises(SystemExit):
+                kb.run({}, dry=False)
 
 
 if __name__ == "__main__":

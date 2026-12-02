@@ -21,6 +21,11 @@ makes are all a bridge needs ([docs/API.md](../../docs/API.md)).
   ever moves forward, so a late sync cannot undo reading done elsewhere.
 - A book you have finished is marked finished.
 - A book on the Kobo that you have not opened is put on your To read shelf.
+  The bridge takes that to be every fic in the calibre library (calibre-web
+  sends the whole library to a Kobo unless it has been told to send chosen
+  shelves only). If you share the library, the fics someone else fetched
+  are hoarded for you too, as not opened; how far they have read is never
+  looked at.
 - Optionally, the other direction: a fic you hoard in the app, that your
   calibre library does not have, is handed to a command of yours
   (`FICHOARD_WANTED_CMD`) so it can be fetched for the Kobo.
