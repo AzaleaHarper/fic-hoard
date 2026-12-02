@@ -72,7 +72,6 @@ a percentage but not a chapter.
 The script shares a page with the site's own scripts, and with whatever
 advertising the site carries. So:
 
-- It asks its userscript manager to keep it apart from the page's scripts.
 - Its panel is closed to the page, and it acts only on a press made by the
   reader, never on one a script made up. The same goes for "+ Hoard" on a
   listing.
