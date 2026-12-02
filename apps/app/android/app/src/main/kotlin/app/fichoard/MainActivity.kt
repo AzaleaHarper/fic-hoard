@@ -11,7 +11,8 @@ import io.flutter.plugin.common.MethodChannel
 /**
  * The app is drawn by Flutter. What is here is the little that only Android can do for it:
  * taking what another app shares to it, taking a link the reader opens with it, opening a page in
- * the phone's browser, and saving a file where the reader chooses.
+ * the phone's browser, saving a file where the reader chooses, and handing over what the app
+ * before this one kept.
  */
 class MainActivity : FlutterActivity() {
     /** What was shared and the app has not taken yet. */
@@ -64,6 +65,20 @@ class MainActivity : FlutterActivity() {
                     "browser" -> result.success(openInBrowser(call.argument<String>("url")))
                     else -> result.notImplemented()
                 }
+            }
+        }
+
+        // What the app before this one kept: handed to the app when it asks ("take"), and
+        // removed when it says it has it ("forget").
+        MethodChannel(messenger, "app.fichoard/before").setMethodCallHandler { call, result ->
+            val before = getSharedPreferences(Before.FILE, MODE_PRIVATE)
+            when (call.method) {
+                "take" -> result.success(Before.kept(before.all))
+                "forget" -> {
+                    before.edit().clear().apply()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
             }
         }
 

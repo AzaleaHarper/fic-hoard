@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:fic_hoard/app.dart';
+import 'package:fic_hoard/application/account/old_android_app.dart';
 import 'package:fic_hoard/application/account/old_web_app.dart';
 import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/infrastructure/api_client.dart';
 import 'package:fic_hoard/infrastructure/browser_kept_stub.dart'
     if (dart.library.js_interop) 'package:fic_hoard/infrastructure/browser_kept_web.dart';
 import 'package:fic_hoard/infrastructure/device_links.dart';
+import 'package:fic_hoard/infrastructure/device_old_app.dart';
 import 'package:fic_hoard/infrastructure/device_shares.dart';
 import 'package:fic_hoard/infrastructure/device_store.dart';
 import 'package:fic_hoard/infrastructure/pick_file.dart';
@@ -33,6 +35,9 @@ Future<void> main() async {
   // Someone who used the web app before this one stays signed in.
   final browser = browserKept();
   if (browser != null) await adoptOldWebApp(store, browser);
+  // And so does someone whose phone had the Android app before this one.
+  final before = oldAppHere();
+  if (before != null) await adoptOldAndroidApp(store, before);
   final session = Session(
     store: store,
     connect: (server) =>
