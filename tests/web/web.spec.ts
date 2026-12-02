@@ -311,3 +311,32 @@ test('"Read the licences" shows what the app is made with and the licence of eac
   await expect(said(page, 'Atkinson Hyperlegible Next')).toBeVisible();
   expect(seen.complaints).toEqual([]);
 });
+
+test("the keyboard starts at the top of the page: the app's name, then on to the screen", async ({ page, hoard }, info) => {
+  await page.goto(`${hoard.origin}/hoard`);
+  await signIn(page);
+  await expect(page).toHaveTitle('Your hoard · Fic Hoard');
+  // What the browser says the keyboard is on (the app tells it, as it tells a screen reader).
+  const on = () =>
+    page.evaluate(() => {
+      let el: Element | null = document.activeElement;
+      while (el && (el as HTMLElement).shadowRoot?.activeElement) el = (el as HTMLElement).shadowRoot!.activeElement;
+      return `${el?.getAttribute('aria-label') ?? ''} ${el?.textContent ?? ''}`.trim();
+    });
+
+  await page.keyboard.press('Tab');
+  await expect.poll(on).toContain('Fic Hoard');
+
+  if (info.project.name === 'wide') {
+    // The places are along the top there: they come next, in their order.
+    for (const name of ['Home', 'Discover', 'Hoard', 'Account']) {
+      await page.keyboard.press('Tab');
+      await expect.poll(on, name).toContain(name);
+    }
+  }
+  await page.keyboard.press('Tab');
+  await expect.poll(on).toContain('Hoard a fic');
+  // Enter presses what the keyboard is on, as anywhere.
+  await page.keyboard.press('Enter');
+  await expect(said(page, 'Link to the fic')).toBeVisible();
+});

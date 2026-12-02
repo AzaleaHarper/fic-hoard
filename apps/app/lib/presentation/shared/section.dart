@@ -142,11 +142,11 @@ class _SecretState extends State<Secret> {
         extentOffset: _shown.text.length,
       ),
       style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
-      decoration: InputDecoration(
+      decoration: const InputDecoration(
         isDense: true,
+        // (Filled as every box is: lighter than the notice it is in.)
         filled: true,
-        fillColor: Theme.of(context).scaffoldBackgroundColor,
-        contentPadding: const EdgeInsets.all(10),
+        contentPadding: EdgeInsets.all(10),
         border: _plain,
         enabledBorder: _plain,
       ),

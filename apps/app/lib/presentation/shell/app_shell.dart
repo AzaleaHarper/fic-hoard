@@ -11,10 +11,12 @@ import 'package:fic_hoard/presentation/account/import_page.dart';
 import 'package:fic_hoard/presentation/hoard/add_dialog.dart';
 import 'package:fic_hoard/presentation/reader/reader_device.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
+import 'package:fic_hoard/presentation/shared/focus_ring.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -58,6 +60,35 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   late final People _people;
   final _folds = Folds();
   final _importing = ImportDraft();
+
+  // Where the keyboard starts on every screen: at the top, on the app's
+  // name, as on any page of the web. (Left to itself it would start
+  // inside the screen, and come to the places only after the whole of a
+  // long list.)
+  final _first = FocusNode(debugLabel: 'the app’s name');
+
+  // What holds a selection of text takes the keyboard when something is
+  // selected (to copy it), and is not a stop on the way through a screen.
+  final _selecting = FocusNode(
+    skipTraversal: true,
+    debugLabel: 'what is selected',
+  );
+
+  KeyEventResult _fromTheTop(FocusNode _, KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.tab ||
+        HardwareKeyboard.instance.isShiftPressed) {
+      return KeyEventResult.ignored;
+    }
+    // Only while the keyboard is on nothing yet: on the screen as a
+    // whole, not on something in it.
+    if (FocusManager.instance.primaryFocus is! FocusScopeNode) {
+      return KeyEventResult.ignored;
+    }
+    _first.requestFocus();
+    return KeyEventResult.handled;
+  }
+
   final _drafts = Drafts();
 
   // The places the reader came through to the one that is open, oldest
@@ -151,6 +182,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _read.removeListener(_afterReading);
     _mine.dispose();
     _people.dispose();
+    _first.dispose();
+    _selecting.dispose();
     _discover.dispose();
     _hoard.dispose();
     _toTop.dispose();
@@ -209,47 +242,56 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           return Title(
             title: words.pageTitle(page),
             color: Theme.of(context).colorScheme.primary,
-            child: Scaffold(
-              body: SafeArea(
-                bottom: false,
-                child: Column(
-                  children: [
-                    _TopBar(
-                      places: wide ? places : null,
-                      open: open,
-                      news: news,
-                      onOpen: _open,
-                      onHome: _home,
-                    ),
-                    Expanded(
-                      // What is written can be selected and copied: a
-                      // title to search for, a writer's name.
-                      child: _Around(
-                        mayGoBack: _before.isNotEmpty,
-                        back: _back,
-                        toTop: _toTop,
-                        // The screen itself, as a screen reader's "main":
-                        // the one landmark to jump to past the places.
-                        child: Semantics(
-                          role: SemanticsRole.main,
-                          container: true,
-                          explicitChildNodes: true,
-                          child: SelectionArea(child: widget.place),
+            child: Focus(
+              canRequestFocus: false,
+              skipTraversal: true,
+              onKeyEvent: _fromTheTop,
+              child: Scaffold(
+                body: SafeArea(
+                  bottom: false,
+                  child: Column(
+                    children: [
+                      _TopBar(
+                        places: wide ? places : null,
+                        open: open,
+                        news: news,
+                        onOpen: _open,
+                        onHome: _home,
+                        first: _first,
+                      ),
+                      Expanded(
+                        // What is written can be selected and copied: a
+                        // title to search for, a writer's name.
+                        child: _Around(
+                          mayGoBack: _before.isNotEmpty,
+                          back: _back,
+                          toTop: _toTop,
+                          // The screen itself, as a screen reader's "main":
+                          // the one landmark to jump to past the places.
+                          child: Semantics(
+                            role: SemanticsRole.main,
+                            container: true,
+                            explicitChildNodes: true,
+                            child: SelectionArea(
+                              focusNode: _selecting,
+                              child: widget.place,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+                bottomNavigationBar: wide
+                    ? null
+                    : _BottomBar(
+                        key: _barKey,
+                        places: places,
+                        open: open,
+                        news: news,
+                        onOpen: _open,
+                      ),
               ),
-              bottomNavigationBar: wide
-                  ? null
-                  : _BottomBar(
-                      key: _barKey,
-                      places: places,
-                      open: open,
-                      news: news,
-                      onOpen: _open,
-                    ),
             ),
           );
         },
@@ -280,47 +322,49 @@ class _BottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final words = AppLocalizations.of(context);
     final colors = HoardColors.of(context);
-    return NavigationBarTheme(
-      data: NavigationBarThemeData(
-        backgroundColor: colors.brand,
-        indicatorColor: colors.onBrand,
-        iconTheme: WidgetStateProperty.resolveWith(
-          (states) => IconThemeData(
-            color: states.contains(WidgetState.selected)
-                ? colors.brand
-                : colors.onBrand,
+    return OnBrand(
+      child: NavigationBarTheme(
+        data: NavigationBarThemeData(
+          backgroundColor: colors.brand,
+          indicatorColor: colors.onBrand,
+          iconTheme: WidgetStateProperty.resolveWith(
+            (states) => IconThemeData(
+              color: states.contains(WidgetState.selected)
+                  ? colors.brand
+                  : colors.onBrand,
+            ),
+          ),
+          labelTextStyle: WidgetStateProperty.resolveWith(
+            (states) => TextStyle(
+              color: colors.onBrand,
+              fontSize: 13,
+              fontWeight: states.contains(WidgetState.selected)
+                  ? FontWeight.w700
+                  : FontWeight.w400,
+            ),
           ),
         ),
-        labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => TextStyle(
-            color: colors.onBrand,
-            fontSize: 13,
-            fontWeight: states.contains(WidgetState.selected)
-                ? FontWeight.w700
-                : FontWeight.w400,
-          ),
-        ),
-      ),
-      child: Semantics(
-        role: SemanticsRole.navigation,
-        container: true,
-        explicitChildNodes: true,
-        label: words.navMain,
-        child: NavigationBar(
-          selectedIndex: open,
-          onDestinationSelected: onOpen,
-          destinations: [
-            for (final (index, (name, icon)) in places.indexed)
-              PlaceLink(
-                _addresses[index],
-                child: NavigationDestination(
-                  icon: index == 0 && news > 0
-                      ? _NewsDot(news: news, words: words, child: Icon(icon))
-                      : Icon(icon),
-                  label: name,
+        child: Semantics(
+          role: SemanticsRole.navigation,
+          container: true,
+          explicitChildNodes: true,
+          label: words.navMain,
+          child: NavigationBar(
+            selectedIndex: open,
+            onDestinationSelected: onOpen,
+            destinations: [
+              for (final (index, (name, icon)) in places.indexed)
+                PlaceLink(
+                  _addresses[index],
+                  child: NavigationDestination(
+                    icon: index == 0 && news > 0
+                        ? _NewsDot(news: news, words: words, child: Icon(icon))
+                        : Icon(icon),
+                    label: name,
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -354,10 +398,14 @@ class _TopBar extends StatelessWidget {
     required this.news,
     required this.onOpen,
     required this.onHome,
+    required this.first,
   });
 
   /// Goes to the first screen: what pressing an app's name does on the web.
   final VoidCallback onHome;
+
+  /// Where the keyboard starts: on the app's name.
+  final FocusNode first;
 
   /// The places, when they are up here (a wide window). Null on a phone.
   final List<_Place>? places;
@@ -386,6 +434,7 @@ class _TopBar extends StatelessWidget {
       child: Tooltip(
         message: words.goHome,
         child: InkWell(
+          focusNode: first,
           onTap: onHome,
           borderRadius: BorderRadius.circular(8),
           child: ConstrainedBox(
@@ -410,56 +459,58 @@ class _TopBar extends StatelessWidget {
         ),
       ),
     );
-    return Material(
-      color: colors.brand,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        child: Row(
-          children: [
-            if (places == null)
-              // On a phone the name gives way before the button does: large
-              // print, or a long translation, shortens it and breaks nothing.
-              Expanded(
-                child: Align(alignment: Alignment.centerLeft, child: home),
-              )
-            else ...[
-              home,
-              const SizedBox(width: 12),
-              Semantics(
-                role: SemanticsRole.navigation,
-                container: true,
-                explicitChildNodes: true,
-                label: words.navMain,
-                child: Row(
-                  key: _barKey,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final (index, (name, icon)) in places.indexed)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4),
-                        child: PlaceLink(
-                          _addresses[index],
-                          child: _TopTab(
-                            name: name,
-                            icon: icon,
-                            open: index == open,
-                            news: index == 0 ? news : 0,
-                            onOpen: () => onOpen(index),
+    return OnBrand(
+      child: Material(
+        color: colors.brand,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          child: Row(
+            children: [
+              if (places == null)
+                // On a phone the name gives way before the button does: large
+                // print, or a long translation, shortens it and breaks nothing.
+                Expanded(
+                  child: Align(alignment: Alignment.centerLeft, child: home),
+                )
+              else ...[
+                home,
+                const SizedBox(width: 12),
+                Semantics(
+                  role: SemanticsRole.navigation,
+                  container: true,
+                  explicitChildNodes: true,
+                  label: words.navMain,
+                  child: Row(
+                    key: _barKey,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final (index, (name, icon)) in places.indexed)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 4),
+                          child: PlaceLink(
+                            _addresses[index],
+                            child: _TopTab(
+                              name: name,
+                              icon: icon,
+                              open: index == open,
+                              news: index == 0 ? news : 0,
+                              onOpen: () => onOpen(index),
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
+                const Spacer(),
+              ],
+              const SizedBox(width: 12),
+              FilledButton.icon(
+                onPressed: () => showAddDialog(context),
+                icon: const Icon(Icons.add, size: 20),
+                label: Text(words.hoardAFic),
               ),
-              const Spacer(),
             ],
-            const SizedBox(width: 12),
-            FilledButton.icon(
-              onPressed: () => showAddDialog(context),
-              icon: const Icon(Icons.add, size: 20),
-              label: Text(words.hoardAFic),
-            ),
-          ],
+          ),
         ),
       ),
     );

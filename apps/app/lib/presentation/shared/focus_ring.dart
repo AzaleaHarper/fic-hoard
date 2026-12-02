@@ -1,0 +1,172 @@
+import 'package:fic_hoard/presentation/shared/theme.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Marks what is drawn on the app's own dark colour (its top bar, the
+/// row of places on a phone): what shows where the keyboard is has to be
+/// light there.
+class OnBrand extends InheritedWidget {
+  const new({required super.child, super.key});
+
+  /// True when [context] is somewhere drawn on the app's dark colour.
+  static bool around(BuildContext context) =>
+      context.getElementForInheritedWidgetOfExactType<OnBrand>() != null;
+
+  @override
+  bool updateShouldNotify(OnBrand old) => false;
+}
+
+/// Draws a ring round whatever the keyboard is on: a button, a link, a
+/// box to type into. Material's own sign of it is a faint wash, which is
+/// hard to see and on the dark top bar cannot be seen at all.
+///
+/// It is drawn for someone using a keyboard, not for a finger on glass
+/// (who knows what they touched). It follows what it is round as the
+/// screen scrolls, and is cut where a scrolling list is.
+class FocusRing extends StatefulWidget {
+  const new({required this.child, super.key});
+
+  final Widget child;
+
+  /// How thick the ring is, and how far from what it is round.
+  static const width = 3.0;
+  static const gap = 2.0;
+
+  @override
+  State<FocusRing> createState() => FocusRingState();
+}
+
+/// (Open to tests: where the ring is drawn says where the keyboard is.)
+class FocusRingState extends State<FocusRing> {
+  /// Where the ring is, in the coordinates of the whole screen; null
+  /// while there is none.
+  Rect? get at => _at?.shift(_origin);
+
+  // (Both as this widget sees them: from its own top left corner.)
+  Rect? _at;
+  Rect? _within;
+  Offset _origin = Offset.zero;
+  bool _light = false;
+  bool _watching = false;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addListener(_look);
+    FocusManager.instance.addHighlightModeListener(_mode);
+    _watch();
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeListener(_look);
+    FocusManager.instance.removeHighlightModeListener(_mode);
+    super.dispose();
+  }
+
+  void _mode(FocusHighlightMode _) => _look();
+
+  // What the keyboard is on has changed: looked at once this frame is
+  // drawn, when it is known where everything is.
+  void _look() {
+    if (!mounted) return;
+    WidgetsBinding.instance.scheduleFrame();
+    _watch();
+  }
+
+  // After every frame that is drawn anyway (a scroll, a screen arriving),
+  // the ring is put where what it is round now is. Nothing is drawn for
+  // its sake while nothing moves.
+  void _watch() {
+    if (_watching) return;
+    _watching = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _watching = false;
+      if (!mounted) return;
+      _measure();
+      _watch();
+    });
+  }
+
+  void _measure() {
+    Rect? at;
+    Rect? within;
+    var light = false;
+    final me = context.findRenderObject();
+    final origin = me is RenderBox && me.attached
+        ? me.localToGlobal(Offset.zero)
+        : Offset.zero;
+    final on = FocusManager.instance.primaryFocus;
+    final where = on?.context;
+    if (on != null &&
+        where != null &&
+        on is! FocusScopeNode &&
+        // (Not a stop for the keyboard: a whole screen of text that can
+        // be selected, which holds what is selected.)
+        !on.skipTraversal &&
+        on.hasPrimaryFocus &&
+        FocusManager.instance.highlightMode == FocusHighlightMode.traditional) {
+      final box = where.findRenderObject();
+      if (box is RenderBox && box.attached && box.hasSize) {
+        at = on.rect
+            .inflate(FocusRing.gap + FocusRing.width / 2)
+            .shift(-origin);
+        light = OnBrand.around(where);
+        final list = Scrollable.maybeOf(where)?.context.findRenderObject();
+        if (list is RenderBox && list.attached && list.hasSize) {
+          within = (list.localToGlobal(Offset.zero) - origin) & list.size;
+        }
+      }
+    }
+    if (at == _at &&
+        within == _within &&
+        light == _light &&
+        origin == _origin) {
+      return;
+    }
+    setState(() {
+      _origin = origin;
+      _at = at;
+      _within = within;
+      _light = light;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    foregroundPainter: _Ring(
+      at: _at,
+      within: _within,
+      color: _light
+          ? HoardColors.of(context).onBrand
+          : Theme.of(context).colorScheme.primary,
+    ),
+    child: widget.child,
+  );
+}
+
+class _Ring extends CustomPainter {
+  const new({required this.at, required this.within, required this.color});
+
+  final Rect? at;
+  final Rect? within;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final at = this.at;
+    if (at == null) return;
+    final within = this.within;
+    if (within != null) canvas.clipRect(within);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(at, const Radius.circular(10)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = FocusRing.width
+        ..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Ring old) =>
+      old.at != at || old.within != within || old.color != color;
+}

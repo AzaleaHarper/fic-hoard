@@ -20,6 +20,7 @@ import 'package:fic_hoard/presentation/reader/reader_fonts.dart';
 import 'package:fic_hoard/presentation/reader/reader_page.dart';
 import 'package:fic_hoard/presentation/shared/about_app.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
+import 'package:fic_hoard/presentation/shared/focus_ring.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/system_bars.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
@@ -432,8 +433,9 @@ class _FicHoardAppState extends State<FicHoardApp> {
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
         routerConfig: _router,
-        builder: (context, child) =>
-            SystemBars(child: StillWhenAsked(child: child!)),
+        builder: (context, child) => SystemBars(
+          child: StillWhenAsked(child: FocusRing(child: child!)),
+        ),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: const [
           AppLocalizations.delegate,

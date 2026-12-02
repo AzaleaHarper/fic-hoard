@@ -10,6 +10,7 @@ import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:fic_hoard/presentation/hoard/fic_card.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
+import 'package:fic_hoard/presentation/shared/focus_ring.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -501,6 +502,132 @@ void main() {
       await back(tester);
 
       expectOpenPlace(tester, 'Home');
+    });
+  });
+
+  group('with a keyboard', () {
+    Future<void> tab(WidgetTester tester, {int times = 1}) async {
+      for (var i = 0; i < times; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+      }
+    }
+
+    /// True when the keyboard is on what [what] finds.
+    bool isOn(WidgetTester tester, Finder what) {
+      final on = FocusManager.instance.primaryFocus!.rect;
+      final it = tester.getRect(what);
+      // On it, and on no more than it: not on a whole part of the screen
+      // that happens to hold it.
+      final there =
+          it.inflate(12).contains(on.center) &&
+          on.width <= it.width + 120 &&
+          on.height <= it.height + 64;
+      if (!there) {
+        debugPrint(
+          'the keyboard is on '
+          '${FocusManager.instance.primaryFocus!.toStringShort()} at $on, '
+          'not on $it',
+        );
+      }
+      return there;
+    }
+
+    Rect? ring(WidgetTester tester) =>
+        tester.state<FocusRingState>(find.byType(FocusRing)).at;
+
+    testWidgets('Tab starts at the top, on the app’s name, and goes '
+        'through the places before the screen (wide)', (tester) async {
+      useDevice('wide');
+      await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+
+      await tab(tester);
+      expect(isOn(tester, find.byTooltip('Go to Home')), isTrue);
+      for (final place in ['Home', 'Discover', 'Hoard', 'Account']) {
+        await tab(tester);
+        expect(isOn(tester, placeCalled(place)), isTrue, reason: place);
+      }
+      await tab(tester);
+      expect(isOn(tester, find.text('Hoard a fic').first), isTrue);
+      // And then what is on the screen, from its top.
+      await tab(tester);
+      expect(isOn(tester, shelfChip('All')), isTrue);
+    });
+
+    testWidgets('on a phone it starts on the app’s name too, and the '
+        'places come after the screen, where they are', (tester) async {
+      useDevice('phone');
+      await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+
+      await tab(tester);
+      expect(isOn(tester, find.byTooltip('Go to Home')), isTrue);
+      await tab(tester);
+      expect(isOn(tester, find.text('Hoard a fic').first), isTrue);
+      await tab(tester);
+      expect(isOn(tester, shelfChip('All')), isTrue);
+    });
+
+    testWidgets('a ring shows where it is: light on the app’s dark bar, '
+        'the app’s green on a screen', (tester) async {
+      useDevice('wide');
+      await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+      expect(ring(tester), isNull);
+
+      await tab(tester);
+
+      final name = FocusManager.instance.primaryFocus!.rect;
+      expect(ring(tester), name.inflate(FocusRing.gap + FocusRing.width / 2));
+      Color colour() =>
+          (tester
+                          .widget<CustomPaint>(
+                            find
+                                .descendant(
+                                  of: find.byType(FocusRing),
+                                  matching: find.byType(CustomPaint),
+                                )
+                                .first,
+                          )
+                          .foregroundPainter!
+                      as dynamic)
+                  .color
+              as Color;
+      expect(colour(), const Color(0xFFFFFFFF));
+
+      await tab(tester, times: 6);
+      expect(isOn(tester, shelfChip('All')), isTrue);
+      expect(
+        colour(),
+        Theme.of(tester.element(find.byType(AppShell))).colorScheme.primary,
+      );
+    });
+
+    testWidgets('the ring follows what it is round when the screen is '
+        'scrolled', (tester) async {
+      useDevice('phone');
+      await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+      await tab(tester, times: 3);
+      final before = ring(tester)!;
+
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .jumpTo(40);
+      await tester.pumpAndSettle();
+
+      expect(ring(tester), before.shift(const Offset(0, -40)));
+    });
+
+    testWidgets('a finger on the glass is shown no ring', (tester) async {
+      useDevice('phone');
+      await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+
+      await pressOn(
+        tester,
+        find.widgetWithText(TextField, 'Search your hoard'),
+      );
+
+      expect(FocusManager.instance.primaryFocus, isNot(isA<FocusScopeNode>()));
+      expect(ring(tester), isNull);
     });
   });
 

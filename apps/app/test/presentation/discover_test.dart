@@ -13,6 +13,8 @@ import 'package:fic_hoard/domain/work/work.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:fic_hoard/presentation/discover/discover_page.dart';
 import 'package:fic_hoard/presentation/discover/found_card.dart';
+import 'package:fic_hoard/presentation/shared/choice.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -910,6 +912,101 @@ void main() {
       await choose(tester, 'Fandom', 'Any fandom');
 
       await expectShown(tester, '4 unhoarded fics');
+    });
+
+    testWidgets('typing while the list of fandoms is open goes to the '
+        'fandom that begins with it, and Enter chooses it', (tester) async {
+      await browse(tester, device: 'wide');
+      await pressOn(
+        tester,
+        find.descendant(
+          of: find.ancestor(
+            of: find.text('Fandom'),
+            matching: find.byWidgetPredicate((widget) => widget is Choice),
+          ),
+          matching: find.byWidgetPredicate((w) => w is DropdownButton),
+        ),
+      );
+      bool isOn(String fandom) => FocusManager.instance.primaryFocus!.rect
+          .contains(tester.getCenter(find.text(fandom).last));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA, character: 'a');
+      await tester.pumpAndSettle();
+      // (The first that begins with it: "Any fandom" is one.)
+      expect(isOn('Any fandom'), isTrue);
+
+      // The same letter again goes on to the next that begins with it.
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA, character: 'a');
+      await tester.pumpAndSettle();
+      expect(isOn('Avatar: The Last Airbender (2)'), isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      expect(await foundTitles(tester), ['Kites Over Ba Sing Se']);
+    });
+
+    testWidgets('more than one letter is the beginning of a name', (
+      tester,
+    ) async {
+      await browse(tester, device: 'wide');
+      await pressOn(
+        tester,
+        find.descendant(
+          of: find.ancestor(
+            of: find.text('Sort by'),
+            matching: find.byWidgetPredicate((widget) => widget is Choice),
+          ),
+          matching: find.byWidgetPredicate((w) => w is DropdownButton),
+        ),
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS, character: 's');
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyH, character: 'h');
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Shortest first'), findsOneWidget);
+      expect(find.text('Newest update'), findsNothing);
+    });
+
+    for (final (device, sideBySide, inOneRow) in [
+      ('phone', true, false),
+      ('wide', true, true),
+    ]) {
+      testWidgets('the fandom and the order are side by side where there '
+          'is room, so that the list starts high ($device)', (tester) async {
+        await browse(tester, device: device);
+
+        final fandom = tester.getRect(find.text('Fandom'));
+        final order = tester.getRect(find.text('Sort by'));
+        final complete = tester.getRect(find.text('Complete only'));
+        expect(fandom.top == order.top, sideBySide);
+        expect(
+          complete.top < tester.getRect(find.text('Any fandom')).bottom + 8,
+          inOneRow,
+        );
+      });
+    }
+
+    testWidgets('with large print they are one under another, each as '
+        'wide as the screen', (tester) async {
+      useDevice('phone');
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phone,
+        location: '/discover/browse',
+      );
+
+      await reveal(tester, find.text('Sort by'));
+      expect(
+        tester.getRect(find.text('Sort by')).top,
+        greaterThan(tester.getRect(find.text('Fandom')).bottom),
+      );
     });
 
     testWidgets('the fandom, the order and "Complete only" are there '

@@ -454,37 +454,76 @@ class _DiscoverPageState extends State<DiscoverPage> {
         ],
       ),
       // Always there, under what is searched for: which fandom, what
-      // order, and whether only what is finished.
+      // order, and whether only what is finished. Side by side where
+      // there is room, so that the list under them starts high on the
+      // screen; one under another where there is not, or print is large.
       const SizedBox(height: 8),
-      Choice<String?>(
-        label: words.filterFandom,
-        value: fandom,
-        options: [
-          (null, words.browseAnyFandom),
-          if (fandom != null && !known) (fandom, fandom),
-          for (final each in discover.fandoms)
-            (each.key, words.browseFandomCount(each.fandom, each.works)),
-        ],
-        onChanged: (to) => _ask(query.copyWith(fandom: to)),
-      ),
-      const SizedBox(height: 8),
-      Choice<BrowseOrder>(
-        label: words.filterSort,
-        value: query.sort,
-        options: [
-          (BrowseOrder.updated, words.sortNewest),
-          (BrowseOrder.longest, words.browseLongest),
-          (BrowseOrder.shortest, words.browseShortest),
-          (BrowseOrder.title, words.browseTitle),
-        ],
-        onChanged: (to) => _ask(query.copyWith(sort: to)),
-      ),
-      CheckboxListTile(
-        value: query.complete,
-        title: Text(words.completionComplete),
-        contentPadding: EdgeInsets.zero,
-        controlAffinity: ListTileControlAffinity.leading,
-        onChanged: (on) => _ask(query.copyWith(complete: on ?? false)),
+      LayoutBuilder(
+        builder: (context, box) {
+          final inFandom = Choice<String?>(
+            label: words.filterFandom,
+            value: fandom,
+            options: [
+              (null, words.browseAnyFandom),
+              if (fandom != null && !known) (fandom, fandom),
+              for (final each in discover.fandoms)
+                (each.key, words.browseFandomCount(each.fandom, each.works)),
+            ],
+            onChanged: (to) => _ask(query.copyWith(fandom: to)),
+          );
+          final inOrder = Choice<BrowseOrder>(
+            label: words.filterSort,
+            value: query.sort,
+            options: [
+              (BrowseOrder.updated, words.sortNewest),
+              (BrowseOrder.longest, words.browseLongest),
+              (BrowseOrder.shortest, words.browseShortest),
+              (BrowseOrder.title, words.browseTitle),
+            ],
+            onChanged: (to) => _ask(query.copyWith(sort: to)),
+          );
+          final complete = CheckboxListTile(
+            value: query.complete,
+            title: Text(words.completionComplete),
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            onChanged: (on) => _ask(query.copyWith(complete: on ?? false)),
+          );
+          final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+          if (large || box.maxWidth < 340) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                inFandom,
+                const SizedBox(height: 8),
+                inOrder,
+                complete,
+              ],
+            );
+          }
+          final both = [
+            Expanded(flex: 3, child: inFandom),
+            const SizedBox(width: 12),
+            Expanded(flex: 2, child: inOrder),
+          ];
+          if (box.maxWidth < 640) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: both),
+                complete,
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              ...both,
+              const SizedBox(width: 12),
+              IntrinsicWidth(child: complete),
+            ],
+          );
+        },
       ),
     ];
   }
