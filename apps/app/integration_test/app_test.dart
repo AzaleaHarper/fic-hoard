@@ -1,12 +1,13 @@
 // The app itself on a device (an emulator, in CI), against the test
 // environment: a real server with an invented hoard, and invented pages
-// standing in for the fic sites (`npm run env -- --lan --port 8787 --sites
-// 8790 --empty`, and tool/device-test.sh). Nothing here asks a real site
+// standing in for the fic sites (tool/device-test.sh starts both, and
+// says here where they are). Nothing here asks a real site
 // for anything, and nothing here is anybody's own account.
 //
 // What only a device can show is looked at here: the phone's own web view
 // showing a site's page, the page script read in it, the chapter the app
-// draws from that, and the phone's Back.
+// draws from that, the phone's Back, and what reaches the app from
+// another app (something shared to it, a link opened with it).
 //
 // Every step waits for what the app shows next, never for a length of
 // time: `shows` gives up after a while only so that a failure is one.
@@ -23,6 +24,9 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 /// Where the test environment's server is, as the device reaches it.
 const _server = String.fromEnvironment('TEST_SERVER');
+
+/// Where the device asks for what only something outside the app can do.
+const _hand = String.fromEnvironment('TEST_HAND');
 
 /// The environment's one reader (tests/env/hoard.ts).
 const _username = 'reader';
@@ -84,8 +88,28 @@ Future<void> touchPage(WidgetTester tester) async {
   await tester.pump();
 }
 
-/// What the server holds of the fic the invented pages are of.
-Future<Map<String, dynamic>> held() async {
+/// Has the phone do [what] with [said], from outside the app, as another
+/// app would: `share` words to the app, or `open` a link with it
+/// (tests/env/device.ts, through adb).
+Future<void> fromOutside(String what, String said) async {
+  final client = HttpClient();
+  try {
+    final request = await client.postUrl(Uri.parse('$_hand/$what'));
+    request.add(utf8.encode(said));
+    final answer = await request.close();
+    final text = await utf8.decodeStream(answer);
+    if (answer.statusCode != 200) {
+      fail('$what "$said": ${answer.statusCode} $text');
+    }
+  } finally {
+    client.close(force: true);
+  }
+}
+
+/// What the server holds of the fic AO3 numbers [fic] in the reader's
+/// hoard (the fic the invented pages are of, unless another is named).
+/// Null: it is not in the hoard.
+Future<Map<String, dynamic>?> held([String fic = '1234567']) async {
   final client = HttpClient();
   try {
     Future<Object?> ask(
@@ -124,11 +148,11 @@ Future<Map<String, dynamic>> held() async {
     await ask('DELETE', '/sessions/current', token: token);
     return (library['entries'] as List<dynamic>)
         .cast<Map<String, dynamic>>()
-        .singleWhere(
+        .where(
           (entry) =>
-              (entry['work'] as Map<String, dynamic>)['siteWorkId'] ==
-              '1234567',
-        );
+              (entry['work'] as Map<String, dynamic>)['siteWorkId'] == fic,
+        )
+        .singleOrNull;
   } finally {
     client.close(force: true);
   }
@@ -138,7 +162,7 @@ Future<Map<String, dynamic>> held() async {
 Future<void> serverHolds(WidgetTester tester, int chapter) async {
   final end = DateTime.now().add(const Duration(seconds: 60));
   while (true) {
-    final last = (await held())['lastChapter'];
+    final last = (await held())?['lastChapter'];
     if (last == chapter) return;
     if (DateTime.now().isAfter(end)) {
       fail('The server holds chapter $last as the last read, not $chapter.');
@@ -149,16 +173,27 @@ Future<void> serverHolds(WidgetTester tester, int chapter) async {
 
 Finder says(String words) => find.textContaining(words, findRichText: true);
 
+/// Waits until the app is open, on Home, with the reader signed in.
+Future<void> atHome(WidgetTester tester) =>
+    shows(tester, find.text('Continue reading'));
+
+/// Goes to the place named [place] in the row of places.
+Future<void> goTo(WidgetTester tester, String place) => press(
+  tester,
+  find.descendant(
+    of: find.byKey(const Key('places')),
+    matching: find.text(place),
+  ),
+);
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   // A press that lands on something else is a failed test, not a warning.
   WidgetController.hitTestWarningShouldBeFatal = true;
 
   setUpAll(() {
-    if (_server.isEmpty) {
-      fail(
-        'Start this with --dart-define=TEST_SERVER=… (tool/device-test.sh).',
-      );
+    if (_server.isEmpty || _hand.isEmpty) {
+      fail('Start this with tool/device-test.sh: it says where the test is.');
     }
   });
 
@@ -208,7 +243,7 @@ void main() {
         reason: words,
       );
     }
-    expect((await held())['lastChapter'], 2);
+    expect((await held())?['lastChapter'], 2);
 
     // The chapter list it came by is not a page to go back to.
     await tester.binding.handlePopRoute();
@@ -255,10 +290,56 @@ void main() {
       'signed in, the chapter read', (tester) async {
     await app.main();
 
-    await shows(tester, find.text('An Invented Title'));
-    expect(find.text('Continue at chapter 3'), findsNothing);
+    await atHome(tester);
     expect(find.text('Server address'), findsNothing);
     expect(find.widgetWithText(TextField, 'Username'), findsNothing);
-    expect((await held())['lastChapter'], 3);
+    // Nothing is left to carry on with; the fic is in the hoard, read.
+    expect(
+      find.text('You are caught up on everything you are reading.'),
+      findsOneWidget,
+    );
+    await goTo(tester, 'Hoard');
+    await shows(tester, find.text('An Invented Title'));
+    expect(find.text('Continue at chapter 3'), findsNothing);
+    expect((await held())?['lastChapter'], 3);
+  });
+  testWidgets('a fic shared to the app from another app is hoarded, and '
+      'the reader is told; shared again, nothing is changed', (tester) async {
+    await app.main();
+    await atHome(tester);
+    expect(await held('7654321'), isNull);
+
+    // (What a browser's Share sends: the page's title, then its address.)
+    const shared =
+        'Another Invented Title - Chapter 1 - someone '
+        'https://archiveofourown.org/works/7654321/chapters/1';
+    await fromOutside('share', shared);
+
+    await shows(tester, find.text('Hoarded: To read.'));
+    expect((await held('7654321'))?['status'], 'to_read');
+
+    await fromOutside('share', shared);
+
+    await shows(
+      tester,
+      find.text('Already in your hoard, on To read. Nothing was changed.'),
+    );
+  });
+
+  // (Last: closing a reader opened this way puts the app behind the one
+  // the link was pressed in, and a test has nothing to look at there.)
+  testWidgets('a link to a fic opened with the app from another app is '
+      'read in it', (tester) async {
+    await app.main();
+    await atHome(tester);
+    expect(find.byType(ChapterView), findsNothing);
+
+    await fromOutside(
+      'open',
+      'https://archiveofourown.org/works/1234567/chapters/333',
+    );
+
+    await shows(tester, find.byType(ChapterView));
+    await shows(tester, says('Invented paragraph 1 of a sample chapter'));
   });
 }

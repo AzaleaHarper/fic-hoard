@@ -88,6 +88,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      # What Gradle fetches to build with is kept between runs: its sources refuse a machine
+      # that asks too often (429), and a build should not fail for that. (Kept from this branch
+      # too, not only from main: the work is on a branch.)
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          cache-read-only: false
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -149,6 +155,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      # What Gradle fetches to build with is kept between runs: its sources refuse a machine
+      # that asks too often (429), and a build should not fail for that. (Kept from this branch
+      # too, not only from main: the work is on a branch.)
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          cache-read-only: false
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}

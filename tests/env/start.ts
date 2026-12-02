@@ -7,6 +7,9 @@
 //   npm run env -- --empty         no fics: the account of someone who has just arrived
 //   npm run env -- --sites 8790    also invented pages standing in for the fic sites, at that port and
 //                                  the two after it, for a test build of the app on a device (sites.ts)
+//   npm run env -- --hand 8793     also what a test on a device asks to have shared to the app, or
+//                                  opened with it, from outside it (device.ts: through adb)
+import { startHand } from './device.ts';
 import { isBuilt, reader, readWeb, startHoard } from './hoard.ts';
 import { seed, seedSample } from './seed.ts';
 import { startSites } from './sites.ts';
@@ -24,10 +27,15 @@ const sites = args.includes('--sites') ? await startSites({ host: args.includes(
 // The fic those pages are of is in the hoard, part read: the way to them is the app's own.
 if (sites) await seedSample(hoard);
 
+const handPort = Number(after('--hand') ?? 0);
+if (!Number.isInteger(handPort) || handPort < 0 || handPort > 65535) throw new Error('--hand needs a port number');
+const hand = args.includes('--hand') ? await startHand({ port: handPort }) : undefined;
+
 console.log(`Fic Hoard test environment at ${hoard.origin}${args.includes('--lan') ? ' (and at this machine’s address on the network)' : ''}`);
 console.log(`  sign in as "${reader.username}", password "${reader.password}"`);
 console.log(isBuilt() ? '  serving the app built for the browser (apps/app/build/web)' : '  API only: build the app for the browser to have its pages too (flutter build web --no-web-resources-cdn in apps/app)');
 if (sites) console.log(`  invented fic pages for a test build of the app (10.0.2.2 is this machine, from an emulator):\n    --dart-define=STAND_INS=${sites.standIns(args.includes('--lan') ? '10.0.2.2' : undefined)}`);
+if (hand) console.log(`  shares to the app on the device adb sees, and links opened with it: ${hand.origin}`);
 console.log('  everything here is invented and kept in memory. Ctrl-C ends it.');
 
-for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => void Promise.all([hoard.close(), sites?.close()]).then(() => process.exit(0)));
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => void Promise.all([hoard.close(), sites?.close(), hand?.close()]).then(() => process.exit(0)));

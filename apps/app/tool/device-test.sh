@@ -10,10 +10,11 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 OUT="${1:-build/device-test}"
 mkdir -p "$OUT"
-# The emulator's name for the machine it runs on.
+# The emulator's name for the machine it runs on (this machine's own address, 127.0.0.1:
+# nothing here is offered to the network).
 HOST=10.0.2.2
 
-(cd ../.. && exec node tests/env/start.ts --lan --empty --port 8787 --sites 8790) > "$OUT/env.log" 2>&1 &
+(cd ../.. && exec node tests/env/start.ts --empty --port 8787 --sites 8790 --hand 8793) > "$OUT/env.log" 2>&1 &
 ENV_PID=$!
 trap 'kill "$ENV_PID" 2>/dev/null || true' EXIT
 for _ in $(seq 1 60); do
@@ -30,6 +31,7 @@ fi
 adb logcat -c || true
 flutter test integration_test \
   --dart-define=TEST_SERVER="http://$HOST:8787" \
+  --dart-define=TEST_HAND="http://$HOST:8793" \
   --dart-define=STAND_INS="archiveofourown.org=http://$HOST:8790,www.fanfiction.net=http://$HOST:8791,m.fanfiction.net=http://$HOST:8792"
 STATUS=$?
 if [ "$STATUS" -ne 0 ]; then

@@ -2,6 +2,7 @@
 // and that nothing of it is left when it is closed.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { asked, startHand } from './device.ts';
 import { startHoard } from './hoard.ts';
 import { catalogue, hoarded, sampleFic, seed, seedSample } from './seed.ts';
 import { paragraphs, startSites } from './sites.ts';
@@ -89,5 +90,29 @@ test('the fic the invented pages are of can be put in the hoard, two chapters re
     assert.equal(entry.status, 'reading');
   } finally {
     await hoard.close();
+  }
+});
+
+test('what a test on a device asks for from outside the app: a share and an opened link, and nothing else', async () => {
+  const ran: string[][] = [];
+  const hand = await startHand({ run: async (args) => (ran.push(args), 'Status: ok') });
+  const ask = (what: string, said: string, method = 'POST') => fetch(`${hand.origin}/${what}`, { method, body: method === 'POST' ? said : undefined }).then((answer) => answer.status);
+  try {
+    assert.equal(await ask('share', "A Fic - Chapter 1 https://archiveofourown.org/works/7654321 it's"), 200);
+    assert.equal(await ask('open', 'https://archiveofourown.org/works/1234567/chapters/333'), 200);
+    assert.deepEqual(ran, [
+      ['shell', 'am', 'start', '-W', '-n', 'app.fichoard/.MainActivity', '-a', 'android.intent.action.SEND', '-t', 'text/plain', '--es', 'android.intent.extra.TEXT', String.raw`'A Fic - Chapter 1 https://archiveofourown.org/works/7654321 it'\''s'`],
+      ['shell', 'am', 'start', '-W', '-n', 'app.fichoard/.MainActivity', '-a', 'android.intent.action.VIEW', '-d', `'https://archiveofourown.org/works/1234567/chapters/333'`],
+    ]);
+    // Not a link, not over https, with a gap in it, more than a line, nothing, another thing to do.
+    for (const [what, said] of [['open', 'archiveofourown.org/works/1'], ['open', 'http://archiveofourown.org/works/1'], ['open', 'https://a b'], ['share', 'one\ntwo'], ['share', ''], ['install', 'x']]) {
+      assert.equal(await ask(what, said), 400, `${what} ${JSON.stringify(said)}`);
+    }
+    assert.equal(await ask('share', 'x', 'GET'), 400);
+    assert.equal(ran.length, 2);
+    // What is said is one word to the device's shell, whatever is in it.
+    assert.equal(asked('open', "https://archiveofourown.org/works/1';reboot;'")?.at(-1), String.raw`'https://archiveofourown.org/works/1'\'';reboot;'\'''`);
+  } finally {
+    await hand.close();
   }
 });
