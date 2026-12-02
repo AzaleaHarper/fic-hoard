@@ -50,6 +50,14 @@ export const ao3: SiteAdapter = {
     return url && Number.isInteger(chapter) && chapter > 1 && chapter < 100_000 ? `${url}/navigate#chapter-${chapter}` : url;
   },
 
+  nextPage(doc) {
+    // The site's own pager: <ol class="pagination"> ... <li class="next"><a href>. On the last page that is a <span>.
+    // (Only a pager the site drew: a summary can hold anything, see `own`.)
+    const next = [...doc.querySelectorAll('ol.pagination li.next > a[href]')].find((a) => !a.closest('.userstuff'));
+    const to = absUrl(next?.getAttribute('href'), `${ORIGIN}/`);
+    return to && to.startsWith(`${ORIGIN}/`) ? to : null;
+  },
+
   forward(doc, url) {
     let u: URL;
     try {

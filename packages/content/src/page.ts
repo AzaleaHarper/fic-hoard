@@ -85,7 +85,7 @@ export function makePageReader(doc: Document) {
         seenAs = url;
       }
       if (seen.kind === 'story') return JSON.stringify({ kind: 'story', site: seen.adapter.site, work: seen.work, here: seen.here, whole: seen.whole, end: endOnScreen(seen.adapter), at: through(textOf(seen, url), view) });
-      if (seen.kind === 'listing') return JSON.stringify({ kind: 'listing', site: seen.adapter.site, works: seen.works, wanted: wanted.splice(0) });
+      if (seen.kind === 'listing') return JSON.stringify({ kind: 'listing', site: seen.adapter.site, works: seen.works, wanted: wanted.splice(0), next: seen.adapter.nextPage?.(doc, url) ?? null });
       // `fic` says the address is a fic's even though no fic could be read: the site is asking something first.
       // `forward` is the chapter this page is only the way to (a chapter list opened for one chapter).
       const adapter = siteOf(url);

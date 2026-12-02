@@ -151,6 +151,8 @@ public class ReaderActivity extends Activity {
     private long touchedAt;
     /** How far through the chapter to open the reader view, once: the place kept when the screen was rebuilt. */
     private float resume;
+    /** On a listing that goes on over several pages: the address of the next one, as the page reader found it. */
+    private String nextPage;
     /** True once this page has been taken to the place the reader stopped at before, or been found to have none. */
     private boolean returned;
     /** How far through the chapter the page was when last looked at, since when it has stood there, and what the server was last told. */
@@ -496,6 +498,7 @@ public class ReaderActivity extends Activity {
         }
         restore = 0; // a place kept in one chapter is not a place in the next
         returned = false;
+        nextPage = null;
         placeNow = -1f;
         placeTold = 0f;
         say("", null, null);
@@ -954,6 +957,10 @@ public class ReaderActivity extends Activity {
             asked = true;
             listed = real;
             site = where[0];
+            String next = shown.isNull("next") ? null : shown.optString("next", null);
+            // Only on to another page of the same site: what a page says about itself is not taken on trust.
+            Uri onward = next == null ? null : Uri.parse(next);
+            nextPage = isStorySite(onward) && "ao3".equals(where[0]) == "archiveofourown.org".equalsIgnoreCase(onward.getHost()) ? next : null;
             say(getString(R.string.reader_looking), null, null);
             final JSONArray all = listed;
             background(() -> {
@@ -1011,7 +1018,8 @@ public class ReaderActivity extends Activity {
         }
         web.evaluateJavascript("FicHoardPage.mark(" + JSONObject.quote(marks.toString()) + ")", null);
         int rest = listed.length() - mine.size();
-        if (rest <= 0) say(getString(R.string.reader_listing, mine.size(), listed.length()), null, null);
+        if (rest <= 0 && nextPage != null) say(getString(R.string.reader_listing, mine.size(), listed.length()), getString(R.string.reader_next_page), () -> web.loadUrl(nextPage));
+        else if (rest <= 0) say(getString(R.string.reader_listing, mine.size(), listed.length()), null, null);
         else say(getString(R.string.reader_listing, mine.size(), listed.length()), getResources().getQuantityString(mine.isEmpty() ? R.plurals.reader_hoard_all : R.plurals.reader_hoard_rest, rest, rest), this::chooseShelf);
     }
 

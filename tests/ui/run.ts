@@ -617,6 +617,9 @@ try {
   const rest = await api(page, 'GET', '/library/ao3/222');
   check('the rest of a listing is hoarded onto the chosen shelf, and the fic hoarded before stays where it was', rest.status === 'finished' && (await marks()).join() === 'SPAN:To read,SPAN:Finished · ch 2/2' && (await api(page, 'GET', '/library/ao3/111')).status === 'to_read' && !(await panelText()).includes('Hoard the other'), [rest.status, await marks(), await panelText()]);
   await api(page, 'DELETE', '/library/ao3/222');
+  // A list that goes on over several pages: the panel leads to the next one.
+  await panelClick('Go to next page');
+  check('"Go to next page" follows the site\'s own pager', (await site.eval<string>(`window.__left`)) === 'https://archiveofourown.org/tags/Example/works?page=2', await site.eval(`window.__left`));
   // The same on FanFiction.Net pages: a fic opened at chapter 4 of 12, then a listing.
   await site.goto(`${fixtureUrl}/ffn-work.html`);
   await site.eval(`document.querySelector('#storytext').style.minHeight = '2400px'`);

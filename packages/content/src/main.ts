@@ -123,7 +123,7 @@ export async function start(platform: Platform, doc: Document = document, opts: 
     };
     try {
       if (read) await storyPage(server, adapter, read, url, doc, panel, told, opts.dwellMs ?? DWELL_MS, opts.retryMs ?? RETRY_MS, opts.stillMs ?? STILL_MS);
-      else await listingPage(server, adapter, listing, doc, panel, told);
+      else await listingPage(server, adapter, listing, doc, panel, told, adapter.nextPage?.(doc, url) ?? null, (to) => platform.leave(to));
     } catch (e) {
       if (!mine.live) return;
       if (e instanceof Unauthorised) await withdrawn();
@@ -271,7 +271,7 @@ async function storyPage(server: Server, adapter: SiteAdapter, read: PageRead, u
   place();
 }
 
-async function listingPage(server: Server, adapter: SiteAdapter, listing: WorkMeta[], doc: Document, panel: Panel, told: Told): Promise<void> {
+async function listingPage(server: Server, adapter: SiteAdapter, listing: WorkMeta[], doc: Document, panel: Panel, told: Told, next: string | null, leave: (to: string) => void): Promise<void> {
   for (let i = 0; i < listing.length; i += 100) await server.call('POST', '/observations', { works: listing.slice(i, i + 100) });
   const entries: Entry[] = (await server.call('POST', '/library/lookup', { works: listing.map(refOf) })).entries;
   const mine = new Map(entries.map((e) => [e.work.siteWorkId, e]));
@@ -344,7 +344,11 @@ async function listingPage(server: Server, adapter: SiteAdapter, listing: WorkMe
     const n = others().length;
     panel.show(
       `Hoarded: ${mine.size} of the ${listing.length === 1 ? 'fic' : `${listing.length} fics`} on this page.`,
-      n === 0 ? [] : [{ label: listing.length === 1 ? 'Hoard it' : mine.size === 0 ? `Hoard all ${n}` : n === 1 ? 'Hoard the other one' : `Hoard the other ${n}`, run: chooseShelf }],
+      [
+        ...(n === 0 ? [] : [{ label: listing.length === 1 ? 'Hoard it' : mine.size === 0 ? `Hoard all ${n}` : n === 1 ? 'Hoard the other one' : `Hoard the other ${n}`, run: chooseShelf, primary: true }]),
+        // A list that goes on (a reader's history, their bookmarks): the way to the next page, once this one is done with.
+        ...(next ? [{ label: 'Go to next page', run: async () => leave(next), primary: n === 0 }] : []),
+      ],
     );
   };
   told.session.onEnd(() => {

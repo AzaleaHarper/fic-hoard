@@ -114,6 +114,8 @@ export interface SiteAdapter {
    * (see readUrl). The address of that chapter, or null when this page is not such a page.
    */
   forward?(doc: Document, url: string): string | null;
+  /** On a listing that goes on over several pages: the address of the next page, or null on the last. */
+  nextPage?(doc: Document, url: string): string | null;
   /** Recognise a work URL on this site. */
   matchUrl(url: string): WorkRef | null;
   /** Read a work / chapter page. Null when the page is not a readable work. */

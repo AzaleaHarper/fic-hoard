@@ -43,6 +43,7 @@
         <item quantity="one">Put this fic on which shelf?</item>
         <item quantity="other">Put these %d fics on which shelf?</item>
     </plurals>
+    <string name="reader_next_page">Go to next page</string>
     <string name="reader_listing">%1$d of the %2$d fics on this page are hoarded.</string>
     <string name="reader_signed_out">Sign in to Fic Hoard to keep your place here.</string>
     <string name="reader_open_app">Back to Fic Hoard</string>

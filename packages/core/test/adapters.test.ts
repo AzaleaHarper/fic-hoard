@@ -172,6 +172,16 @@ test('summariseUpdate: what a reader is told', () => {
   );
 });
 
+test('nextPage: a listing that goes on says where; the last page, a page without a pager and a pager in a summary do not', () => {
+  const page = (pager: string): Document => parseHTML(`<html><body><ol class="work index group"></ol>${pager}</body></html>`).document as unknown as Document;
+  assert.equal(ao3.nextPage!(doc('ao3-listing.html'), 'https://archiveofourown.org/tags/x/works'), 'https://archiveofourown.org/tags/Example/works?page=2');
+  assert.equal(ao3.nextPage!(page('<ol class="pagination actions pagy"><li class="next"><a href="/users/someone/readings?page=3&amp;show=to-read">Next</a></li></ol>'), 'https://archiveofourown.org/users/someone/readings?page=2&show=to-read'), 'https://archiveofourown.org/users/someone/readings?page=3&show=to-read');
+  assert.equal(ao3.nextPage!(page('<ol class="pagination actions pagy"><li class="next"><span class="disabled">Next</span></li></ol>'), 'https://archiveofourown.org/tags/x/works?page=9'), null);
+  assert.equal(ao3.nextPage!(page(''), 'https://archiveofourown.org/tags/x/works'), null);
+  assert.equal(ao3.nextPage!(page('<blockquote class="userstuff summary"><ol class="pagination"><li class="next"><a href="/works/999">Next</a></li></ol></blockquote>'), 'https://archiveofourown.org/tags/x/works'), null);
+  assert.equal(ao3.nextPage!(page('<ol class="pagination"><li class="next"><a href="https://elsewhere.example/page">Next</a></li></ol>'), 'https://archiveofourown.org/tags/x/works'), null);
+});
+
 test('listingAnchors and chapterEnd: where a client can attach to the page', () => {
   assert.deepEqual(ao3.listingAnchors(doc('ao3-listing.html')).map((a) => [a.siteWorkId, a.anchor.tagName]), [['111', 'H4'], ['222', 'H4']]);
   assert.deepEqual(ffn.listingAnchors(doc('ffn-listing.html')).map((a) => a.siteWorkId), ['555', '666']);
