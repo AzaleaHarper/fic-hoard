@@ -1,0 +1,125 @@
+/**
+ * A small WebDriver client (the W3C protocol that geckodriver and chromedriver
+ * speak): enough to drive a real browser with a real userscript manager in it,
+ * with no dependencies. Presses and keys sent this way are the browser's own
+ * input, so they are "trusted" as a reader's are.
+ */
+import { spawn, type ChildProcess } from 'node:child_process';
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf';
+
+export class Driver {
+  private readonly base: string;
+  private readonly proc: ChildProcess;
+  private session = '';
+
+  private constructor(base: string, proc: ChildProcess) {
+    this.base = base;
+    this.proc = proc;
+  }
+
+  /** Start `geckodriver` or `chromedriver` (found on PATH) and open a browser with these capabilities. */
+  static async start(program: string, port: number, capabilities: object): Promise<Driver> {
+    const proc = spawn(program, [`--port=${port}`], { stdio: ['ignore', 'ignore', 'inherit'] });
+    const d = new Driver(`http://127.0.0.1:${port}`, proc);
+    for (let i = 0; ; i++) {
+      try {
+        if ((await fetch(`${d.base}/status`)).ok) break;
+      } catch { /* not up yet */ }
+      if (i > 100) throw new Error(`${program} did not start`);
+      await sleep(100);
+    }
+    const made = await d.raw('POST', '/session', { capabilities: { alwaysMatch: capabilities } });
+    d.session = made.sessionId;
+    return d;
+  }
+
+  private async raw(method: string, path: string, body?: object): Promise<any> {
+    const res = await fetch(this.base + path, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(60_000) });
+    const json = (await res.json()) as { value: any };
+    if (!res.ok) throw new Error(`${method} ${path}: ${json.value?.error}: ${String(json.value?.message).split('\n')[0]}`);
+    return json.value;
+  }
+
+  /** A command of the open session. */
+  cmd(method: string, path: string, body?: object): Promise<any> {
+    return this.raw(method, `/session/${this.session}${path}`, method === 'POST' ? body ?? {} : body);
+  }
+
+  goto(url: string): Promise<void> { return this.cmd('POST', '/url', { url }); }
+  url(): Promise<string> { return this.cmd('GET', '/url'); }
+  js<T>(script: string, ...args: unknown[]): Promise<T> { return this.cmd('POST', '/execute/sync', { script, args }); }
+  /** A script that answers later: its last argument is the function to call with the answer. */
+  jsAsync<T>(script: string, ...args: unknown[]): Promise<T> { return this.cmd('POST', '/execute/async', { script, args }); }
+  tabs(): Promise<string[]> { return this.cmd('GET', '/window/handles'); }
+  tab(): Promise<string> { return this.cmd('GET', '/window'); }
+  toTab(handle: string): Promise<void> { return this.cmd('POST', '/window', { handle }); }
+  closeTab(): Promise<void> { return this.cmd('DELETE', '/window'); }
+  async screenshot(): Promise<Buffer> { return Buffer.from(await this.cmd('GET', '/screenshot'), 'base64'); }
+
+  /** The first element matching a CSS selector, or null. */
+  async find(selector: string): Promise<string | null> {
+    const found = (await this.cmd('POST', '/elements', { using: 'css selector', value: selector })) as Record<string, string>[];
+    return found[0]?.[ELEMENT] ?? null;
+  }
+
+  /** A real press on the first element matching the selector. */
+  async click(selector: string): Promise<void> {
+    const el = await this.find(selector);
+    if (!el) throw new Error(`nothing matches ${selector}`);
+    await this.cmd('POST', `/element/${el}/click`);
+  }
+
+  /** A real press on the element a script in the page picks out (`return` it), which may be none. */
+  async clickPicked(script: string): Promise<boolean> {
+    const el = (await this.js<Record<string, string> | null>(script))?.[ELEMENT];
+    if (!el) return false;
+    await this.cmd('POST', `/element/${el}/click`);
+    return true;
+  }
+
+  /** Real key presses, one after another, to whatever has the focus. */
+  async keys(...keys: string[]): Promise<void> {
+    const actions = keys.flatMap((value) => [{ type: 'keyDown', value }, { type: 'keyUp', value }]);
+    await this.cmd('POST', '/actions', { actions: [{ type: 'key', id: 'keyboard', actions }] });
+    await this.cmd('DELETE', '/actions');
+  }
+
+  /** The words of the browser's own question box (prompt, confirm), or null when none is open. */
+  async asked(): Promise<string | null> {
+    try {
+      return await this.cmd('GET', '/alert/text');
+    } catch {
+      return null;
+    }
+  }
+
+  /** Type into the browser's question box and accept it. */
+  async answer(text: string): Promise<void> {
+    await this.cmd('POST', '/alert/text', { text });
+    await this.cmd('POST', '/alert/accept');
+  }
+
+  async waitFor<T>(what: string, probe: () => Promise<T | null | undefined | false>, ms = 20_000): Promise<T> {
+    const end = Date.now() + ms;
+    let last: unknown;
+    while (Date.now() < end) {
+      try {
+        const got = await probe();
+        if (got) return got;
+      } catch (e) {
+        last = e;
+      }
+      await sleep(250);
+    }
+    throw new Error(`waited ${ms / 1000} s for ${what}${last ? ` (${(last as Error).message})` : ''}`);
+  }
+
+  async quit(): Promise<void> {
+    await this.raw('DELETE', `/session/${this.session}`).catch(() => {});
+    this.proc.kill();
+  }
+}
+
+export const KEY = { tab: '', enter: '', shift: '' };

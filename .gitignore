@@ -14,3 +14,4 @@ apps/android/local.properties
 apps/android/app/src/main/assets/reader-page.js
 __pycache__/
 *.pyc
+tests/managers/out/

@@ -1,0 +1,217 @@
+/**
+ * The browser script inside a real userscript manager, in a real browser.
+ *
+ *   node tests/managers/run.ts firefox <Violentmonkey .zip or .xpi>
+ *   node tests/managers/run.ts chrome  <unpacked Violentmonkey (Manifest V3) directory>
+ *
+ * Everything the other suites stand in for is real here: the manager reads the
+ * script's header, decides where it runs, installs it from its own "confirm"
+ * page, keeps its storage and makes its requests. The fic sites are the sample
+ * pages, served at the sites' own addresses (sites.ts); the Fic Hoard server is
+ * a real one, in memory. Needs `geckodriver` or `chromedriver`, and `openssl`.
+ */
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createApp } from '../../apps/server/src/app.ts';
+import { openDb } from '../../apps/server/src/db.ts';
+import { listen } from '../../apps/server/src/serve.ts';
+import { makeConnectionCode } from '../../packages/content/src/platform.ts';
+import { startSites } from './sites.ts';
+import { Driver, KEY } from './webdriver.ts';
+
+const [browser, managerPath] = process.argv.slice(2);
+if ((browser !== 'firefox' && browser !== 'chrome') || !managerPath) {
+  console.error('usage: node tests/managers/run.ts firefox|chrome <path to the userscript manager>');
+  process.exit(2);
+}
+const manager = resolve(managerPath);
+const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+const OUT = here(`./out/${browser}/`);
+rmSync(OUT, { recursive: true, force: true });
+mkdirSync(OUT, { recursive: true });
+
+let failed = 0;
+const check = (what: string, ok: unknown, detail: unknown = '') => {
+  if (!ok) failed++;
+  console.log(`${ok ? 'PASS' : 'FAIL'} [${browser}] ${what}${ok || detail === '' ? '' : `\n       ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`}`);
+};
+
+// --- a real server, with a reader who has made a connection code -----------------
+
+const db = openDb(':memory:');
+const server = await listen(createApp({ db, signup: 'open', contact: 'the project page', admins: [] }), 0, '127.0.0.1');
+const serverUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+const api = async (method: string, path: string, body?: object, token?: string): Promise<any> => {
+  const res = await fetch(`${serverUrl}/v1${path}`, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  return res.status === 204 ? null : res.json();
+};
+const session = (await api('POST', '/accounts', { username: 'tester', password: 'correct horse battery' })).token as string;
+const device = (await api('POST', '/tokens', { name: 'Browser script' }, session)).token as string;
+const code = makeConnectionCode({ server: serverUrl, token: device });
+const entryOf = async (key: string) => api('GET', `/library/${key}`, undefined, session);
+
+// --- the sample pages at the sites' addresses, and the built script to install ---------
+
+const AO3 = 'https://archiveofourown.org';
+const sites = await startSites(here('../../packages/core/test/fixtures/'), {
+  'archiveofourown.org': {
+    '/tags/Example/works': 'ao3-listing.html',
+    '/works/1234567/chapters/333': 'ao3-work.html',
+    '/works/1234567/navigate': 'ao3-navigate.html',
+  },
+  'www.fanfiction.net': {},
+  'm.fanfiction.net': {},
+});
+const script = readFileSync(here('../../packages/content/dist/fic-hoard.user.js'));
+const downloads = createServer((req, res) => {
+  if (req.url?.startsWith('/fic-hoard.user.js')) res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }).end(script);
+  else res.writeHead(404).end();
+});
+await new Promise<void>((done) => downloads.listen(0, '127.0.0.1', done));
+const scriptUrl = `http://127.0.0.1:${(downloads.address() as AddressInfo).port}/fic-hoard.user.js`;
+
+// --- the browser, with the manager in it -----------------------------------------------
+
+const [proxyHost, proxyPort] = sites.proxy.split(':') as [string, string];
+let driver: Driver;
+if (browser === 'firefox') {
+  driver = await Driver.start('geckodriver', 4444, {
+    acceptInsecureCerts: true,
+    'moz:firefoxOptions': {
+      args: ['-headless'],
+      prefs: {
+        'network.proxy.type': 1,
+        'network.proxy.http': proxyHost, 'network.proxy.http_port': Number(proxyPort),
+        'network.proxy.ssl': proxyHost, 'network.proxy.ssl_port': Number(proxyPort),
+        'network.proxy.allow_hijacking_localhost': false,
+        'extensions.update.enabled': false,
+        'app.update.enabled': false,
+      },
+    },
+  });
+  // As about:debugging does: installed for this run, which needs no signature.
+  await driver.cmd('POST', '/moz/addon/install', { path: manager, temporary: true });
+} else {
+  driver = await Driver.start('chromedriver', 9515, {
+    acceptInsecureCerts: true,
+    'goog:chromeOptions': {
+      ...(process.env.CHROME_BIN ? { binary: process.env.CHROME_BIN } : {}),
+      args: ['--headless=new', '--no-sandbox', '--disable-gpu', '--window-size=1280,900', `--proxy-server=${sites.proxy}`,
+        `--load-extension=${manager}`, `--disable-extensions-except=${manager}`, '--disable-features=DisableLoadExtensionCommandLineSwitch'],
+    },
+  });
+  // Chrome runs userscripts only for an extension the reader has allowed to ("Allow User Scripts").
+  await driver.goto('chrome://extensions/');
+  const allowed = await driver.jsAsync<string>(`
+    const done = arguments[arguments.length - 1];
+    chrome.developerPrivate.getExtensionsInfo().then(async (all) => {
+      const m = all.find((e) => /violentmonkey/i.test(e.name));
+      if (!m) return done('no manager among: ' + all.map((e) => e.name).join(', '));
+      await chrome.developerPrivate.updateExtensionConfiguration({ extensionId: m.id, userScriptsAccess: true });
+      done('ok');
+    }).catch((e) => done(String(e)));`);
+  check('the manager is loaded and allowed to run userscripts', allowed === 'ok', allowed);
+}
+
+const shot = async (name: string) => writeFileSync(`${OUT}${name}.png`, await driver.screenshot());
+const describeTabs = async () => {
+  const out: string[] = [];
+  const back = await driver.tab().catch(() => null);
+  for (const t of await driver.tabs()) {
+    await driver.toTab(t);
+    out.push(await driver.url());
+  }
+  if (back) await driver.toTab(back).catch(() => {});
+  return out;
+};
+
+try {
+  // --- 1. install the script the way a reader does: open its address, confirm in the manager --------
+  const first = await driver.tab();
+  await driver.goto(scriptUrl).catch(() => {}); // the manager takes the navigation over
+  let confirm = '';
+  await driver.waitFor("the manager's install page", async () => {
+    for (const t of await driver.tabs()) {
+      await driver.toTab(t);
+      if (/\/confirm\//.test(await driver.url())) {
+        confirm = t;
+        return true;
+      }
+    }
+    return false;
+  }, 30_000).catch(async (e) => check("opening the script's address brings up the manager's install page", false, `${e.message}; tabs: ${(await describeTabs()).join(' | ')}`));
+  if (confirm) {
+    await driver.toTab(confirm);
+    await driver.waitFor('the script to be read by the manager', () => driver.js<boolean>(`return /Fic Hoard/.test(document.body.innerText)`));
+    await shot('01-manager-install-page');
+    const text = await driver.js<string>('return document.body.innerText');
+    check("the manager's install page names the script and the sites it runs on", /Fic Hoard/.test(text) && /archiveofourown\.org/.test(text), text.slice(0, 400));
+    const pressed = await driver.waitFor('the install button', () => driver.clickPicked(`return [...document.querySelectorAll('button')].find((b) => !b.disabled && /^(confirm install|install)/i.test(b.textContent.trim())) ?? null`)).catch(() => false);
+    check('the script can be installed from that page', pressed, await driver.js<string>(`return [...document.querySelectorAll('button')].map((b) => b.textContent.trim()).join(' | ')`));
+    await driver.waitFor('the manager to say it is installed', () => driver.js<boolean>(`return /installed/i.test(document.body.innerText)`), 15_000).catch(() => {});
+    await shot('02-installed');
+    // Some managers close their install page themselves.
+    if ((await driver.tabs()).includes(confirm) && (await driver.tabs()).length > 1) await driver.closeTab().catch(() => {});
+  }
+  const left = await driver.tabs();
+  await driver.toTab(left.includes(first) ? first : left[0]!);
+
+  // --- 2. a listing, not connected yet: the panel offers to connect -------------------------------
+  await driver.goto(`${AO3}/tags/Example/works`);
+  const there = await driver.waitFor('the script to draw its panel', () => driver.js<boolean>(`return !!document.querySelector('#fichoard-panel')`), 20_000).catch(() => false);
+  await shot('03-listing-not-connected');
+  check('the script runs on a fic site inside the manager', there, { url: await driver.url(), title: await driver.js('return document.title'), seen: sites.seen, refused: sites.refused });
+  check('the page cannot look inside the panel', await driver.js<boolean>(`return document.querySelector('#fichoard-panel')?.shadowRoot === null`));
+
+  // The panel is closed to the page, so it is used as a reader with a keyboard uses it: Tab from the
+  // last thing on the page reaches "Hide", then "Connect".
+  const intoPanel = async (tabs: number) => {
+    await driver.js(`const all = [...document.body.querySelectorAll('a[href], button')].filter((e) => e.getClientRects().length); all.at(-1).focus();`);
+    await driver.keys(...Array<string>(tabs).fill(KEY.tab));
+    return driver.js<boolean>(`return document.activeElement === document.querySelector('#fichoard-panel')`);
+  };
+  check('the panel can be reached with the keyboard', await intoPanel(2));
+  await driver.keys(KEY.enter);
+  const question = await driver.waitFor('the question for the connection code', () => driver.asked(), 10_000).catch(() => null);
+  check('"Connect" asks for the connection code in the browser\'s own box', question && /connection code/i.test(question), question);
+  if (question) await driver.answer(code);
+
+  // --- 3. connected: the listing is marked, and "+ Hoard" hoards ------------------------------------
+  const marks = await driver.waitFor('the listing to be marked', async () => (await driver.js<number>(`return document.querySelectorAll('.fichoard-mark').length`)) >= 2, 20_000).catch(() => false);
+  await shot('04-listing-connected');
+  check('once connected, every fic on the listing is marked (the manager kept the connection and made the requests)', marks, { marks: await driver.js(`return [...document.querySelectorAll('.fichoard-mark')].map((e) => e.textContent)`) });
+  await driver.click('button.fichoard-mark');
+  const hoarded = await driver.waitFor('the fic to reach the hoard', async () => (await entryOf('ao3/111')).status === 'to_read', 15_000).catch(() => false);
+  check('"+ Hoard" on a listing adds the fic', hoarded, await entryOf('ao3/111'));
+
+  // --- 4. the connection is kept from page to page; a chapter is marked read at its end ---------------
+  await api('POST', '/progress', { work: { site: 'ao3', siteWorkId: '1234567' }, chapter: 2 }, session);
+  await driver.goto(`${AO3}/works/1234567/chapters/333`);
+  await driver.waitFor('the panel on the chapter', () => driver.js<boolean>(`return !!document.querySelector('#fichoard-panel')`), 20_000).catch(() => {});
+  await driver.js('window.scrollTo(0, document.documentElement.scrollHeight)');
+  const read = await driver.waitFor('the chapter to be marked read', async () => (await entryOf('ao3/1234567')).lastChapter === 3, 25_000).catch(() => false);
+  await shot('05-chapter-marked');
+  check('a chapter is marked read when its end has been on screen', read, await entryOf('ao3/1234567'));
+
+  // --- 5. "Continue at chapter 3" lands on the fic's chapter list: the script goes on to the chapter ---
+  await driver.goto(`${AO3}/works/1234567/navigate#chapter-3`);
+  const onward = await driver.waitFor('the chapter to open', async () => (await driver.url()) === `${AO3}/works/1234567/chapters/333`, 20_000).catch(() => false);
+  check('a chapter list opened for one chapter goes on to that chapter', onward, await driver.url());
+
+  check('the sample pages were served at the sites\' own addresses', sites.seen.some((s) => s.startsWith('archiveofourown.org /tags/')), sites.seen);
+} catch (e) {
+  check('the run finished', false, (e as Error).stack ?? String(e));
+  await shot('99-where-it-stopped').catch(() => {});
+} finally {
+  await driver.quit();
+  sites.close();
+  downloads.close();
+  server.close();
+  server.closeAllConnections();
+}
+
+console.log(failed ? `\n${failed} check(s) failed. Screenshots: ${OUT}` : `\nAll checks passed in ${browser}. Screenshots: ${OUT}`);
+process.exit(failed ? 1 : 0);

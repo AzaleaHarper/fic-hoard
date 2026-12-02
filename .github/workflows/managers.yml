@@ -1,0 +1,82 @@
+name: Managers
+
+# The browser script inside a real userscript manager, in a real browser
+# (tests/managers). The fic sites are sample pages served at the sites' own
+# addresses on the runner: nothing here goes to the real sites.
+
+on:
+  push:
+    branches: [main, manager-tests]
+
+concurrency:
+  group: managers-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # The manager under test: this release and no other (the digests are GitHub's, of the release's files).
+  VM_VERSION: 2.50.0
+  VM_FIREFOX_SHA256: ef9c61a6ef9c975d4823c26b493d2017464f240bba39c476da1cd7795382d8b1
+  VM_CHROME_SHA256: 72f1de5a2edc4bc3cd3b3ca06c2b3631cdde4f06f8ed9e8b2b565bf77258b36c
+
+jobs:
+  firefox:
+    name: Violentmonkey in Firefox
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Fetch the manager
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/violentmonkey.xpi" "https://github.com/violentmonkey/violentmonkey/releases/download/v$VM_VERSION/Violentmonkey-webext-v$VM_VERSION.zip"
+          echo "$VM_FIREFOX_SHA256  $RUNNER_TEMP/violentmonkey.xpi" | sha256sum -c -
+      - name: The script, installed and used in Firefox
+        run: |
+          firefox --version; geckodriver --version | head -1
+          node tests/managers/run.ts firefox "$RUNNER_TEMP/violentmonkey.xpi"
+        env:
+          NODE_OPTIONS: --disable-warning=ExperimentalWarning
+      - name: Keep the screenshots for review
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: manager-screenshots-firefox
+          path: tests/managers/out/
+
+  chrome:
+    name: Violentmonkey in Chrome
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Fetch the manager
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/violentmonkey.zip" "https://github.com/violentmonkey/violentmonkey/releases/download/v$VM_VERSION/Violentmonkey-mv3-v$VM_VERSION.zip"
+          echo "$VM_CHROME_SHA256  $RUNNER_TEMP/violentmonkey.zip" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/violentmonkey" && unzip -q "$RUNNER_TEMP/violentmonkey.zip" -d "$RUNNER_TEMP/violentmonkey"
+      - name: The script, installed and used in Chrome
+        run: |
+          google-chrome --version; chromedriver --version
+          node tests/managers/run.ts chrome "$RUNNER_TEMP/violentmonkey"
+        env:
+          NODE_OPTIONS: --disable-warning=ExperimentalWarning
+      - name: Keep the screenshots for review
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: manager-screenshots-chrome
+          path: tests/managers/out/
