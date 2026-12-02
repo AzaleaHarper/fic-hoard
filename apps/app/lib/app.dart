@@ -19,6 +19,7 @@ import 'package:fic_hoard/presentation/reader/reader_device.dart';
 import 'package:fic_hoard/presentation/reader/reader_fonts.dart';
 import 'package:fic_hoard/presentation/reader/reader_page.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
+import 'package:fic_hoard/presentation/shared/system_bars.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
 import 'package:fic_hoard/presentation/start/server_page.dart';
@@ -300,6 +301,7 @@ class _FicHoardAppState extends State<FicHoardApp> {
   );
 
   final _read = ReaderClosed();
+  final _bars = BarsGround();
 
   /// Opens [address]: a fic site's page in the reader, where the device
   /// has one, and anything else where the device opens such things.
@@ -347,6 +349,7 @@ class _FicHoardAppState extends State<FicHoardApp> {
   @override
   void dispose() {
     _read.dispose();
+    _bars.dispose();
     _router.dispose();
     super.dispose();
   }
@@ -358,6 +361,7 @@ class _FicHoardAppState extends State<FicHoardApp> {
         ChangeNotifierProvider<Session>.value(value: widget.session),
         Provider<OpenLink>.value(value: _open),
         ChangeNotifierProvider<ReaderClosed>.value(value: _read),
+        ChangeNotifierProvider<BarsGround>.value(value: _bars),
         if (widget.reader case final reader?)
           Provider<ReaderDevice>.value(value: reader),
         Provider<PickFile>.value(value: widget.pickFile),
@@ -371,6 +375,7 @@ class _FicHoardAppState extends State<FicHoardApp> {
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
         routerConfig: _router,
+        builder: (context, child) => SystemBars(child: child!),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: const [
           AppLocalizations.delegate,

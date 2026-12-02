@@ -123,9 +123,115 @@ void main() {
   });
 
   test('it is the app it has always been to the phone: updates in place', () {
+    final build = File('android/app/build.gradle.kts').readAsStringSync();
+    expect(build, contains('applicationId = "app.fichoard"'));
+    // Signed with the key it has always been signed with, where the build
+    // is given it; a phone refuses an update signed with another.
+    for (final given in [
+      'ANDROID_KEYSTORE_FILE',
+      'ANDROID_KEYSTORE_PASSWORD',
+      'ANDROID_KEY_ALIAS',
+      'ANDROID_KEY_PASSWORD',
+    ]) {
+      expect(build, contains('System.getenv("$given")'), reason: given);
+    }
     expect(
-      File('android/app/build.gradle.kts').readAsStringSync(),
-      contains('applicationId = "app.fichoard"'),
+      build,
+      contains(
+        'signingConfigs.getByName(if (keystore != null) "release" else '
+        '"debug")',
+      ),
+    );
+    // On the phones it has always run on.
+    expect(build, contains('minSdk = maxOf(26, flutter.minSdkVersion)'));
+  });
+
+  test('its icon is its own, on its own colour', () {
+    const res = 'android/app/src/main/res';
+    expect(manifest, contains('android:icon="@mipmap/ic_launcher"'));
+    final icon = File('$res/mipmap-anydpi-v26/ic_launcher.xml')
+        .readAsStringSync();
+    expect(icon, contains('@color/ic_launcher_background'));
+    expect(icon, contains('@drawable/ic_launcher_foreground'));
+    // The picture is the one the app before this one had, to the byte.
+    expect(
+      File('$res/drawable-xxxhdpi/ic_launcher_foreground.png')
+          .readAsBytesSync(),
+      File(
+        '../android/app/src/main/res/drawable-xxxhdpi/'
+        'ic_launcher_foreground.png',
+      ).readAsBytesSync(),
+    );
+    // And no other picture stands in for it anywhere.
+    expect(
+      Directory(res)
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((file) => file.path.endsWith('ic_launcher.png')),
+      isEmpty,
+    );
+  });
+
+  test('it opens in its own colour, and the phone’s bars are that colour, '
+      'in the light and in the dark', () {
+    const res = 'android/app/src/main/res';
+    for (final folder in ['values', 'values-night']) {
+      final styles = File('$res/$folder/styles.xml').readAsStringSync();
+      for (final theme in ['LaunchTheme', 'NormalTheme']) {
+        final items = RegExp(
+          '<style name="$theme"[^>]*>(.*?)</style>',
+          dotAll: true,
+        ).firstMatch(styles)!.group(1)!;
+        for (final item in [
+          '<item name="android:statusBarColor">@color/brand</item>',
+          '<item name="android:navigationBarColor">@color/brand</item>',
+          '<item name="android:windowLightStatusBar">false</item>',
+        ]) {
+          expect(items, contains(item), reason: '$folder $theme');
+        }
+        expect(
+          items,
+          contains(
+            theme == 'LaunchTheme'
+                ? '@drawable/launch_background'
+                : '<item name="android:windowBackground">@color/brand</item>',
+          ),
+          reason: '$folder $theme',
+        );
+      }
+    }
+    expect(
+      File('$res/values/styles.xml').readAsStringSync(),
+      contains('<color name="brand">#2A1F45</color>'),
+    );
+    for (final folder in ['drawable', 'drawable-v21']) {
+      expect(
+        File('$res/$folder/launch_background.xml').readAsStringSync(),
+        contains('<item android:drawable="@color/brand" />'),
+        reason: folder,
+      );
+    }
+  });
+
+  test('turning the phone, or a keyboard or a pointer joining it, does not '
+      'start the app again', () {
+    final changes = RegExp('android:configChanges="([^"]*)"')
+        .firstMatch(activity)!
+        .group(1)!
+        .split('|');
+    expect(
+      changes,
+      containsAll([
+        'orientation',
+        'screenSize',
+        'smallestScreenSize',
+        'screenLayout',
+        'density',
+        'keyboard',
+        'keyboardHidden',
+        'navigation',
+        'uiMode',
+      ]),
     );
   });
 }

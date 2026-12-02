@@ -4,6 +4,11 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Release signing comes from the environment (CI secrets), as it always has: the key the app has
+// been signed with since its first release, without which a build cannot update the app on a
+// phone. Without it, a release build is signed with the debug key and is only for trying out.
+val keystore: String? = System.getenv("ANDROID_KEYSTORE_FILE")
+
 android {
     namespace = "app.fichoard"
     compileSdk = flutter.compileSdkVersion
@@ -15,26 +20,36 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         // The id the app has always had: the Flutter app updates the earlier one in place.
         applicationId = "app.fichoard"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // Android 8 and later, as the app has always asked (and never less than Flutter needs).
+        minSdk = maxOf(26, flutter.minSdkVersion)
         targetSdk = flutter.targetSdkVersion
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
+        // The version is the repository's, given to the build as
+        // `--build-name=1.2.3 --build-number=10203` (major * 10000 + minor * 100 + patch, the
+        // rule the app's version code has always followed: it must never go down, or a phone
+        // refuses the update).
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (keystore != null) {
+            create("release") {
+                storeFile = file(keystore)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (keystore != null) "release" else "debug")
+            // As the app has always been built: nothing of it is renamed or removed.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }

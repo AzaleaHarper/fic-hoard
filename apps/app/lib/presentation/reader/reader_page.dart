@@ -12,10 +12,10 @@ import 'package:fic_hoard/presentation/reader/chapter_view.dart';
 import 'package:fic_hoard/presentation/reader/reader_device.dart';
 import 'package:fic_hoard/presentation/reader/text_panel.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
+import 'package:fic_hoard/presentation/shared/system_bars.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -87,6 +87,7 @@ class _ReaderPageState extends State<ReaderPage>
   final _at = RestorableStringN(null);
   final _through = RestorableDouble(0);
   late final ReaderClosed _closed;
+  late final BarsGround _bars;
 
   @override
   String get restorationId => 'reader';
@@ -103,6 +104,7 @@ class _ReaderPageState extends State<ReaderPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _closed = context.read<ReaderClosed>();
+    _bars = context.read<BarsGround>();
   }
 
   Future<void> _start() async {
@@ -224,6 +226,7 @@ class _ReaderPageState extends State<ReaderPage>
     // is over: nothing can be redrawn while the screen is being taken
     // down).
     scheduleMicrotask(_closed.closed);
+    scheduleMicrotask(() => _bars.ask(null));
     super.dispose();
   }
 
@@ -413,135 +416,134 @@ class _ReaderPageState extends State<ReaderPage>
     final ground = showsChapter
         ? Color(0xFF000000 | paper.paper)
         : colors.brand;
+    // Behind the phone's own bars: the chapter's paper while it is read.
+    // (Asked once this is drawn: nothing else can be redrawn meanwhile.)
+    final behind = showsChapter ? ground : null;
+    if (_bars.asked != behind) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _bars.ask(behind);
+      });
+    }
     return PopScope<void>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) unawaited(_back());
       },
-      // (The clock and the battery above the page, readable on it.)
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: showsChapter && !paper.dark
-            ? SystemUiOverlayStyle.dark
-            : SystemUiOverlayStyle.light,
-        child: Scaffold(
-          backgroundColor: ground,
-          body: SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (!alone) ?status,
-                Expanded(
-                  child: ClipRect(
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        // Always there, and its size: the page goes on
-                        // loading under the chapter drawn out of it.
-                        ExcludeSemantics(
-                          excluding: showsChapter,
-                          child: Listener(
-                            onPointerDown: (_) {
-                              reader?.touched();
-                              // The site's page is the reader's again.
-                              if (!showsChapter && _menu == _Menu.open) {
-                                setState(() => _menu = _Menu.away);
-                              }
-                            },
-                            child: Semantics(
-                              label: words.readerSitePage,
-                              container: true,
-                              child: _site.window,
-                            ),
+      child: Scaffold(
+        backgroundColor: ground,
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!alone) ?status,
+              Expanded(
+                child: ClipRect(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      // Always there, and its size: the page goes on
+                      // loading under the chapter drawn out of it.
+                      ExcludeSemantics(
+                        excluding: showsChapter,
+                        child: Listener(
+                          onPointerDown: (_) {
+                            reader?.touched();
+                            // The site's page is the reader's again.
+                            if (!showsChapter && _menu == _Menu.open) {
+                              setState(() => _menu = _Menu.away);
+                            }
+                          },
+                          child: Semantics(
+                            label: words.readerSitePage,
+                            container: true,
+                            child: _site.window,
                           ),
                         ),
-                        if (showsChapter)
-                          Positioned.fill(
-                            child: Listener(
-                              behavior: HitTestBehavior.opaque,
-                              child: reader == null || chapter == null
-                                  ? GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      excludeFromSemantics: true,
-                                      onTap: _touched,
-                                      child: ColoredBox(
-                                        color: ground,
-                                        child: Center(
-                                          child: Text(
-                                            words.readerLoading,
-                                            style: TextStyle(
-                                              color: Color(
-                                                0xFF000000 | paper.quiet,
-                                              ),
+                      ),
+                      if (showsChapter)
+                        Positioned.fill(
+                          child: Listener(
+                            behavior: HitTestBehavior.opaque,
+                            child: reader == null || chapter == null
+                                ? GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    excludeFromSemantics: true,
+                                    onTap: _touched,
+                                    child: ColoredBox(
+                                      color: ground,
+                                      child: Center(
+                                        child: Text(
+                                          words.readerLoading,
+                                          style: TextStyle(
+                                            color: Color(
+                                              0xFF000000 | paper.quiet,
                                             ),
                                           ),
                                         ),
                                       ),
-                                    )
-                                  : NotificationListener<
-                                      UserScrollNotification
-                                    >(
-                                      onNotification: _moved,
-                                      child: ChapterView(
-                                        chapter: chapter,
-                                        look: look,
-                                        place: _place,
-                                        onLink: (link) =>
-                                            unawaited(reader.follow(link)),
-                                        onNext: chapter.next == null
-                                            ? null
-                                            : () => unawaited(reader.next()),
-                                        onPrevious: chapter.previous == null
-                                            ? null
-                                            : () =>
-                                                  unawaited(reader.previous()),
-                                        onLaidOut: reader.laidOut,
-                                        onTap: _touched,
-                                      ),
                                     ),
-                            ),
-                          ),
-                        // The menu comes down over the page, which stays
-                        // where it is under it.
-                        Positioned(
-                          top: 0,
-                          left: 0,
-                          right: 0,
-                          child: AnimatedSwitcher(
-                            duration: MediaQuery.disableAnimationsOf(context)
-                                ? Duration.zero
-                                : const Duration(milliseconds: 180),
-                            layoutBuilder: (current, previous) => Stack(
-                              alignment: Alignment.topCenter,
-                              children: [...previous, ?current],
-                            ),
-                            transitionBuilder: (child, animation) =>
-                                SlideTransition(
-                                  position: Tween(
-                                    begin: const Offset(0, -1),
-                                    end: Offset.zero,
-                                  ).animate(animation),
-                                  child: child,
-                                ),
-                            child: over == null
-                                ? const SizedBox(width: double.infinity)
-                                : KeyedSubtree(
-                                    key: const ValueKey('menu'),
-                                    child: over,
+                                  )
+                                : NotificationListener<UserScrollNotification>(
+                                    onNotification: _moved,
+                                    child: ChapterView(
+                                      chapter: chapter,
+                                      look: look,
+                                      place: _place,
+                                      onLink: (link) =>
+                                          unawaited(reader.follow(link)),
+                                      onNext: chapter.next == null
+                                          ? null
+                                          : () => unawaited(reader.next()),
+                                      onPrevious: chapter.previous == null
+                                          ? null
+                                          : () => unawaited(reader.previous()),
+                                      onLaidOut: reader.laidOut,
+                                      onTap: _touched,
+                                    ),
                                   ),
                           ),
                         ),
-                      ],
-                    ),
+                      // The menu comes down over the page, which stays
+                      // where it is under it.
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        child: AnimatedSwitcher(
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 180),
+                          layoutBuilder: (current, previous) => Stack(
+                            alignment: Alignment.topCenter,
+                            children: [...previous, ?current],
+                          ),
+                          transitionBuilder: (child, animation) =>
+                              SlideTransition(
+                                position: Tween(
+                                  begin: const Offset(0, -1),
+                                  end: Offset.zero,
+                                ).animate(animation),
+                                child: child,
+                              ),
+                          child: over == null
+                              ? const SizedBox(width: double.infinity)
+                              : KeyedSubtree(
+                                  key: const ValueKey('menu'),
+                                  child: over,
+                                ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                if (adjusting)
-                  TextPanel(
-                    look: look,
-                    onChanged: (to) => settings.look = to,
-                    onClose: () => setState(() => _adjusting = false),
-                  ),
-              ],
-            ),
+              ),
+              if (adjusting)
+                TextPanel(
+                  look: look,
+                  onChanged: (to) => settings.look = to,
+                  onClose: () => setState(() => _adjusting = false),
+                ),
+            ],
           ),
         ),
       ),
