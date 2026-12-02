@@ -7,6 +7,10 @@ part 'models.g.dart';
 @JsonEnum(fieldRename: FieldRename.snake)
 enum Shelf { toRead, reading, waiting, finished, dropped }
 
+/// What a reader says about a fic to steer what Discover suggests.
+@JsonEnum()
+enum Steer { more, less, exclude }
+
 /// How a server lets people in.
 @JsonEnum()
 enum Signup { open, invite, closed }
@@ -102,7 +106,7 @@ abstract class Entry with _$Entry {
     int? newWords,
     int? rating,
     String? note,
-    String? signal,
+    @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) Steer? signal,
     @Default(<String>[]) List<String> aspects,
     String? startedAt,
     String? finishedAt,
@@ -110,6 +114,60 @@ abstract class Entry with _$Entry {
   }) = _Entry;
 
   factory fromJson(Map<String, dynamic> json) => _$EntryFromJson(json);
+}
+
+/// What the reader has said about a fic to steer suggestions.
+@freezed
+abstract class Steering with _$Steering {
+  const factory({
+    @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) Steer? signal,
+
+    /// What about the fic "more" or "less" is meant for; empty: all of it.
+    @Default(<String>[]) List<String> aspects,
+  }) = _Steering;
+
+  factory fromJson(Map<String, dynamic> json) => _$SteeringFromJson(json);
+}
+
+/// What the catalogue holds about a fic, read out of [Work.meta].
+extension WorkDetails on Work {
+  /// How the server is told which fic this is.
+  WorkId get id => WorkId(site: site, siteWorkId: siteWorkId);
+
+  /// False for a fic known only by its address: nobody has opened its page
+  /// with a Fic Hoard reader yet, so there is no title to show.
+  bool get known => observedAt != null;
+
+  List<String> get authors => [
+    for (final author in _list('authors'))
+      if (author is Map && author['name'] is String) author['name'] as String,
+  ];
+
+  List<String> get fandoms => _strings('fandoms');
+
+  List<String> get relationships => _strings('relationships');
+
+  List<String> get characters => _strings('characters');
+
+  List<String> get tags => _strings('tags');
+
+  String? get summary {
+    final summary = meta['summary'];
+    return summary is String && summary.isNotEmpty ? summary : null;
+  }
+
+  List<dynamic> _list(String key) {
+    final value = meta[key];
+    return value is List ? value : const [];
+  }
+
+  List<String> _strings(String key) => _list(key).whereType<String>().toList();
+}
+
+/// A hoard entry's own name for its fic.
+extension EntryKey on Entry {
+  /// The same for the same fic everywhere: `site:id`.
+  String get key => '${work.site}:${work.siteWorkId}';
 }
 
 /// How a client names a fic to the server: by any address of it, or by its

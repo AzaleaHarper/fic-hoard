@@ -105,6 +105,67 @@ class ApiClient implements HoardApi {
   Future<void> unhoard(WorkId work) => _send('DELETE', _entryPath(work));
 
   @override
+  Future<Entry> progress(
+    WorkId work, {
+    required int chapter,
+    bool reread = false,
+  }) async => Entry.fromJson(
+    await _object(
+      'POST',
+      '/progress',
+      body: {
+        'work': work.toJson(),
+        'chapter': chapter,
+        'reread': reread,
+        'client': 'app',
+      },
+    ),
+  );
+
+  @override
+  Future<Entry> move(WorkId work, Shelf shelf) =>
+      _change(work, {'status': _shelfName(shelf)});
+
+  @override
+  Future<Entry> rate(WorkId work, int? rating) =>
+      _change(work, {'rating': rating});
+
+  @override
+  Future<Entry> annotate(WorkId work, String? note) =>
+      _change(work, {'note': note});
+
+  Future<Entry> _change(WorkId work, Map<String, Object?> change) async =>
+      Entry.fromJson(await _object('PATCH', _entryPath(work), body: change));
+
+  @override
+  Future<void> markSeen({List<WorkId>? works}) => _send(
+    'POST',
+    '/updates/seen',
+    body: {'works': ?works?.map((work) => work.toJson()).toList()},
+  );
+
+  @override
+  Future<Steering> steer(WorkId work, Steer? signal) =>
+      _steer(work, {'signal': signal?.name});
+
+  @override
+  Future<Steering> steerBy(WorkId work, List<String> aspects) =>
+      _steer(work, {'aspects': aspects});
+
+  Future<Steering> _steer(WorkId work, Map<String, Object?> change) async =>
+      Steering.fromJson(
+        await _object(
+          'PUT',
+          '/signals/${work.site}/${Uri.encodeComponent(work.siteWorkId)}',
+          body: change,
+        ),
+      );
+
+  @override
+  Future<void> observe(List<Map<String, dynamic>> works) =>
+      _send('POST', '/observations', body: {'works': works});
+
+  @override
   void close() => _http.close();
 
   static String _entryPath(WorkId work) =>

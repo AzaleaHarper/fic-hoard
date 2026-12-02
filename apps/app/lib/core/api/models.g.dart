@@ -107,7 +107,11 @@ _Entry _$EntryFromJson(Map<String, dynamic> json) => _Entry(
   newWords: (json['newWords'] as num?)?.toInt(),
   rating: (json['rating'] as num?)?.toInt(),
   note: json['note'] as String?,
-  signal: json['signal'] as String?,
+  signal: $enumDecodeNullable(
+    _$SteerEnumMap,
+    json['signal'],
+    unknownValue: JsonKey.nullForUndefinedEnumValue,
+  ),
   aspects:
       (json['aspects'] as List<dynamic>?)?.map((e) => e as String).toList() ??
       const <String>[],
@@ -129,7 +133,7 @@ Map<String, dynamic> _$EntryToJson(_Entry instance) => <String, dynamic>{
   'newWords': instance.newWords,
   'rating': instance.rating,
   'note': instance.note,
-  'signal': instance.signal,
+  'signal': _$SteerEnumMap[instance.signal],
   'aspects': instance.aspects,
   'startedAt': instance.startedAt,
   'finishedAt': instance.finishedAt,
@@ -142,4 +146,26 @@ const _$ShelfEnumMap = {
   Shelf.waiting: 'waiting',
   Shelf.finished: 'finished',
   Shelf.dropped: 'dropped',
+};
+
+const _$SteerEnumMap = {
+  Steer.more: 'more',
+  Steer.less: 'less',
+  Steer.exclude: 'exclude',
+};
+
+_Steering _$SteeringFromJson(Map<String, dynamic> json) => _Steering(
+  signal: $enumDecodeNullable(
+    _$SteerEnumMap,
+    json['signal'],
+    unknownValue: JsonKey.nullForUndefinedEnumValue,
+  ),
+  aspects:
+      (json['aspects'] as List<dynamic>?)?.map((e) => e as String).toList() ??
+      const <String>[],
+);
+
+Map<String, dynamic> _$SteeringToJson(_Steering instance) => <String, dynamic>{
+  'signal': _$SteerEnumMap[instance.signal],
+  'aspects': instance.aspects,
 };

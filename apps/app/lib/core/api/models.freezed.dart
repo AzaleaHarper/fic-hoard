@@ -1445,7 +1445,7 @@ as String,
 /// @nodoc
 mixin _$Entry {
 
- Work get work; Shelf get status; int get lastChapter; int get unreadChapters; int get newChapters; bool get newlyComplete; String get addedAt; Place? get place; int? get unreadWords; int? get newWords; int? get rating; String? get note; String? get signal; List<String> get aspects; String? get startedAt; String? get finishedAt; String? get progressAt;
+ Work get work; Shelf get status; int get lastChapter; int get unreadChapters; int get newChapters; bool get newlyComplete; String get addedAt; Place? get place; int? get unreadWords; int? get newWords; int? get rating; String? get note;@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) Steer? get signal; List<String> get aspects; String? get startedAt; String? get finishedAt; String? get progressAt;
 /// Create a copy of Entry
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1483,7 +1483,7 @@ abstract mixin class $EntryCopyWith<$Res>  {
   factory $EntryCopyWith(Entry value, $Res Function(Entry) _then) = _$EntryCopyWithImpl;
 @useResult
 $Res call({
- Work work, Shelf status, int lastChapter, int unreadChapters, int newChapters, bool newlyComplete, String addedAt, Place? place, int? unreadWords, int? newWords, int? rating, String? note, String? signal, List<String> aspects, String? startedAt, String? finishedAt, String? progressAt
+ Work work, Shelf status, int lastChapter, int unreadChapters, int newChapters, bool newlyComplete, String addedAt, Place? place, int? unreadWords, int? newWords, int? rating, String? note,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) Steer? signal, List<String> aspects, String? startedAt, String? finishedAt, String? progressAt
 });
 
 
@@ -1515,7 +1515,7 @@ as int?,newWords: freezed == newWords ? _self.newWords : newWords // ignore: cas
 as int?,rating: freezed == rating ? _self.rating : rating // ignore: cast_nullable_to_non_nullable
 as int?,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
 as String?,signal: freezed == signal ? _self.signal : signal // ignore: cast_nullable_to_non_nullable
-as String?,aspects: null == aspects ? _self.aspects : aspects // ignore: cast_nullable_to_non_nullable
+as Steer?,aspects: null == aspects ? _self.aspects : aspects // ignore: cast_nullable_to_non_nullable
 as List<String>,startedAt: freezed == startedAt ? _self.startedAt : startedAt // ignore: cast_nullable_to_non_nullable
 as String?,finishedAt: freezed == finishedAt ? _self.finishedAt : finishedAt // ignore: cast_nullable_to_non_nullable
 as String?,progressAt: freezed == progressAt ? _self.progressAt : progressAt // ignore: cast_nullable_to_non_nullable
@@ -1625,7 +1625,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Work work,  Shelf status,  int lastChapter,  int unreadChapters,  int newChapters,  bool newlyComplete,  String addedAt,  Place? place,  int? unreadWords,  int? newWords,  int? rating,  String? note,  String? signal,  List<String> aspects,  String? startedAt,  String? finishedAt,  String? progressAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Work work,  Shelf status,  int lastChapter,  int unreadChapters,  int newChapters,  bool newlyComplete,  String addedAt,  Place? place,  int? unreadWords,  int? newWords,  int? rating,  String? note, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  Steer? signal,  List<String> aspects,  String? startedAt,  String? finishedAt,  String? progressAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Entry() when $default != null:
 return $default(_that.work,_that.status,_that.lastChapter,_that.unreadChapters,_that.newChapters,_that.newlyComplete,_that.addedAt,_that.place,_that.unreadWords,_that.newWords,_that.rating,_that.note,_that.signal,_that.aspects,_that.startedAt,_that.finishedAt,_that.progressAt);case _:
@@ -1646,7 +1646,7 @@ return $default(_that.work,_that.status,_that.lastChapter,_that.unreadChapters,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Work work,  Shelf status,  int lastChapter,  int unreadChapters,  int newChapters,  bool newlyComplete,  String addedAt,  Place? place,  int? unreadWords,  int? newWords,  int? rating,  String? note,  String? signal,  List<String> aspects,  String? startedAt,  String? finishedAt,  String? progressAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Work work,  Shelf status,  int lastChapter,  int unreadChapters,  int newChapters,  bool newlyComplete,  String addedAt,  Place? place,  int? unreadWords,  int? newWords,  int? rating,  String? note, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  Steer? signal,  List<String> aspects,  String? startedAt,  String? finishedAt,  String? progressAt)  $default,) {final _that = this;
 switch (_that) {
 case _Entry():
 return $default(_that.work,_that.status,_that.lastChapter,_that.unreadChapters,_that.newChapters,_that.newlyComplete,_that.addedAt,_that.place,_that.unreadWords,_that.newWords,_that.rating,_that.note,_that.signal,_that.aspects,_that.startedAt,_that.finishedAt,_that.progressAt);case _:
@@ -1666,7 +1666,7 @@ return $default(_that.work,_that.status,_that.lastChapter,_that.unreadChapters,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Work work,  Shelf status,  int lastChapter,  int unreadChapters,  int newChapters,  bool newlyComplete,  String addedAt,  Place? place,  int? unreadWords,  int? newWords,  int? rating,  String? note,  String? signal,  List<String> aspects,  String? startedAt,  String? finishedAt,  String? progressAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Work work,  Shelf status,  int lastChapter,  int unreadChapters,  int newChapters,  bool newlyComplete,  String addedAt,  Place? place,  int? unreadWords,  int? newWords,  int? rating,  String? note, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  Steer? signal,  List<String> aspects,  String? startedAt,  String? finishedAt,  String? progressAt)?  $default,) {final _that = this;
 switch (_that) {
 case _Entry() when $default != null:
 return $default(_that.work,_that.status,_that.lastChapter,_that.unreadChapters,_that.newChapters,_that.newlyComplete,_that.addedAt,_that.place,_that.unreadWords,_that.newWords,_that.rating,_that.note,_that.signal,_that.aspects,_that.startedAt,_that.finishedAt,_that.progressAt);case _:
@@ -1681,7 +1681,7 @@ return $default(_that.work,_that.status,_that.lastChapter,_that.unreadChapters,_
 @JsonSerializable()
 
 class _Entry implements Entry {
-  const _Entry({required this.work, required this.status, required this.lastChapter, required this.unreadChapters, required this.newChapters, required this.newlyComplete, required this.addedAt, this.place, this.unreadWords, this.newWords, this.rating, this.note, this.signal,  List<String> aspects = const <String>[], this.startedAt, this.finishedAt, this.progressAt}): _aspects = aspects;
+  const _Entry({required this.work, required this.status, required this.lastChapter, required this.unreadChapters, required this.newChapters, required this.newlyComplete, required this.addedAt, this.place, this.unreadWords, this.newWords, this.rating, this.note, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.signal,  List<String> aspects = const <String>[], this.startedAt, this.finishedAt, this.progressAt}): _aspects = aspects;
   factory _Entry.fromJson(Map<String, dynamic> json) => _$EntryFromJson(json);
 
 @override final  Work work;
@@ -1696,7 +1696,7 @@ class _Entry implements Entry {
 @override final  int? newWords;
 @override final  int? rating;
 @override final  String? note;
-@override final  String? signal;
+@override@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) final  Steer? signal;
  final  List<String> _aspects;
 @override@JsonKey() List<String> get aspects {
   if (_aspects is EqualUnmodifiableListView) return _aspects;
@@ -1743,7 +1743,7 @@ abstract mixin class _$EntryCopyWith<$Res> implements $EntryCopyWith<$Res> {
   factory _$EntryCopyWith(_Entry value, $Res Function(_Entry) _then) = __$EntryCopyWithImpl;
 @override @useResult
 $Res call({
- Work work, Shelf status, int lastChapter, int unreadChapters, int newChapters, bool newlyComplete, String addedAt, Place? place, int? unreadWords, int? newWords, int? rating, String? note, String? signal, List<String> aspects, String? startedAt, String? finishedAt, String? progressAt
+ Work work, Shelf status, int lastChapter, int unreadChapters, int newChapters, bool newlyComplete, String addedAt, Place? place, int? unreadWords, int? newWords, int? rating, String? note,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) Steer? signal, List<String> aspects, String? startedAt, String? finishedAt, String? progressAt
 });
 
 
@@ -1775,7 +1775,7 @@ as int?,newWords: freezed == newWords ? _self.newWords : newWords // ignore: cas
 as int?,rating: freezed == rating ? _self.rating : rating // ignore: cast_nullable_to_non_nullable
 as int?,note: freezed == note ? _self.note : note // ignore: cast_nullable_to_non_nullable
 as String?,signal: freezed == signal ? _self.signal : signal // ignore: cast_nullable_to_non_nullable
-as String?,aspects: null == aspects ? _self._aspects : aspects // ignore: cast_nullable_to_non_nullable
+as Steer?,aspects: null == aspects ? _self._aspects : aspects // ignore: cast_nullable_to_non_nullable
 as List<String>,startedAt: freezed == startedAt ? _self.startedAt : startedAt // ignore: cast_nullable_to_non_nullable
 as String?,finishedAt: freezed == finishedAt ? _self.finishedAt : finishedAt // ignore: cast_nullable_to_non_nullable
 as String?,progressAt: freezed == progressAt ? _self.progressAt : progressAt // ignore: cast_nullable_to_non_nullable
@@ -1805,6 +1805,288 @@ $PlaceCopyWith<$Res>? get place {
     return _then(_self.copyWith(place: value));
   });
 }
+}
+
+
+/// @nodoc
+mixin _$Steering {
+
+@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) Steer? get signal;/// What about the fic "more" or "less" is meant for; empty: all of it.
+ List<String> get aspects;
+/// Create a copy of Steering
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SteeringCopyWith<Steering> get copyWith => _$SteeringCopyWithImpl<Steering>(this as Steering, _$identity);
+
+  /// Serializes this Steering to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as Steering;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Steering&&(identical(other.signal, _this.signal) || other.signal == _this.signal)&&const DeepCollectionEquality().equals(other.aspects, _this.aspects));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as Steering;
+  return Object.hash(runtimeType,_this.signal,const DeepCollectionEquality().hash(_this.aspects));
+}
+
+@override
+String toString() {
+  final _this = this as Steering;
+  return 'Steering(signal: ${_this.signal}, aspects: ${_this.aspects})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SteeringCopyWith<$Res>  {
+  factory $SteeringCopyWith(Steering value, $Res Function(Steering) _then) = _$SteeringCopyWithImpl;
+@useResult
+$Res call({
+@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) Steer? signal, List<String> aspects
+});
+
+
+
+
+}
+/// @nodoc
+class _$SteeringCopyWithImpl<$Res>
+    implements $SteeringCopyWith<$Res> {
+  _$SteeringCopyWithImpl(this._self, this._then);
+
+  final Steering _self;
+  final $Res Function(Steering) _then;
+
+/// Create a copy of Steering
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? signal = freezed,Object? aspects = null,}) {
+  return _then(Steering(
+signal: freezed == signal ? _self.signal : signal // ignore: cast_nullable_to_non_nullable
+as Steer?,aspects: null == aspects ? _self.aspects : aspects // ignore: cast_nullable_to_non_nullable
+as List<String>,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [Steering].
+extension SteeringPatterns on Steering {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _Steering value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _Steering() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _Steering value)  $default,){
+final _that = this;
+switch (_that) {
+case _Steering():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _Steering value)?  $default,){
+final _that = this;
+switch (_that) {
+case _Steering() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  Steer? signal,  List<String> aspects)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _Steering() when $default != null:
+return $default(_that.signal,_that.aspects);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  Steer? signal,  List<String> aspects)  $default,) {final _that = this;
+switch (_that) {
+case _Steering():
+return $default(_that.signal,_that.aspects);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  Steer? signal,  List<String> aspects)?  $default,) {final _that = this;
+switch (_that) {
+case _Steering() when $default != null:
+return $default(_that.signal,_that.aspects);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _Steering implements Steering {
+  const _Steering({@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.signal,  List<String> aspects = const <String>[]}): _aspects = aspects;
+  factory _Steering.fromJson(Map<String, dynamic> json) => _$SteeringFromJson(json);
+
+@override@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) final  Steer? signal;
+/// What about the fic "more" or "less" is meant for; empty: all of it.
+ final  List<String> _aspects;
+/// What about the fic "more" or "less" is meant for; empty: all of it.
+@override@JsonKey() List<String> get aspects {
+  if (_aspects is EqualUnmodifiableListView) return _aspects;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_aspects);
+}
+
+
+/// Create a copy of Steering
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$SteeringCopyWith<_Steering> get copyWith => __$SteeringCopyWithImpl<_Steering>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SteeringToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Steering&&(identical(other.signal, signal) || other.signal == signal)&&const DeepCollectionEquality().equals(other.aspects, _aspects));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,signal,const DeepCollectionEquality().hash(_aspects));
+}
+
+@override
+String toString() {
+    return 'Steering(signal: $signal, aspects: $aspects)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$SteeringCopyWith<$Res> implements $SteeringCopyWith<$Res> {
+  factory _$SteeringCopyWith(_Steering value, $Res Function(_Steering) _then) = __$SteeringCopyWithImpl;
+@override @useResult
+$Res call({
+@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) Steer? signal, List<String> aspects
+});
+
+
+
+
+}
+/// @nodoc
+class __$SteeringCopyWithImpl<$Res>
+    implements _$SteeringCopyWith<$Res> {
+  __$SteeringCopyWithImpl(this._self, this._then);
+
+  final _Steering _self;
+  final $Res Function(_Steering) _then;
+
+/// Create a copy of Steering
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? signal = freezed,Object? aspects = null,}) {
+  return _then(_Steering(
+signal: freezed == signal ? _self.signal : signal // ignore: cast_nullable_to_non_nullable
+as Steer?,aspects: null == aspects ? _self._aspects : aspects // ignore: cast_nullable_to_non_nullable
+as List<String>,
+  ));
+}
+
+
 }
 
 /// @nodoc

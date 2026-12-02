@@ -44,6 +44,38 @@ abstract interface class HoardApi {
   /// Removes the fic from the hoard, with its reading log.
   Future<void> unhoard(WorkId work);
 
+  /// Says the reader has reached [chapter] (0: not started). Progress only
+  /// goes forward unless [reread] says going back is meant.
+  Future<Entry> progress(
+    WorkId work, {
+    required int chapter,
+    bool reread = false,
+  });
+
+  /// Puts a hoarded fic on another shelf.
+  Future<Entry> move(WorkId work, Shelf shelf);
+
+  /// The reader's own rating, 1 to 5; null takes it away.
+  Future<Entry> rate(WorkId work, int? rating);
+
+  /// The reader's own note; null takes it away.
+  Future<Entry> annotate(WorkId work, String? note);
+
+  /// Stops showing [works] (or, without them, everything) as new.
+  Future<void> markSeen({List<WorkId>? works});
+
+  /// Says "more like this", "less like this", "do not learn from this", or
+  /// (null) nothing.
+  Future<Steering> steer(WorkId work, Steer? signal);
+
+  /// Narrows "more" or "less" to parts of the fic; empty: all of it.
+  Future<Steering> steerBy(WorkId work, List<String> aspects);
+
+  /// Reports what a reader app can see of fics on a page that is open: how
+  /// the catalogue learns titles and new chapters. Each is the `WorkMeta`
+  /// shape of `packages/core`.
+  Future<void> observe(List<Map<String, dynamic>> works);
+
   /// Lets go of what is held underneath. The client is not used after.
   void close();
 }
