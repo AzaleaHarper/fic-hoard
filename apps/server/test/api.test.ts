@@ -391,3 +391,16 @@ test('web app: served outside /v1 with a strict content policy; unknown paths op
   assert.equal((await get('/v1/nope')).status, 404);
   assert.deepEqual(await (await get('/v1/health')).json(), { ok: true, signup: 'open', contact: null });
 });
+
+test('catalogue: a rounded word count from a phone page does not replace an exact one', async () => {
+  const s = setup();
+  const t = await s.signUp();
+  await s.call('PUT', '/v1/library', { work: AO3, meta: meta({ words: 12_345 }) }, t);
+  const words = async () => (await s.call('GET', '/v1/library/ao3/1234', undefined, t)).body.work.words;
+  await s.call('POST', '/v1/observations', { works: [{ ...meta({ words: 12_000 }), wordsRounded: true }] }, t);
+  assert.equal(await words(), 12_345, '"12k+" fits the exact count already held');
+  await s.call('POST', '/v1/observations', { works: [{ ...meta({ words: 14_000 }), wordsRounded: true }] }, t);
+  assert.equal(await words(), 14_000, 'the fic has grown past it: a rounded count is better than a stale one');
+  await s.call('POST', '/v1/observations', { works: [meta({ words: 11_000 })] }, t);
+  assert.equal(await words(), 11_000, 'an exact count always wins');
+});

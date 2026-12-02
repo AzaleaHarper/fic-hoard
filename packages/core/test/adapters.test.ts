@@ -197,3 +197,48 @@ test('summaries: the fic\'s own, as plain text with its paragraphs', () => {
   assert.equal(ffn.parseWorkPage(doc('ffn-work.html'), 'https://www.fanfiction.net/s/9876543/4/An-Invented-Story')?.work.summary, 'An invented story summary.');
   assert.deepEqual(ffn.parseListing(doc('ffn-listing.html'), 'https://www.fanfiction.net/u/1/x').map((w) => w.summary), ['First invented summary.', 'Second invented summary.']);
 });
+
+test('ffn: the phone site, story page', () => {
+  const r = ffn.parseWorkPage(doc('ffn-m-work.html'), 'https://m.fanfiction.net/s/9876543/4/');
+  assert.ok(r);
+  assert.equal(r.chapterIndex, 4);
+  assert.deepEqual(r.work, {
+    site: 'ffn', siteWorkId: '9876543', url: 'https://www.fanfiction.net/s/9876543/1/',
+    title: 'An Invented Phone Story',
+    authors: [{ name: 'penname', url: 'https://www.fanfiction.net/u/4242/' }],
+    fandoms: ['Example Fandom'],
+    relationships: ['Ada E./Bea S.'],
+    characters: ['Ada E.', 'Bea S.', 'Cy O.'],
+    tags: ['Hurt/Comfort', 'Romance'],
+    warnings: [], categories: [],
+    rating: 'T', language: 'English',
+    words: 34000, wordsRounded: true,
+    chaptersPosted: 12, chaptersPlanned: 12, complete: true,
+    series: [],
+    publishedAt: '2023-01-02', updatedAt: '2024-03-04',
+  });
+  const end = ffn.chapterEnd(doc('ffn-m-work.html'));
+  assert.deepEqual([end?.element.id, end?.edge], ['storycontent', 'bottom']);
+});
+
+test('ffn: the phone site, a story with one chapter', () => {
+  const w = ffn.parseWorkPage(doc('ffn-m-oneshot.html'), 'https://m.fanfiction.net/s/4444/1/')?.work;
+  assert.ok(w);
+  assert.deepEqual(
+    [w.title, w.chaptersPosted, w.chaptersPlanned, w.complete, w.words, w.wordsRounded, w.tags, w.characters, w.publishedAt, w.updatedAt],
+    ['An Invented Short', 1, null, false, 397, undefined, ['Humor'], ['Ada E.'], '2023-01-02', '2023-01-02'],
+  );
+});
+
+test('ffn: the phone site, listing page', () => {
+  const page = doc('ffn-m-listing.html');
+  const works = ffn.parseListing(page, 'https://m.fanfiction.net/book/Example-Fandom/');
+  assert.deepEqual(works.map((w) => [w.siteWorkId, w.title, w.authors[0]?.name, w.fandoms, w.rating, w.language, w.tags, w.chaptersPosted, w.words, w.wordsRounded, w.complete, w.summary, w.updatedAt, w.publishedAt]), [
+    ['555', 'First Phone Story', 'pen one', ['Example Fandom'], 'T', 'English', ['Adventure', 'Family'], 7, 39000, true, false, 'First invented phone summary.', '2024-03-04', '2023-01-02'],
+    ['666', 'Second Phone Story', 'pen two', ['Example Fandom'], 'K+', 'English', [], 1, 950, undefined, true, 'Second invented phone summary.', '2023-01-02', '2023-01-02'],
+  ]);
+  assert.deepEqual(works[0]!.relationships, ['Ada E./Bea S.']);
+  assert.deepEqual(works[0]!.characters, ['Ada E.', 'Bea S.', 'Cy O.']);
+  assert.deepEqual(ffn.listingAnchors(page).map((a) => [a.siteWorkId, a.anchor.textContent]), [['555', 'First Phone Story'], ['666', 'Second Phone Story']]);
+  assert.equal(ffn.chapterEnd(page), null);
+});

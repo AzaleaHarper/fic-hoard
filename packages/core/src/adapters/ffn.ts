@@ -34,6 +34,8 @@ interface InfoLine {
   relationships: string[];
   chapters?: number;
   words?: number;
+  /** The site gave a rounded count ("13k+"), as its phone pages do. */
+  wordsRounded?: boolean;
   complete: boolean;
 }
 
@@ -46,6 +48,9 @@ const GENRES = new Set([
 
 function splitGenres(field: string): string[] | null {
   if (GENRES.has(field)) return [field];
+  // The phone pages join two genres with " & ".
+  const both = field.split(' & ');
+  if (both.length === 2 && both.every((g) => GENRES.has(g))) return both;
   // "Hurt/Comfort" contains the separator, so try every split point.
   const parts = field.split('/');
   for (let i = 1; i < parts.length; i++) {
@@ -56,18 +61,28 @@ function splitGenres(field: string): string[] | null {
   return null;
 }
 
-export function parseInfoLine(line: string): InfoLine {
-  const fields = clean(line).split(' - ').map(clean).filter(Boolean);
+/** "34,567" is exact; the phone pages round to "34k+". */
+function parseWords(value: string | undefined): { words?: number; rounded: boolean } {
+  const k = /^([\d,.]+)\s*k\+?$/i.exec(clean(value));
+  if (k) return { words: Math.round(Number(k[1]!.replace(/,/g, '')) * 1000), rounded: true };
+  return { words: parseCount(value), rounded: false };
+}
+
+function readFields(fields: string[]): InfoLine {
   const info: InfoLine = { genres: [], characters: [], relationships: [], complete: false };
   let unlabelled = 0;
   for (const f of fields) {
-    const labelled = /^(Rated|Chapters|Words|Reviews|Favs|Follows|Updated|Published|Status|id):\s*(.*)$/.exec(f);
+    const labelled = /^(Rated|Chapters|Words|Reviews|Favs|Follows|Updated|Published|Status|id):\s*(.*)$/i.exec(f);
     if (labelled) {
-      const [, key, value] = labelled;
-      if (key === 'Rated') info.rating = clean(value!.replace(/^Fiction\s+/, ''));
-      else if (key === 'Chapters') info.chapters = parseCount(value);
-      else if (key === 'Words') info.words = parseCount(value);
-      else if (key === 'Status') info.complete = /complete/i.test(value!);
+      const key = labelled[1]!.toLowerCase();
+      const value = labelled[2]!;
+      if (key === 'rated') info.rating = clean(value.replace(/^Fiction\s+/, ''));
+      else if (key === 'chapters') info.chapters = parseCount(value);
+      else if (key === 'words') {
+        const w = parseWords(value);
+        info.words = w.words;
+        if (w.rounded) info.wordsRounded = true;
+      } else if (key === 'status') info.complete = /complete/i.test(value);
       continue;
     }
     if (/^complete$/i.test(f)) {
@@ -97,6 +112,35 @@ export function parseInfoLine(line: string): InfoLine {
   return info;
 }
 
+export function parseInfoLine(line: string): InfoLine {
+  return readFields(clean(line).split(' - ').map(clean).filter(Boolean));
+}
+
+/**
+ * The phone pages (m.fanfiction.net, where a phone is sent) separate the same fields with
+ * commas, leave the rating unlabelled on listings and put characters last:
+ *   Rated: T, English, Adventure & Family, [A, B] C, Words: 39k+, Favs: 1, Follows: 1
+ *   T, English, Adventure & Family, chapters: 7, words: 39k+, favs: 1, follows: 1, A, B
+ */
+export function parseMobileInfo(line: string): InfoLine {
+  // Split on commas, but not inside a "[A, B]" pairing.
+  const fields: string[] = [];
+  let depth = 0;
+  let cur = '';
+  for (const ch of clean(line)) {
+    if (ch === '[') depth++;
+    else if (ch === ']') depth = Math.max(0, depth - 1);
+    if (ch === ',' && depth === 0) {
+      fields.push(cur);
+      cur = '';
+    } else cur += ch;
+  }
+  fields.push(cur);
+  const tidy = fields.map(clean).filter(Boolean);
+  if (tidy[0] && /^(K\+?|T|M|MA)$/.test(tidy[0])) tidy[0] = `Rated: ${tidy[0]}`;
+  return readFields(tidy);
+}
+
 /** FFN marks dates as <span data-xutime="unix seconds">; the first is Updated when two are present. */
 function dates(root: ParentNode): { updatedAt?: string; publishedAt?: string } {
   const stamps = [...root.querySelectorAll('span[data-xutime]')]
@@ -108,8 +152,42 @@ function dates(root: ParentNode): { updatedAt?: string; publishedAt?: string } {
   return { updatedAt: stamps[0], publishedAt: stamps[1] };
 }
 
-function build(id: string, title: string, author: { name: string; url?: string } | null, fandoms: string[], infoRoot: Element): WorkMeta {
-  const info = parseInfoLine(infoRoot.textContent ?? '');
+/** The phone pages label each date; the label is the text just before its span. */
+function labelledDates(root: ParentNode): { updatedAt?: string; publishedAt?: string } {
+  const out: { updatedAt?: string; publishedAt?: string } = {};
+  for (const s of root.querySelectorAll('span[data-xutime]')) {
+    const n = Number(s.getAttribute('data-xutime'));
+    if (!Number.isFinite(n) || n <= 0) continue;
+    const label = /(updated|published):\s*$/i.exec(s.previousSibling?.textContent ?? '')?.[1]?.toLowerCase();
+    if (label === 'updated') out.updatedAt = unixToIsoDate(n);
+    else out.publishedAt ??= unixToIsoDate(n); // a lone, unlabelled date is when it was published
+  }
+  out.updatedAt ??= out.publishedAt;
+  return out;
+}
+
+/** The text sitting directly in an element, not inside its children. */
+function looseText(el: Element, from?: Element | null): string {
+  let on = !from;
+  let out = '';
+  for (const n of el.childNodes) {
+    if (n === from) on = true;
+    else if (on && n.nodeType === 3) out += ` ${n.textContent ?? ''}`;
+  }
+  return out;
+}
+
+const DONE_ICON = 'img[src*="script-attribute-c"]';
+
+function buildFrom(id: string, title: string, author: { name: string; url?: string } | null, fandoms: string[], info: InfoLine, when: { updatedAt?: string; publishedAt?: string }): WorkMeta {
+  const meta = build(id, title, author, fandoms, null, info);
+  delete meta.updatedAt;
+  delete meta.publishedAt;
+  return { ...meta, ...when };
+}
+
+function build(id: string, title: string, author: { name: string; url?: string } | null, fandoms: string[], infoRoot: Element | null, parsed?: InfoLine): WorkMeta {
+  const info = parsed ?? parseInfoLine(infoRoot?.textContent ?? '');
   return {
     ...ref(id),
     title,
@@ -123,12 +201,46 @@ function build(id: string, title: string, author: { name: string; url?: string }
     rating: info.rating,
     language: info.language,
     words: info.words,
+    ...(info.wordsRounded ? { wordsRounded: true } : {}),
     chaptersPosted: info.chapters,
     chaptersPlanned: info.complete ? info.chapters : null,
     complete: info.complete,
-    ...dates(infoRoot),
+    ...(infoRoot ? dates(infoRoot) : {}),
     series: [],
   };
+}
+
+function author(a: Element | null | undefined, url: string): { name: string; url?: string } | null {
+  return a ? { name: clean(a.textContent), url: absUrl(a.getAttribute('href'), ORIGIN) } : null;
+}
+
+/** A story on the phone site: everything sits loose in #content, above the text in #storycontent. */
+function mobileWork(doc: Document, url: string, p: { id: string; chapter: number }): PageRead | null {
+  const top = doc.querySelector('#content');
+  const line = /Rated:[\s\S]*/.exec(top ? looseText(top) : '')?.[0];
+  if (!top || !line || !doc.querySelector('#storycontent')) return null;
+  const info = parseMobileInfo(line.replace(/,?\s*Published:[\s\S]*$/, ''));
+  info.complete = !!top.querySelector(DONE_ICON);
+  // "Ch 2 of 9" under the text; a story with one chapter has no such line.
+  for (const d of doc.querySelectorAll('div[align="center"]')) {
+    const m = /Ch\s+\d+\s+of\s+(\d+)/.exec(d.textContent ?? '');
+    if (m) info.chapters = Number(m[1]);
+  }
+  // "Books » Harry Potter", as links; a crossover is one "X + Y Crossover" link.
+  const crumbs = [...top.children].filter((e) => e.tagName === 'A').map((e) => clean(e.textContent)).filter(Boolean);
+  const last = crumbs.length > 1 ? crumbs[crumbs.length - 1] : undefined;
+  const fandoms = last ? last.replace(/\s+Crossover$/i, '').split(' + ').map(clean).filter(Boolean) : [];
+  const work = buildFrom(p.id, clean(top.querySelector('b')?.textContent), author(top.querySelector('a[href^="/u/"]'), url), fandoms, info, labelledDates(top));
+  return { work, chapterIndex: p.chapter, entireWork: false };
+}
+
+function mobileRows(doc: Document): { row: Element; link: Element }[] {
+  const out: { row: Element; link: Element }[] = [];
+  for (const row of doc.querySelectorAll('#content div.bs')) {
+    const link = row.querySelector('a[href^="/s/"]');
+    if (link && row.querySelector('div.gray')) out.push({ row, link });
+  }
+  return out;
 }
 
 export const ffn: SiteAdapter = {
@@ -159,6 +271,7 @@ export const ffn: SiteAdapter = {
     const p = parseUrl(url);
     const top = doc.querySelector('#profile_top');
     const infoRoot = top?.querySelector('span.xgray');
+    if (p && !top) return mobileWork(doc, url, p);
     if (!p || !top || !infoRoot) return null;
     const a = top.querySelector('a[href^="/u/"]');
     // Breadcrumb: "Books > Harry Potter"; crossovers show one "X + Y Crossover" link.
@@ -177,11 +290,15 @@ export const ffn: SiteAdapter = {
       const m = /\/s\/(\d+)/.exec(link?.getAttribute('href') ?? '');
       if (link && m) out.push({ siteWorkId: m[1]!, anchor: link });
     }
+    for (const { link } of mobileRows(doc)) {
+      const m = /\/s\/(\d+)/.exec(link.getAttribute('href') ?? '');
+      if (m) out.push({ siteWorkId: m[1]!, anchor: link });
+    }
     return out;
   },
 
   chapterEnd(doc) {
-    const text = doc.querySelector('#storytext');
+    const text = doc.querySelector('#storytext') ?? doc.querySelector('#storycontent');
     return text ? { element: text, edge: 'bottom' } : null;
   },
 
@@ -210,6 +327,21 @@ export const ffn: SiteAdapter = {
       }
       // The summary is the loose text of the row's indented box; the info line sits inside it too.
       work.summary = prose(row.querySelector('div.z-indent'), { skip: 'div.z-padtop2' });
+      out.push(work);
+    }
+    // The phone site. A fandom's own page names it in the heading: "Cartoons » Owl House".
+    const top = doc.querySelector('#content');
+    const heading = top ? clean(/»([^»]*)$/.exec(looseText(top))?.[1]) : '';
+    for (const { row, link } of mobileRows(doc)) {
+      const p = parseUrl(absUrl(link.getAttribute('href'), url) ?? '');
+      const gray = row.querySelector('div.gray')!;
+      if (!p) continue;
+      const by = row.querySelector('a[href^="/u/"]');
+      const info = parseMobileInfo(looseText(gray));
+      info.complete = !!row.querySelector(DONE_ICON);
+      const work = buildFrom(p.id, clean(link.textContent), author(by, url), heading ? heading.replace(/\s+Crossover$/i, '').split(' + ').map(clean).filter(Boolean) : [], info, labelledDates(gray));
+      const summary = clean(looseText(row, by));
+      if (summary) work.summary = summary;
       out.push(work);
     }
     return out;

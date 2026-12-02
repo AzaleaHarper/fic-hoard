@@ -111,6 +111,7 @@ export function workMeta(v: unknown, name = 'meta'): WorkMeta {
     language: optStr(v.language, `${name}.language`, 100),
     summary: optStr(v.summary, `${name}.summary`, 5000),
     words: optInt(v.words, `${name}.words`, 0, 1_000_000_000),
+    ...(v.wordsRounded === true ? { wordsRounded: true } : {}),
     chaptersPosted,
     chaptersPlanned,
     complete: v.complete === true,

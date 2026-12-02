@@ -40,6 +40,8 @@ export interface WorkMeta extends WorkRef {
   rating?: string;
   language?: string;
   words?: number;
+  /** The site gave only a rounded word count ("13k+"): at least this many. */
+  wordsRounded?: boolean;
   chaptersPosted?: number;
   /** null = the author has not said how many chapters there will be. */
   chaptersPlanned?: number | null;

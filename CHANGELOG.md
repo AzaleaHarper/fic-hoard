@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.11.2
+
+Found by reading in the app on a real phone:
+
+- **FanFiction.Net on a phone.** The site sends phones to its own phone
+  pages (m.fanfiction.net), which are laid out differently, and Fic Hoard
+  could not read them: the app's reader showed no bar, and the browser
+  script did nothing in a phone browser. Both now read those pages, fics
+  and listings alike.
+- The phone pages round word counts ("13k+"). A rounded count never
+  replaces an exact one the server already holds.
+
 ## 0.11.1
 
 Android app, found by trying it on a real phone:

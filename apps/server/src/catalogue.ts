@@ -45,6 +45,13 @@ export function observe(db: Db, meta: WorkMeta, now: string): WorkRow {
     if (held) meta = { ...meta, summary: held };
   }
 
+  // A phone page gives a rounded count ("13k+", at least 13,000). An exact count already
+  // held that fits it is the better one: keep it, so a rounded report is not taken for a change.
+  if (meta.wordsRounded && before.words != null && meta.words != null && before.words >= meta.words) {
+    const { wordsRounded: _, ...rest } = meta;
+    meta = { ...rest, words: before.words };
+  }
+
   const chapters = meta.chaptersPosted ?? null;
   const words = meta.words ?? null;
   const complete = meta.complete ? 1 : 0;
