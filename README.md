@@ -22,6 +22,23 @@ Not built yet: the server checking sites for updates by itself, the browser
 extension, reading inside the Android app, and reading statistics. See
 [CHANGELOG.md](CHANGELOG.md) and [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 
+## Try it
+
+The maintainer runs a small server at **https://fic-hoard.duckdns.org**. New
+accounts are by invite: to ask for one,
+[open an invite request](https://github.com/AzaleaHarper/fic-hoard/issues/new?template=invite-request.md)
+and a single-use invite link will be posted in reply.
+
+It is a hobby server on a home connection, so it may be down at times.
+Download your data now and then, and run your own server if you come to rely
+on it: moving is a matter of exporting from one and adding your stories to
+the other.
+
+If you run a server of your own: sharing between servers (story details, and
+counts of which stories readers finish together, never anyone's library) is
+planned but not built. This server will be open to it. If you are interested,
+open an issue.
+
 ## Run a server
 
 With Docker:
