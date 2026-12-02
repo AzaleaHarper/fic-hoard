@@ -3,8 +3,64 @@ import 'package:fic_hoard/application/reader/site_view.dart';
 import 'package:fic_hoard/domain/reader/chapter.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/reader/story_site.dart';
+import 'package:fic_hoard/presentation/reader/reader_device.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 
 import 'fics.dart';
+
+/// A phone that can show a fic site's page inside the app: the site is
+/// [site], and what the reader opens outside the app is kept.
+class FakePhone {
+  final site = FakeSite();
+
+  /// What was opened outside the app, in whatever opens it.
+  final outside = <Uri>[];
+
+  /// What was opened in the phone's browser.
+  final inBrowser = <Uri>[];
+
+  /// True: the phone has no browser.
+  bool noBrowser = false;
+
+  /// How many windows on the site have been made.
+  int windows = 0;
+
+  late final ReaderDevice reader = ReaderDevice(
+    openSite: () {
+      windows++;
+      return (view: site, window: _SiteWindow(site));
+    },
+    openOutside: (address) async => outside.add(address),
+    openInBrowser: (address) async {
+      if (noBrowser) throw PlatformException(code: 'no browser');
+      inBrowser.add(address);
+    },
+  );
+}
+
+/// The site's own page, as far as a test needs to see one: which page it
+/// is.
+class _SiteWindow extends StatelessWidget {
+  const new(this.site);
+
+  final FakeSite site;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: const Color(0xFFFFFFFF),
+    child: ValueListenableBuilder(
+      valueListenable: site.shown,
+      builder: (context, address, _) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(
+          address == null ? '' : 'The site’s page at $address',
+          style: const TextStyle(color: Color(0xFF222222), fontSize: 16),
+        ),
+      ),
+    ),
+  );
+}
 
 /// Where [fic]'s chapter [chapter] is on Archive of Our Own (the chapter
 /// ids there are made up: ten times the chapter).
@@ -29,13 +85,26 @@ StoryPage storyPage(
   through: through,
 );
 
-/// A chapter of two lines, as read out of a page.
-Chapter chapterOf(Map<String, dynamic> fic, int here, {bool whole = false}) {
+/// A chapter as read out of a page: two lines, or [paragraphs] of them
+/// for one longer than a screen.
+Chapter chapterOf(
+  Map<String, dynamic> fic,
+  int here, {
+  bool whole = false,
+  int paragraphs = 2,
+}) {
   final posted = fic['chaptersPosted'] as int;
   ChapterPart part(int number) => ChapterPart(
     title: 'Chapter $number',
     text: [
       Paragraph([Words('The rain had not let up, in chapter $number.')]),
+      for (var at = 2; at < paragraphs; at++)
+        Paragraph([
+          Words(
+            'Paragraph $at. It went on raining over the harbour, and the '
+            'ledger stayed open on the desk where it had been left.',
+          ),
+        ]),
       const Paragraph([Words('Nobody minded.')]),
     ],
   );
@@ -62,6 +131,9 @@ class FakeSite implements SiteView {
   /// The pages opened, the one showing last.
   final history = <Uri>[];
 
+  /// The page showing, for what draws it.
+  final shown = ValueNotifier<Uri?>(null);
+
   /// True: pages opened from now on do not finish loading until
   /// [finish].
   bool slow = false;
@@ -80,6 +152,9 @@ class FakeSite implements SiteView {
 
   @override
   SiteEvents? events;
+
+  @override
+  SiteDialogs? dialogs;
 
   Uri? get showing => history.lastOrNull;
 
@@ -179,6 +254,7 @@ class FakeSite implements SiteView {
 
   void _show(Uri address) {
     history.add(address);
+    shown.value = address;
     wentTo = null;
     events?.pageStarted();
     if (!slow) events?.pageFinished();

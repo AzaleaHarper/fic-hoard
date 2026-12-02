@@ -36,6 +36,20 @@ abstract interface class SiteView {
 
   /// Who is told what the page does. One at a time; null: nobody.
   SiteEvents? events;
+
+  /// Who puts what the page wants said or asked in front of the reader.
+  /// Null: nobody, and what is asked is answered "no".
+  SiteDialogs? dialogs;
+}
+
+/// What a page says to the reader in a box of its own (a site asking
+/// "Are you sure?" before it deletes a comment).
+abstract interface class SiteDialogs {
+  /// Tells the reader [message]. Completes when they have seen it.
+  Future<void> say(String message);
+
+  /// Asks the reader [message]. True: they said yes.
+  Future<bool> ask(String message);
 }
 
 /// What a [SiteView] tells of.

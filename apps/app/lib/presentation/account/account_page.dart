@@ -509,6 +509,14 @@ class _AccountPageState extends State<AccountPage> with Visits {
                   onPressed: () => context.go(privacyPath),
                   child: Text(words.privacyRead),
                 ),
+                // What the app is made with, and the typefaces it carries.
+                OutlinedButton(
+                  onPressed: () => showLicensePage(
+                    context: context,
+                    applicationName: words.appName,
+                  ),
+                  child: Text(words.licencesRead),
+                ),
               ],
             ),
           ],

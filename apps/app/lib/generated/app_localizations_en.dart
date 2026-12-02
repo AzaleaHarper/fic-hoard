@@ -2373,4 +2373,143 @@ class AppLocalizationsEn extends AppLocalizations {
   String readerElsewhere(String site) {
     return 'Open $site';
   }
+
+  @override
+  String get readerClose => 'Close reader';
+
+  @override
+  String get readerAdjust => 'Adjust text';
+
+  @override
+  String get readerViewSite => 'View site page';
+
+  @override
+  String get readerUseReader => 'Use reader view';
+
+  @override
+  String get readerOpenBrowser => 'Open in browser';
+
+  @override
+  String get readerLoading => 'Loading…';
+
+  @override
+  String get readerSitePage => 'The page as its site shows it';
+
+  @override
+  String get readerSignIn => 'Sign in to Fic Hoard to keep your place here.';
+
+  @override
+  String get readerBackToApp => 'Go back to Fic Hoard';
+
+  @override
+  String get readerLooking => 'Looking in your hoard…';
+
+  @override
+  String get readerNotHoarded => 'Unhoarded: this fic is not in your hoard.';
+
+  @override
+  String get readerHoardIt => 'Hoard it';
+
+  @override
+  String readerHoarded(String shelf, int chapter, String of) {
+    return 'Hoarded: $shelf · chapter $chapter of $of';
+  }
+
+  @override
+  String readerBackWhere(int percent, int chapter) {
+    return 'Back where you stopped: $percent% through chapter $chapter.';
+  }
+
+  @override
+  String get readerStartAgain => 'Start chapter again';
+
+  @override
+  String readerMarked(int chapter, String of) {
+    return 'Chapter $chapter of $of marked read.';
+  }
+
+  @override
+  String get readerUndo => 'Undo';
+
+  @override
+  String readerUndone(int chapter, String of) {
+    return 'Undone: back at chapter $chapter of $of.';
+  }
+
+  @override
+  String get readerSiteAsks =>
+      'The site is asking for something before it shows the chapter. Answer it here; the reader view comes back by itself.';
+
+  @override
+  String readerListing(int hoarded, int fics) {
+    String _temp0 = intl.Intl.pluralLogic(
+      fics,
+      locale: localeName,
+      other: '$fics fics',
+      one: '1 fic',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      hoarded,
+      locale: localeName,
+      other: 'are',
+      one: 'is',
+    );
+    return '$hoarded of the $_temp0 on this page $_temp1 hoarded.';
+  }
+
+  @override
+  String get readerNextPage => 'Go to next page';
+
+  @override
+  String readerHoardAll(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Hoard all $count',
+      one: 'Hoard it',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String readerHoardOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Hoard the other $count',
+      one: 'Hoard the other one',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String readerWhichShelf(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Put these $count fics on which shelf?',
+      one: 'Put this fic on which shelf?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String readerPutOn(String shelf) {
+    return 'Put on $shelf';
+  }
+
+  @override
+  String get readerTryAgain => 'Try again';
+
+  @override
+  String get readerPageYes => 'Yes, go ahead';
+
+  @override
+  String get readerPageOk => 'OK';
+
+  @override
+  String get readerNoBrowser => 'No app on this device can open that link.';
+
+  @override
+  String get licencesRead => 'Read the licences';
 }

@@ -1,0 +1,418 @@
+// A fic site's page in the phone's web view: what is let load in it, what
+// is run in it, and how its answers come back. (The web view itself is a
+// stand-in here; the real one is driven on a phone by the device tests.)
+@TestOn('vm')
+library;
+
+// What is run in a page is compared piece by piece, as it is put together.
+// ignore_for_file: missing_whitespace_between_adjacent_strings
+
+import 'dart:convert';
+
+import 'package:fic_hoard/application/reader/site_view.dart';
+import 'package:fic_hoard/domain/reader/site_page.dart';
+import 'package:fic_hoard/infrastructure/reader/web_site_view.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+import '../../helpers/fake_web_view.dart';
+
+const _script = '/* the page script */';
+final Uri _chapter = Uri.parse(
+  'https://archiveofourown.org/works/1234567/chapters/40',
+);
+final Uri _search = Uri.parse(
+  'https://archiveofourown.org/works/search?q=rain',
+);
+
+final String _story = jsonEncode({
+  'kind': 'story',
+  'site': 'ao3',
+  'work': {'site': 'ao3', 'siteWorkId': '1234567', 'title': 'The Long Way'},
+  'here': 4,
+  'whole': false,
+  'end': false,
+  'at': 0.25,
+});
+
+class _Events implements SiteEvents {
+  final said = <String>[];
+
+  @override
+  void pageStarted() => said.add('started');
+
+  @override
+  void pageFinished() => said.add('finished');
+
+  @override
+  void wentOutside(Uri address) => said.add('outside $address');
+}
+
+class _Dialogs implements SiteDialogs {
+  new({required this.answer});
+
+  final bool answer;
+  final shown = <String>[];
+
+  @override
+  Future<void> say(String message) async => shown.add('say $message');
+
+  @override
+  Future<bool> ask(String message) async {
+    shown.add('ask $message');
+    return answer;
+  }
+}
+
+void main() {
+  late FakeWebPlatform platform;
+  late WebSiteView view;
+  late _Events events;
+
+  FakeWeb web() => platform.web;
+
+  setUp(() {
+    platform = FakeWebPlatform.use();
+    events = _Events();
+    view = WebSiteView(script: _script)..events = events;
+  });
+
+  test(
+    'scripts are on, and the paper colour shows before a page does',
+    () async {
+      await view.open(_chapter);
+
+      expect(web().scripts, JavaScriptMode.unrestricted);
+      expect(web().background, const Color(0xFFFBF7EF));
+    },
+  );
+
+  test('a page of a fic site is opened, and says when it starts and when '
+      'it has loaded, with the page script in it by then', () async {
+    web().slow = true;
+    await view.open(_chapter);
+
+    expect(web().history, ['$_chapter']);
+    expect(events.said, ['started']);
+    expect(web().ran, isEmpty);
+
+    web().finish();
+    await pumpEventQueue();
+
+    expect(web().ran, [_script]);
+    expect(events.said, ['started', 'finished']);
+    expect(await view.address(), _chapter);
+  });
+
+  test('nothing but a fic site’s page is ever opened or put in its '
+      'place', () async {
+    await view.open(_chapter);
+    final ran = web().ran.length;
+
+    for (final elsewhere in [
+      'https://example.org/works/1',
+      'http://archiveofourown.org/works/1',
+      'file:///data/data/app.fichoard/shared_prefs/x.xml',
+      'javascript:alert(1)',
+    ]) {
+      await view.open(Uri.parse(elsewhere));
+      await view.replace(Uri.parse(elsewhere));
+    }
+
+    expect(web().history, ['$_chapter']);
+    expect(web().ran, hasLength(ran));
+  });
+
+  test('a page may go on to another page of a fic site, and nowhere '
+      'else: that is stopped, and said', () async {
+    await view.open(_chapter);
+    events.said.clear();
+
+    expect(await web().go('$_search'), isTrue);
+    await pumpEventQueue();
+    expect(await web().go('https://example.org/prize'), isFalse);
+    expect(await web().go('intent://scan/#Intent;scheme=zxing;end'), isFalse);
+    expect(await web().go('http://archiveofourown.org/works/1'), isFalse);
+    await pumpEventQueue();
+
+    expect(web().history, ['$_chapter', '$_search']);
+    expect(events.said, [
+      'started',
+      'finished',
+      'outside https://example.org/prize',
+      'outside intent://scan/#Intent;scheme=zxing;end',
+      'outside http://archiveofourown.org/works/1',
+    ]);
+  });
+
+  test('a frame inside a page is left to itself', () async {
+    await view.open(_chapter);
+    events.said.clear();
+
+    final let = await web().go(
+      'https://example.org/embedded-video',
+      mainFrame: false,
+    );
+
+    expect(let, isTrue);
+    expect(events.said, isEmpty);
+    expect(web().history, ['$_chapter']);
+  });
+
+  group('what a page says it is', () {
+    test('is asked of the page script, and read whether the phone hands '
+        'it back quoted or as it is', () async {
+      await view.open(_chapter);
+      for (final handed in [jsonEncode(_story), _story]) {
+        web().answers = (_) => handed;
+
+        final page = await view.look() as StoryPage?;
+
+        expect(page!.fic?.siteWorkId, '1234567');
+        expect(page.here, 4);
+        expect(page.through, 0.25);
+      }
+      expect(
+        web().ran.last,
+        '(function(){try{return '
+        "typeof FicHoardPage==='undefined'?'':FicHoardPage.read(null)"
+        "}catch(e){return ''}})()",
+      );
+    });
+
+    test('is nothing while the page has no answer', () async {
+      await view.open(_chapter);
+      for (final handed in ['""', '', 7, true, '"{"', 'null', '"7"']) {
+        web().answers = (_) => handed;
+
+        expect(await view.look(), isNull, reason: '$handed');
+      }
+    });
+
+    test('is nothing when the page has gone, or is going', () async {
+      await view.open(_chapter);
+      web().answers = (_) => _story;
+
+      web().whileAnswering = () => web().history.add('$_search');
+      expect(await view.look(), isNull);
+
+      web()
+        ..whileAnswering = null
+        ..gone = true;
+      expect(await view.look(), isNull);
+      expect(await view.chapter(), isNull);
+    });
+
+    test('is not asked before a page is open', () async {
+      expect(await view.look(), isNull);
+      expect(await view.chapter(), isNull);
+      expect(await view.address(), isNull);
+      expect(web().ran, isEmpty);
+    });
+  });
+
+  test('the chapter is asked of the page script, made safe to draw', () async {
+    await view.open(_chapter);
+    web().answers = (_) => jsonEncode(
+      jsonEncode({
+        'site': 'ao3',
+        'title': 'The Long Way',
+        'authors': ['quillfeather'],
+        'here': 4,
+        'of': 7,
+        'parts': [
+          {
+            'title': 'Chapter 4',
+            'before': <Object>[],
+            'html': '<p>Rain.</p><script>alert(1)</script>',
+            'after': <Object>[],
+          },
+        ],
+        'prev': null,
+        'next': 'https://example.org/elsewhere',
+      }),
+    );
+
+    final chapter = await view.chapter();
+
+    expect(chapter?.title, 'The Long Way');
+    expect(chapter?.here, 4);
+    expect(chapter?.parts.single.text, hasLength(1));
+    expect(chapter?.next, isNull);
+    expect(
+      web().ran.last,
+      "(function(){try{return FicHoardPage.chapter(null)}catch(e){return ''}})"
+      '()',
+    );
+  });
+
+  test('the page is scrolled to a place in its chapter, and to nowhere '
+      'that is not one', () async {
+    await view.open(_chapter);
+
+    await view.goTo(0.425);
+    expect(
+      web().ran.last,
+      '(function(){try{FicHoardPage.goTo(0.425)}catch(e){}})()',
+    );
+
+    final ran = web().ran.length;
+    for (final nowhere in [-0.1, 1.5, double.nan, double.infinity]) {
+      await view.goTo(nowhere);
+    }
+    expect(web().ran, hasLength(ran));
+  });
+
+  test('what is hoarded is given to the page script to draw, as words it '
+      'reads itself', () async {
+    await view.open(_search);
+
+    await view.mark({
+      '1234567': const ListingMark(
+        status: 'reading',
+        lastChapter: 3,
+        newChapters: 2,
+        chaptersPosted: 7,
+      ),
+      '"); alert(1); ("': const ListingMark(
+        status: 'to_read',
+        lastChapter: 0,
+        newChapters: 0,
+      ),
+    });
+
+    final ran = web().ran.last;
+    const before = '(function(){try{FicHoardPage.mark(';
+    const after = ')}catch(e){}})()';
+    expect(ran, startsWith(before));
+    expect(ran, endsWith(after));
+    // One string, whatever is in it: nothing of it is script.
+    final given = jsonDecode(
+      ran.substring(before.length, ran.length - after.length),
+    );
+    expect(jsonDecode(given as String), {
+      '1234567': {
+        'status': 'reading',
+        'lastChapter': 3,
+        'chaptersPosted': 7,
+        'newChapters': 2,
+      },
+      '"); alert(1); ("': {
+        'status': 'to_read',
+        'lastChapter': 0,
+        'chaptersPosted': null,
+        'newChapters': 0,
+      },
+    });
+  });
+
+  test(
+    'a page is put in the place of the one showing by the page itself',
+    () async {
+      await view.open(_search);
+
+      await view.replace(_chapter);
+
+      expect(
+        web().ran.last,
+        '(function(){try{location.replace('
+        '"https://archiveofourown.org/works/1234567/chapters/40"'
+        ')}catch(e){}})()',
+      );
+    },
+  );
+
+  test('going back goes back a page, and says when there is none', () async {
+    await view.open(_search);
+    expect(await view.back(), isFalse);
+
+    await view.open(_chapter);
+    expect(await view.back(), isTrue);
+
+    expect(await view.address(), _search);
+    expect(await view.back(), isFalse);
+  });
+
+  test('a page that has gone is not a failure of the app', () async {
+    await view.open(_chapter);
+    web().gone = true;
+
+    await view.goTo(0.5);
+    await view.mark({});
+    await view.replace(_search);
+    web().finish();
+    await pumpEventQueue();
+
+    expect(events.said.last, 'finished');
+  });
+
+  group('a window on a fic site’s pages', () {
+    tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    for (final phone in [TargetPlatform.android, TargetPlatform.iOS]) {
+      test('is made on a phone ($phone), with the page script the app '
+          'carries in it', () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        debugDefaultTargetPlatformOverride = phone;
+
+        final open = await siteWindowHere();
+        final window = open!();
+        await window.view.open(_chapter);
+        await pumpEventQueue();
+
+        expect(window.view, isA<WebSiteView>());
+        expect(window.window, isA<WebViewWidget>());
+        // The script that answers for a page: the built one, whole.
+        expect(web().ran.single, contains('FicHoardPage'));
+        expect(web().ran.single.length, greaterThan(10000));
+        debugDefaultTargetPlatformOverride = null;
+      });
+    }
+
+    test('is not to be had where there is no web view', () async {
+      for (final desk in [
+        TargetPlatform.linux,
+        TargetPlatform.macOS,
+        TargetPlatform.windows,
+      ]) {
+        debugDefaultTargetPlatformOverride = desk;
+
+        expect(await siteWindowHere(), isNull, reason: '$desk');
+      }
+      debugDefaultTargetPlatformOverride = null;
+    });
+  });
+
+  group('what a page wants said or asked', () {
+    test('is put to the reader, and their answer given back', () async {
+      await view.open(_chapter);
+      final dialogs = _Dialogs(answer: true);
+      view.dialogs = dialogs;
+
+      await web().alert!(
+        const JavaScriptAlertDialogRequest(message: 'Saved.', url: 'x'),
+      );
+      final yes = await web().confirm!(
+        const JavaScriptConfirmDialogRequest(message: 'Delete?', url: 'x'),
+      );
+
+      expect(dialogs.shown, ['say Saved.', 'ask Delete?']);
+      expect(yes, isTrue);
+    });
+
+    test('is answered no when there is nobody to ask', () async {
+      await view.open(_chapter);
+
+      await web().alert!(
+        const JavaScriptAlertDialogRequest(message: 'Saved.', url: 'x'),
+      );
+      final yes = await web().confirm!(
+        const JavaScriptConfirmDialogRequest(message: 'Delete?', url: 'x'),
+      );
+
+      expect(yes, isFalse);
+    });
+  });
+}

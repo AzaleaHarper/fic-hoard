@@ -907,6 +907,20 @@ void main() {
       expect(saved, 0);
     });
 
+    testWidgets('leads to the licences of what the app is made with', (
+      tester,
+    ) async {
+      await open(tester);
+
+      await reveal(tester, find.text('Read the licences'));
+      await tester.tap(find.text('Read the licences'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.byType(LicensePage), findsOneWidget);
+      expect(find.text('Fic Hoard'), findsWidgets);
+    });
+
     testWidgets('leads to the privacy page', (tester) async {
       await open(tester);
 

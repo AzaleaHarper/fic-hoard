@@ -1496,5 +1496,116 @@
         "type": "String"
       }
     }
-  }
+  },
+  "readerClose": "Close reader",
+  "readerAdjust": "Adjust text",
+  "readerViewSite": "View site page",
+  "readerUseReader": "Use reader view",
+  "readerOpenBrowser": "Open in browser",
+  "readerLoading": "Loading…",
+  "readerSitePage": "The page as its site shows it",
+  "readerSignIn": "Sign in to Fic Hoard to keep your place here.",
+  "readerBackToApp": "Go back to Fic Hoard",
+  "readerLooking": "Looking in your hoard…",
+  "readerNotHoarded": "Unhoarded: this fic is not in your hoard.",
+  "readerHoardIt": "Hoard it",
+  "readerHoarded": "Hoarded: {shelf} · chapter {chapter} of {of}",
+  "@readerHoarded": {
+    "placeholders": {
+      "shelf": {
+        "type": "String"
+      },
+      "chapter": {
+        "type": "int"
+      },
+      "of": {
+        "type": "String"
+      }
+    }
+  },
+  "readerBackWhere": "Back where you stopped: {percent}% through chapter {chapter}.",
+  "@readerBackWhere": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "chapter": {
+        "type": "int"
+      }
+    }
+  },
+  "readerStartAgain": "Start chapter again",
+  "readerMarked": "Chapter {chapter} of {of} marked read.",
+  "@readerMarked": {
+    "placeholders": {
+      "chapter": {
+        "type": "int"
+      },
+      "of": {
+        "type": "String"
+      }
+    }
+  },
+  "readerUndo": "Undo",
+  "readerUndone": "Undone: back at chapter {chapter} of {of}.",
+  "@readerUndone": {
+    "placeholders": {
+      "chapter": {
+        "type": "int"
+      },
+      "of": {
+        "type": "String"
+      }
+    }
+  },
+  "readerSiteAsks": "The site is asking for something before it shows the chapter. Answer it here; the reader view comes back by itself.",
+  "readerListing": "{hoarded} of the {fics, plural, =1{1 fic} other{{fics} fics}} on this page {hoarded, plural, =1{is} other{are}} hoarded.",
+  "@readerListing": {
+    "placeholders": {
+      "hoarded": {
+        "type": "int"
+      },
+      "fics": {
+        "type": "int"
+      }
+    }
+  },
+  "readerNextPage": "Go to next page",
+  "readerHoardAll": "{count, plural, =1{Hoard it} other{Hoard all {count}}}",
+  "@readerHoardAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "readerHoardOthers": "{count, plural, =1{Hoard the other one} other{Hoard the other {count}}}",
+  "@readerHoardOthers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "readerWhichShelf": "{count, plural, =1{Put this fic on which shelf?} other{Put these {count} fics on which shelf?}}",
+  "@readerWhichShelf": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "readerPutOn": "Put on {shelf}",
+  "@readerPutOn": {
+    "placeholders": {
+      "shelf": {
+        "type": "String"
+      }
+    }
+  },
+  "readerTryAgain": "Try again",
+  "readerPageYes": "Yes, go ahead",
+  "readerPageOk": "OK",
+  "readerNoBrowser": "No app on this device can open that link.",
+  "licencesRead": "Read the licences"
 }

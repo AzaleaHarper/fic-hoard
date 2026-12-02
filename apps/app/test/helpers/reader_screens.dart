@@ -2,7 +2,9 @@
 // of a string would be a space in what is read.
 // ignore_for_file: missing_whitespace_between_adjacent_strings
 
+import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/domain/reader/chapter.dart';
+import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
 import 'package:fic_hoard/infrastructure/reader/chapter_reader.dart';
 import 'package:fic_hoard/presentation/reader/chapter_view.dart';
@@ -11,6 +13,10 @@ import 'package:fic_hoard/presentation/reader/text_panel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'fake_hoard.dart';
+import 'fake_site.dart';
+import 'fics.dart';
+import 'pump_app.dart';
 import 'pump_reader.dart';
 
 final Uri _address = Uri.parse(
@@ -122,3 +128,65 @@ Future<void> showReaderView(
 }
 
 final Chapter _chapter = sampleChapter();
+
+/// The reader as a phone has it: open on chapter 4 of a fic that is in
+/// the hoard ([hoarded]) or is not, or on a [listing] of fics, [seconds]
+/// later, with each of [presses] pressed in turn.
+Future<void> showReader(
+  WidgetTester tester, {
+  bool hoarded = true,
+  bool listing = false,
+  bool signedIn = true,
+  int seconds = 1,
+  int paragraphs = 14,
+  List<String> presses = const [],
+}) async {
+  await tester.runAsync(ReaderFonts.loadAll);
+  final hoard = FakeHoard();
+  final store = await stockedPhone(hoard);
+  stockCatalogue(hoard);
+  final phone = FakePhone();
+  final fic = hoarded ? longWay : studyInRain;
+  final Uri page;
+  if (listing) {
+    page = Uri.parse('https://archiveofourown.org/works/search?q=rain');
+    phone.site.put(
+      page,
+      ListingPage(
+        site: 'ao3',
+        fics: [
+          for (final fic in [
+            longWay,
+            studyInRain,
+            oldRoads,
+            elsewhere,
+            barricadeDays,
+          ])
+            Listed(idOf(fic), fic),
+        ],
+      ),
+    );
+  } else {
+    page = ao3Chapter(fic, 4);
+    phone.site.put(
+      page,
+      storyPage(fic, here: 4),
+      chapter: chapterOf(fic, 4, paragraphs: paragraphs),
+    );
+  }
+  await pumpApp(
+    tester,
+    hoard: hoard,
+    store: signedIn ? store : phoneWithServer(),
+    location: readAddress(page),
+    reader: phone.reader,
+  );
+  for (var second = 0; second < seconds; second++) {
+    hoard.now = hoard.now.add(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+  }
+  await tester.pumpAndSettle();
+  for (final label in presses) {
+    await press(tester, label);
+  }
+}

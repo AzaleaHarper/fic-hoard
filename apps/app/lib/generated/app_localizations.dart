@@ -3243,6 +3243,186 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open {site}'**
   String readerElsewhere(String site);
+
+  /// No description provided for @readerClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close reader'**
+  String get readerClose;
+
+  /// No description provided for @readerAdjust.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust text'**
+  String get readerAdjust;
+
+  /// No description provided for @readerViewSite.
+  ///
+  /// In en, this message translates to:
+  /// **'View site page'**
+  String get readerViewSite;
+
+  /// No description provided for @readerUseReader.
+  ///
+  /// In en, this message translates to:
+  /// **'Use reader view'**
+  String get readerUseReader;
+
+  /// No description provided for @readerOpenBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in browser'**
+  String get readerOpenBrowser;
+
+  /// No description provided for @readerLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get readerLoading;
+
+  /// No description provided for @readerSitePage.
+  ///
+  /// In en, this message translates to:
+  /// **'The page as its site shows it'**
+  String get readerSitePage;
+
+  /// No description provided for @readerSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to Fic Hoard to keep your place here.'**
+  String get readerSignIn;
+
+  /// No description provided for @readerBackToApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back to Fic Hoard'**
+  String get readerBackToApp;
+
+  /// No description provided for @readerLooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking in your hoard…'**
+  String get readerLooking;
+
+  /// No description provided for @readerNotHoarded.
+  ///
+  /// In en, this message translates to:
+  /// **'Unhoarded: this fic is not in your hoard.'**
+  String get readerNotHoarded;
+
+  /// No description provided for @readerHoardIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Hoard it'**
+  String get readerHoardIt;
+
+  /// No description provided for @readerHoarded.
+  ///
+  /// In en, this message translates to:
+  /// **'Hoarded: {shelf} · chapter {chapter} of {of}'**
+  String readerHoarded(String shelf, int chapter, String of);
+
+  /// No description provided for @readerBackWhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Back where you stopped: {percent}% through chapter {chapter}.'**
+  String readerBackWhere(int percent, int chapter);
+
+  /// No description provided for @readerStartAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Start chapter again'**
+  String get readerStartAgain;
+
+  /// No description provided for @readerMarked.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter {chapter} of {of} marked read.'**
+  String readerMarked(int chapter, String of);
+
+  /// No description provided for @readerUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get readerUndo;
+
+  /// No description provided for @readerUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone: back at chapter {chapter} of {of}.'**
+  String readerUndone(int chapter, String of);
+
+  /// No description provided for @readerSiteAsks.
+  ///
+  /// In en, this message translates to:
+  /// **'The site is asking for something before it shows the chapter. Answer it here; the reader view comes back by itself.'**
+  String get readerSiteAsks;
+
+  /// No description provided for @readerListing.
+  ///
+  /// In en, this message translates to:
+  /// **'{hoarded} of the {fics, plural, =1{1 fic} other{{fics} fics}} on this page {hoarded, plural, =1{is} other{are}} hoarded.'**
+  String readerListing(int hoarded, int fics);
+
+  /// No description provided for @readerNextPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to next page'**
+  String get readerNextPage;
+
+  /// No description provided for @readerHoardAll.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Hoard it} other{Hoard all {count}}}'**
+  String readerHoardAll(int count);
+
+  /// No description provided for @readerHoardOthers.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Hoard the other one} other{Hoard the other {count}}}'**
+  String readerHoardOthers(int count);
+
+  /// No description provided for @readerWhichShelf.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Put this fic on which shelf?} other{Put these {count} fics on which shelf?}}'**
+  String readerWhichShelf(int count);
+
+  /// No description provided for @readerPutOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Put on {shelf}'**
+  String readerPutOn(String shelf);
+
+  /// No description provided for @readerTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get readerTryAgain;
+
+  /// No description provided for @readerPageYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, go ahead'**
+  String get readerPageYes;
+
+  /// No description provided for @readerPageOk.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get readerPageOk;
+
+  /// No description provided for @readerNoBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'No app on this device can open that link.'**
+  String get readerNoBrowser;
+
+  /// No description provided for @licencesRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the licences'**
+  String get licencesRead;
 }
 
 class _AppLocalizationsDelegate

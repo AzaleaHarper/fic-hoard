@@ -39,6 +39,25 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
       showReaderView(tester, panel: true),
   'the reader view, choosing a typeface': (tester) =>
       showReaderView(tester, panel: true, faces: true),
+  'the reader, a chapter of a fic in the hoard': showReader,
+  'the reader, a chapter marked read': (tester) =>
+      showReader(tester, paragraphs: 2, seconds: 6),
+  'the reader, a fic not in the hoard': (tester) =>
+      showReader(tester, hoarded: false),
+  'the reader, nobody signed in': (tester) =>
+      showReader(tester, signedIn: false),
+  'the reader, adjusting the text': (tester) =>
+      showReader(tester, presses: ['Adjust text']),
+  'the reader, the site’s own page': (tester) =>
+      showReader(tester, presses: ['View site page']),
+  'the reader, a list of fics on its site': (tester) =>
+      showReader(tester, listing: true, seconds: 2),
+  'the reader, choosing a shelf for a list of fics': (tester) => showReader(
+    tester,
+    listing: true,
+    seconds: 2,
+    presses: ['Hoard the other 3'],
+  ),
   'the first screen': (tester) => pumpApp(tester, started: false),
   'choosing a server': pumpApp,
   'choosing a server, refused': (tester) async {

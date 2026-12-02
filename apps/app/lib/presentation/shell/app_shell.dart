@@ -8,6 +8,7 @@ import 'package:fic_hoard/application/discover/discover.dart';
 import 'package:fic_hoard/application/hoard/hoard.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/hoard/add_dialog.dart';
+import 'package:fic_hoard/presentation/reader/reader_device.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
@@ -81,6 +82,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _mine = MyAccount(account: server, server: server.server, session: session);
     unawaited(_hoard.load());
     WidgetsBinding.instance.addObserver(this);
+    _read = context.read<ReaderClosed>()..addListener(_afterReading);
+  }
+
+  late final ReaderClosed _read;
+
+  // Back from reading a fic on its site: what was read there is fetched,
+  // as it is when the reader comes back from another app.
+  void _afterReading() {
+    _looked = _now();
+    unawaited(_hoard.refresh());
   }
 
   // The reader has come back to the app (another tab, another app, the
@@ -99,6 +110,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _read.removeListener(_afterReading);
     _mine.dispose();
     _discover.dispose();
     _hoard.dispose();

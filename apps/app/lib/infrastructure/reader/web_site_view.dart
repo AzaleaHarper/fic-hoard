@@ -1,0 +1,196 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:fic_hoard/application/reader/site_view.dart';
+import 'package:fic_hoard/domain/reader/chapter.dart';
+import 'package:fic_hoard/domain/reader/site_page.dart';
+import 'package:fic_hoard/domain/reader/story_site.dart';
+import 'package:fic_hoard/infrastructure/reader/chapter_reader.dart';
+import 'package:fic_hoard/infrastructure/reader/site_page_reader.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
+
+/// A fic site's page in the phone's own web view.
+///
+/// Only pages of the fic sites are ever loaded in it: anything else a page
+/// tries to go to is stopped, and said to [events]. The page is asked
+/// about itself through the page script (`packages/content/src/page.ts`),
+/// which is put into each page once it has loaded; what it answers is read
+/// as something a stranger wrote (see `sitePageFrom`, `chapterFrom`).
+class WebSiteView implements SiteView {
+  new({required this._script}) {
+    _setUp = _prepare();
+  }
+
+  /// The paper colour of the reader, shown while a page has nothing to
+  /// show yet.
+  static const _paper = Color(0xFFFBF7EF);
+
+  final String _script;
+  final _web = WebViewController();
+  late final Future<void> _setUp;
+
+  @override
+  SiteEvents? events;
+
+  @override
+  SiteDialogs? dialogs;
+
+  /// The page itself, to be put on screen.
+  Widget get window => WebViewWidget(controller: _web);
+
+  Future<void> _prepare() async {
+    await _web.setJavaScriptMode(JavaScriptMode.unrestricted);
+    await _web.setBackgroundColor(_paper);
+    await _web.setNavigationDelegate(
+      NavigationDelegate(
+        onNavigationRequest: _decide,
+        onPageStarted: (_) => events?.pageStarted(),
+        onPageFinished: (_) => unawaited(_loaded()),
+      ),
+    );
+    await _web.setOnJavaScriptAlertDialog(
+      (request) async => await dialogs?.say(request.message),
+    );
+    await _web.setOnJavaScriptConfirmDialog(
+      (request) async => await dialogs?.ask(request.message) ?? false,
+    );
+    final platform = _web.platform;
+    if (platform is AndroidWebViewController) {
+      // A page of a site has no business with the phone's files, nor
+      // with anything fetched unprotected into a protected page.
+      await platform.setAllowFileAccess(false);
+      await platform.setAllowContentAccess(false);
+      await platform.setMixedContentMode(MixedContentMode.neverAllow);
+    }
+  }
+
+  NavigationDecision _decide(NavigationRequest request) {
+    if (!request.isMainFrame) return NavigationDecision.navigate;
+    final to = Uri.tryParse(request.url);
+    if (to != null && isStorySite(to)) return NavigationDecision.navigate;
+    if (to != null) events?.wentOutside(to);
+    return NavigationDecision.prevent;
+  }
+
+  Future<void> _loaded() async {
+    try {
+      await _web.runJavaScript(_script);
+    } on PlatformException {
+      // The page went before it could be asked: the next one is.
+    }
+    events?.pageFinished();
+  }
+
+  @override
+  Future<Uri?> address() async {
+    final at = await _web.currentUrl();
+    return at == null ? null : Uri.tryParse(at);
+  }
+
+  @override
+  Future<SitePage?> look() async {
+    final at = await _storyAddress();
+    if (at == null) return null;
+    final answer = await _ask(
+      "typeof FicHoardPage==='undefined'?'':FicHoardPage.read(null)",
+    );
+    // An answer is about the page that gave it: not about one gone to
+    // while it was given.
+    if (answer == null || await address() != at) return null;
+    return sitePageFrom(answer, address: at);
+  }
+
+  @override
+  Future<Chapter?> chapter() async {
+    final at = await _storyAddress();
+    if (at == null) return null;
+    final answer = await _ask('FicHoardPage.chapter(null)');
+    if (answer == null || await address() != at) return null;
+    return chapterFrom(answer, address: at);
+  }
+
+  Future<Uri?> _storyAddress() async {
+    final at = await address();
+    return at != null && isStorySite(at) ? at : null;
+  }
+
+  /// What [expression] comes to in the page, where that is words.
+  Future<String?> _ask(String expression) async {
+    final Object result;
+    try {
+      result = await _web.runJavaScriptReturningResult(
+        "(function(){try{return $expression}catch(e){return ''}})()",
+      );
+    } on PlatformException {
+      return null;
+    }
+    if (result is! String) return null;
+    // Android hands words back written as JSON, quotes and all; iOS as
+    // they are. What is asked for here never begins with a quote itself.
+    if (!result.startsWith('"')) return result;
+    try {
+      final words = jsonDecode(result);
+      return words is String ? words : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  Future<void> _do(String statement) async {
+    try {
+      await _web.runJavaScript('(function(){try{$statement}catch(e){}})()');
+    } on PlatformException {
+      // The page went meanwhile.
+    }
+  }
+
+  @override
+  Future<void> goTo(double fraction) async {
+    if (!(fraction >= 0 && fraction <= 1)) return;
+    await _do('FicHoardPage.goTo($fraction)');
+  }
+
+  @override
+  Future<void> mark(Map<String, ListingMark> marks) =>
+      _do('FicHoardPage.mark(${jsonEncode(jsonEncode(marks))})');
+
+  @override
+  Future<void> open(Uri address) async {
+    if (!isStorySite(address)) return;
+    await _setUp;
+    await _web.loadRequest(address);
+  }
+
+  @override
+  Future<void> replace(Uri address) async {
+    if (!isStorySite(address)) return;
+    await _do('location.replace(${jsonEncode('$address')})');
+  }
+
+  @override
+  Future<bool> back() async {
+    if (!await _web.canGoBack()) return false;
+    await _web.goBack();
+    return true;
+  }
+}
+
+/// What makes a window on a fic site's pages on this device, or null where
+/// there is no web view to make one of (a desktop).
+Future<({SiteView view, Widget window}) Function()?> siteWindowHere({
+  AssetBundle? from,
+}) async {
+  if (defaultTargetPlatform != TargetPlatform.android &&
+      defaultTargetPlatform != TargetPlatform.iOS) {
+    return null;
+  }
+  final script = await (from ?? rootBundle).loadString('assets/reader-page.js');
+  return () {
+    final view = WebSiteView(script: script);
+    return (view: view, window: view.window);
+  };
+}

@@ -1,9 +1,11 @@
 // Build the content script.
 //   node packages/content/build.mjs
+//   node packages/content/build.mjs --check   (changes nothing; fails if the app's page reader is stale)
 // Writes packages/content/dist/fic-hoard.user.js (the userscript), content.test.js (for the UI suite),
-// and the page reader the Android app carries (apps/android/app/src/main/assets/reader-page.js).
+// and the page reader the apps carry: apps/android/app/src/main/assets/reader-page.js, and
+// apps/app/assets/reader-page.js, which is committed (the Flutter app is tested and built without Node).
 import { build } from 'esbuild';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const dir = new URL('.', import.meta.url);
@@ -38,7 +40,20 @@ const header = `// ==UserScript==
 
 const common = { bundle: true, format: 'iife', target: 'es2020', legalComments: 'none', logLevel: 'warning' };
 const at = (path) => fileURLToPath(new URL(path, dir)); // (a folder with a space in its name is still a folder)
+const pageReader = { ...common, entryPoints: [at('./src/page.ts')], minify: true };
+const inApp = at('../../apps/app/assets/reader-page.js');
+const { outputFiles } = await build({ ...pageReader, write: false });
+if (process.argv.includes('--check')) {
+  let carried = '';
+  try { carried = readFileSync(inApp, 'utf8'); } catch { /* not built yet */ }
+  if (carried !== outputFiles[0].text) {
+    console.error('apps/app/assets/reader-page.js is not what packages/content builds now. Run: node packages/content/build.mjs');
+    process.exit(1);
+  }
+  process.exit(0);
+}
 await build({ ...common, entryPoints: [at('./src/userscript.ts')], outfile: at('./dist/fic-hoard.user.js'), banner: { js: header } });
 await build({ ...common, entryPoints: [at('./src/testing.ts')], outfile: at('./dist/content.test.js') });
-await build({ ...common, entryPoints: [at('./src/page.ts')], outfile: at('../../apps/android/app/src/main/assets/reader-page.js'), minify: true });
-console.log(`built fic-hoard.user.js and the Android page reader ${version}`);
+await build({ ...pageReader, outfile: at('../../apps/android/app/src/main/assets/reader-page.js') });
+writeFileSync(inApp, outputFiles[0].text);
+console.log(`built fic-hoard.user.js and the apps' page reader ${version}`);

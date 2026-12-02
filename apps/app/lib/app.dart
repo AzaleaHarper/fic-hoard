@@ -4,6 +4,7 @@ import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/discover/discover.dart';
 import 'package:fic_hoard/application/files.dart';
 import 'package:fic_hoard/application/shared_links.dart';
+import 'package:fic_hoard/domain/reader/story_site.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/account/account_page.dart';
 import 'package:fic_hoard/presentation/account/import_page.dart';
@@ -13,6 +14,9 @@ import 'package:fic_hoard/presentation/discover/discover_page.dart';
 import 'package:fic_hoard/presentation/hoard/hoard_page.dart';
 import 'package:fic_hoard/presentation/hoard/share_page.dart';
 import 'package:fic_hoard/presentation/home/home_page.dart';
+import 'package:fic_hoard/presentation/reader/reader_device.dart';
+import 'package:fic_hoard/presentation/reader/reader_fonts.dart';
+import 'package:fic_hoard/presentation/reader/reader_page.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
@@ -53,7 +57,11 @@ abstract final class Front {
 /// addresses. Where the reader is sent follows [session]: nobody reaches
 /// the hoard without being signed in, and nobody signed in is left on the
 /// sign-in screen.
-GoRouter buildRouter(Session session, {String initialLocation = '/'}) {
+GoRouter buildRouter(
+  Session session, {
+  String initialLocation = '/',
+  bool canRead = false,
+}) {
   // The last address a reader was in at. When they stop being in (they
   // signed out, or were signed out), that address is where they were, not
   // one that was asked for: whoever signs in next starts at the first
@@ -69,6 +77,12 @@ GoRouter buildRouter(Session session, {String initialLocation = '/'}) {
     onException: (_, _, router) => router.go('/'),
     redirect: (context, state) {
       final here = state.uri.path;
+      // The reader is for whoever has a fic's page to read, signed in or
+      // not (it says so when nothing is kept): where the device has one,
+      // and for a fic site's pages only.
+      if (here == readPath) {
+        return canRead && readTarget(state.uri) != null ? null : '/';
+      }
       final front = Front.forStage(session.stage);
       if (front == null) {
         if (!Front.all.contains(here)) lastInside = '${state.uri}';
@@ -114,6 +128,15 @@ GoRouter buildRouter(Session session, {String initialLocation = '/'}) {
         builder: (_, _) => const UnreachablePage(),
       ),
       GoRoute(path: Front.privacy, builder: (_, _) => const FrontPrivacyPage()),
+      GoRoute(
+        path: readPath,
+        builder: (_, state) => ReaderPage(
+          // A page for each address asked for: a second fic opened is a
+          // second reader, not the first one told to go elsewhere.
+          key: ValueKey(state.uri),
+          address: readTarget(state.uri)!,
+        ),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (_, state, place) =>
             AppShell(place: place, at: state.uri.path),
@@ -192,6 +215,19 @@ StatefulShellBranch _place(
   ],
 );
 
+/// Where a fic is read on its own site, inside the app: `/read?url=…`.
+const readPath = '/read';
+
+/// The address of the reader, opened on [page].
+String readAddress(Uri page) =>
+    Uri(path: readPath, queryParameters: {'url': '$page'}).toString();
+
+/// The page [address] asks the reader for, if it is a fic site's.
+Uri? readTarget(Uri address) {
+  final to = Uri.tryParse(address.queryParameters['url'] ?? '');
+  return to != null && isStorySite(to) ? to : null;
+}
+
 /// Where a reading list kept somewhere else is brought in.
 const importPath = '/account/import';
 
@@ -209,6 +245,7 @@ class FicHoardApp extends StatefulWidget {
     required this.pickFile,
     this.saveFile,
     this.sharedLinks,
+    this.reader,
     this.now = DateTime.now,
     this.initialLocation = '/',
     super.key,
@@ -231,6 +268,10 @@ class FicHoardApp extends StatefulWidget {
   /// shared link another way (a browser: as the address `/share`).
   final SharedLinks? sharedLinks;
 
+  /// What shows a fic site's page inside the app. Null on a device that
+  /// cannot (a browser): a fic opens outside the app there.
+  final ReaderDevice? reader;
+
   /// The moment it is.
   final Now now;
 
@@ -246,13 +287,31 @@ class _FicHoardAppState extends State<FicHoardApp> {
   late final GoRouter _router = buildRouter(
     widget.session,
     initialLocation: widget.initialLocation,
+    canRead: widget.reader != null,
   );
+
+  final _read = ReaderClosed();
+
+  /// Opens [address]: a fic site's page in the reader, where the device
+  /// has one, and anything else where the device opens such things.
+  Future<void> _open(Uri address) async {
+    if (widget.reader != null && isStorySite(address)) {
+      unawaited(
+        _router.push<void>(readAddress(address)).whenComplete(_read.closed),
+      );
+      return;
+    }
+    await widget.openLink(address);
+  }
 
   @override
   void initState() {
     super.initState();
     // What was shared to open the app, and whatever is shared while it is
     // open, goes where a shared link goes: it is hoarded.
+    // The typefaces the reader view carries are others' work, under their
+    // licences: shown with the rest, under Account.
+    ReaderFonts.license();
     widget.sharedLinks?.listen(_takeShared);
     unawaited(_takeShared());
   }
@@ -267,6 +326,7 @@ class _FicHoardAppState extends State<FicHoardApp> {
 
   @override
   void dispose() {
+    _read.dispose();
     _router.dispose();
     super.dispose();
   }
@@ -276,7 +336,10 @@ class _FicHoardAppState extends State<FicHoardApp> {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<Session>.value(value: widget.session),
-        Provider<OpenLink>.value(value: widget.openLink),
+        Provider<OpenLink>.value(value: _open),
+        ChangeNotifierProvider<ReaderClosed>.value(value: _read),
+        if (widget.reader case final reader?)
+          Provider<ReaderDevice>.value(value: reader),
         Provider<PickFile>.value(value: widget.pickFile),
         Provider<SaveFile?>.value(value: widget.saveFile),
         Provider<Now>.value(value: widget.now),

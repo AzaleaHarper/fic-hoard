@@ -9,9 +9,13 @@ import 'package:fic_hoard/infrastructure/browser_kept_stub.dart'
 import 'package:fic_hoard/infrastructure/device_shares.dart';
 import 'package:fic_hoard/infrastructure/device_store.dart';
 import 'package:fic_hoard/infrastructure/pick_file.dart';
+import 'package:fic_hoard/infrastructure/reader/web_site_view_none.dart'
+    if (dart.library.io) 'package:fic_hoard/infrastructure/reader/web_site_view.dart';
 import 'package:fic_hoard/infrastructure/save_file.dart';
+import 'package:fic_hoard/presentation/reader/reader_device.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -36,12 +40,33 @@ Future<void> main() async {
     home: kIsWeb ? Uri.parse(Uri.base.origin) : null,
   );
   unawaited(session.start());
+  // Whatever on the device opens such an address: the browser, a site's
+  // own app, the mail.
+  Future<void> outside(Uri address) async {
+    final opened = await launchUrl(
+      address,
+      mode: LaunchMode.externalApplication,
+    );
+    if (!opened) {
+      throw PlatformException(code: 'nothing_opens', message: '$address');
+    }
+  }
+
+  final site = await siteWindowHere();
   runApp(
     FicHoardApp(
       session: session,
-      // A fic opens on its own site: in the browser, or the site's app.
+      // A fic opens on its own site: in the reader on a phone, and in a
+      // tab of the browser where the app is a page itself.
       openLink: (address) =>
           launchUrl(address, mode: LaunchMode.externalApplication),
+      reader: site == null
+          ? null
+          : ReaderDevice(
+              openSite: site,
+              openOutside: outside,
+              openInBrowser: outside,
+            ),
       pickFile: pickListFile,
       saveFile: saveFileHere(),
       sharedLinks: sharedLinksHere(),
