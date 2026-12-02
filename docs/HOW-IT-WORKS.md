@@ -25,7 +25,7 @@ This describes the software as it is today. For what each release added, see
 | `packages/content` | The browser script. It runs on the story sites, built as a userscript. |
 | `apps/server` | The server: accounts, hoards, the catalogue, suggestions, and the HTTP API ([API.md](API.md)). It also serves the web app. |
 | `apps/web` | The web app. Plain JavaScript, no build step. |
-| `apps/android` | The Android app: the web app of the reader's server in its own window, with "Share". |
+| `apps/android` | The Android app: the web app of the reader's server in its own window, a reader for story pages, and "Share". |
 | `tests/ui` | The UI and UX check ([RELEASING.md](RELEASING.md)). |
 
 A reader's collection is called their **hoard** everywhere a person sees it. The API, which was
@@ -58,6 +58,20 @@ a percentage but not a chapter.
 - The browser script marks a chapter read once the end of the chapter has
   been on screen for a few seconds, for stories already in the hoard, and
   offers Undo.
+
+## Reading inside the Android app
+
+A story link in the app opens the story's own page on its own site, inside
+the app, with a bar from Fic Hoard under it: whether the story is hoarded,
+"Hoard it", the chapter just marked read, and Undo. Listings get the same
+marks as the browser script draws.
+
+The page belongs to the site, and the site's scripts run in it, so the page
+is given nothing worth taking. It gets no server address and no sign-in, and
+it has no way to call the app. The app asks the page what it shows, through
+a small script that only looks, and sends every report to the reader's
+server itself. Signing in to a story site happens on that site's own page;
+Fic Hoard never sees it.
 
 ## How it learns about new chapters
 
@@ -129,7 +143,6 @@ Settings are listed in the [README](../README.md).
 
 - The server checking sites for updates by itself, and notifications.
 - The browser script packaged as a browser extension.
-- Reading inside the Android app, with automatic progress.
 - Reading statistics.
 - Suggestions drawn from what other readers finished, and sharing between
   servers.

@@ -24,9 +24,9 @@
     <string name="reader_hoard_it">Hoard it</string>
     <string name="reader_hoarded">Hoarded: %1$s</string>
     <string name="reader_position">%1$s · chapter %2$d of %3$s</string>
-    <string name="reader_marked">Chapter %1$d marked read. %2$s</string>
+    <string name="reader_marked">Chapter %1$d of %2$s marked read.</string>
     <string name="reader_undo">Undo</string>
-    <string name="reader_undone">Undone. %1$s</string>
+    <string name="reader_undone">Undone: back at chapter %1$d of %2$s.</string>
     <string name="reader_listing">%1$d of the %2$d stories on this page are hoarded.</string>
     <string name="reader_signed_out">Sign in to Fic Hoard to keep your place here.</string>
     <string name="reader_open_app">Back to Fic Hoard</string>

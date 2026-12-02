@@ -97,7 +97,7 @@ echo "PASS: nothing is marked read before the end of the chapter is reached"
 for _ in 1 2 3; do adb shell input swipe 540 1500 540 400 300; sleep 1; done
 chapter_is ao3/1234567 3 || fail "the chapter was not marked read after its end had been on screen"
 shot 06-reader-marked 2
-screen_text | grep -q 'Chapter 3 marked read' || fail "the reader did not say the chapter was marked read"
+screen_text | grep -q 'Chapter 3 of 3 marked read' || fail "the reader did not say the chapter was marked read"
 echo "PASS: the chapter is marked read by itself, and the bar says so"
 tap_text 'Undo' || fail "there was no Undo to press"
 chapter_is ao3/1234567 2 || fail "Undo did not take the chapter back"

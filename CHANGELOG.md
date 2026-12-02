@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.9.0
+
+**Reading inside the Android app.**
+
+- A story link in the app now opens the story's own page inside the app,
+  with a bar from Fic Hoard under it. It says whether the story is hoarded,
+  offers "Hoard it", marks a chapter read a few seconds after you reach its
+  end, and offers Undo. Listings show your shelves and "+ Hoard", as the
+  browser script does.
+- The story site's page is given no server address and no sign-in, and has
+  no way to call the app: the app asks the page what it shows and reports
+  to your server itself.
+- Fic Hoard can be chosen to open story links from other apps. Android
+  leaves that off until you turn it on: Settings, Apps, Fic Hoard, "Open by
+  default", "Add link".
+- "Open in browser" takes the page to your browser at any time.
+- The browser script's description now says it reads summaries (it has
+  since 0.8.0).
+- Fic Hoard is unofficial, and now says so in the app and the README.
+
 ## 0.8.0
 
 - **Summaries.** Fic Hoard now keeps the author's own summary of a story, as

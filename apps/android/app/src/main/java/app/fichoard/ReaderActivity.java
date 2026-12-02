@@ -15,7 +15,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -184,8 +183,6 @@ public class ReaderActivity extends Activity {
         status = new TextView(this);
         status.setTextColor(Color.WHITE);
         status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        status.setMaxLines(3);
-        status.setEllipsize(TextUtils.TruncateAt.END);
         action = new Button(this);
         action.setAllCaps(false);
         action.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
@@ -329,7 +326,7 @@ public class ReaderActivity extends Activity {
         background(() -> api.call("POST", "/progress", new JSONObject().put("work", ref(w)).put("chapter", chapter).put("client", "android").put("meta", w)),
                 done -> {
                     entry = done;
-                    say(getString(R.string.reader_marked, chapter, describe(done)), getString(R.string.reader_undo), () -> undo(before));
+                    say(getString(R.string.reader_marked, chapter, total(done)), getString(R.string.reader_undo), () -> undo(before));
                 });
     }
 
@@ -359,7 +356,7 @@ public class ReaderActivity extends Activity {
         background(() -> api.call("POST", "/progress", new JSONObject().put("work", ref(w)).put("chapter", before).put("reread", true).put("client", "android")),
                 done -> {
                     entry = done;
-                    say(getString(R.string.reader_undone, describe(done)), null, null);
+                    say(getString(R.string.reader_undone, done.optInt("lastChapter"), total(done)), null, null);
                 });
     }
 
@@ -488,10 +485,14 @@ public class ReaderActivity extends Activity {
 
     /** "Reading · chapter 3 of 12" */
     private String describe(JSONObject e) {
+        return getString(R.string.reader_position, shelf(e.optString("status")), e.optInt("lastChapter"), total(e));
+    }
+
+    /** How many chapters the story has so far, or "?" when the server has not been told. */
+    private static String total(JSONObject e) {
         JSONObject w = e.optJSONObject("work");
         Object posted = w == null ? null : w.opt("chaptersPosted");
-        String of = posted instanceof Number ? String.valueOf(((Number) posted).intValue()) : "?";
-        return getString(R.string.reader_position, shelf(e.optString("status")), e.optInt("lastChapter"), of);
+        return posted instanceof Number ? String.valueOf(((Number) posted).intValue()) : "?";
     }
 
     private String shelf(String status) {

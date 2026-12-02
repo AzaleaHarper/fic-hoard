@@ -16,12 +16,16 @@ What there is today:
   suggestions, search across everything the server has seen.
 - **A browser script** for the story sites: marks chapters read as you finish
   them and shows your shelves on listings.
-- **An Android app**: your server's Fic Hoard in its own window, with "Share"
-  from a browser to add a story.
+- **An Android app**: your server's Fic Hoard in its own window. Stories open
+  inside it, on their own site's pages, and your place is kept as you read.
+  "Share" from a browser adds a story.
 
 Not built yet: the server checking sites for updates by itself, the browser
-extension, reading inside the Android app, and reading statistics. See
+extension, importing your history from a site, and reading statistics. See
 [CHANGELOG.md](CHANGELOG.md) and [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
+
+Fic Hoard is unofficial. It is not connected to, or endorsed by, Archive of
+Our Own, the Organization for Transformative Works or FanFiction.Net.
 
 ## Words
 
