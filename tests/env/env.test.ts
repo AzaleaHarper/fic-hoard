@@ -110,6 +110,10 @@ test('what a test on a device asks for from outside the app: a share and an open
     }
     assert.equal(await ask('share', 'x', 'GET'), 400);
     assert.equal(ran.length, 2);
+    // A file of the app's own settings, by its name, and no other file.
+    assert.deepEqual(asked('kept', 'fichoard'), ['shell', 'run-as', 'app.fichoard', 'cat', 'shared_prefs/fichoard.xml']);
+    assert.equal(asked('kept', '../databases/x'), null);
+    assert.equal(asked('kept', 'a b'), null);
     // What is said is one word to the device's shell, whatever is in it.
     assert.equal(asked('open', "https://archiveofourown.org/works/1';reboot;'")?.at(-1), String.raw`'https://archiveofourown.org/works/1'\'';reboot;'\'''`);
   } finally {

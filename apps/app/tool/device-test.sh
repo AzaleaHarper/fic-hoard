@@ -1,41 +1,118 @@
 #!/usr/bin/env bash
 # The app on a device: runs integration_test/ on the Android device or emulator that adb sees,
-# against a test environment started for it here (a real server with an invented hoard, and
-# invented pages standing in for the fic sites) and stopped when it ends. In CI it is called
-# inside the emulator runner (.github/workflows/app.yml).
+# against a test environment started for it here (a real server with an invented hoard, invented
+# pages standing in for the fic sites, and a hand for what only something outside the app can
+# do) and stopped when it ends. In CI it is called inside the emulator runner
+# (.github/workflows/app.yml).
 #
-#   bash tool/device-test.sh [out-dir]     what was on the screen, and the device's log, are
-#                                          kept there when a test fails
+#   bash tool/device-test.sh [out-dir] [old.apk]
+#
+#   out-dir   what was on the screen, and the device's log, are kept there when a test fails
+#   old.apk   a debug build of the app before this one (apps/android): with it, the app is also
+#             tested arriving as that app's update, over what it kept
 set -uo pipefail
 cd "$(dirname "$0")/.."
 OUT="${1:-build/device-test}"
 mkdir -p "$OUT"
+OUT="$(cd "$OUT" && pwd)"
+OLD_APK="${2:-}"
 # The emulator's name for the machine it runs on (this machine's own address, 127.0.0.1:
 # nothing here is offered to the network).
 HOST=10.0.2.2
+API=http://127.0.0.1:8787/v1
+APP=app.fichoard
+DEFINES=(
+  --dart-define=TEST_SERVER="http://$HOST:8787"
+  --dart-define=TEST_HAND="http://$HOST:8793"
+  --dart-define=STAND_INS="archiveofourown.org=http://$HOST:8790,www.fanfiction.net=http://$HOST:8791,m.fanfiction.net=http://$HOST:8792"
+)
+ENV_PID=
 
-(cd ../.. && exec node tests/env/start.ts --empty --port 8787 --sites 8790 --hand 8793) > "$OUT/env.log" 2>&1 &
-ENV_PID=$!
-trap 'kill "$ENV_PID" 2>/dev/null || true' EXIT
+# A test environment of its own for each part: nothing one part did is there for the next.
+start_env() {
+  (cd ../.. && exec node tests/env/start.ts --empty --port 8787 --sites 8790 --hand 8793) > "$OUT/env-$1.log" 2>&1 &
+  ENV_PID=$!
+  for _ in $(seq 1 60); do
+    curl -sf "$API/health" > /dev/null && return 0
+    kill -0 "$ENV_PID" 2>/dev/null || break
+    sleep 1
+  done
+  echo "The test environment did not start:"
+  cat "$OUT/env-$1.log"
+  exit 1
+}
+stop_env() {
+  [ -n "$ENV_PID" ] || return 0
+  kill "$ENV_PID" 2>/dev/null || true
+  wait "$ENV_PID" 2>/dev/null || true
+  ENV_PID=
+}
+trap stop_env EXIT
+
+# What is on the screen, as Android describes it.
+screen() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb shell cat /sdcard/ui.xml; }
+
+# Keeps what there is to look at, says why, and ends.
+failed() {
+  echo "FAILED: $2"
+  adb exec-out screencap -p > "$OUT/$1-failed.png" || true
+  adb logcat -d > "$OUT/$1-logcat.txt" || true
+  exit 1
+}
+
+# Runs one file of integration_test/.
+run() {
+  adb logcat -c || true
+  flutter test "integration_test/$1_test.dart" "${DEFINES[@]}" || failed "$1" "integration_test/$1_test.dart"
+}
+
+start_env app
+run app
+stop_env
+
+[ -n "$OLD_APK" ] || exit 0
+
+# The app before this one, on the phone of someone who chose their server in it, signed in, and
+# set the reader view to their liking: it kept all of that in one file of settings.
+start_env update
+adb install -r "$OLD_APK" || failed update "the app before this one could not be installed"
+TOKEN="$(curl -sf -X POST "$API/sessions" -H 'content-type: application/json' -d '{"username":"reader","password":"correct horse battery"}' | node -pe 'JSON.parse(require("fs").readFileSync(0, "utf8")).token')"
+[ -n "$TOKEN" ] || failed update "no sign-in to give the app before this one"
+adb shell "run-as $APP sh -c 'mkdir -p shared_prefs && cat > shared_prefs/fichoard.xml'" <<XML || failed update "the settings of the app before this one could not be written"
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="server">http://$HOST:8787</string>
+    <string name="session">$TOKEN</string>
+    <string name="reader.theme">sepia</string>
+    <string name="reader.font">sans</string>
+    <int name="reader.size" value="24" />
+    <int name="reader.weight" value="400" />
+    <string name="reader.spacing">1.75</string>
+    <int name="reader.margin" value="22" />
+    <boolean name="reader.justify" value="true" />
+    <boolean name="reader.colours" value="true" />
+</map>
+XML
+# That is where that app looks: started, it has its server (it shows the server's page, or says
+# it could not reach it), and does not ask for one.
+adb shell am start -W -n "$APP/.MainActivity" || failed update "the app before this one did not start"
+HAS_SERVER=
 for _ in $(seq 1 60); do
-  curl -sf http://127.0.0.1:8787/v1/health > /dev/null && break
-  kill -0 "$ENV_PID" 2>/dev/null || break
+  NOW="$(screen || true)"
+  if printf '%s' "$NOW" | grep -q -e 'android.webkit.WebView' -e "$HOST:8787"; then
+    HAS_SERVER=yes
+    break
+  fi
+  if printf '%s' "$NOW" | grep -q 'android.widget.EditText'; then break; fi
   sleep 1
 done
-if ! curl -sf http://127.0.0.1:8787/v1/health > /dev/null; then
-  echo "The test environment did not start:"
-  cat "$OUT/env.log"
-  exit 1
-fi
+[ -n "$HAS_SERVER" ] || failed update "the app before this one did not take the settings written for it"
+adb shell am force-stop "$APP"
+# (So that the app is installed over it whatever was installed here before.)
+adb shell rm -f "/data/local/tmp/sky.$APP.sha1"
 
-adb logcat -c || true
-flutter test integration_test \
-  --dart-define=TEST_SERVER="http://$HOST:8787" \
-  --dart-define=TEST_HAND="http://$HOST:8793" \
-  --dart-define=STAND_INS="archiveofourown.org=http://$HOST:8790,www.fanfiction.net=http://$HOST:8791,m.fanfiction.net=http://$HOST:8792"
-STATUS=$?
-if [ "$STATUS" -ne 0 ]; then
-  adb exec-out screencap -p > "$OUT/failed.png" || true
-  adb logcat -d > "$OUT/logcat.txt" || true
-fi
-exit "$STATUS"
+# Then its update arrives: this app, installed over it.
+run update
+# It was an update, and not this app put on an emptied phone: the first is kept from then.
+adb shell dumpsys package "$APP" > "$OUT/update-package.txt" 2>&1 || true
+stop_env

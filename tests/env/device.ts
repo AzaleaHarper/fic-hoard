@@ -1,7 +1,8 @@
 // What a test on a device cannot do from inside the app, done for it from outside: something
-// shared to the app from another app, and a link opened with it. A test of the app asks here
-// (`POST /share`, `POST /open`, the text or the link as the body), and then waits for what the
-// app shows. Asked through adb, of the one device adb sees; this machine only.
+// shared to the app from another app, a link opened with it, and a look at a file of settings
+// the app before this one kept. A test of the app asks here (`POST /share`, `POST /open`,
+// `POST /kept`, with the text, the link or the file's name as the body), and then waits for what
+// the app shows, or reads the answer. Asked through adb, of the one device adb sees; this machine only.
 import { execFile } from 'node:child_process';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -22,6 +23,10 @@ export function asked(what: string, said: string): string[] | null {
     case 'open':
       if (!/^https:\/\/\S+$/.test(said)) return null;
       return ['shell', 'am', 'start', '-W', '-n', app, '-a', 'android.intent.action.VIEW', '-d', quoted(said)];
+    case 'kept':
+      // (Only in a build made for testing does Android let anything but the app read these.)
+      if (!/^[a-z]{1,40}$/.test(said)) return null;
+      return ['shell', 'run-as', 'app.fichoard', 'cat', `shared_prefs/${said}.xml`];
     default:
       return null;
   }
