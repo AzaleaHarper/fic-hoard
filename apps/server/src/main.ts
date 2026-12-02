@@ -24,5 +24,8 @@ const admins = (process.env.FICHOARD_ADMINS ?? '').split(',').map((a) => a.trim(
 
 const app = createApp({ db: openDb(dbPath), signup, web, contact: process.env.FICHOARD_CONTACT, admins, invitesPerUser: Number(process.env.FICHOARD_INVITES_PER_USER ?? 0) || 0 });
 
-await listen(app, port, host, trustProxy);
-console.log(`fic-hoard server on http://${host}:${port} (db: ${dbPath})`);
+const server = await listen(app, port, host, trustProxy);
+// The port it is really on: PORT=0 asks the system for a free one, and whoever started the server
+// (a test, a script) reads it from this line.
+const address = server.address();
+console.log(`fic-hoard server on http://${host}:${typeof address === 'object' && address ? address.port : port} (db: ${dbPath})`);

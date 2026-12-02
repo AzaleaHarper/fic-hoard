@@ -1,0 +1,11 @@
+# Toolchain for the app. Fresh clone: `mise install`, then `bash tool/check.sh`.
+[tools]
+flutter = "3.50.1"
+
+[tasks.check]
+description = "The checks CI runs: format, analyze, tests"
+run = "bash tool/check.sh"
+
+[tasks.generate]
+description = "Regenerate the freezed / json code and the translations"
+run = "bash tool/generate.sh"

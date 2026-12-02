@@ -1,0 +1,7 @@
+{
+  "@@locale": "en",
+  "appName": "Fic Hoard",
+  "@appName": { "description": "The name of the app. Not translated." },
+  "startTagline": "Keep track of the fanfiction you read.",
+  "@startTagline": { "description": "One line under the name on the first screen." }
+}

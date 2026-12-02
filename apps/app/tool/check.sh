@@ -1,0 +1,28 @@
+#!/bin/bash
+# The checks CI runs, runnable locally (`mise run check`). Runs every step and exits 1 if any
+# failed, listing which.
+cd "$(dirname "$0")/.." || exit 1
+failed=()
+run() {
+  local label="$1"
+  shift
+  echo ">> $label"
+  "$@" || failed+=("$label")
+}
+# `dart fix --dry-run` exits 0 even when it proposes fixes, so read its verdict.
+fix_check() {
+  local out
+  out="$(dart fix --dry-run 2>&1)"
+  grep -q 'Nothing to fix' <<<"$out" && return 0
+  echo "$out"
+  return 1
+}
+run "format" dart format --output=none --set-exit-if-changed lib test integration_test
+run "dart fix" fix_check
+run "analyze" flutter analyze --fatal-infos
+run "test" flutter test
+if ((${#failed[@]})); then
+  echo "FAILED: ${failed[*]}"
+  exit 1
+fi
+echo "All checks passed."

@@ -1,0 +1,145 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'models.dart';
+
+// **************************************************************************
+// JsonSerializableGenerator
+// **************************************************************************
+
+_Health _$HealthFromJson(Map<String, dynamic> json) => _Health(
+  ok: json['ok'] as bool,
+  signup: $enumDecode(_$SignupEnumMap, json['signup']),
+  contact: json['contact'] as String?,
+);
+
+Map<String, dynamic> _$HealthToJson(_Health instance) => <String, dynamic>{
+  'ok': instance.ok,
+  'signup': _$SignupEnumMap[instance.signup]!,
+  'contact': instance.contact,
+};
+
+const _$SignupEnumMap = {
+  Signup.open: 'open',
+  Signup.invite: 'invite',
+  Signup.closed: 'closed',
+};
+
+_SignedIn _$SignedInFromJson(Map<String, dynamic> json) => _SignedIn(
+  username: json['username'] as String,
+  token: json['token'] as String,
+);
+
+Map<String, dynamic> _$SignedInToJson(_SignedIn instance) => <String, dynamic>{
+  'username': instance.username,
+  'token': instance.token,
+};
+
+_Account _$AccountFromJson(Map<String, dynamic> json) => _Account(
+  username: json['username'] as String,
+  admin: json['admin'] as bool,
+  email: json['email'] as String?,
+  createdAt: json['createdAt'] as String?,
+  invitesLeft: (json['invitesLeft'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$AccountToJson(_Account instance) => <String, dynamic>{
+  'username': instance.username,
+  'admin': instance.admin,
+  'email': instance.email,
+  'createdAt': instance.createdAt,
+  'invitesLeft': instance.invitesLeft,
+};
+
+_Work _$WorkFromJson(Map<String, dynamic> json) => _Work(
+  site: json['site'] as String,
+  siteWorkId: json['siteWorkId'] as String,
+  url: json['url'] as String,
+  readUrl: json['readUrl'] as String,
+  title: json['title'] as String,
+  complete: json['complete'] as bool,
+  chaptersPosted: (json['chaptersPosted'] as num?)?.toInt(),
+  chaptersPlanned: (json['chaptersPlanned'] as num?)?.toInt(),
+  words: (json['words'] as num?)?.toInt(),
+  updatedAt: json['updatedAt'] as String?,
+  observedAt: json['observedAt'] as String?,
+  meta: json['meta'] as Map<String, dynamic>? ?? const <String, dynamic>{},
+);
+
+Map<String, dynamic> _$WorkToJson(_Work instance) => <String, dynamic>{
+  'site': instance.site,
+  'siteWorkId': instance.siteWorkId,
+  'url': instance.url,
+  'readUrl': instance.readUrl,
+  'title': instance.title,
+  'complete': instance.complete,
+  'chaptersPosted': instance.chaptersPosted,
+  'chaptersPlanned': instance.chaptersPlanned,
+  'words': instance.words,
+  'updatedAt': instance.updatedAt,
+  'observedAt': instance.observedAt,
+  'meta': instance.meta,
+};
+
+_Place _$PlaceFromJson(Map<String, dynamic> json) => _Place(
+  chapter: (json['chapter'] as num).toInt(),
+  fraction: (json['fraction'] as num).toDouble(),
+  at: json['at'] as String,
+);
+
+Map<String, dynamic> _$PlaceToJson(_Place instance) => <String, dynamic>{
+  'chapter': instance.chapter,
+  'fraction': instance.fraction,
+  'at': instance.at,
+};
+
+_Entry _$EntryFromJson(Map<String, dynamic> json) => _Entry(
+  work: Work.fromJson(json['work'] as Map<String, dynamic>),
+  status: $enumDecode(_$ShelfEnumMap, json['status']),
+  lastChapter: (json['lastChapter'] as num).toInt(),
+  unreadChapters: (json['unreadChapters'] as num).toInt(),
+  newChapters: (json['newChapters'] as num).toInt(),
+  newlyComplete: json['newlyComplete'] as bool,
+  addedAt: json['addedAt'] as String,
+  place: json['place'] == null
+      ? null
+      : Place.fromJson(json['place'] as Map<String, dynamic>),
+  unreadWords: (json['unreadWords'] as num?)?.toInt(),
+  newWords: (json['newWords'] as num?)?.toInt(),
+  rating: (json['rating'] as num?)?.toInt(),
+  note: json['note'] as String?,
+  signal: json['signal'] as String?,
+  aspects:
+      (json['aspects'] as List<dynamic>?)?.map((e) => e as String).toList() ??
+      const <String>[],
+  startedAt: json['startedAt'] as String?,
+  finishedAt: json['finishedAt'] as String?,
+  progressAt: json['progressAt'] as String?,
+);
+
+Map<String, dynamic> _$EntryToJson(_Entry instance) => <String, dynamic>{
+  'work': instance.work,
+  'status': _$ShelfEnumMap[instance.status]!,
+  'lastChapter': instance.lastChapter,
+  'unreadChapters': instance.unreadChapters,
+  'newChapters': instance.newChapters,
+  'newlyComplete': instance.newlyComplete,
+  'addedAt': instance.addedAt,
+  'place': instance.place,
+  'unreadWords': instance.unreadWords,
+  'newWords': instance.newWords,
+  'rating': instance.rating,
+  'note': instance.note,
+  'signal': instance.signal,
+  'aspects': instance.aspects,
+  'startedAt': instance.startedAt,
+  'finishedAt': instance.finishedAt,
+  'progressAt': instance.progressAt,
+};
+
+const _$ShelfEnumMap = {
+  Shelf.toRead: 'to_read',
+  Shelf.reading: 'reading',
+  Shelf.waiting: 'waiting',
+  Shelf.finished: 'finished',
+  Shelf.dropped: 'dropped',
+};
