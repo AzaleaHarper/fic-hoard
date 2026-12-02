@@ -60,10 +60,12 @@ tap_text() {
 # lays an "isn't responding" box over whatever is in front. That is not this app, and it hides this
 # app: the box is told to wait, until it is gone.
 calm() {
-  for _ in $(seq 1 10); do
+  local n
+  for n in $(seq 1 12); do
     screen_text | grep -q "isn't responding" || return 0
-    tap_text 'Wait' || true
-    sleep 3
+    # Told to wait a few times; a launcher that still does not answer is closed, and Android starts it afresh.
+    if [ "$n" -le 3 ]; then tap_text 'Wait' || true; else tap_text 'Close app' || tap_text 'Wait' || true; fi
+    gone "isn't responding" 5 || true
   done
 }
 # Wait until these words are on screen.
