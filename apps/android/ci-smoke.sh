@@ -123,10 +123,15 @@ adb shell am start -W -n app.fichoard/.MainActivity
 sleep 6
 tap_text 'More: shelf, chapter, rating, note' || fail "there was no card to open"
 sleep 2
-# Bring the button well clear of the navigation at the bottom of the screen before pressing it.
-unhoard_y() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml | sed 's/>/>\n/g' | grep -F 'text="Unhoard"' | grep -o -E '\]\[[0-9]+,[0-9]+\]"' | head -1 | grep -o -E '[0-9]+' | tail -1 || true; }
-for _ in 1 2 3 4 5 6 7 8; do y=$(unhoard_y); if [ -n "$y" ] && [ "$y" -lt 1500 ]; then break; fi; adb shell input swipe 540 1400 540 1000 300; sleep 2; done
-tap_text 'Unhoard' || fail "there was no Unhoard to press"
+# The button is at the foot of the open card: scroll to it. (A web view reports places for things
+# that are off the screen too, so press, look for the question, and scroll further if it is not there.)
+asked=no
+for _ in 1 2 3 4; do
+  adb shell input swipe 540 1700 540 900 400; sleep 2
+  tap_text 'Unhoard' || true
+  sleep 2
+  if screen_text | grep -q 'Unhoard this fic'; then asked=yes; break; fi
+done
 shot 08b-unhoard-asks 3
 screen_text | grep -q 'Unhoard this fic' || fail "Unhoard did not ask first"
 before=$(curl -s -H "authorization: Bearer $TOKEN" "$API/library" | grep -o '"siteWorkId"' | wc -l)
@@ -135,6 +140,7 @@ sleep 2
 [ "$(curl -s -H "authorization: Bearer $TOKEN" "$API/library" | grep -o '"siteWorkId"' | wc -l)" = "$before" ] || fail "Cancel unhoarded the fic anyway"
 tap_text 'Unhoard' || fail "Unhoard was gone after Cancel"
 sleep 2
+screen_text | grep -q 'Unhoard this fic' || fail "Unhoard did not ask the second time"
 { tap_text 'Yes, go ahead' || tap_text 'YES, GO AHEAD'; } || fail "the question had no way to say yes"
 sleep 4
 [ "$(curl -s -H "authorization: Bearer $TOKEN" "$API/library" | grep -o '"siteWorkId"' | wc -l)" -lt "$before" ] || fail "saying yes did not unhoard the fic"
