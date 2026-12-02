@@ -39,6 +39,7 @@ is given a proxy that leads there and nowhere else.
 | Hoard from a fic page | – | A | A | – |
 | Hoard from a listing | – | A | A | – |
 | Hoard the rest of a listing at once | – | A | A | – |
+| Go to the next page of a listing | – | A | A (offered, not pressed) | – |
 | Import a list of links, or a Fic Hoard export | A | – | – | – |
 | Hoard from Discover | A | – | – | – |
 | Already hoarded: nothing is moved | A (API) | A (API) | A (API) | A (API) |

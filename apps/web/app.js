@@ -1178,7 +1178,7 @@ function ao3Card() {
   const list = (label, href, text) => h('li', {}, h('span', {}, h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, label), h('div', { class: 'sub' }, text)));
   return h('section', { class: 'card' },
     h('h3', {}, 'From your Archive of Our Own account'),
-    h('p', { class: 'sub' }, 'Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script', window.FicHoardApp ? ' or here in the app' : ' or in the Fic Hoard app', '. On each page, press "Hoard all" in the Fic Hoard panel and choose a shelf, then go on to the next page. Fic Hoard never signs in for you and never sees your password.'),
+    h('p', { class: 'sub' }, 'Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script', window.FicHoardApp ? ' or here in the app' : ' or in the Fic Hoard app', '. On each page, press "Hoard all" and choose a shelf, then press "Go to next page". Fic Hoard never signs in for you and never sees your password.'),
     h('div', { class: 'field column' }, h('label', { for: 'import-ao3' }, 'Your name on Archive of Our Own'),
       h('input', { type: 'text', id: 'import-ao3', value: m.ao3, autocapitalize: 'none', autocomplete: 'off', spellcheck: false, maxlength: 60,
         onchange: (ev) => { m.ao3 = ev.target.value; localStorage.setItem('fichoard.ao3name', m.ao3.trim()); render(); } }),

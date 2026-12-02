@@ -18,7 +18,8 @@
 - **Hoard a whole page at once.** On any listing (your bookmarks, your
   history, a tag, a search) the browser script's panel and the Android
   reader offer "Hoard all" for the fics on the page you do not have yet,
-  onto a shelf you choose. The import screen makes the links to your own
+  onto a shelf you choose, and "Go to next page" for a list that goes on.
+  The import screen makes the links to your own
   Marked for Later, History and Bookmarks on Archive of Our Own, which has
   no export of its own.
 - The Android app explains a phone whose "Android System WebView" is too
