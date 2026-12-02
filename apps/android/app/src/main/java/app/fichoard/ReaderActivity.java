@@ -115,6 +115,8 @@ public class ReaderActivity extends Activity {
     private Api api;
     private String readAs;
     private String testHost;
+    /** In a test: the address the next page is to be read as. */
+    private String readNextAs;
     private String pageScript;
 
     // What is known about the page on screen. All of it is touched on the main thread only.
@@ -303,7 +305,7 @@ public class ReaderActivity extends Activity {
         r.setAllowFileAccess(false);
         r.setAllowContentAccess(false);
         r.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        r.setSupportZoom(false);        // the size of the text is the reader's setting, under "Text"
+        r.setSupportZoom(false);        // the size of the text is the reader's setting, under "Adjust text"
         r.setSupportMultipleWindows(false);
         reading.setWebViewClient(new WebViewClient() {
             @Override
@@ -473,6 +475,10 @@ public class ReaderActivity extends Activity {
         chapter = null;
         notChapter = 0;
         forwardedAt = 0;
+        if (readNextAs != null) {
+            readAs = readNextAs;
+            readNextAs = null;
+        }
         restore = 0; // a place kept in one chapter is not a place in the next
         say("", null, null);
         // Going from one chapter to the next: the reader view stays, and says the chapter is on its way.
@@ -722,7 +728,13 @@ public class ReaderActivity extends Activity {
                 String onward = shown.isNull("forward") ? "" : shown.optString("forward");
                 if (forwardedAt == 0 && !onward.isEmpty() && leadsOn(where, Uri.parse(onward))) {
                     forwardedAt = SystemClock.elapsedRealtime();
-                    web.evaluateJavascript("location.replace(" + JSONObject.quote(onward) + ")", null);
+                    String to = onward;
+                    if (BuildConfig.DEBUG && testHost != null) {
+                        // A test's own pages stand in for the site: the chapter comes from them, and is read as the site's.
+                        to = Uri.parse(web.getUrl()).buildUpon().path(Uri.parse(onward).getPath() + "/").clearQuery().fragment(null).build().toString();
+                        readNextAs = onward;
+                    }
+                    web.evaluateJavascript("location.replace(" + JSONObject.quote(to) + ")", null);
                     return;
                 }
                 if (forwardedAt != 0 && SystemClock.elapsedRealtime() - forwardedAt < 8000) return; // on its way

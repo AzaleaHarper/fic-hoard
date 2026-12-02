@@ -36,7 +36,7 @@ refuse visitors from there.
 | Hoard from a listing | – | A | A | – |
 | Hoard from Discover | A | – | – | – |
 | Already hoarded: nothing is moved | A (API) | A (API) | A (API) | A (API) |
-| Open at the next unread chapter | A (link) | A (AO3 chapter list) | H | – |
+| Open at the next unread chapter | A (link) | A (AO3 chapter list) | A (AO3 chapter list) | – |
 | Chapter marked read at its end; Undo | A (buttons) | A | A | – |
 | A report that fails is said and tried again | A | A | A (server gone) | A |
 | New chapters shown; mark as seen | A | A (listing marks) | – | – |

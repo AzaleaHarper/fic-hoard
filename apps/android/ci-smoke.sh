@@ -22,6 +22,8 @@ rm -rf "$PAGES" && cp -r packages/core/test/fixtures "$PAGES"
 # enough (invented) text that its end is below the first screenful.
 long=$(for i in $(seq 1 12); do printf '<p>Invented paragraph %s of a sample chapter, long enough to wrap across a few lines of a phone screen, so that the end of the chapter is well below the first screenful of it.</p>' "$i"; done)
 sed -i "s|<p>placeholder</p>|$long|" "$PAGES/ao3-work.html"
+# The same chapter at the address the fic's chapter list gives for it (step 5c).
+mkdir -p "$PAGES/works/1234567/chapters/333" && cp "$PAGES/ao3-work.html" "$PAGES/works/1234567/chapters/333/index.html"
 python3 -m http.server 8788 --bind 0.0.0.0 --directory "$PAGES" >/dev/null 2>&1 &
 PAGES_PID=$!
 trap 'kill "$SERVER_PID" "$PAGES_PID" 2>/dev/null || true' EXIT
@@ -140,6 +142,18 @@ tap_text 'Use reader view' || fail "Use reader view could not be pressed"
 sleep 2
 screen_text | grep -q 'View site page' || fail "the reader view did not come back"
 echo "PASS: the reader view can be restyled, left for the site's page, and come back to"
+
+# 5c. "Continue at chapter 3" on Archive of Our Own leads to the fic's chapter list, with the chapter
+# named in the address: the site has no address for "chapter 3" itself. The app goes on to the chapter.
+adb shell am start -W -n app.fichoard/.MainActivity --es read 'http://10.0.2.2:8788/ao3-navigate.html' --es pretend 'https://archiveofourown.org/works/1234567/navigate#chapter-3'
+shot 06f-continue-at-chapter 12
+screen_text | grep -q 'View site page' || fail "the chapter did not open in the reader view from the fic's chapter list"
+screen_text | grep -q 'Chapter Index' && fail "the app stayed on the fic's chapter list"
+for _ in 1 2 3 4 5 6; do adb shell input swipe 540 1500 540 400 300; sleep 1; done
+chapter_is ao3/1234567 3 || fail "the chapter reached from the chapter list was not read as chapter 3 of the fic"
+tap_text 'Undo' || fail "there was no Undo to press after the chapter list"
+chapter_is ao3/1234567 2 || fail "Undo did not take the chapter back after the chapter list"
+echo "PASS: a chapter list opened for one chapter goes on to that chapter"
 
 # 6. Reading in the app: a listing. Every fic on it is reported, and the bar counts the hoarded ones.
 adb shell am start -W -n app.fichoard/.MainActivity --es read 'http://10.0.2.2:8788/ao3-listing.html' --es pretend 'https://archiveofourown.org/tags/Example/works'
