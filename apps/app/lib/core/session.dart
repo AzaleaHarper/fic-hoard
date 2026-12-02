@@ -58,6 +58,9 @@ class Session extends ChangeNotifier {
   SessionStage get stage => _stage;
   SessionStage _stage = SessionStage.starting;
 
+  /// What the device keeps between runs.
+  AppStore get store => _store;
+
   /// The chosen server. Null until one is.
   HoardApi? get api => _api;
   HoardApi? _api;
@@ -114,8 +117,9 @@ class Session extends ChangeNotifier {
     _api = null;
     _account = null;
     _health = null;
-    await _store.write(StoreKey.server, null);
-    await _store.write(StoreKey.token, null);
+    for (final key in StoreKey.values) {
+      await _store.write(key, null);
+    }
     _become(SessionStage.needsServer);
   });
 
@@ -165,10 +169,14 @@ class Session extends ChangeNotifier {
     await _look();
   }
 
+  /// Nothing of the last reader stays on the device: not the sign-in, not
+  /// how they had their hoard shown, not their answers.
   Future<void> _forget() async {
     _api!.token = null;
     _account = null;
-    await _store.write(StoreKey.token, null);
+    for (final key in [StoreKey.token, StoreKey.hoardView, StoreKey.asked]) {
+      await _store.write(key, null);
+    }
     _become(SessionStage.signedOut);
   }
 

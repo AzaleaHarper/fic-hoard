@@ -2,6 +2,9 @@ import 'package:fic_hoard/core/session.dart';
 import 'package:fic_hoard/core/theme.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/account/account_page.dart';
+import 'package:fic_hoard/presentation/hoard/hoard_page.dart';
+import 'package:fic_hoard/presentation/home/home_page.dart';
+import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
 import 'package:fic_hoard/presentation/start/server_page.dart';
 import 'package:fic_hoard/presentation/start/sign_in_page.dart';
@@ -68,9 +71,9 @@ GoRouter buildRouter(Session session, {String initialLocation = '/'}) {
       StatefulShellRoute.indexedStack(
         builder: (_, _, place) => AppShell(place: place),
         branches: [
-          _place('/', (words) => ComingPage(title: words.tabHome)),
+          _place('/', (_) => const HomePage()),
           _place('/discover', (words) => ComingPage(title: words.tabDiscover)),
-          _place('/hoard', (words) => ComingPage(title: words.tabHoard)),
+          _place('/hoard', (_) => const HoardPage()),
           _place('/account', (_) => const AccountPage()),
         ],
       ),
@@ -92,10 +95,22 @@ StatefulShellBranch _place(
 
 /// Fic Hoard: the same app on Android, on iOS and in a browser.
 class FicHoardApp extends StatefulWidget {
-  const new({required this.session, this.initialLocation = '/', super.key});
+  const new({
+    required this.session,
+    required this.openLink,
+    this.now = DateTime.now,
+    this.initialLocation = '/',
+    super.key,
+  });
 
   /// Which server, and who is signed in. Started by whoever made it.
   final Session session;
+
+  /// Opens a fic on its site.
+  final OpenLink openLink;
+
+  /// The moment it is.
+  final Now now;
 
   /// Where to open. Tests start somewhere; a device starts at `/`, and a
   /// browser at the address it was given.
@@ -119,8 +134,12 @@ class _FicHoardAppState extends State<FicHoardApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider<Session>.value(
-      value: widget.session,
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<Session>.value(value: widget.session),
+        Provider<OpenLink>.value(value: widget.openLink),
+        Provider<Now>.value(value: widget.now),
+      ],
       child: MaterialApp.router(
         debugShowCheckedModeBanner: false,
         onGenerateTitle: (context) => AppLocalizations.of(context).appName,

@@ -58,5 +58,476 @@
     }
   },
   "accountSignOut": "Sign out",
-  "comingSoon": "This screen is being rebuilt."
+  "comingSoon": "This screen is being rebuilt.",
+  "didNotWork": "That did not work: {message}",
+  "@didNotWork": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "cancel": "Cancel",
+  "hoardAFic": "Hoard a fic",
+  "tabHomeNews": "{count, plural, =1{1 fic} other{{count} fics}} with something new",
+  "@tabHomeNews": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "loadFailed": "Your hoard could not be fetched.",
+  "homeEmptyTitle": "Your hoard is empty",
+  "homeEmptyText": "Hoard a fic you are reading or want to read. Fic Hoard remembers where you are and tells you when it updates.",
+  "homeEmptyButton": "Hoard your first fic",
+  "homeNewTitle": "New since you last looked",
+  "homeMarkAllSeen": "Mark all as seen",
+  "homeAllSeen": "All marked as seen. The fics stay in your hoard.",
+  "homeNothingNew": "Nothing new. Fics on your shelves appear here when they get new chapters or are completed.",
+  "homeContinueTitle": "Continue reading",
+  "homeNothingElse": "Nothing else in progress: what you are reading is above, with its new chapters.",
+  "homeCaughtUp": "You are caught up on everything you are reading.",
+  "homePickToRead": "Pick something from To read",
+  "homeFinishedTitle": "Just finished: want more like it?",
+  "homeFinishedText": "Your answer shapes what Discover suggests. Only you can see it.",
+  "homeStopAsking": "{count, plural, =1{Don't ask about this one} other{Don't ask about these}}",
+  "@homeStopAsking": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "shelfAll": "All",
+  "shelfReading": "Reading",
+  "shelfToRead": "To read",
+  "shelfWaiting": "Waiting",
+  "shelfWaitingLong": "Waiting until it is finished",
+  "shelfFinished": "Finished",
+  "shelfDropped": "Dropped",
+  "siteAo3": "Archive of Our Own",
+  "siteFfn": "FanFiction.Net",
+  "wordCount": "{count} words",
+  "@wordCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "chapters": "{count, plural, =1{1 chapter} other{{count} chapters}}",
+  "@chapters": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "chaptersSoFar": "{count, plural, =1{1 chapter so far} other{{count} chapters so far}}",
+  "@chaptersSoFar": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "chaptersAddedSince": "{count, plural, =1{1 chapter added since} other{{count} chapters added since}}",
+  "@chaptersAddedSince": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "chaptersToRead": "{count, plural, =1{1 chapter to read} other{{count} chapters to read}}",
+  "@chaptersToRead": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "chaptersToReadWords": "{count, plural, =1{1 chapter to read ({words} words)} other{{count} chapters to read ({words} words)}}",
+  "@chaptersToReadWords": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "words": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "cardNewChapters": "{count, plural, =1{1 new chapter} other{{count} new chapters}}",
+  "@cardNewChapters": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "cardNowComplete": "Now complete",
+  "cardMarkSeen": "Mark as seen",
+  "cardMarkSeenHint": "Stop showing this as new. The fic stays in your hoard.",
+  "cardOpenOnSite": "Open the fic on its site",
+  "cardUnknown": "Its title and details will appear once its page has been opened with the Fic Hoard browser script, or a bridge has reported it.",
+  "cardAnonymous": "Anonymous",
+  "stateComplete": "Complete",
+  "stateLastChapter": "last chapter {date}",
+  "@stateLastChapter": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "stateInProgress": "In progress",
+  "stateUpdated": "updated {ago} ({date})",
+  "@stateUpdated": {
+    "placeholders": {
+      "ago": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "stateUpdateUnknown": "last update unknown",
+  "stateAbandoned": "may be abandoned",
+  "agoToday": "today",
+  "agoYesterday": "yesterday",
+  "agoDays": "{count} days ago",
+  "@agoDays": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "agoWeeks": "{count} weeks ago",
+  "@agoWeeks": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "agoMonths": "{count, plural, =1{1 month ago} other{{count} months ago}}",
+  "@agoMonths": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "agoYears": "{count, plural, =1{1 year ago} other{{count} years ago}}",
+  "@agoYears": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "posFinished": "You finished it",
+  "posFinishedOn": "You finished it {date}",
+  "@posFinishedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "posDropped": "Dropped at chapter {chapter} of {posted}",
+  "@posDropped": {
+    "placeholders": {
+      "chapter": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "posted": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "posNotStarted": "Not started",
+  "posCaughtUp": "Caught up",
+  "posChapterOfLower": "chapter {chapter} of {posted}",
+  "@posChapterOfLower": {
+    "placeholders": {
+      "chapter": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "posted": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "posChapterOf": "Chapter {chapter} of {posted}",
+  "@posChapterOf": {
+    "placeholders": {
+      "chapter": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "posted": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "posStopped": "{percent}% through chapter {chapter}",
+  "@posStopped": {
+    "placeholders": {
+      "percent": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "chapter": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "cardProgress": "Reading progress",
+  "cardOpen": "Open fic",
+  "cardStart": "Start reading",
+  "cardContinue": "Continue at chapter {chapter}",
+  "@cardContinue": {
+    "placeholders": {
+      "chapter": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "cardMarkRead": "Mark chapter {chapter} read",
+  "@cardMarkRead": {
+    "placeholders": {
+      "chapter": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "steerGroup": "Steer your suggestions",
+  "steerMore": "More like this",
+  "steerLess": "Less like this",
+  "steerExclude": "Do not learn from this one",
+  "steerUsual": "Learn from this fic as usual",
+  "steerNotedMore": "Noted: more like this.",
+  "steerNotedLess": "Noted: less like this.",
+  "steerNotedExclude": "Noted: do not learn from this one.",
+  "steerNotedUsual": "Noted: back to learning from it as usual.",
+  "manage": "Manage: shelf, chapter, rating, note, unhoard",
+  "manageShelf": "Shelf",
+  "movedTo": "Moved to {shelf}.",
+  "@movedTo": {
+    "placeholders": {
+      "shelf": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmFinish": "Move to Finished? That counts all {count, plural, =1{1 chapter} other{{count} chapters}} as read.",
+  "@confirmFinish": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "confirmFinishYes": "Move to Finished",
+  "manageChapter": "Chapter reached",
+  "chapterBack": "Back one chapter",
+  "chapterForward": "Forward one chapter",
+  "chapterReached": "{chapter} of {posted}",
+  "@chapterReached": {
+    "placeholders": {
+      "chapter": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "posted": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "markAllRead": "Mark all read",
+  "confirmAllRead": "Mark all {count, plural, =1{1 chapter} other{{count} chapters}} read?",
+  "@confirmAllRead": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "manageRating": "Your rating",
+  "stars": "{count, plural, =1{1 star} other{{count} stars}}",
+  "@stars": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "manageNote": "Your note",
+  "noteHint": "A note only you can see",
+  "notePrivate": "Your rating and note are seen by you alone.",
+  "noteSave": "Save note",
+  "noteSaved": "Note saved.",
+  "manageSuggestions": "Use for suggestions",
+  "aspectsLegend": "{signal} because of its… (tick none for all of it)",
+  "@aspectsLegend": {
+    "placeholders": {
+      "signal": {
+        "type": "String"
+      }
+    }
+  },
+  "aspectPairing": "pairing",
+  "aspectTropes": "tropes and tags",
+  "aspectFandom": "fandom",
+  "aspectAuthor": "author",
+  "aspectLength": "length",
+  "factBy": "By {names}.",
+  "@factBy": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "factFandoms": "Fandoms: {names}.",
+  "@factFandoms": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "tagsLabel": "Tags",
+  "tagsMore": "+{count} more on its site",
+  "@tagsMore": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "unhoard": "Unhoard",
+  "confirmUnhoard": "Unhoard this fic? It leaves your hoard, and its reading log goes with it.",
+  "unhoarded": "Unhoarded.",
+  "addLink": "Link to the fic",
+  "addLinkHint": "https://archiveofourown.org/works/…",
+  "addLinkHelp": "Any page of the fic on Archive of Our Own or FanFiction.Net.",
+  "addShelf": "Put it on",
+  "addSubmit": "Hoard it",
+  "addEmpty": "Enter the link first.",
+  "addHoarded": "Hoarded: {shelf}.",
+  "@addHoarded": {
+    "placeholders": {
+      "shelf": {
+        "type": "String"
+      }
+    }
+  },
+  "addAlready": "Already in your hoard, on {shelf}. Nothing was changed.",
+  "@addAlready": {
+    "placeholders": {
+      "shelf": {
+        "type": "String"
+      }
+    }
+  },
+  "hoardTitle": "Your hoard",
+  "hoardShelves": "Shelf",
+  "shelfCount": "{shelf}, {count, plural, =1{1 fic} other{{count} fics}}",
+  "@shelfCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "shelf": {
+        "type": "String"
+      }
+    }
+  },
+  "hoardSearch": "Search your hoard",
+  "hoardSearchHint": "Title, author, fandom, pairing or tag",
+  "hoardFilter": "{count, plural, =0{Filter and sort} other{Filter and sort ({count} on)}}",
+  "@hoardFilter": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "filterCompletion": "Completion",
+  "completionAny": "Complete or not",
+  "completionComplete": "Complete only",
+  "completionWip": "In progress only",
+  "filterFandom": "Fandom",
+  "fandomAll": "All fandoms",
+  "filterSite": "Site",
+  "siteAll": "All sites",
+  "filterSort": "Sort by",
+  "sortRecent": "Recently read",
+  "sortNewest": "Newest update",
+  "sortOldest": "Oldest update",
+  "sortUnread": "Most unread",
+  "sortShortest": "Shortest",
+  "sortLongest": "Longest",
+  "sortTitle": "Title",
+  "hoardShowing": "Showing {shown} of {count, plural, =1{1 fic} other{{count} fics}}",
+  "@hoardShowing": {
+    "placeholders": {
+      "shown": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "hoardClear": "Clear search and filters",
+  "hoardNoMatch": "No fics match your search and filters.",
+  "hoardEmpty": "Your hoard is empty. Every dragon starts with one.",
+  "hoardShelfEmpty": "Nothing on the {shelf} shelf.",
+  "@hoardShelfEmpty": {
+    "placeholders": {
+      "shelf": {
+        "type": "String"
+      }
+    }
+  },
+  "addNotAFic": "That is not the link of a fic on Archive of Our Own or FanFiction.Net. Check it and try again.",
+  "signedOutElsewhere": "You were signed out. Sign in again."
 }

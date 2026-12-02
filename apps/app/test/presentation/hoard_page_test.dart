@@ -1,0 +1,421 @@
+// The hoard: by shelf, searched, filtered, in order, and what can be done
+// to a fic from its card.
+
+import 'package:fic_hoard/core/api/models.dart';
+import 'package:fic_hoard/core/app_store.dart';
+import 'package:fic_hoard/presentation/hoard/fic_card.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../helpers/fake_hoard.dart';
+import '../helpers/fics.dart';
+import '../helpers/pump_app.dart';
+
+const _manage = 'Manage: shelf, chapter, rating, note, unhoard';
+const _unopened = 'https://archiveofourown.org/works/999';
+
+void main() {
+  late FakeHoard hoard;
+  late MemoryStore phone;
+
+  setUp(() async {
+    hoard = FakeHoard();
+    phone = await stockedPhone(hoard);
+  });
+
+  Future<void> open(WidgetTester tester, {String device = 'phone'}) async {
+    useDevice(device);
+    await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+  }
+
+  Future<Entry> server(Map<String, dynamic> story) =>
+      held(hoard, phone, idOf(story));
+
+  group('finding a fic', () {
+    testWidgets('every shelf says how many fics are on it', (tester) async {
+      await open(tester);
+
+      for (final shelf in [
+        'All, 5 fics',
+        'Reading, 2 fics',
+        'To read, 1 fic',
+        'Waiting, 0 fics',
+        'Finished, 1 fic',
+        'Dropped, 1 fic',
+      ]) {
+        expect(find.bySemanticsLabel(shelf), findsOneWidget, reason: shelf);
+      }
+    });
+
+    testWidgets('the whole hoard comes most recently read first', (
+      tester,
+    ) async {
+      await open(tester);
+
+      expect(cardTitles(tester).first, 'Three Rooms');
+    });
+
+    testWidgets('a shelf shows what is on it, and is the one chosen', (
+      tester,
+    ) async {
+      await open(tester);
+
+      await pressOn(tester, shelfChip('Dropped'));
+
+      expect(cardTitles(tester), ['Old Roads']);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Dropped, 1 fic')),
+        isSemantics(isSelected: true),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('All, 5 fics')),
+        isSemantics(isSelected: false),
+      );
+      expect(
+        onCard('Old Roads', 'Dropped at chapter 6 of 14 · 120,500 words'),
+        findsOneWidget,
+      );
+      // No update for over a year: flagged, not hidden.
+      expect(find.textContaining('may be abandoned'), findsOneWidget);
+      expect(
+        onCard(
+          'Old Roads',
+          'Anonymous · Sherlock Holmes - Arthur Conan '
+              'Doyle',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the shelf chosen is the one shown at the next start', (
+      tester,
+    ) async {
+      await open(tester);
+      await pressOn(tester, shelfChip('Finished'));
+
+      await open(tester);
+
+      expect(cardTitles(tester), ['Three Rooms']);
+    });
+
+    testWidgets('an empty shelf says so and offers to hoard a fic', (
+      tester,
+    ) async {
+      await open(tester);
+
+      await pressOn(tester, shelfChip('Waiting'));
+
+      expect(find.text('Nothing on the Waiting shelf.'), findsOneWidget);
+      expect(find.text('Hoard a fic'), findsNWidgets(2));
+    });
+
+    testWidgets('a fic nobody has opened shows its link, and says why', (
+      tester,
+    ) async {
+      await open(tester);
+
+      await pressOn(tester, shelfChip('To read'));
+
+      expect(find.text(_unopened), findsOneWidget);
+      expect(
+        find.text(
+          'Its title and details will appear once its page has been opened '
+          'with the Fic Hoard browser script, or a bridge has reported it.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Start reading'), findsOneWidget);
+      expect(find.text('Mark chapter 1 read'), findsOneWidget);
+    });
+
+    testWidgets('searching looks in titles, writers, fandoms and tags, for '
+        'every word typed', (tester) async {
+      await open(tester);
+
+      await typeInto(tester, 'Search your hoard', 'boats avatar');
+      await tester.pumpAndSettle();
+
+      expect(cardTitles(tester), ['Paper Boats']);
+      expect(find.text('Showing 1 of 5 fics'), findsOneWidget);
+
+      await typeInto(tester, 'Search your hoard', 'slow burn');
+      await tester.pumpAndSettle();
+      expect(find.text('Showing 2 of 5 fics'), findsOneWidget);
+      expect(cardTitles(tester).first, 'The Long Way Round');
+
+      await typeInto(tester, 'Search your hoard', 'no such fic');
+      await tester.pumpAndSettle();
+      expect(
+        find.text('No fics match your search and filters.'),
+        findsOneWidget,
+      );
+
+      await press(tester, 'Clear search and filters');
+
+      expect(find.textContaining('Showing'), findsNothing);
+      expect(cardTitles(tester).first, 'Three Rooms');
+    });
+
+    testWidgets('filters narrow the shelf, say how many are on, and are '
+        'cleared together', (tester) async {
+      await open(tester);
+
+      await press(tester, 'Filter and sort');
+      await choose(tester, 'Completion', 'Complete only');
+
+      expect(cardTitles(tester), ['Three Rooms']);
+      expect(find.text('Filter and sort (1 on)'), findsOneWidget);
+      expect(find.text('Showing 1 of 5 fics'), findsOneWidget);
+
+      await choose(tester, 'Site', 'FanFiction.Net');
+      expect(find.text('Filter and sort (2 on)'), findsOneWidget);
+      expect(
+        find.text('No fics match your search and filters.'),
+        findsOneWidget,
+      );
+
+      await press(tester, 'Clear search and filters');
+
+      expect(find.text('Filter and sort'), findsOneWidget);
+      expect(cardTitles(tester).first, 'Three Rooms');
+    });
+
+    testWidgets('a fandom can be the only one shown', (tester) async {
+      await open(tester);
+
+      await press(tester, 'Filter and sort');
+      await choose(tester, 'Fandom', 'Avatar: The Last Airbender');
+
+      expect(cardTitles(tester), ['Paper Boats']);
+    });
+
+    testWidgets('the hoard can be put in another order', (tester) async {
+      await open(tester);
+
+      await press(tester, 'Filter and sort');
+      for (final MapEntry(key: order, value: first) in {
+        'Longest': 'Old Roads',
+        'Shortest': 'Three Rooms',
+        'Newest update': 'The Long Way Round',
+        'Oldest update': 'Old Roads',
+        'Recently read': 'Three Rooms',
+      }.entries) {
+        await choose(tester, 'Sort by', order);
+        await reveal(tester, find.byType(FicCard).first);
+
+        expect(cardTitles(tester).first, first, reason: order);
+      }
+    });
+  });
+
+  group('managing a fic', () {
+    Future<void> manage(WidgetTester tester, String title) async {
+      await open(tester);
+      await pressOn(tester, onCard(title, _manage));
+    }
+
+    testWidgets('it is moved to another shelf', (tester) async {
+      await manage(tester, 'Paper Boats');
+
+      await choose(
+        tester,
+        'Shelf',
+        'Waiting until it is finished',
+        within: cardOf('Paper Boats'),
+      );
+
+      expect(find.text('Moved to Waiting.'), findsOneWidget);
+      await expectSaid(tester, 'Waiting, 1 fic');
+      expect((await server(paperBoats)).status, Shelf.waiting);
+    });
+
+    testWidgets('Finished with chapters unread is asked first: it counts '
+        'them all as read', (tester) async {
+      await manage(tester, 'Paper Boats');
+
+      await choose(tester, 'Shelf', 'Finished', within: cardOf('Paper Boats'));
+      expect(
+        find.text('Move to Finished? That counts all 10 chapters as read.'),
+        findsOneWidget,
+      );
+      await press(tester, 'Cancel');
+
+      expect((await server(paperBoats)).status, Shelf.reading);
+      await expectSaid(tester, 'Reading, 2 fics');
+
+      await choose(tester, 'Shelf', 'Finished', within: cardOf('Paper Boats'));
+      await press(tester, 'Move to Finished');
+
+      expect(find.text('Moved to Finished.'), findsOneWidget);
+      final entry = await server(paperBoats);
+      expect(entry.status, Shelf.finished);
+      expect(entry.lastChapter, 10);
+    });
+
+    testWidgets('the chapter reached goes forward and back by one', (
+      tester,
+    ) async {
+      await manage(tester, 'Paper Boats');
+      expect(onCard('Paper Boats', '2 of 10'), findsOneWidget);
+
+      await pressOn(tester, onCard('Paper Boats', '+ 1'));
+      expect(onCard('Paper Boats', '3 of 10'), findsOneWidget);
+      expect((await server(paperBoats)).lastChapter, 3);
+
+      await pressOn(tester, onCard('Paper Boats', '− 1'));
+      await pressOn(tester, onCard('Paper Boats', '− 1'));
+      expect(onCard('Paper Boats', '1 of 10'), findsOneWidget);
+      expect((await server(paperBoats)).lastChapter, 1);
+    });
+
+    testWidgets('all of it is marked read at once, when asked twice', (
+      tester,
+    ) async {
+      await manage(tester, 'Paper Boats');
+
+      await pressOn(tester, onCard('Paper Boats', 'Mark all read'));
+      expect(find.text('Mark all 10 chapters read?'), findsOneWidget);
+      await tester.tap(find.text('Mark all read').last);
+      await tester.pumpAndSettle();
+
+      expect(
+        onCard('Paper Boats', 'Caught up · chapter 10 of 10 · 61,000 words'),
+        findsOneWidget,
+      );
+      expect((await server(paperBoats)).lastChapter, 10);
+    });
+
+    testWidgets('a rating is given, changed and taken away', (tester) async {
+      await manage(tester, 'Paper Boats');
+      Finder stars(int count) => find.descendant(
+        of: cardOf('Paper Boats'),
+        matching: find.byTooltip(count == 1 ? '1 star' : '$count stars'),
+      );
+
+      await pressOn(tester, stars(4));
+      expect((await server(paperBoats)).rating, 4);
+      expect(tester.getSemantics(stars(3)), isSemantics(isSelected: true));
+      expect(tester.getSemantics(stars(5)), isSemantics(isSelected: false));
+
+      await pressOn(tester, stars(2));
+      expect((await server(paperBoats)).rating, 2);
+
+      // Pressing the rating it has takes the rating away.
+      await pressOn(tester, stars(2));
+      expect((await server(paperBoats)).rating, isNull);
+    });
+
+    testWidgets('a note is saved, and emptied', (tester) async {
+      await manage(tester, 'Paper Boats');
+      final note = find.descendant(
+        of: cardOf('Paper Boats'),
+        matching: find.widgetWithText(TextField, 'Your note'),
+      );
+
+      await tester.enterText(note, '  Reread in winter.  ');
+      await pressOn(tester, onCard('Paper Boats', 'Save note'));
+
+      expect(find.text('Note saved.'), findsOneWidget);
+      expect((await server(paperBoats)).note, 'Reread in winter.');
+
+      await tester.enterText(note, '');
+      await pressOn(tester, onCard('Paper Boats', 'Save note'));
+
+      expect((await server(paperBoats)).note, isNull);
+    });
+
+    testWidgets('what it teaches Discover is chosen, and narrowed', (
+      tester,
+    ) async {
+      await manage(tester, 'Paper Boats');
+
+      await choose(
+        tester,
+        'Use for suggestions',
+        'Less like this',
+        within: cardOf('Paper Boats'),
+      );
+      expect(find.text('Noted: less like this.'), findsOneWidget);
+      expect((await server(paperBoats)).signal, Steer.less);
+
+      await reveal(
+        tester,
+        find.text('Less like this because of its… (tick none for all of it)'),
+      );
+      await press(tester, 'pairing');
+      await press(tester, 'length');
+      expect((await server(paperBoats)).aspects, ['pairing', 'length']);
+      await press(tester, 'pairing');
+      expect((await server(paperBoats)).aspects, ['length']);
+
+      await choose(
+        tester,
+        'Use for suggestions',
+        'Learn from this fic as usual',
+        within: cardOf('Paper Boats'),
+      );
+      expect(
+        find.text('Noted: back to learning from it as usual.'),
+        findsOneWidget,
+      );
+      expect((await server(paperBoats)).signal, isNull);
+      expect(find.text('pairing'), findsNothing);
+    });
+
+    testWidgets('its summary and tags are under Manage', (tester) async {
+      await manage(tester, 'The Long Way Round');
+
+      await reveal(tester, find.text('Slow Burn'));
+
+      expect(find.text('A case that will not stay closed.'), findsOneWidget);
+      expect(find.text('Sherlock Holmes/John Watson'), findsOneWidget);
+    });
+
+    testWidgets('it is unhoarded only when asked twice', (tester) async {
+      await manage(tester, 'Paper Boats');
+
+      await pressOn(tester, onCard('Paper Boats', 'Unhoard'));
+      expect(
+        find.text(
+          'Unhoard this fic? It leaves your hoard, and its reading log goes '
+          'with it.',
+        ),
+        findsOneWidget,
+      );
+      await press(tester, 'Cancel');
+      expect(find.text('Paper Boats'), findsOneWidget);
+
+      await pressOn(tester, onCard('Paper Boats', 'Unhoard'));
+      await tester.tap(find.text('Unhoard').last);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Unhoarded.'), findsOneWidget);
+      expect(find.text('Paper Boats'), findsNothing);
+      await expectSaid(tester, 'All, 4 fics');
+      expect(
+        await hoard.client(token: await phone.read(StoreKey.token)).library(),
+        hasLength(4),
+      );
+    });
+
+    testWidgets('a fic finished or dropped offers "more" and "less like '
+        'this" on its card, as a choice that stays pressed', (tester) async {
+      await open(tester);
+      await pressOn(tester, shelfChip('Dropped'));
+
+      await press(tester, 'Less like this');
+
+      expect(find.text('Noted: less like this.'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.text('Less like this')),
+        isSemantics(isToggled: true),
+      );
+      expect((await server(oldRoads)).signal, Steer.less);
+
+      // Pressed again, it is taken back.
+      await press(tester, 'Less like this');
+
+      expect((await server(oldRoads)).signal, isNull);
+    });
+  });
+}

@@ -115,4 +115,746 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get comingSoon => 'This screen is being rebuilt.';
+
+  @override
+  String didNotWork(String message) {
+    return 'That did not work: $message';
+  }
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get hoardAFic => 'Hoard a fic';
+
+  @override
+  String tabHomeNews(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString fics',
+      one: '1 fic',
+    );
+    return '$_temp0 with something new';
+  }
+
+  @override
+  String get loadFailed => 'Your hoard could not be fetched.';
+
+  @override
+  String get homeEmptyTitle => 'Your hoard is empty';
+
+  @override
+  String get homeEmptyText =>
+      'Hoard a fic you are reading or want to read. Fic Hoard remembers where you are and tells you when it updates.';
+
+  @override
+  String get homeEmptyButton => 'Hoard your first fic';
+
+  @override
+  String get homeNewTitle => 'New since you last looked';
+
+  @override
+  String get homeMarkAllSeen => 'Mark all as seen';
+
+  @override
+  String get homeAllSeen => 'All marked as seen. The fics stay in your hoard.';
+
+  @override
+  String get homeNothingNew =>
+      'Nothing new. Fics on your shelves appear here when they get new chapters or are completed.';
+
+  @override
+  String get homeContinueTitle => 'Continue reading';
+
+  @override
+  String get homeNothingElse =>
+      'Nothing else in progress: what you are reading is above, with its new chapters.';
+
+  @override
+  String get homeCaughtUp => 'You are caught up on everything you are reading.';
+
+  @override
+  String get homePickToRead => 'Pick something from To read';
+
+  @override
+  String get homeFinishedTitle => 'Just finished: want more like it?';
+
+  @override
+  String get homeFinishedText =>
+      'Your answer shapes what Discover suggests. Only you can see it.';
+
+  @override
+  String homeStopAsking(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Don\'t ask about these',
+      one: 'Don\'t ask about this one',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shelfAll => 'All';
+
+  @override
+  String get shelfReading => 'Reading';
+
+  @override
+  String get shelfToRead => 'To read';
+
+  @override
+  String get shelfWaiting => 'Waiting';
+
+  @override
+  String get shelfWaitingLong => 'Waiting until it is finished';
+
+  @override
+  String get shelfFinished => 'Finished';
+
+  @override
+  String get shelfDropped => 'Dropped';
+
+  @override
+  String get siteAo3 => 'Archive of Our Own';
+
+  @override
+  String get siteFfn => 'FanFiction.Net';
+
+  @override
+  String wordCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString words';
+  }
+
+  @override
+  String chapters(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString chapters',
+      one: '1 chapter',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chaptersSoFar(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString chapters so far',
+      one: '1 chapter so far',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chaptersAddedSince(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString chapters added since',
+      one: '1 chapter added since',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chaptersToRead(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString chapters to read',
+      one: '1 chapter to read',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chaptersToReadWords(int count, int words) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+    final intl.NumberFormat wordsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String wordsString = wordsNumberFormat.format(words);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString chapters to read ($wordsString words)',
+      one: '1 chapter to read ($wordsString words)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cardNewChapters(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString new chapters',
+      one: '1 new chapter',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cardNowComplete => 'Now complete';
+
+  @override
+  String get cardMarkSeen => 'Mark as seen';
+
+  @override
+  String get cardMarkSeenHint =>
+      'Stop showing this as new. The fic stays in your hoard.';
+
+  @override
+  String get cardOpenOnSite => 'Open the fic on its site';
+
+  @override
+  String get cardUnknown =>
+      'Its title and details will appear once its page has been opened with the Fic Hoard browser script, or a bridge has reported it.';
+
+  @override
+  String get cardAnonymous => 'Anonymous';
+
+  @override
+  String get stateComplete => 'Complete';
+
+  @override
+  String stateLastChapter(String date) {
+    return 'last chapter $date';
+  }
+
+  @override
+  String get stateInProgress => 'In progress';
+
+  @override
+  String stateUpdated(String ago, String date) {
+    return 'updated $ago ($date)';
+  }
+
+  @override
+  String get stateUpdateUnknown => 'last update unknown';
+
+  @override
+  String get stateAbandoned => 'may be abandoned';
+
+  @override
+  String get agoToday => 'today';
+
+  @override
+  String get agoYesterday => 'yesterday';
+
+  @override
+  String agoDays(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString days ago';
+  }
+
+  @override
+  String agoWeeks(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString weeks ago';
+  }
+
+  @override
+  String agoMonths(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString months ago',
+      one: '1 month ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String agoYears(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString years ago',
+      one: '1 year ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get posFinished => 'You finished it';
+
+  @override
+  String posFinishedOn(String date) {
+    return 'You finished it $date';
+  }
+
+  @override
+  String posDropped(int chapter, int posted) {
+    final intl.NumberFormat chapterNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String chapterString = chapterNumberFormat.format(chapter);
+    final intl.NumberFormat postedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String postedString = postedNumberFormat.format(posted);
+
+    return 'Dropped at chapter $chapterString of $postedString';
+  }
+
+  @override
+  String get posNotStarted => 'Not started';
+
+  @override
+  String get posCaughtUp => 'Caught up';
+
+  @override
+  String posChapterOfLower(int chapter, int posted) {
+    final intl.NumberFormat chapterNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String chapterString = chapterNumberFormat.format(chapter);
+    final intl.NumberFormat postedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String postedString = postedNumberFormat.format(posted);
+
+    return 'chapter $chapterString of $postedString';
+  }
+
+  @override
+  String posChapterOf(int chapter, int posted) {
+    final intl.NumberFormat chapterNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String chapterString = chapterNumberFormat.format(chapter);
+    final intl.NumberFormat postedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String postedString = postedNumberFormat.format(posted);
+
+    return 'Chapter $chapterString of $postedString';
+  }
+
+  @override
+  String posStopped(int percent, int chapter) {
+    final intl.NumberFormat percentNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String percentString = percentNumberFormat.format(percent);
+    final intl.NumberFormat chapterNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String chapterString = chapterNumberFormat.format(chapter);
+
+    return '$percentString% through chapter $chapterString';
+  }
+
+  @override
+  String get cardProgress => 'Reading progress';
+
+  @override
+  String get cardOpen => 'Open fic';
+
+  @override
+  String get cardStart => 'Start reading';
+
+  @override
+  String cardContinue(int chapter) {
+    final intl.NumberFormat chapterNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String chapterString = chapterNumberFormat.format(chapter);
+
+    return 'Continue at chapter $chapterString';
+  }
+
+  @override
+  String cardMarkRead(int chapter) {
+    final intl.NumberFormat chapterNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String chapterString = chapterNumberFormat.format(chapter);
+
+    return 'Mark chapter $chapterString read';
+  }
+
+  @override
+  String get steerGroup => 'Steer your suggestions';
+
+  @override
+  String get steerMore => 'More like this';
+
+  @override
+  String get steerLess => 'Less like this';
+
+  @override
+  String get steerExclude => 'Do not learn from this one';
+
+  @override
+  String get steerUsual => 'Learn from this fic as usual';
+
+  @override
+  String get steerNotedMore => 'Noted: more like this.';
+
+  @override
+  String get steerNotedLess => 'Noted: less like this.';
+
+  @override
+  String get steerNotedExclude => 'Noted: do not learn from this one.';
+
+  @override
+  String get steerNotedUsual => 'Noted: back to learning from it as usual.';
+
+  @override
+  String get manage => 'Manage: shelf, chapter, rating, note, unhoard';
+
+  @override
+  String get manageShelf => 'Shelf';
+
+  @override
+  String movedTo(String shelf) {
+    return 'Moved to $shelf.';
+  }
+
+  @override
+  String confirmFinish(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString chapters',
+      one: '1 chapter',
+    );
+    return 'Move to Finished? That counts all $_temp0 as read.';
+  }
+
+  @override
+  String get confirmFinishYes => 'Move to Finished';
+
+  @override
+  String get manageChapter => 'Chapter reached';
+
+  @override
+  String get chapterBack => 'Back one chapter';
+
+  @override
+  String get chapterForward => 'Forward one chapter';
+
+  @override
+  String chapterReached(int chapter, int posted) {
+    final intl.NumberFormat chapterNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String chapterString = chapterNumberFormat.format(chapter);
+    final intl.NumberFormat postedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String postedString = postedNumberFormat.format(posted);
+
+    return '$chapterString of $postedString';
+  }
+
+  @override
+  String get markAllRead => 'Mark all read';
+
+  @override
+  String confirmAllRead(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString chapters',
+      one: '1 chapter',
+    );
+    return 'Mark all $_temp0 read?';
+  }
+
+  @override
+  String get manageRating => 'Your rating';
+
+  @override
+  String stars(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString stars',
+      one: '1 star',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get manageNote => 'Your note';
+
+  @override
+  String get noteHint => 'A note only you can see';
+
+  @override
+  String get notePrivate => 'Your rating and note are seen by you alone.';
+
+  @override
+  String get noteSave => 'Save note';
+
+  @override
+  String get noteSaved => 'Note saved.';
+
+  @override
+  String get manageSuggestions => 'Use for suggestions';
+
+  @override
+  String aspectsLegend(String signal) {
+    return '$signal because of its… (tick none for all of it)';
+  }
+
+  @override
+  String get aspectPairing => 'pairing';
+
+  @override
+  String get aspectTropes => 'tropes and tags';
+
+  @override
+  String get aspectFandom => 'fandom';
+
+  @override
+  String get aspectAuthor => 'author';
+
+  @override
+  String get aspectLength => 'length';
+
+  @override
+  String factBy(String names) {
+    return 'By $names.';
+  }
+
+  @override
+  String factFandoms(String names) {
+    return 'Fandoms: $names.';
+  }
+
+  @override
+  String get tagsLabel => 'Tags';
+
+  @override
+  String tagsMore(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '+$countString more on its site';
+  }
+
+  @override
+  String get unhoard => 'Unhoard';
+
+  @override
+  String get confirmUnhoard =>
+      'Unhoard this fic? It leaves your hoard, and its reading log goes with it.';
+
+  @override
+  String get unhoarded => 'Unhoarded.';
+
+  @override
+  String get addLink => 'Link to the fic';
+
+  @override
+  String get addLinkHint => 'https://archiveofourown.org/works/…';
+
+  @override
+  String get addLinkHelp =>
+      'Any page of the fic on Archive of Our Own or FanFiction.Net.';
+
+  @override
+  String get addShelf => 'Put it on';
+
+  @override
+  String get addSubmit => 'Hoard it';
+
+  @override
+  String get addEmpty => 'Enter the link first.';
+
+  @override
+  String addHoarded(String shelf) {
+    return 'Hoarded: $shelf.';
+  }
+
+  @override
+  String addAlready(String shelf) {
+    return 'Already in your hoard, on $shelf. Nothing was changed.';
+  }
+
+  @override
+  String get hoardTitle => 'Your hoard';
+
+  @override
+  String get hoardShelves => 'Shelf';
+
+  @override
+  String shelfCount(int count, String shelf) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString fics',
+      one: '1 fic',
+    );
+    return '$shelf, $_temp0';
+  }
+
+  @override
+  String get hoardSearch => 'Search your hoard';
+
+  @override
+  String get hoardSearchHint => 'Title, author, fandom, pairing or tag';
+
+  @override
+  String hoardFilter(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Filter and sort ($countString on)',
+      zero: 'Filter and sort',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get filterCompletion => 'Completion';
+
+  @override
+  String get completionAny => 'Complete or not';
+
+  @override
+  String get completionComplete => 'Complete only';
+
+  @override
+  String get completionWip => 'In progress only';
+
+  @override
+  String get filterFandom => 'Fandom';
+
+  @override
+  String get fandomAll => 'All fandoms';
+
+  @override
+  String get filterSite => 'Site';
+
+  @override
+  String get siteAll => 'All sites';
+
+  @override
+  String get filterSort => 'Sort by';
+
+  @override
+  String get sortRecent => 'Recently read';
+
+  @override
+  String get sortNewest => 'Newest update';
+
+  @override
+  String get sortOldest => 'Oldest update';
+
+  @override
+  String get sortUnread => 'Most unread';
+
+  @override
+  String get sortShortest => 'Shortest';
+
+  @override
+  String get sortLongest => 'Longest';
+
+  @override
+  String get sortTitle => 'Title';
+
+  @override
+  String hoardShowing(int shown, int count) {
+    final intl.NumberFormat shownNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String shownString = shownNumberFormat.format(shown);
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString fics',
+      one: '1 fic',
+    );
+    return 'Showing $shownString of $_temp0';
+  }
+
+  @override
+  String get hoardClear => 'Clear search and filters';
+
+  @override
+  String get hoardNoMatch => 'No fics match your search and filters.';
+
+  @override
+  String get hoardEmpty => 'Your hoard is empty. Every dragon starts with one.';
+
+  @override
+  String hoardShelfEmpty(String shelf) {
+    return 'Nothing on the $shelf shelf.';
+  }
+
+  @override
+  String get addNotAFic =>
+      'That is not the link of a fic on Archive of Our Own or FanFiction.Net. Check it and try again.';
+
+  @override
+  String get signedOutElsewhere => 'You were signed out. Sign in again.';
 }

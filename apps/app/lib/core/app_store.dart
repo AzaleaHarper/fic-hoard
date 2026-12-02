@@ -16,43 +16,44 @@ enum StoreKey {
 
   /// The sign-in token. Kept in the device's secure storage.
   token,
+
+  /// How the reader last had their hoard shown: shelf, filters, order.
+  hoardView,
+
+  /// The finished fics the reader chose not to be asked about.
+  asked,
 }
 
-/// The device's own storage: preferences for the address, the platform's
-/// secure storage (Keystore, Keychain) for the token.
+/// The device's own storage: the platform's secure storage (Keystore,
+/// Keychain) for the token, preferences for the rest.
 class DeviceStore implements AppStore {
   new({FlutterSecureStorage? secure})
     : _secure = secure ?? const FlutterSecureStorage();
 
   final FlutterSecureStorage _secure;
 
-  static const _serverKey = 'fichoard.server';
-  static const _tokenKey = 'fichoard.token';
+  static String _name(StoreKey key) => 'fichoard.${key.name}';
 
   @override
-  Future<String?> read(StoreKey key) async => switch (key) {
-    StoreKey.server => (await SharedPreferences.getInstance()).getString(
-      _serverKey,
-    ),
-    StoreKey.token => await _secure.read(key: _tokenKey),
-  };
+  Future<String?> read(StoreKey key) async => key == StoreKey.token
+      ? await _secure.read(key: _name(key))
+      : (await SharedPreferences.getInstance()).getString(_name(key));
 
   @override
   Future<void> write(StoreKey key, String? value) async {
-    switch (key) {
-      case StoreKey.server:
-        final prefs = await SharedPreferences.getInstance();
-        if (value == null) {
-          await prefs.remove(_serverKey);
-        } else {
-          await prefs.setString(_serverKey, value);
-        }
-      case StoreKey.token:
-        if (value == null) {
-          await _secure.delete(key: _tokenKey);
-        } else {
-          await _secure.write(key: _tokenKey, value: value);
-        }
+    if (key == StoreKey.token) {
+      if (value == null) {
+        await _secure.delete(key: _name(key));
+      } else {
+        await _secure.write(key: _name(key), value: value);
+      }
+      return;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    if (value == null) {
+      await prefs.remove(_name(key));
+    } else {
+      await prefs.setString(_name(key), value);
     }
   }
 }

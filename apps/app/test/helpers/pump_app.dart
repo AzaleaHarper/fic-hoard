@@ -1,8 +1,10 @@
 import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/core/app_store.dart';
 import 'package:fic_hoard/core/session.dart';
-import 'package:flutter/widgets.dart';
+import 'package:fic_hoard/presentation/hoard/fic_card.dart';
+import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'fake_hoard.dart';
 
@@ -45,6 +47,9 @@ void expectOpenPlace(WidgetTester tester, String name) {
   }
 }
 
+/// Every address the app has opened outside itself since it was started.
+final opened = <String>[];
+
 /// The address the tests' phone has for its server.
 const phoneServer = 'https://hoard.example';
 
@@ -62,7 +67,8 @@ MemoryStore phoneWithServer() => MemoryStore({StoreKey.server: phoneServer});
 ///
 /// [store] is what the device kept from before (nothing: a first start).
 /// [inBrowser] is the app as a page of its server. With [started] false
-/// the app is shown before it has heard from its server.
+/// the app is shown before it has heard from its server; [whenStarted]
+/// happens once it has, before anything is shown.
 ///
 /// The stand-in server answers without a clock and without a network, so
 /// when this completes, and after every `pumpAndSettle` that follows a
@@ -74,6 +80,7 @@ Future<Session> pumpApp(
   String location = '/',
   bool inBrowser = false,
   bool started = true,
+  void Function()? whenStarted,
 }) async {
   final server = hoard ?? FakeHoard();
   final session = Session(
@@ -82,19 +89,130 @@ Future<Session> pumpApp(
     home: inBrowser ? Uri.parse(phoneServer) : null,
   );
   if (started) await session.start();
+  whenStarted?.call();
+  opened.clear();
+  // A press that lands on something else (a message lying over the button,
+  // a button off the screen) is a failed test, not a warning.
+  WidgetController.hitTestWarningShouldBeFatal = true;
+  // A test that starts the app a second time gets a new app, as a device
+  // would: nothing of the first is left on the screen.
+  await tester.pumpWidget(const SizedBox.shrink());
   await tester.pumpWidget(
-    FicHoardApp(session: session, initialLocation: location),
+    FicHoardApp(
+      session: session,
+      initialLocation: location,
+      now: () => server.now,
+      openLink: (address) async => opened.add('$address'),
+    ),
   );
   await tester.pumpAndSettle();
   return session;
 }
 
 /// Types [text] into the box labelled [label].
-Future<void> typeInto(WidgetTester tester, String label, String text) =>
-    tester.enterText(find.bySemanticsLabel(label), text);
+Future<void> typeInto(WidgetTester tester, String label, String text) async {
+  final box = find.widgetWithText(TextField, label);
+  await reveal(tester, box);
+  await tester.enterText(box, text);
+}
 
 /// Presses the thing that says [text], and waits for all that follows.
-Future<void> press(WidgetTester tester, String text) async {
-  await tester.tap(find.text(text));
+Future<void> press(WidgetTester tester, String text) =>
+    pressOn(tester, find.text(text));
+
+/// Presses [target], scrolling to it first if it is further up or down
+/// the screen, and waits for all that follows.
+Future<void> pressOn(WidgetTester tester, Finder target) async {
+  await reveal(tester, target);
+  if (target.hitTestable().evaluate().isEmpty) {
+    // On the screen but under something (a message along the bottom): the
+    // reader scrolls it clear.
+    await Scrollable.ensureVisible(tester.element(target), alignment: 0.5);
+    await tester.pumpAndSettle();
+  }
+  await tester.tap(target);
   await tester.pumpAndSettle();
 }
+
+/// Scrolls the screen, as little as it takes, until all of [target] is on
+/// it: what a reader does before pressing something further up or down.
+Future<void> reveal(WidgetTester tester, Finder target) async {
+  // The screens build only what is near the part showing, so something
+  // far off is looked for by scrolling: up to the top, then down to the
+  // bottom, stopping where it turns up.
+  if (target.evaluate().isEmpty) {
+    final screen = find.byType(Scrollable).first;
+    final position = tester.state<ScrollableState>(screen).position;
+    Future<void> scroll(double by) async {
+      await tester.drag(screen, Offset(0, -by));
+      await tester.pumpAndSettle();
+    }
+
+    while (target.evaluate().isEmpty && position.pixels > 0) {
+      await scroll(-300);
+    }
+    while (target.evaluate().isEmpty &&
+        position.pixels < position.maxScrollExtent) {
+      await scroll(300);
+    }
+  }
+  final context = tester.element(target);
+  for (final policy in [
+    ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+  ]) {
+    await Scrollable.ensureVisible(context, alignmentPolicy: policy);
+  }
+  await tester.pumpAndSettle();
+}
+
+/// Expects a screen reader to be told [label] somewhere on the screen,
+/// scrolling to it first if it is further up or down.
+Future<void> expectSaid(WidgetTester tester, String label) async {
+  final said = find.bySemanticsLabel(label);
+  await reveal(tester, said);
+  expect(said, findsOneWidget);
+}
+
+/// The shelf called [name] in the row of shelves on the hoard screen.
+Finder shelfChip(String name) => find.descendant(
+  of: find.byType(ChoiceChip),
+  matching: find.textContaining(RegExp('^$name  ')),
+);
+
+/// The card of the fic called [title].
+Finder cardOf(String title) =>
+    find.ancestor(of: find.text(title), matching: find.byType(FicCard));
+
+/// What says [text] on the card of the fic called [title].
+Finder onCard(String title, String text) =>
+    find.descendant(of: cardOf(title), matching: find.text(text));
+
+/// Chooses [option] in the list named [label] (inside [within], when there
+/// is more than one such list on the screen).
+Future<void> choose(
+  WidgetTester tester,
+  String label,
+  String option, {
+  Finder? within,
+}) async {
+  final named = find.ancestor(
+    of: find.text(label),
+    matching: find.byWidgetPredicate((widget) => widget is Choice),
+  );
+  final list = find.descendant(
+    of: within == null ? named : find.descendant(of: within, matching: named),
+    matching: find.byWidgetPredicate((widget) => widget is DropdownButton),
+  );
+  await pressOn(tester, list);
+  // The list is open: the option in it is the last thing saying so (the
+  // first may be the closed list showing what is chosen now).
+  await tester.tap(find.text(option).last);
+  await tester.pumpAndSettle();
+}
+
+/// The titles of the fic cards on the screen, top to bottom.
+List<String> cardTitles(WidgetTester tester) => [
+  for (final card in tester.widgetList<FicCard>(find.byType(FicCard)))
+    card.entry.work.title,
+];

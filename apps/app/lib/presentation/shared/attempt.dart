@@ -1,0 +1,81 @@
+import 'package:fic_hoard/core/api/api_failure.dart';
+import 'package:fic_hoard/generated/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Opens an address outside the app: a fic on its site.
+typedef OpenLink = Future<void> Function(Uri address);
+
+/// The moment it is. The app asks this, never the clock itself, so a test
+/// can say what day it is.
+typedef Now = DateTime Function();
+
+/// Why something did not work, in words for the reader: the server's own
+/// sentence when it gave one.
+String failureText(AppLocalizations words, ApiFailure failure) =>
+    switch (failure) {
+      // The app is already on its way to the sign-in screen.
+      ApiError(signedOut: true) => words.signedOutElsewhere,
+      ApiError(:final message) => message,
+      Unreachable() => words.problemUnreachable,
+    };
+
+/// A short confirmation that goes away by itself. It is outside the screens:
+/// showing one never redraws what the reader is looking at or typing into.
+void say(ScaffoldMessengerState messenger, String text, {bool bad = false}) {
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(text),
+        behavior: SnackBarBehavior.floating,
+        duration: Duration(seconds: bad ? 7 : 4),
+      ),
+    );
+}
+
+/// Does [action]. If the server refuses, says why and leaves everything
+/// else as it was; if it worked and there is something to say, says [done].
+/// Completes when the action has, and what it changed has been taken in.
+Future<void> attempt(
+  BuildContext context,
+  Future<bool> Function() action, {
+  String? done,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final words = AppLocalizations.of(context);
+  try {
+    final did = await action();
+    if (did && done != null) say(messenger, done);
+  } on ApiFailure catch (failure) {
+    final why = failureText(words, failure);
+    final signedOut = failure is ApiError && failure.signedOut;
+    say(messenger, signedOut ? why : words.didNotWork(why), bad: true);
+  }
+}
+
+/// Asks before something that cannot be taken back, or that does more than
+/// its button says. True when the reader went on.
+Future<bool> confirm(
+  BuildContext context, {
+  required String question,
+  required String yes,
+}) async {
+  final words = AppLocalizations.of(context);
+  final answer = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      content: Text(question),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(words.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(yes),
+        ),
+      ],
+    ),
+  );
+  return answer ?? false;
+}

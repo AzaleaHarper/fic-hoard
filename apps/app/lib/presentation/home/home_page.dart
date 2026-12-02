@@ -1,0 +1,136 @@
+import 'package:fic_hoard/core/api/models.dart';
+import 'package:fic_hoard/core/hoard.dart';
+import 'package:fic_hoard/core/theme.dart';
+import 'package:fic_hoard/generated/app_localizations.dart';
+import 'package:fic_hoard/presentation/hoard/add_dialog.dart';
+import 'package:fic_hoard/presentation/hoard/fic_card.dart';
+import 'package:fic_hoard/presentation/shared/attempt.dart';
+import 'package:fic_hoard/presentation/shell/app_shell.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+/// Home: what is new, what to carry on with, and what was just finished.
+class HomePage extends StatelessWidget {
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final words = AppLocalizations.of(context);
+    final hoard = context.watch<Hoard>();
+    final entries = hoard.entries;
+    if (entries == null) return const HoardNotReady();
+    if (entries.isEmpty) return const _Empty();
+
+    final muted = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(color: HoardColors.of(context).muted);
+    final news = hoard.news;
+    final next = hoard.toContinue;
+    final done = hoard.justFinished;
+    return PlaceBody(
+      children: [
+        SectionHeading(
+          words.homeNewTitle,
+          action: news.length > 1
+              ? OutlinedButton(
+                  onPressed: () =>
+                      attempt(context, hoard.markSeen, done: words.homeAllSeen),
+                  child: Text(words.homeMarkAllSeen),
+                )
+              : null,
+        ),
+        if (news.isEmpty)
+          Text(words.homeNothingNew, style: muted)
+        else
+          for (final e in news) FicCard(e, key: ValueKey('news ${e.key}')),
+        const SizedBox(height: 12),
+        SectionHeading(words.homeContinueTitle),
+        if (next.isEmpty) ...[
+          // Fics with news are in the first section, not here as well: but
+          // they are still being read, and that is said.
+          Text(
+            hoard.readingHasNews ? words.homeNothingElse : words.homeCaughtUp,
+            style: muted,
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: () async {
+                await hoard.show(hoard.view.onShelf(Shelf.toRead));
+                if (context.mounted) context.go('/hoard');
+              },
+              child: Text(words.homePickToRead),
+            ),
+          ),
+        ] else
+          for (final e in next) FicCard(e, key: ValueKey('next ${e.key}')),
+        if (done.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          SectionHeading(words.homeFinishedTitle),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(words.homeFinishedText, style: muted),
+          ),
+          for (final e in done) FicCard(e, key: ValueKey('done ${e.key}')),
+          // After the cards it is about, and saying what it does.
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OutlinedButton(
+              onPressed: hoard.stopAsking,
+              child: Text(words.homeStopAsking(done.length)),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Empty extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) {
+    final words = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return PlaceBody(
+      children: [
+        const SizedBox(height: 24),
+        Center(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Image.asset(
+              'assets/icon.png',
+              width: 96,
+              height: 96,
+              excludeFromSemantics: true,
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Semantics(
+          header: true,
+          child: Text(
+            words.homeEmptyTitle,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.headlineSmall,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Text(words.homeEmptyText, textAlign: TextAlign.center),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Center(
+          child: FilledButton(
+            onPressed: () => showAddDialog(context),
+            child: Text(words.homeEmptyButton),
+          ),
+        ),
+      ],
+    );
+  }
+}

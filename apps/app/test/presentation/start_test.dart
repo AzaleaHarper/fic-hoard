@@ -4,7 +4,6 @@
 import 'package:fic_hoard/core/api/models.dart';
 import 'package:fic_hoard/core/app_store.dart';
 import 'package:fic_hoard/core/session.dart';
-import 'package:fic_hoard/presentation/shell/app_shell.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -342,18 +341,19 @@ void main() {
         final hoard = FakeHoard();
         await pumpApp(tester, hoard: hoard, store: signedInPhone(hoard));
 
+        // Something only that place shows.
+        const shows = {
+          'Home': 'Your hoard is empty',
+          'Discover': 'This screen is being rebuilt.',
+          'Hoard': 'Your hoard',
+          'Account': 'Signed in as reader.',
+        };
         for (final place in placeNames.reversed) {
           await tester.tap(placeCalled(place));
           await tester.pumpAndSettle();
 
           expectOpenPlace(tester, place);
-          expect(
-            find.descendant(
-              of: find.byType(ComingPage),
-              matching: find.text(place),
-            ),
-            findsOneWidget,
-          );
+          expect(find.text(shows[place]!), findsOneWidget);
         }
       });
     }

@@ -1,11 +1,18 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:fic_hoard/core/hoard.dart';
+import 'package:fic_hoard/core/session.dart';
 import 'package:fic_hoard/core/theme.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
+import 'package:fic_hoard/presentation/hoard/add_dialog.dart';
+import 'package:fic_hoard/presentation/shared/attempt.dart';
+import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
-/// From this width the places join a bar along the top; under it they are
+/// From this width the places join the bar along the top; under it they are
 /// along the bottom, where a thumb reaches.
 const _wide = 720.0;
 
@@ -15,15 +22,46 @@ const _barKey = Key('places');
 /// The widest a column of reading gets.
 const _column = 760.0;
 
-/// The four places of the app, around whichever is open.
-class AppShell extends StatelessWidget {
+/// What is around every screen of a reader who is signed in: the app's name,
+/// the way to hoard a fic, and the four places. It holds the reader's
+/// hoard for the screens inside it, from signing in to signing out.
+class AppShell extends StatefulWidget {
   const new({required this.place, super.key});
 
   final StatefulNavigationShell place;
 
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  late final Hoard _hoard;
+  final _folds = Folds();
+
+  @override
+  void initState() {
+    super.initState();
+    final session = context.read<Session>();
+    _hoard = Hoard(
+      api: session.api!,
+      store: session.store,
+      now: context.read<Now>(),
+      onSignedOut: session.signedOutElsewhere,
+    );
+    unawaited(_hoard.load());
+  }
+
+  @override
+  void dispose() {
+    _hoard.dispose();
+    super.dispose();
+  }
+
   // Pressing the place that is open goes back to its first screen.
-  void _open(int index) =>
-      place.goBranch(index, initialLocation: index == place.currentIndex);
+  void _open(int index) => widget.place.goBranch(
+    index,
+    initialLocation: index == widget.place.currentIndex,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -35,31 +73,42 @@ class AppShell extends StatelessWidget {
       (words.tabAccount, Icons.person_outline),
     ];
     final wide = MediaQuery.sizeOf(context).width >= _wide;
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: wide
-            ? Column(
+    final open = widget.place.currentIndex;
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<Hoard>.value(value: _hoard),
+        Provider<Folds>.value(value: _folds),
+      ],
+      child: Builder(
+        builder: (context) {
+          final news = context.select<Hoard, int>((hoard) => hoard.news.length);
+          return Scaffold(
+            body: SafeArea(
+              bottom: false,
+              child: Column(
                 children: [
                   _TopBar(
-                    key: _barKey,
-                    places: places,
-                    open: place.currentIndex,
+                    places: wide ? places : null,
+                    open: open,
+                    news: news,
                     onOpen: _open,
                   ),
-                  Expanded(child: place),
+                  Expanded(child: widget.place),
                 ],
-              )
-            : place,
-      ),
-      bottomNavigationBar: wide
-          ? null
-          : _BottomBar(
-              key: _barKey,
-              places: places,
-              open: place.currentIndex,
-              onOpen: _open,
+              ),
             ),
+            bottomNavigationBar: wide
+                ? null
+                : _BottomBar(
+                    key: _barKey,
+                    places: places,
+                    open: open,
+                    news: news,
+                    onOpen: _open,
+                  ),
+          );
+        },
+      ),
     );
   }
 }
@@ -70,16 +119,21 @@ class _BottomBar extends StatelessWidget {
   const new({
     required this.places,
     required this.open,
+    required this.news,
     required this.onOpen,
     super.key,
   });
 
   final List<_Place> places;
   final int open;
+
+  /// How many fics have something new: said on Home.
+  final int news;
   final ValueChanged<int> onOpen;
 
   @override
   Widget build(BuildContext context) {
+    final words = AppLocalizations.of(context);
     final colors = HoardColors.of(context);
     return NavigationBarTheme(
       data: NavigationBarThemeData(
@@ -106,30 +160,66 @@ class _BottomBar extends StatelessWidget {
         selectedIndex: open,
         onDestinationSelected: onOpen,
         destinations: [
-          for (final (name, icon) in places)
-            NavigationDestination(icon: Icon(icon), label: name),
+          for (final (index, (name, icon)) in places.indexed)
+            NavigationDestination(
+              icon: index == 0 && news > 0
+                  ? _NewsDot(news: news, words: words, child: Icon(icon))
+                  : Icon(icon),
+              label: name,
+            ),
         ],
       ),
     );
   }
 }
 
+/// The count of fics with something new, on the corner of Home.
+class _NewsDot extends StatelessWidget {
+  const new({required this.news, required this.words, required this.child});
+
+  final int news;
+  final AppLocalizations words;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Badge(
+    backgroundColor: HoardColors.of(context).warn,
+    textColor: HoardColors.of(context).brand,
+    label: Text('$news', semanticsLabel: words.tabHomeNews(news)),
+    child: child,
+  );
+}
+
 class _TopBar extends StatelessWidget {
   const new({
     required this.places,
     required this.open,
+    required this.news,
     required this.onOpen,
-    super.key,
   });
 
-  final List<_Place> places;
+  /// The places, when they are up here (a wide window). Null on a phone.
+  final List<_Place>? places;
   final int open;
+  final int news;
   final ValueChanged<int> onOpen;
 
   @override
   Widget build(BuildContext context) {
     final words = AppLocalizations.of(context);
     final colors = HoardColors.of(context);
+    final places = this.places;
+    final name = Text(
+      words.appName,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.fade,
+      style: TextStyle(
+        color: colors.onBrand,
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+      ),
+    );
     return Material(
       color: colors.brand,
       child: Padding(
@@ -146,25 +236,38 @@ class _TopBar extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 10),
-            Text(
-              words.appName,
-              style: TextStyle(
-                color: colors.onBrand,
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
+            if (places == null)
+              // On a phone the name gives way before the button does: large
+              // print, or a long translation, shortens it and breaks nothing.
+              Expanded(child: name)
+            else ...[
+              name,
+              const SizedBox(width: 12),
+              Row(
+                key: _barKey,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (index, (name, icon)) in places.indexed)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: _TopTab(
+                        name: name,
+                        icon: icon,
+                        open: index == open,
+                        news: index == 0 ? news : 0,
+                        onOpen: () => onOpen(index),
+                      ),
+                    ),
+                ],
               ),
-            ),
+              const Spacer(),
+            ],
             const SizedBox(width: 12),
-            for (final (index, (name, icon)) in places.indexed)
-              Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: _TopTab(
-                  name: name,
-                  icon: icon,
-                  open: index == open,
-                  onOpen: () => onOpen(index),
-                ),
-              ),
+            FilledButton.icon(
+              onPressed: () => showAddDialog(context),
+              icon: const Icon(Icons.add, size: 20),
+              label: Text(words.hoardAFic),
+            ),
           ],
         ),
       ),
@@ -177,20 +280,24 @@ class _TopTab extends StatelessWidget {
     required this.name,
     required this.icon,
     required this.open,
+    required this.news,
     required this.onOpen,
   });
 
   final String name;
   final IconData icon;
   final bool open;
+  final int news;
   final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
+    final words = AppLocalizations.of(context);
     final colors = HoardColors.of(context);
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(10),
     );
+    final picture = Icon(icon, size: 20, color: colors.onBrand);
     return Semantics(
       button: true,
       selected: open,
@@ -208,7 +315,10 @@ class _TopTab extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: 20, color: colors.onBrand),
+                  if (news > 0)
+                    _NewsDot(news: news, words: words, child: picture)
+                  else
+                    picture,
                   const SizedBox(width: 8),
                   Text(
                     name,
@@ -228,8 +338,23 @@ class _TopTab extends StatelessWidget {
   }
 }
 
+/// Which folded-away parts of the screens the reader has opened (a card's
+/// "Manage", the hoard's filters). Kept here, above the screens, so that
+/// scrolling a card away and back, or the card moving in its list, does not
+/// fold it shut.
+class Folds {
+  final _open = <String>{};
+
+  bool isOpen(String fold) => _open.contains(fold);
+
+  // Called by the fold itself, which has already redrawn.
+  void set(String fold, bool open) =>
+      open ? _open.add(fold) : _open.remove(fold);
+}
+
 /// What a place shows: one column that scrolls, no wider than is good to
-/// read, in the middle of a wide window.
+/// read, in the middle of a wide window. Only what is near the screen is
+/// built: a hoard can be hundreds of fics.
 class PlaceBody extends StatelessWidget {
   const new({required this.children, super.key});
 
@@ -237,14 +362,71 @@ class PlaceBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) => ListView(
+    builder: (context, box) => ListView.builder(
       padding: EdgeInsets.symmetric(
         horizontal: math.max(16, (box.maxWidth - _column) / 2),
         vertical: 18,
       ),
-      children: children,
+      itemCount: children.length,
+      itemBuilder: (context, index) => children[index],
     ),
   );
+}
+
+/// The name of a part of a screen, with (sometimes) the one thing to do to
+/// all of it beside it.
+class SectionHeading extends StatelessWidget {
+  const new(this.text, {this.action, super.key});
+
+  final String text;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Wrap(
+      spacing: 12,
+      runSpacing: 6,
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(text, style: Theme.of(context).textTheme.titleLarge),
+        ),
+        ?action,
+      ],
+    ),
+  );
+}
+
+/// Shown in place of a screen about the hoard while the hoard is on its
+/// way, or when it could not be fetched.
+class HoardNotReady extends StatelessWidget {
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final words = AppLocalizations.of(context);
+    final hoard = context.watch<Hoard>();
+    final problem = hoard.problem;
+    if (problem == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return PlaceBody(
+      children: [
+        Problem('${words.loadFailed} ${failureText(words, problem)}'),
+        const SizedBox(height: 12),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: FilledButton(
+            onPressed: hoard.loading ? null : hoard.load,
+            child: Text(words.unreachableRetry),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// A place whose screen has not been built in this app yet.

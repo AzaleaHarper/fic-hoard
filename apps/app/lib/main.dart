@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,5 +25,12 @@ void main() {
     home: kIsWeb ? Uri.parse(Uri.base.origin) : null,
   );
   unawaited(session.start());
-  runApp(FicHoardApp(session: session));
+  runApp(
+    FicHoardApp(
+      session: session,
+      // A fic opens on its own site: in the browser, or the site's app.
+      openLink: (address) =>
+          launchUrl(address, mode: LaunchMode.externalApplication),
+    ),
+  );
 }
