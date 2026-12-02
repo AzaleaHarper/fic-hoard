@@ -1,25 +1,23 @@
 import 'dart:convert';
 
 import 'package:fic_hoard/core/api/api_failure.dart';
+import 'package:fic_hoard/core/api/hoard_api.dart';
 import 'package:fic_hoard/core/api/models.dart';
 import 'package:http/http.dart' as http;
 
-/// The Fic Hoard server's HTTP API (`docs/API.md`), and nothing else.
-///
-/// Every method is a `Future` that completes when the server has answered:
-/// whoever calls it (a screen, a test) waits on that, never on a clock.
-class ApiClient {
+/// A Fic Hoard server, asked over HTTP.
+class ApiClient implements HoardApi {
   new({required Uri server, http.Client? client, this.token})
     : _base = _baseOf(server),
       _http = client ?? http.Client();
 
-  /// The sign-in (or device) token sent with every request that needs one.
+  @override
   String? token;
 
   final Uri _base;
   final http.Client _http;
 
-  /// The address of the server, as the reader gave it.
+  @override
   Uri get server => _base.replace(path: _trim(_base.path, '/v1'));
 
   static String _trim(String path, String suffix) => path.endsWith(suffix)
@@ -38,10 +36,11 @@ class ApiClient {
     );
   }
 
-  /// Is a Fic Hoard server at this address, and how does it let people in?
+  @override
   Future<Health> health() async =>
       Health.fromJson(await _object('GET', '/health', auth: false));
 
+  @override
   Future<SignedIn> signIn({
     required String username,
     required String password,
@@ -55,6 +54,7 @@ class ApiClient {
     ),
   );
 
+  @override
   Future<SignedIn> createAccount({
     required String username,
     required String password,
@@ -68,13 +68,14 @@ class ApiClient {
     ),
   );
 
-  /// Ends the sign-in this client holds.
+  @override
   Future<void> signOut() => _send('DELETE', '/sessions/current');
 
+  @override
   Future<Account> account() async =>
       Account.fromJson(await _object('GET', '/account'));
 
-  /// The reader's hoard, or one shelf of it.
+  @override
   Future<List<Entry>> library({Shelf? shelf}) async {
     final answer = await _object(
       'GET',
@@ -87,7 +88,7 @@ class ApiClient {
     ];
   }
 
-  /// Adds a fic to the hoard, or moves it to another shelf.
+  @override
   Future<Entry> hoard(WorkRef work, {Shelf? shelf}) async => Entry.fromJson(
     await _object(
       'PUT',
@@ -96,13 +97,14 @@ class ApiClient {
     ),
   );
 
+  @override
   Future<Entry> entry(WorkId work) async =>
       Entry.fromJson(await _object('GET', _entryPath(work)));
 
-  /// Removes the fic from the hoard, with its reading log.
+  @override
   Future<void> unhoard(WorkId work) => _send('DELETE', _entryPath(work));
 
-  /// Lets go of the connection underneath. The client is not used after.
+  @override
   void close() => _http.close();
 
   static String _entryPath(WorkId work) =>
