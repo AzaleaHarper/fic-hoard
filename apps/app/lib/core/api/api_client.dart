@@ -411,8 +411,12 @@ class ApiClient implements HoardApi {
       try {
         answer = jsonDecode(utf8.decode(response.bodyBytes));
       } on FormatException catch (e) {
-        // A page that is not JSON: something else lives at this address.
-        throw Unreachable(e);
+        // A page that is not JSON: something else lives at this address,
+        // or stands in front of the server and says it has a problem.
+        throw Unreachable(
+          e,
+          status: response.statusCode >= 400 ? response.statusCode : null,
+        );
       }
     }
     if (response.statusCode >= 400) {
@@ -424,7 +428,10 @@ class ApiClient implements HoardApi {
           message: '${error['message']}',
         );
       }
-      throw Unreachable('HTTP ${response.statusCode} from $uri');
+      throw Unreachable(
+        'HTTP ${response.statusCode} from $uri',
+        status: response.statusCode,
+      );
     }
     return answer;
   }

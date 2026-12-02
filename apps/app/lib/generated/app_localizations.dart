@@ -2788,12 +2788,6 @@ abstract class AppLocalizations {
   /// **'Delete {name} AND the {count, plural, =1{1 person} other{{count} people}} they invited (directly or through others)? All of their data is erased. This cannot be undone.'**
   String personDeleteAllAsk(String name, int count);
 
-  /// No description provided for @personDeletedAll.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{Deleted 1 account.} other{Deleted {count} accounts.}}'**
-  String personDeletedAll(int count);
-
   /// No description provided for @privacyContactText.
   ///
   /// In en, this message translates to:
@@ -2811,6 +2805,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'There was no fic link in what was shared.'**
   String get shareNothing;
+
+  /// No description provided for @noticeSignedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out.'**
+  String get noticeSignedOut;
+
+  /// No description provided for @noticeSignedOutUntoldBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out of this browser. The server could not be told: use \"Sign out everywhere else\" from another sign-in to be sure.'**
+  String get noticeSignedOutUntoldBrowser;
+
+  /// No description provided for @noticeSignedOutUntoldApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out of this app. The server could not be told: use \"Sign out everywhere else\" from another sign-in to be sure.'**
+  String get noticeSignedOutUntoldApp;
+
+  /// No description provided for @unreachableSignOutBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out of this browser instead'**
+  String get unreachableSignOutBrowser;
+
+  /// No description provided for @unreachableSignOutApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out of this app instead'**
+  String get unreachableSignOutApp;
+
+  /// No description provided for @pageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{page} · Fic Hoard'**
+  String pageTitle(String page);
+
+  /// No description provided for @titleBrowse.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse · Discover'**
+  String get titleBrowse;
+
+  /// No description provided for @titlePeople.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get titlePeople;
+
+  /// No description provided for @homeEmptyInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'On a phone: install this app from your browser menu, then use Share on any fic page.'**
+  String get homeEmptyInstall;
+
+  /// No description provided for @goHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Home'**
+  String get goHome;
+
+  /// No description provided for @problemServer.
+  ///
+  /// In en, this message translates to:
+  /// **'The server had a problem. Try again in a moment.'**
+  String get problemServer;
+
+  /// No description provided for @personDeletedNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted {names}.'**
+  String personDeletedNames(String names);
 }
 
 class _AppLocalizationsDelegate

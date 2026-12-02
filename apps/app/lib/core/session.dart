@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fic_hoard/core/api/api_failure.dart';
 import 'package:fic_hoard/core/api/hoard_api.dart';
 import 'package:fic_hoard/core/api/models.dart';
@@ -43,6 +45,19 @@ Uri? serverAddress(String typed) {
 /// Which server the app talks to and who is signed in: the one place that
 /// knows, and that every screen listens to.
 ///
+/// How the reader came to the way in, when that needs saying.
+enum SessionNotice {
+  /// They signed out, and the server knows.
+  signedOut,
+
+  /// They signed out here, and the server could not be told: the sign-in
+  /// may still be good for someone who holds it.
+  signedOutUntold,
+
+  /// The server ended the sign-in: somewhere else, or because it was old.
+  wasSignedOut,
+}
+
 /// Each method is a `Future` that completes when the server has answered
 /// and this object has taken the answer in. [busy] is true in between.
 class Session extends ChangeNotifier {
@@ -76,6 +91,14 @@ class Session extends ChangeNotifier {
   /// True while a question to the server is unanswered.
   bool get busy => _asking > 0;
   int _asking = 0;
+
+  /// What the way in has to say about how the reader came to it. Gone at
+  /// the next attempt to sign in.
+  SessionNotice? get notice => _notice;
+  SessionNotice? _notice;
+
+  /// True when a sign-in is kept on this device, good or not.
+  bool get holdsSignIn => _api?.token != null;
 
   /// True when the reader chooses the server themselves (not in a browser).
   bool get choosesServer => _home == null;
@@ -125,11 +148,12 @@ class Session extends ChangeNotifier {
 
   Future<void> signIn({required String username, required String password}) =>
       _ask(() async {
+        _notice = null;
         await _take(
           await _api!.signIn(
             username: username,
             password: password,
-            device: 'Fic Hoard app',
+            device: _home == null ? 'Fic Hoard app' : 'Fic Hoard in a browser',
           ),
         );
       });
@@ -139,6 +163,7 @@ class Session extends ChangeNotifier {
     required String password,
     String? invite,
   }) => _ask(() async {
+    _notice = null;
     await _take(
       await _api!.createAccount(
         username: username,
@@ -149,19 +174,37 @@ class Session extends ChangeNotifier {
   });
 
   /// Signs out here. The sign-in is ended on the server when it can be
-  /// reached, and forgotten on this device either way.
-  Future<void> signOut() => _ask(() async {
-    try {
-      await _api!.signOut();
-    } on ApiFailure {
-      // Nothing more can be done about a server that is not there.
-    }
-    await _forget();
-  });
+  /// reached, and forgotten on this device either way: a server that does
+  /// not answer is not waited for longer than [patience], and the reader
+  /// is told that it could not be told.
+  Future<void> signOut({Duration patience = const Duration(seconds: 8)}) =>
+      _ask(() async {
+        var told = true;
+        try {
+          await _api!.signOut().timeout(patience);
+        } on ApiError {
+          // Refused: the sign-in was no longer good, which is what was wanted.
+        } on ApiFailure {
+          told = false;
+        } on TimeoutException {
+          told = false;
+        }
+        await _forget(
+          notice: told
+              ? SessionNotice.signedOut
+              : SessionNotice.signedOutUntold,
+        );
+      });
+
+  /// Forgets the sign-in on this device without a word to the server: the
+  /// way out when the server does not answer.
+  Future<void> signOutHere() =>
+      _ask(() => _forget(notice: SessionNotice.signedOutUntold));
 
   /// What a screen calls when the server refuses a request of its own
   /// because the sign-in is no longer good.
-  Future<void> signedOutElsewhere() => _ask(_forget);
+  Future<void> signedOutElsewhere() =>
+      _ask(() => _forget(notice: SessionNotice.wasSignedOut));
 
   /// What the Account screen calls when the reader has deleted their
   /// account: nothing of it stays on this device.
@@ -187,9 +230,10 @@ class Session extends ChangeNotifier {
 
   /// Nothing of the last reader stays on the device: not the sign-in, not
   /// how they had their hoard shown, not their answers.
-  Future<void> _forget() async {
+  Future<void> _forget({SessionNotice? notice}) async {
     _api!.token = null;
     _account = null;
+    _notice = notice;
     for (final key in StoreKey.values) {
       if (key != StoreKey.server) await _store.write(key, null);
     }
@@ -206,7 +250,9 @@ class Session extends ChangeNotifier {
       _account = await api.account();
       _become(SessionStage.signedIn);
     } on ApiFailure catch (e) {
-      if (e is ApiError && e.signedOut) return await _forget();
+      if (e is ApiError && e.signedOut) {
+        return await _forget(notice: SessionNotice.wasSignedOut);
+      }
       // Whether the sign-in is still good is not known: it is kept.
       _become(SessionStage.unreachable);
     }

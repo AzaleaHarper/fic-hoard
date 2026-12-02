@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/core/discover.dart';
 import 'package:fic_hoard/core/hoard.dart';
 import 'package:fic_hoard/core/my_account.dart';
@@ -28,15 +29,25 @@ const placeColumn = 760.0;
 /// the way to hoard a fic, and the four places. It holds the reader's
 /// hoard for the screens inside it, from signing in to signing out.
 class AppShell extends StatefulWidget {
-  const new({required this.place, super.key});
+  const new({required this.place, required this.at, super.key});
 
   final StatefulNavigationShell place;
+
+  /// The address of the screen that is showing.
+  final String at;
 
   @override
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
+  /// A reader who looks away for less than this is not looked up again.
+  static const _away = Duration(seconds: 5);
+
+  late final Now _now;
+
+  // When the hoard was last asked for.
+  late DateTime _looked;
   late final Hoard _hoard;
   late final Discover _discover;
   late final MyAccount _mine;
@@ -46,6 +57,8 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     final session = context.read<Session>();
+    _now = context.read<Now>();
+    _looked = _now();
     _hoard = Hoard(
       api: session.api!,
       store: session.store,
@@ -62,10 +75,25 @@ class _AppShellState extends State<AppShell> {
     );
     _mine = MyAccount(api: session.api!, session: session);
     unawaited(_hoard.load());
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  // The reader has come back to the app (another tab, another app, the
+  // phone unlocked): what they read elsewhere meanwhile is fetched, without
+  // a word, and what they are looking at stays until it is in.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    final now = _now();
+    if (now.difference(_looked) < _away) return;
+    _looked = now;
+    unawaited(_hoard.refresh());
+    unawaited(context.read<Session>().refreshAccount());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _mine.dispose();
     _discover.dispose();
     _hoard.dispose();
@@ -99,30 +127,46 @@ class _AppShellState extends State<AppShell> {
       child: Builder(
         builder: (context) {
           final news = context.select<Hoard, int>((hoard) => hoard.news.length);
-          return Scaffold(
-            body: SafeArea(
-              bottom: false,
-              child: Column(
-                children: [
-                  _TopBar(
-                    places: wide ? places : null,
-                    open: open,
-                    news: news,
-                    onOpen: _open,
-                  ),
-                  Expanded(child: widget.place),
-                ],
+          // What the browser's tab (and a phone's list of open apps) says.
+          final page = switch (widget.at) {
+            '/discover' => words.tabDiscover,
+            '/discover/browse' => words.titleBrowse,
+            '/hoard' || sharePath => words.hoardTitle,
+            '/account' => words.tabAccount,
+            importPath => words.importTitle,
+            peoplePath => words.titlePeople,
+            privacyPath => words.privacyTitle,
+            _ => words.tabHome,
+          };
+          return Title(
+            title: words.pageTitle(page),
+            color: Theme.of(context).colorScheme.primary,
+            child: Scaffold(
+              body: SafeArea(
+                bottom: false,
+                child: Column(
+                  children: [
+                    _TopBar(
+                      places: wide ? places : null,
+                      open: open,
+                      news: news,
+                      onOpen: _open,
+                      onHome: () => context.go('/'),
+                    ),
+                    Expanded(child: widget.place),
+                  ],
+                ),
               ),
+              bottomNavigationBar: wide
+                  ? null
+                  : _BottomBar(
+                      key: _barKey,
+                      places: places,
+                      open: open,
+                      news: news,
+                      onOpen: _open,
+                    ),
             ),
-            bottomNavigationBar: wide
-                ? null
-                : _BottomBar(
-                    key: _barKey,
-                    places: places,
-                    open: open,
-                    news: news,
-                    onOpen: _open,
-                  ),
           );
         },
       ),
@@ -213,7 +257,11 @@ class _TopBar extends StatelessWidget {
     required this.open,
     required this.news,
     required this.onOpen,
+    required this.onHome,
   });
+
+  /// Goes to the first screen: what pressing an app's name does on the web.
+  final VoidCallback onHome;
 
   /// The places, when they are up here (a wide window). Null on a phone.
   final List<_Place>? places;
@@ -237,28 +285,46 @@ class _TopBar extends StatelessWidget {
         fontWeight: FontWeight.w700,
       ),
     );
+    final home = Tooltip(
+      message: words.goHome,
+      child: InkWell(
+        onTap: onHome,
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.asset(
+                  'assets/icon.png',
+                  width: 34,
+                  height: 34,
+                  excludeFromSemantics: true,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Flexible(child: name),
+            ],
+          ),
+        ),
+      ),
+    );
     return Material(
       color: colors.brand,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         child: Row(
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Image.asset(
-                'assets/icon.png',
-                width: 34,
-                height: 34,
-                excludeFromSemantics: true,
-              ),
-            ),
-            const SizedBox(width: 10),
             if (places == null)
               // On a phone the name gives way before the button does: large
               // print, or a long translation, shortens it and breaks nothing.
-              Expanded(child: name)
+              Expanded(
+                child: Align(alignment: Alignment.centerLeft, child: home),
+              )
             else ...[
-              name,
+              home,
               const SizedBox(width: 12),
               Row(
                 key: _barKey,

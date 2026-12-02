@@ -1366,15 +1366,6 @@
       }
     }
   },
-  "personDeletedAll": "{count, plural, =1{Deleted 1 account.} other{Deleted {count} accounts.}}",
-  "@personDeletedAll": {
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
   "privacyContactText": "The person running this server can be reached at: {contact}",
   "@privacyContactText": {
     "placeholders": {
@@ -1384,5 +1375,31 @@
     }
   },
   "privacyBackToSignIn": "Go back to sign in",
-  "shareNothing": "There was no fic link in what was shared."
+  "shareNothing": "There was no fic link in what was shared.",
+  "noticeSignedOut": "Signed out.",
+  "noticeSignedOutUntoldBrowser": "Signed out of this browser. The server could not be told: use \"Sign out everywhere else\" from another sign-in to be sure.",
+  "noticeSignedOutUntoldApp": "Signed out of this app. The server could not be told: use \"Sign out everywhere else\" from another sign-in to be sure.",
+  "unreachableSignOutBrowser": "Sign out of this browser instead",
+  "unreachableSignOutApp": "Sign out of this app instead",
+  "pageTitle": "{page} · Fic Hoard",
+  "@pageTitle": {
+    "placeholders": {
+      "page": {
+        "type": "String"
+      }
+    }
+  },
+  "titleBrowse": "Browse · Discover",
+  "titlePeople": "People",
+  "homeEmptyInstall": "On a phone: install this app from your browser menu, then use Share on any fic page.",
+  "goHome": "Go to Home",
+  "problemServer": "The server had a problem. Try again in a moment.",
+  "personDeletedNames": "Deleted {names}.",
+  "@personDeletedNames": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  }
 }

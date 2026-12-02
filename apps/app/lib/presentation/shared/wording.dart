@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:fic_hoard/core/api/models.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:flutter/widgets.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 
 /// The shelves, in the order a fic usually moves through them.
@@ -57,11 +60,39 @@ String longDate(BuildContext context, String iso) {
   final then = _when(iso);
   if (then == null) return iso;
   final day = iso.contains('T') ? then.toLocal() : then;
-  return DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag())
+  return DateFormat.yMMMd(_formats(context))
       .format(DateTime(day.year, day.month, day.day));
 }
 
+/// Whose way of writing dates and numbers is used: the reader's own
+/// region's when it writes the language the app is in ("4 Mar 2026" in
+/// Britain, "Mar 4, 2026" in the United States), and the app's language's
+/// otherwise, so that a date is never in one language inside a sentence in
+/// another.
+String _formats(BuildContext context) {
+  _everyRegion();
+  final app = Localizations.localeOf(context);
+  final device = View.of(context).platformDispatcher.locale;
+  if (device.languageCode != app.languageCode) return app.toLanguageTag();
+  // The region's own way if it is known, the language's otherwise.
+  return Intl.verifiedLocale(
+        device.toLanguageTag(),
+        DateFormat.localeExists,
+        onFailure: (_) => app.toLanguageTag(),
+      ) ??
+      app.toLanguageTag();
+}
+
+// How every region writes its dates, taken in once. It is done by the time
+// the call returns: what it hands back is only for those who wait.
+void _everyRegion() {
+  if (_everyRegionKnown) return;
+  _everyRegionKnown = true;
+  unawaited(initializeDateFormatting());
+}
+
+bool _everyRegionKnown = false;
+
 /// A whole number as the reader's language writes it: 41,250.
 String number(BuildContext context, int value) =>
-    NumberFormat.decimalPattern(Localizations.localeOf(context).toLanguageTag())
-        .format(value);
+    NumberFormat.decimalPattern(_formats(context)).format(value);

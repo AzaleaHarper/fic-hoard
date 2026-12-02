@@ -93,6 +93,39 @@ class Hoard extends ChangeNotifier {
     }
   }
 
+  /// Fetches the hoard again without a word: what is shown stays until the
+  /// answer is in, and a server that does not answer changes nothing. For
+  /// when the reader comes back to the app, having read somewhere else.
+  /// True when what came back was not what was held.
+  Future<bool> refresh() async {
+    final held = _entries;
+    if (held == null || _loading || _acting || _refreshing) return false;
+    _refreshing = true;
+    final puts = _puts;
+    try {
+      final fetched = await _guarded(_api.library);
+      // Something was done here while the answer was on its way: what is
+      // held is newer than what was fetched.
+      if (puts != _puts || _acting || listEquals(fetched, _entries)) {
+        return false;
+      }
+      _entries = fetched;
+      _settle();
+      _onChanged?.call();
+      notifyListeners();
+      return true;
+    } on ApiFailure {
+      return false;
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  bool _refreshing = false;
+
+  // How many times something here has been changed by the reader.
+  int _puts = 0;
+
   // --- what the screens show ---------------------------------------------
 
   /// True for a fic with something new that the reader may still want:
@@ -310,6 +343,7 @@ class Hoard extends ChangeNotifier {
 
   /// Takes in what the server now says about one fic.
   void _put(Entry entry) {
+    _puts++;
     final entries = [...?_entries];
     final at = entries.indexWhere((e) => e.key == entry.key);
     if (at < 0) {

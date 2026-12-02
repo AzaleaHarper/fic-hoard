@@ -158,7 +158,12 @@ final _orders = <HoardOrder, Comparator<Entry>>{
   HoardOrder.mostUnread: (a, b) => b.unreadChapters.compareTo(a.unreadChapters),
   // A length that is not known is neither short nor long: last either way.
   HoardOrder.shortest: (a, b) =>
-      (a.work.words ?? 1 << 40).compareTo(b.work.words ?? 1 << 40),
+      // A length that is not known comes last. Said outright, not with a
+      // number "larger than any fic": in a browser whole numbers are not
+      // what they are on a phone, and such a number came out as nothing.
+      a.work.words == null || b.work.words == null
+      ? (a.work.words == null ? 1 : 0) - (b.work.words == null ? 1 : 0)
+      : a.work.words!.compareTo(b.work.words!),
   HoardOrder.longest: (a, b) =>
       (b.work.words ?? -1).compareTo(a.work.words ?? -1),
   HoardOrder.title: (a, b) => _name(a).compareTo(_name(b)),

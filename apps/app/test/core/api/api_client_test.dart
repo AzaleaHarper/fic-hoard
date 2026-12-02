@@ -105,4 +105,29 @@ void main() {
 
     await expectLater(api.health(), throwsA(isA<Unreachable>()));
   });
+
+  test("an error that is not the server's own (a proxy in front of it) is "
+      'told apart from no answer at all', () async {
+    final proxy = clientAnswering(
+      (_) => http.Response('<html>502 Bad Gateway</html>', 502),
+    );
+    final bare = clientAnswering((_) => http.Response('', 503));
+    final gone = ApiClient(
+      server: Uri.parse('https://hoard.example'),
+      client: MockClient((_) async => throw http.ClientException('no route')),
+    );
+
+    await expectLater(
+      proxy.health(),
+      throwsA(isA<Unreachable>().having((e) => e.status, 'status', 502)),
+    );
+    await expectLater(
+      bare.health(),
+      throwsA(isA<Unreachable>().having((e) => e.status, 'status', 503)),
+    );
+    await expectLater(
+      gone.health(),
+      throwsA(isA<Unreachable>().having((e) => e.status, 'status', isNull)),
+    );
+  });
 }

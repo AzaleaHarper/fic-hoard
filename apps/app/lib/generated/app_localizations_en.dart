@@ -2124,21 +2124,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String personDeletedAll(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String countString = countNumberFormat.format(count);
-
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Deleted $countString accounts.',
-      one: 'Deleted 1 account.',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String privacyContactText(String contact) {
     return 'The person running this server can be reached at: $contact';
   }
@@ -2148,4 +2133,48 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shareNothing => 'There was no fic link in what was shared.';
+
+  @override
+  String get noticeSignedOut => 'Signed out.';
+
+  @override
+  String get noticeSignedOutUntoldBrowser =>
+      'Signed out of this browser. The server could not be told: use \"Sign out everywhere else\" from another sign-in to be sure.';
+
+  @override
+  String get noticeSignedOutUntoldApp =>
+      'Signed out of this app. The server could not be told: use \"Sign out everywhere else\" from another sign-in to be sure.';
+
+  @override
+  String get unreachableSignOutBrowser => 'Sign out of this browser instead';
+
+  @override
+  String get unreachableSignOutApp => 'Sign out of this app instead';
+
+  @override
+  String pageTitle(String page) {
+    return '$page · Fic Hoard';
+  }
+
+  @override
+  String get titleBrowse => 'Browse · Discover';
+
+  @override
+  String get titlePeople => 'People';
+
+  @override
+  String get homeEmptyInstall =>
+      'On a phone: install this app from your browser menu, then use Share on any fic page.';
+
+  @override
+  String get goHome => 'Go to Home';
+
+  @override
+  String get problemServer =>
+      'The server had a problem. Try again in a moment.';
+
+  @override
+  String personDeletedNames(String names) {
+    return 'Deleted $names.';
+  }
 }

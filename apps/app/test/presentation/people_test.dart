@@ -340,7 +340,7 @@ void main() {
     });
 
     testWidgets('with everyone they let in is its own button, which says how '
-        'many', (tester) async {
+        'many, and afterwards who', (tester) async {
       await letIn('wren', by: 'keeper');
       await letIn('ash', by: 'wren');
       await letIn('birch', by: 'ash');
@@ -362,7 +362,7 @@ void main() {
         _answer('Delete wren and the 2 people they invited'),
       );
 
-      expect(find.text('Deleted 3 accounts.'), findsOneWidget);
+      expect(find.text('Deleted wren, ash, birch.'), findsOneWidget);
       expect(find.text('1 account. $_facts'), findsOneWidget);
       expect(await everyone(), ['keeper']);
     });

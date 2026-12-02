@@ -522,6 +522,19 @@ void main() {
         expect(joined.username, 'wren');
       });
 
+      testWidgets('the Enter key in the note makes it, as the button does', (
+        tester,
+      ) async {
+        await open(tester);
+
+        await typeInto(tester, 'Who is it for? (optional)', 'Wren');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+
+        await expectShown(tester, 'Send this link. It is not shown again.');
+        await reveal(tester, listedCalled('Wren'));
+      });
+
       testWidgets('one made without a note says so', (tester) async {
         await open(tester);
 

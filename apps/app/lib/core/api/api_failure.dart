@@ -25,9 +25,14 @@ final class ApiError extends ApiFailure {
 
 /// No answer came: no network, a wrong address, or not a Fic Hoard server.
 final class Unreachable extends ApiFailure {
-  const new(this.cause);
+  const new(this.cause, {this.status});
 
   final Object cause;
+
+  /// The HTTP status, when something did answer and it was an error that
+  /// was not the server's own (a proxy in front of it saying "502"): the
+  /// connection is fine, and the server is not.
+  final int? status;
 
   @override
   String toString() => 'Unreachable($cause)';

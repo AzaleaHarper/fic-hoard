@@ -30,6 +30,17 @@ class UnreachablePage extends StatelessWidget {
           onPressed: session.busy ? null : session.retry,
           child: Text(words.unreachableRetry),
         ),
+        // A server that never answers again must not be a dead end: the
+        // sign-in kept here can be put down without it.
+        if (session.holdsSignIn)
+          TextButton(
+            onPressed: session.busy ? null : session.signOutHere,
+            child: Text(
+              session.choosesServer
+                  ? words.unreachableSignOutApp
+                  : words.unreachableSignOutBrowser,
+            ),
+          ),
         if (session.choosesServer)
           TextButton(
             onPressed: session.busy ? null : session.forgetServer,

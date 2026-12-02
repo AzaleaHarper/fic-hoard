@@ -13,6 +13,14 @@ class FrontPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final words = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    return Title(
+      title: words.appName,
+      color: theme.colorScheme.primary,
+      child: _page(context, words, theme),
+    );
+  }
+
+  Widget _page(BuildContext context, AppLocalizations words, ThemeData theme) {
     return Scaffold(
       body: SafeArea(
         child: Center(

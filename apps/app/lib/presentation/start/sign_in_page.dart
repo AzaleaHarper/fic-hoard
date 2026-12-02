@@ -5,7 +5,9 @@ import 'package:fic_hoard/core/api/api_failure.dart';
 import 'package:fic_hoard/core/api/models.dart';
 import 'package:fic_hoard/core/session.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
+import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/section.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -67,8 +69,8 @@ class _SignInPageState extends State<SignInPage> {
     } on ApiError catch (e) {
       // The server's own sentence: it knows what was wrong.
       if (mounted) setState(() => _problem = e.message);
-    } on Unreachable {
-      if (mounted) setState(() => _problem = words.problemUnreachable);
+    } on Unreachable catch (e) {
+      if (mounted) setState(() => _problem = failureText(words, e));
     }
   }
 
@@ -80,9 +82,21 @@ class _SignInPageState extends State<SignInPage> {
     final creating = _creating && signup != Signup.closed;
     final withInvite = creating && signup == Signup.invite;
     final problem = _problem;
+    final inBrowser = !session.choosesServer;
+    // How the reader came here, until they try to sign in.
+    final notice = switch (session.notice) {
+      _ when problem != null => null,
+      null => null,
+      SessionNotice.signedOut => words.noticeSignedOut,
+      SessionNotice.signedOutUntold when inBrowser =>
+        words.noticeSignedOutUntoldBrowser,
+      SessionNotice.signedOutUntold => words.noticeSignedOutUntoldApp,
+      SessionNotice.wasSignedOut => words.signedOutElsewhere,
+    };
     void submit() => _submit(withInvite: withInvite);
     return FrontPage(
       children: [
+        if (notice != null) Notice(children: [Text(notice)]),
         const SizedBox(height: 24),
         if (creating && _invited) ...[
           Text(words.authInvited),

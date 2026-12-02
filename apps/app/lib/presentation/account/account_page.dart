@@ -127,6 +127,11 @@ class _AccountPageState extends State<AccountPage> with Visits {
     final account = session.account;
     final access = mine.access;
     final invites = mine.invites ?? const <Invite>[];
+    Future<void> createInvite() => attempt(context, () async {
+      await mine.createInvite(_inviteNote.text);
+      _inviteNote.clear();
+      return true;
+    });
     final heading = Semantics(
       header: true,
       child: Text(words.tabAccount, style: theme.textTheme.headlineSmall),
@@ -371,6 +376,7 @@ class _AccountPageState extends State<AccountPage> with Visits {
                   controller: _inviteNote,
                   maxLength: 100,
                   textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => createInvite(),
                   decoration: InputDecoration(
                     labelText: words.inviteNote,
                     hintText: words.inviteNoteHint,
@@ -381,11 +387,7 @@ class _AccountPageState extends State<AccountPage> with Visits {
                 ),
                 const SizedBox(height: 8),
                 FilledButton(
-                  onPressed: () => attempt(context, () async {
-                    await mine.createInvite(_inviteNote.text);
-                    _inviteNote.clear();
-                    return true;
-                  }),
+                  onPressed: createInvite,
                   child: Text(words.inviteCreate),
                 ),
               ],

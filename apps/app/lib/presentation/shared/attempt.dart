@@ -16,6 +16,7 @@ String failureText(AppLocalizations words, ApiFailure failure) =>
       // The app is already on its way to the sign-in screen.
       ApiError(signedOut: true) => words.signedOutElsewhere,
       ApiError(:final message) => message,
+      Unreachable(status: != null) => words.problemServer,
       Unreachable() => words.problemUnreachable,
     };
 
@@ -47,9 +48,9 @@ Future<void> attempt(
     final did = await action();
     if (did && done != null) say(messenger, done);
   } on ApiFailure catch (failure) {
-    final why = failureText(words, failure);
-    final signedOut = failure is ApiError && failure.signedOut;
-    say(messenger, signedOut ? why : words.didNotWork(why), bad: true);
+    // Signed out: the way in, where the reader now is, says so itself.
+    if (failure is ApiError && failure.signedOut) return;
+    say(messenger, words.didNotWork(failureText(words, failure)), bad: true);
   }
 }
 

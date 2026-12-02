@@ -1,3 +1,7 @@
+// What a phone or a computer does: in a browser these ways do not exist.
+@TestOn('vm')
+library;
+
 import 'dart:convert';
 import 'dart:typed_data';
 

@@ -137,3 +137,37 @@ test('a browser that kept the service worker of the web app before this one is r
 
   await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
 });
+
+test("the browser's tab says which place is open", async ({ page, hoard }) => {
+  await page.goto(`${hoard.origin}/account`);
+  await expect(page).toHaveTitle('Fic Hoard');
+  await signIn(page);
+
+  await expect(page).toHaveTitle('Account · Fic Hoard');
+  await place(page, 'Hoard').click();
+  await expect(page).toHaveTitle('Your hoard · Fic Hoard');
+});
+
+test('coming back to the tab shows what was read somewhere else meanwhile', async ({ page, hoard }) => {
+  const work = { site: 'ao3', siteWorkId: '555' };
+  await hoard.api('POST', '/observations', { works: [{ ...work, title: 'A Study in Rain', authors: [{ name: 'otherwriter' }], fandoms: ['Sherlock Holmes'], relationships: [], tags: [], words: 9000, chaptersPosted: 9, chaptersPlanned: 9, complete: true, updatedAt: '2026-01-02' }] });
+  await hoard.api('PUT', '/library', { work, status: 'reading' });
+  // The page's clock is the test's to move: the app does not ask again after only a glance away.
+  await page.clock.install();
+  await page.goto(`${hoard.origin}/hoard`);
+  await signIn(page);
+  await expect(button(page, 'Mark chapter 1 read')).toBeVisible();
+
+  // Read in another tab, or on a phone; then this tab is looked at again.
+  await hoard.api('POST', '/progress', { work, chapter: 4, client: 'elsewhere' });
+  await page.clock.fastForward('01:00');
+  for (const state of ['hidden', 'visible']) {
+    await page.evaluate((now) => {
+      Object.defineProperty(document, 'visibilityState', { value: now, configurable: true });
+      Object.defineProperty(document, 'hidden', { value: now === 'hidden', configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, state);
+  }
+
+  await expect(button(page, 'Mark chapter 5 read')).toBeVisible();
+});

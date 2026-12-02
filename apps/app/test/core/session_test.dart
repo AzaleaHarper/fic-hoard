@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fic_hoard/core/api/api_failure.dart';
 import 'package:fic_hoard/core/api/models.dart';
 import 'package:fic_hoard/core/app_store.dart';
@@ -260,5 +262,129 @@ void main() {
       expect(await store.read(StoreKey.token), isNull);
       expect(await store.read(StoreKey.server), 'https://hoard.example');
     });
+  });
+
+  group('leaving, and what the way in says afterwards', () {
+    final home = Uri.parse('https://hoard.example');
+
+    Future<Session> signedIn({bool inBrowser = true}) async {
+      hoard.join('reader');
+      if (!inBrowser) await store.write(StoreKey.server, '$home');
+      final s = session(home: inBrowser ? home : null);
+      await s.start();
+      await s.signIn(username: 'reader', password: _password);
+      expect(s.stage, SessionStage.signedIn);
+      expect(s.notice, isNull);
+      return s;
+    }
+
+    test('signing out ends the sign-in on the server, and says so', () async {
+      final s = await signedIn();
+      final token = await store.read(StoreKey.token);
+
+      await s.signOut();
+
+      expect(s.stage, SessionStage.signedOut);
+      expect(s.notice, SessionNotice.signedOut);
+      expect(s.holdsSignIn, isFalse);
+      await expectLater(
+        hoard.client(token: token).account(),
+        throwsA(isA<ApiError>()),
+      );
+    });
+
+    test('signing out while the server does not answer still signs out '
+        'here, and says the server was not told', () async {
+      final s = await signedIn();
+      hoard.unreachable = true;
+
+      await s.signOut();
+
+      expect(s.stage, SessionStage.signedOut);
+      expect(s.notice, SessionNotice.signedOutUntold);
+      expect(await store.read(StoreKey.token), isNull);
+    });
+
+    test('a server that never answers is not waited for', () async {
+      final s = await signedIn();
+      hoard.holding = Completer<void>();
+
+      await s.signOut(patience: const Duration(milliseconds: 20));
+
+      expect(s.stage, SessionStage.signedOut);
+      expect(s.notice, SessionNotice.signedOutUntold);
+      expect(await store.read(StoreKey.token), isNull);
+    });
+
+    test('a sign-in that had ended already is simply signed out', () async {
+      final s = await signedIn();
+      hoard.endSignIns();
+
+      await s.signOut();
+
+      expect(s.notice, SessionNotice.signedOut);
+    });
+
+    test('the sign-in can be put down without the server', () async {
+      final s = await signedIn();
+      hoard.unreachable = true;
+      await s.retry();
+      expect(s.stage, SessionStage.unreachable);
+      expect(s.holdsSignIn, isTrue);
+
+      await s.signOutHere();
+
+      expect(s.stage, SessionStage.signedOut);
+      expect(s.notice, SessionNotice.signedOutUntold);
+      expect(s.holdsSignIn, isFalse);
+      expect(await store.read(StoreKey.token), isNull);
+    });
+
+    test('a sign-in the server ended while the app was closed is said at '
+        'the start', () async {
+      await signedIn();
+      hoard.endSignIns();
+
+      final next = session(home: home);
+      await next.start();
+
+      expect(next.stage, SessionStage.signedOut);
+      expect(next.notice, SessionNotice.wasSignedOut);
+    });
+
+    test('someone who was never signed in is told nothing', () async {
+      final s = session(home: home);
+      await s.start();
+
+      expect(s.stage, SessionStage.signedOut);
+      expect(s.notice, isNull);
+    });
+
+    test('what was said goes at the next attempt to sign in, good or '
+        'not', () async {
+      final s = await signedIn();
+      await s.signOut();
+
+      await expectLater(
+        s.signIn(username: 'reader', password: 'not the password'),
+        throwsA(isA<ApiError>()),
+      );
+
+      expect(s.notice, isNull);
+    });
+
+    for (final (inBrowser, name) in [
+      (true, 'Fic Hoard in a browser'),
+      (false, 'Fic Hoard app'),
+    ]) {
+      test('the sign-in is named for where it was made: $name', () async {
+        final s = await signedIn(inBrowser: inBrowser);
+
+        final access = await s.api!.access();
+
+        // With the sign-in that `join` made ("sign-up").
+        expect(access.sessions.map((each) => each.name), contains(name));
+      });
+    }
   });
 }

@@ -21,6 +21,16 @@ run "format" dart format --output=none --set-exit-if-changed lib test
 run "dart fix" fix_check
 run "analyze" flutter analyze --fatal-infos
 run "test" flutter test
+# The app's own logic once more as a browser runs it: whole numbers and dates are not the same
+# there, and a sum that is right on a phone can be wrong in a page.
+in_browser() {
+  if [ -z "${CHROME_EXECUTABLE:-}" ] && ! command -v google-chrome >/dev/null; then
+    CHROME_EXECUTABLE="$(ls -d "$HOME"/.cache/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell 2>/dev/null | tail -1)"
+    export CHROME_EXECUTABLE
+  fi
+  flutter test --platform chrome test/core
+}
+run "test (logic, in a browser)" in_browser
 if ((${#failed[@]})); then
   echo "FAILED: ${failed[*]}"
   exit 1

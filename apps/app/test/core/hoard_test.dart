@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fic_hoard/core/api/api_failure.dart';
 import 'package:fic_hoard/core/api/models.dart';
 import 'package:fic_hoard/core/app_store.dart';
@@ -258,6 +260,122 @@ void main() {
         '',
       ]);
       expect(ordered(HoardOrder.title).take(2), ['', 'Old Roads']);
+    });
+  });
+
+  group('coming back to the app', () {
+    late int tellings;
+
+    Future<void> readElsewhere() async {
+      final other = server.client(token: await store.read(StoreKey.token));
+      await other.progress(idOf(longWay), chapter: 5);
+      other.close();
+    }
+
+    int chapterOf(Map<String, dynamic> fic) => hoard.entries!
+        .singleWhere((e) => e.work.siteWorkId == fic['siteWorkId'])
+        .lastChapter;
+
+    setUp(() {
+      tellings = 0;
+      hoard.addListener(() => tellings++);
+    });
+
+    test('what was read somewhere else meanwhile is fetched', () async {
+      await readElsewhere();
+      expect(chapterOf(longWay), 3);
+
+      expect(await hoard.refresh(), isTrue);
+
+      expect(chapterOf(longWay), 5);
+      expect(hoard.loading, isFalse);
+      expect(tellings, 1);
+    });
+
+    test('nothing is said to the screens when nothing changed', () async {
+      expect(await hoard.refresh(), isFalse);
+
+      expect(tellings, 0);
+    });
+
+    test('what is suggested from the shelves is told that they changed, and '
+        'only when they did', () async {
+      var changes = 0;
+      final watched = Hoard(
+        api: server.client(token: await store.read(StoreKey.token)),
+        store: store,
+        now: () => server.now,
+        onChanged: () => changes++,
+      );
+      await watched.load();
+      changes = 0;
+
+      await watched.refresh();
+      expect(changes, 0);
+
+      await readElsewhere();
+      await watched.refresh();
+      expect(changes, 1);
+    });
+
+    test('what is shown stays while the answer is on its way', () async {
+      await readElsewhere();
+      final answer = server.holding = Completer<void>();
+
+      final refreshed = hoard.refresh();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(hoard.loading, isFalse);
+      expect(chapterOf(longWay), 3);
+      expect(tellings, 0);
+      answer.complete();
+      expect(await refreshed, isTrue);
+    });
+
+    test('a server that does not answer changes nothing', () async {
+      await readElsewhere();
+      server.unreachable = true;
+
+      expect(await hoard.refresh(), isFalse);
+
+      expect(chapterOf(longWay), 3);
+      expect(hoard.problem, isNull);
+      expect(tellings, 0);
+    });
+
+    test('what the reader did here while the answer was on its way is not '
+        'undone by it', () async {
+      final answer = server.holding = Completer<void>();
+      final refreshed = hoard.refresh();
+      await Future<void>.delayed(Duration.zero);
+      server.holding = null;
+
+      await hoard.move(
+        hoard.entries!.singleWhere((e) => e.work.title == 'Paper Boats'),
+        Shelf.finished,
+      );
+      answer.complete();
+
+      expect(await refreshed, isFalse);
+      expect(
+        hoard.entries!.singleWhere((e) => e.work.title == 'Paper Boats').status,
+        Shelf.finished,
+      );
+    });
+
+    test('a sign-in found to have ended is passed on', () async {
+      server.endSignIns();
+
+      expect(await hoard.refresh(), isFalse);
+
+      expect(signedOut, 1);
+    });
+
+    test('nothing is fetched before the hoard has first been', () async {
+      final fresh = Hoard(api: server.client(), store: store);
+
+      expect(await fresh.refresh(), isFalse);
+      expect(fresh.entries, isNull);
     });
   });
 }

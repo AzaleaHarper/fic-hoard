@@ -31,7 +31,7 @@ class FakeHoard {
   final Set<String> admins;
 
   /// How many invites someone who does not run the server may make.
-  final int invitesPerUser;
+  int invitesPerUser;
 
   /// What time it is on this server. A test moves it; nothing else does.
   DateTime now;

@@ -62,12 +62,16 @@ GoRouter buildRouter(Session session, {String initialLocation = '/'}) {
   return GoRouter(
     initialLocation: initialLocation,
     refreshListenable: session,
+    // An address the app does not have (an old bookmark, a mistyped one)
+    // is not a dead end: the first screen, as for anyone arriving.
+    onException: (_, _, router) => router.go('/'),
     redirect: (context, state) {
       final here = state.uri.path;
       final front = Front.forStage(session.stage);
       if (front == null) {
         if (!Front.all.contains(here)) lastInside = '${state.uri}';
         // The addresses these had before they were parts of Account.
+        if (here == '/library') return '/hoard';
         if (here == '/import') return importPath;
         if (here == '/people') return peoplePath;
         if (here == Front.privacy) return privacyPath;
@@ -109,7 +113,8 @@ GoRouter buildRouter(Session session, {String initialLocation = '/'}) {
       ),
       GoRoute(path: Front.privacy, builder: (_, _) => const FrontPrivacyPage()),
       StatefulShellRoute.indexedStack(
-        builder: (_, _, place) => AppShell(place: place),
+        builder: (_, state, place) =>
+            AppShell(place: place, at: state.uri.path),
         branches: [
           _place('/', (_) => const HomePage()),
           _place(

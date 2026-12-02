@@ -23,6 +23,29 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
     await press(tester, 'Sign in');
   },
   'signing in, in a browser': (tester) => pumpApp(tester, inBrowser: true),
+  'signing in, after signing out while the server did not answer':
+      (tester) async {
+        final hoard = FakeHoard();
+        final store = signedInPhone(hoard);
+        await pumpApp(tester, hoard: hoard, store: store, location: '/account');
+        hoard.unreachable = true;
+        await press(tester, 'Sign out');
+      },
+  'a server that does not answer, in a browser': (tester) async {
+    final hoard = FakeHoard();
+    final store = signedInPhone(hoard);
+    hoard.unreachable = true;
+    await pumpApp(tester, hoard: hoard, store: store, inBrowser: true);
+  },
+  'home with an empty hoard, in a browser': (tester) async {
+    final hoard = FakeHoard();
+    await pumpApp(
+      tester,
+      hoard: hoard,
+      store: signedInPhone(hoard),
+      inBrowser: true,
+    );
+  },
   'creating an account by invite': (tester) async {
     await pumpApp(
       tester,

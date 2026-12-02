@@ -261,6 +261,10 @@ class _DiscoverPageState extends State<DiscoverPage> {
     final muted = Theme.of(context).textTheme.bodyMedium
         ?.copyWith(color: HoardColors.of(context).muted);
     final signals = discover.signals;
+    Future<void> save() => attempt(context, () async {
+      await discover.exclude(_never.text);
+      return true;
+    }, done: words.steeringSaved);
     return ExpansionTile(
       initiallyExpanded: folds.isOpen('steering'),
       onExpansionChanged: (open) => folds.set('steering', open),
@@ -281,6 +285,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
           controller: _never,
           autocorrect: false,
           textInputAction: TextInputAction.done,
+          onSubmitted: (_) => save(),
           decoration: InputDecoration(
             labelText: words.steeringNever,
             hintText: words.steeringNeverHint,
@@ -288,13 +293,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
           ),
         ),
         const SizedBox(height: 8),
-        OutlinedButton(
-          onPressed: () => attempt(context, () async {
-            await discover.exclude(_never.text);
-            return true;
-          }, done: words.steeringSaved),
-          child: Text(words.steeringSave),
-        ),
+        OutlinedButton(onPressed: save, child: Text(words.steeringSave)),
         const SizedBox(height: 12),
         if (signals.isEmpty)
           Quiet(words.steeringNothing)

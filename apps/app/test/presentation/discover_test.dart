@@ -508,6 +508,19 @@ void main() {
       expect(await foundTitles(tester), contains('Barricade Days'));
     });
 
+    testWidgets('the Enter key in the box of tags saves them, as the button '
+        'does', (tester) async {
+      await open(tester);
+      await press(tester, _steering);
+
+      await typeInto(tester, 'Never suggest fics with these tags', 'Angst');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Saved.'), findsOneWidget);
+      expect(await (await server()).exclusions(), ['Angst']);
+    });
+
     testWidgets('tags never to be suggested are kept, and what has one '
         'leaves the list', (tester) async {
       await open(tester);

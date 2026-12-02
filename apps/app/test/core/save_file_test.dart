@@ -1,3 +1,7 @@
+// What a phone or a computer does: in a browser these ways do not exist.
+@TestOn('vm')
+library;
+
 // Saving a file of the reader's: where the app can, and where it cannot.
 
 import 'dart:io';

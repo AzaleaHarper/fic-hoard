@@ -263,11 +263,11 @@ class _PersonCard extends StatelessWidget {
                               onPressed: () => act(
                                 words.personDeleteAllAsk(name, person.invited),
                                 words.personDeleteAll(name, person.invited),
-                                () async => words.personDeletedAll(
+                                () async => words.personDeletedNames(
                                   (await people.delete(
                                     person,
                                     invited: true,
-                                  )).length,
+                                  )).join(', '),
                                 ),
                               ),
                               child: Text(

@@ -62,20 +62,23 @@ class _SharePageState extends State<SharePage> {
     try {
       final added = await hoard.add(link, Shelf.toRead);
       if (added == null) return;
+      // Shown where it now is: a hoard left on another shelf would not
+      // show the fic that was just shared.
+      if (hoard.view.shelf != null && hoard.view.shelf != added.entry.status) {
+        await hoard.show(hoard.view.onShelf(added.entry.status));
+      }
       final shelf = shelfName(words, added.entry.status);
       say(
         messenger,
         added.had ? words.addAlready(shelf) : words.addHoarded(shelf),
       );
     } on ApiFailure catch (failure) {
-      final invalid = failure is ApiError && failure.code == 'invalid';
-      final signedOut = failure is ApiError && failure.signedOut;
+      // Signed out: the way in, where the reader now is, says so itself.
+      if (failure is ApiError && failure.signedOut) return;
       say(
         messenger,
-        invalid
+        failure is ApiError && failure.code == 'invalid'
             ? words.addNotAFic
-            : signedOut
-            ? failureText(words, failure)
             : words.didNotWork(failureText(words, failure)),
         bad: true,
       );
