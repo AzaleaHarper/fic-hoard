@@ -140,9 +140,8 @@ const describeTabs = async () => {
 try {
   // --- 1. install the script the way a reader does: open its address, confirm in the manager --------
   const first = await driver.tab();
-  await driver.goto(scriptUrl).catch(() => {}); // the manager takes the navigation over
   let confirm = '';
-  await driver.waitFor("the manager's install page", async () => {
+  const installPage = async () => {
     for (const t of await driver.tabs()) {
       await driver.toTab(t);
       if (/\/confirm\//.test(await driver.url())) {
@@ -151,7 +150,22 @@ try {
       }
     }
     return false;
-  }, 30_000).catch(async (e) => check("opening the script's address brings up the manager's install page", false, `${e.message}; tabs: ${(await describeTabs()).join(' | ')}`));
+  };
+  // A manager that has only just been loaded may not be listening for script addresses yet, and
+  // then the browser simply shows the file. Nothing outside the manager says when it is ready, so:
+  // open the address, look at what that did, and open it again if it did nothing.
+  let opened = false;
+  let why = '';
+  for (let attempt = 1; attempt <= 5 && !opened; attempt++) {
+    if (attempt > 1) {
+      console.log(`  the manager did not take the script's address (attempt ${attempt - 1}): opening it again`);
+      await driver.toTab(first).catch(() => {});
+      await driver.goto('about:blank').catch(() => {});
+    }
+    await driver.goto(scriptUrl).catch(() => {}); // the manager takes the navigation over
+    opened = await driver.waitFor("the manager's install page", installPage, 8000).then(() => true, (e) => { why = e.message; return false; });
+  }
+  if (!opened) check("opening the script's address brings up the manager's install page", false, `${why}; tabs: ${(await describeTabs()).join(' | ')}`);
   if (confirm) {
     await driver.toTab(confirm);
     // The manager's own page, used as a reader uses it. Chrome lets a test read it and press its button.
