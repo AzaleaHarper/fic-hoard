@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:fic_hoard/core/api/api_client.dart';
 import 'package:fic_hoard/core/api/api_failure.dart';
+import 'package:fic_hoard/core/api/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -33,6 +34,42 @@ void main() {
       'https://hoard.example/v1/health',
       'https://example.org/fics/v1/health',
     ]);
+  });
+
+  for (final readingIn in ['app', 'web']) {
+    test(
+      'a chapter marked read says what it was read in ($readingIn)',
+      () async {
+        Object? sent;
+        final api = ApiClient(
+          server: Uri.parse('https://hoard.example'),
+          readingIn: readingIn,
+          client: MockClient((request) async {
+            sent = jsonDecode(request.body);
+            return http.Response('{"error":"not_found"}', 404);
+          }),
+        );
+
+        await expectLater(
+          api.progress(const WorkId(site: 'ao3', siteWorkId: '7'), chapter: 3),
+          throwsA(isA<ApiFailure>()),
+        );
+
+        expect(sent, {
+          'work': {'site': 'ao3', 'siteWorkId': '7'},
+          'chapter': 3,
+          'reread': false,
+          'client': readingIn,
+        });
+      },
+    );
+  }
+
+  test('an app that is not told otherwise reads in the app', () {
+    expect(
+      ApiClient(server: Uri.parse('https://hoard.example')).readingIn,
+      'app',
+    );
   });
 
   test('the address given can be read back', () {

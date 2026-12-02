@@ -7,12 +7,20 @@ import 'package:http/http.dart' as http;
 
 /// A Fic Hoard server, asked over HTTP.
 class ApiClient implements HoardApi {
-  new({required Uri server, http.Client? client, this.token})
-    : _base = _baseOf(server),
-      _http = client ?? http.Client();
+  new({
+    required Uri server,
+    http.Client? client,
+    this.token,
+    this.readingIn = 'app',
+  }) : _base = _baseOf(server),
+       _http = client ?? http.Client();
 
   @override
   String? token;
+
+  /// What the reader reads in, kept with each chapter marked read: 'app',
+  /// or 'web' for the app in a browser.
+  final String readingIn;
 
   final Uri _base;
   final http.Client _http;
@@ -203,7 +211,7 @@ class ApiClient implements HoardApi {
         'work': work.toJson(),
         'chapter': chapter,
         'reread': reread,
-        'client': 'app',
+        'client': readingIn,
       },
     ),
   );

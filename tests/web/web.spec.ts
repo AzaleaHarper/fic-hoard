@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { button, expect, place, said, showWhole, signIn, test } from './served.ts';
+import { button, expect, password, place, said, showWhole, signIn, test } from './served.ts';
 
 const fic = 'https://archiveofourown.org/works/555';
 
@@ -170,4 +170,38 @@ test('coming back to the tab shows what was read somewhere else meanwhile', asyn
   }
 
   await expect(button(page, 'Mark chapter 5 read')).toBeVisible();
+
+  // A chapter marked read here is kept as read on the web, as the web app before this one kept it.
+  await button(page, 'Mark chapter 5 read').click();
+  await expect(button(page, 'Mark chapter 6 read')).toBeVisible();
+  const { reads } = (await hoard.api('GET', '/account/export')) as { reads: { toChapter: number; client: string }[] };
+  expect(reads.filter((read) => read.toChapter === 5).map((read) => read.client)).toEqual(['web']);
+});
+
+test('someone who used the web app before this one is still signed in, with their hoard shown as they left it', async ({ page, hoard }) => {
+  const work = { site: 'ao3', siteWorkId: '555' };
+  await hoard.api('PUT', '/library', { work, status: 'finished' });
+  await hoard.api('PUT', '/library', { work: { site: 'ao3', siteWorkId: '556' }, status: 'reading' });
+  const { token } = await (
+    await fetch(`${hoard.origin}/v1/sessions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: 'reader', password }) })
+  ).json();
+  // What the old app kept in this browser, under its own names.
+  await page.addInitScript((kept) => {
+    if (sessionStorage.getItem('old-app-left')) return;
+    sessionStorage.setItem('old-app-left', 'yes');
+    for (const [name, value] of Object.entries(kept)) localStorage.setItem(name, value);
+  }, { 'fichoard.token': token, 'fichoard.prefs': JSON.stringify({ shelf: 'finished', done: 'all', fandom: '', site: '', sort: 'title' }), 'fichoard.asked': '["ao3:777"]', 'fichoard.ao3name': 'quillfeather' });
+
+  await page.goto(`${hoard.origin}/hoard`);
+
+  // In, without being asked to sign in, on the shelf they had open: its fic, and not the one on another shelf.
+  await expect(said(page, 'https://archiveofourown.org/works/555')).toBeVisible();
+  await expect(said(page, 'https://archiveofourown.org/works/556')).toHaveCount(0);
+  const kept = await page.evaluate(() => Object.keys(localStorage));
+  expect(kept.filter((name) => name.startsWith('fichoard.'))).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem('flutter.fichoard.hoardView'))).toContain('finished');
+
+  // And it is this app's own sign-in from now on: still in after loading the page again.
+  await page.reload();
+  await expect(said(page, 'https://archiveofourown.org/works/555')).toBeVisible();
 });

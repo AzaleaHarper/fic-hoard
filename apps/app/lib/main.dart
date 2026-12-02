@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/core/api/api_client.dart';
 import 'package:fic_hoard/core/app_store.dart';
+import 'package:fic_hoard/core/browser_kept_stub.dart'
+    if (dart.library.js_interop) 'package:fic_hoard/core/browser_kept_web.dart';
+import 'package:fic_hoard/core/old_web_app.dart';
 import 'package:fic_hoard/core/pick_file.dart';
 import 'package:fic_hoard/core/save_file.dart';
 import 'package:fic_hoard/core/session.dart';
@@ -12,7 +15,7 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // In a browser: plain addresses (/hoard, not /#/hoard), and the page
   // described to screen readers from the start. A browser draws a Flutter
@@ -20,9 +23,14 @@ void main() {
   // that cannot see the picture.
   usePathUrlStrategy();
   if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
+  final store = DeviceStore();
+  // Someone who used the web app before this one stays signed in.
+  final browser = browserKept();
+  if (browser != null) await adoptOldWebApp(store, browser);
   final session = Session(
-    store: DeviceStore(),
-    connect: (server) => ApiClient(server: server),
+    store: store,
+    connect: (server) =>
+        ApiClient(server: server, readingIn: kIsWeb ? 'web' : 'app'),
     // In a browser the app is a page of its server: that server, always.
     home: kIsWeb ? Uri.parse(Uri.base.origin) : null,
   );
