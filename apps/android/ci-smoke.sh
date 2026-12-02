@@ -108,7 +108,8 @@ press_for() {
   done
   return 1
 }
-hoarded() { curl -s -H "authorization: Bearer $TOKEN" "$API/library" | grep -o '"siteWorkId"' | wc -l; }
+# How many fics the reader has hoarded, as the server counts them.
+hoarded() { curl -s -H "authorization: Bearer $TOKEN" "$API/library" | node -pe 'try { JSON.parse(require("fs").readFileSync(0, "utf8")).entries.length } catch { -1 }'; }
 # Scroll on, as a reader does, until the server says this chapter of this fic has been read.
 read_to_the_end() {
   for _ in $(seq 1 20); do
