@@ -199,9 +199,17 @@ adb shell input keyevent 4   # Back: out of the reader
 
 # 6b. A question from the web app is asked, and its answer is carried back: Unhoard, from a card.
 adb shell am start -W -n app.fichoard/.MainActivity
-sleep 6
-tap_text 'Manage: shelf, chapter, rating, note, unhoard' || fail "there was no card to open"
-sleep 2
+# Whichever screen the app comes back on (the system may have put it away while the reader was in
+# front, and then it starts again at Home): wait for a card, open its "Manage", and see that it opened.
+appears 'Manage: shelf, chapter, rating, note, unhoard' 20 || fail "there was no card to open"
+sleep 3
+opened=no
+for _ in 1 2 3 4; do
+  if screen_text | grep -q 'Chapter reached'; then opened=yes; break; fi
+  tap_text 'Manage: shelf, chapter, rating, note, unhoard' || true
+  sleep 3
+done
+[ "$opened" = yes ] || fail "a card's Manage did not open"
 # The button is at the foot of the open card: scroll to it. (A web view reports places for things
 # that are off the screen too, so press, look for the question, and scroll further if it is not there.)
 asked=no
