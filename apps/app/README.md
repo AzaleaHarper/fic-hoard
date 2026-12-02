@@ -24,6 +24,17 @@ These rules are a test (`test/architecture_test.dart`): an import that breaks on
 ```sh
 bash tool/generate.sh   # generated code (models, translations)
 bash tool/check.sh      # format, analyze, every test; the logic tests also run in a browser
+bash tool/build-web.sh  # the app for the browser, whole: build/web, with its fonts
 ```
 
 See [docs/TESTING.md](../../docs/TESTING.md) for what is tested and where.
+
+## Fonts in the browser
+
+In a browser the app draws its own text, and carries a font for Latin, Greek and Cyrillic. For
+any other writing (Chinese, Japanese, Korean, Arabic, emoji, …) it fetches a font when it first
+meets it. `tool/build-web.sh` puts every such font beside the app (`build/web/fonts`, about
+36 MB, sent only when needed), so they come from your server and nobody else's.
+`tool/web-fonts.lock.json` names each file and its checksum; after a Flutter upgrade that
+changes the list, `node tool/web-fonts.ts --update` rewrites it.
+

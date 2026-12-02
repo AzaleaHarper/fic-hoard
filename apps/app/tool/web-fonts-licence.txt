@@ -1,0 +1,15 @@
+The fonts in this directory are served with the Fic Hoard web app so that writing in any
+script can be shown without asking anyone else's server for a font.
+
+They are the Noto fonts (and Roboto) as published by Google Fonts, unchanged:
+
+  Noto fonts, including Noto Color Emoji
+    Copyright The Noto Project Authors (https://github.com/notofonts)
+    SIL Open Font License, Version 1.1: https://openfontlicense.org/open-font-license-official-text/
+
+  Roboto
+    Copyright The Roboto Project Authors (https://github.com/googlefonts/roboto)
+    Apache License, Version 2.0 or SIL Open Font License, Version 1.1, depending on the version:
+    https://www.apache.org/licenses/LICENSE-2.0
+
+Each font's own copyright notice and licence are inside its file.

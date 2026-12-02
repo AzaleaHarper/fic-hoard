@@ -94,14 +94,20 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      # Everything the page needs comes from the server that serves it: nothing is fetched from elsewhere.
-      - run: flutter build web --no-web-resources-cdn
-      # The build as a browser gets it: served by the real server (apps/server, on Node) under its
-      # real content policy, and used through Playwright in Chromium.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
+      # The fonts for writing in any script, fetched once for each list of them (tool/web-fonts.ts).
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/web-fonts
+          key: web-fonts-${{ hashFiles('apps/app/tool/web-fonts.lock.json') }}
+      # Everything the page needs comes from the server that serves it, its fonts too: nothing is
+      # fetched from elsewhere.
+      - run: bash tool/build-web.sh
+      # The build as a browser gets it: served by the real server (apps/server, on Node) under its
+      # real content policy, and used through Playwright in Chromium.
       - run: npm ci --no-audit --no-fund
         working-directory: .
       - run: npx playwright install --with-deps --only-shell chromium

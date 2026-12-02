@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 /**
  * The web app as a browser gets it: the Flutter build (apps/app/build/web), served by the real
- * server under its real content policy. Build it first: `flutter build web --no-web-resources-cdn`
+ * server under its real content policy. Build it first: `bash apps/app/tool/build-web.sh`
  * in apps/app.
  */
 export default defineConfig({

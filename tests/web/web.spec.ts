@@ -220,3 +220,34 @@ test('what is written can be selected and copied, as on any page', async ({ page
 
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('Your');
 });
+
+test('writing in any script is drawn with fonts from this server', async ({ page, hoard, seen }) => {
+  const title = '月の裏側で待つ · في انتظارك 🌙';
+  const work = { site: 'ao3', siteWorkId: '888' };
+  await hoard.api('POST', '/observations', { works: [{ ...work, title, authors: [{ name: '星野' }], fandoms: ['원작'], relationships: [], tags: [], words: 1200, chaptersPosted: 1, chaptersPlanned: 1, complete: true, updatedAt: '2026-01-02' }] });
+  await hoard.api('PUT', '/library', { work, status: 'to_read' });
+  const warned: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'warning') warned.push(message.text());
+  });
+  const fonts = (family: string) => seen.requests.filter((address) => new URL(address).pathname.startsWith(`/fonts/${family}`));
+  const answered: Record<string, number> = {};
+  page.on('response', (response) => {
+    if (new URL(response.url()).pathname.startsWith('/fonts/')) answered[response.url()] = response.status();
+  });
+
+  await page.goto(`${hoard.origin}/hoard`);
+  await signIn(page);
+  await expect(said(page, title)).toBeVisible();
+
+  // A font for each kind of writing in it was asked of this server, and came.
+  for (const family of ['notosansjp', 'notosansarabic', 'notosanskr', 'notocoloremoji']) {
+    await expect.poll(() => fonts(family).length, { message: family }).toBeGreaterThan(0);
+  }
+  await expect.poll(() => fonts('').map((address) => answered[address])).not.toContain(undefined);
+  expect(Object.values(answered).filter((status) => status !== 200)).toEqual([]);
+  // Nothing was asked of anyone else, and the app did not have to give up on any letter.
+  expect(seen.requests.filter((address) => !address.startsWith(hoard.origin))).toEqual([]);
+  expect(warned.filter((text) => /font/i.test(text))).toEqual([]);
+  expect(seen.complaints).toEqual([]);
+});

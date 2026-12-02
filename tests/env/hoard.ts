@@ -11,12 +11,12 @@ import { openDb } from '../../apps/server/src/db.ts';
 import { listen } from '../../apps/server/src/serve.ts';
 import { loadWeb, type WebFiles } from '../../apps/server/src/static.ts';
 
-/** The app built for the browser (`flutter build web --no-web-resources-cdn` in apps/app). */
+/** The app built for the browser, with its fonts (`bash apps/app/tool/build-web.sh`). */
 export const builtWeb = fileURLToPath(new URL('../../apps/app/build/web', import.meta.url));
 const icons = fileURLToPath(new URL('../../assets', import.meta.url));
 
 /** True when the app has been built for the browser. */
-export const isBuilt = (): boolean => existsSync(`${builtWeb}/flutter_bootstrap.js`);
+export const isBuilt = (): boolean => existsSync(`${builtWeb}/flutter_bootstrap.js`) && existsSync(`${builtWeb}/fonts/LICENCE.txt`);
 
 /** The built web app's files, read once: they are the same for every server that serves them. */
 export const readWeb = (): WebFiles => loadWeb(builtWeb, icons);
