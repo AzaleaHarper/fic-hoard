@@ -68,6 +68,7 @@ GoRouter buildRouter(
   Session session, {
   String initialLocation = '/',
   bool canRead = false,
+  Future<void> Function()? backOutside,
 }) {
   // The last address a reader was in at. When they stop being in (they
   // signed out, or were signed out), that address is where they were, not
@@ -160,6 +161,11 @@ GoRouter buildRouter(
           // second reader, not the first one told to go elsewhere.
           key: ValueKey(state.uri),
           address: readTarget(state.uri)!,
+          // Opened from another app, leaving it is going back to that
+          // app: the reader was sent here, and goes back where they were.
+          onLeft: state.uri.queryParameters['from'] == _fromOutside
+              ? backOutside
+              : null,
         ),
       ),
       StatefulShellRoute.indexedStack(
@@ -244,9 +250,14 @@ StatefulShellBranch _place(
 /// Where a fic is read on its own site, inside the app: `/read?url=…`.
 const readPath = '/read';
 
-/// The address of the reader, opened on [page].
-String readAddress(Uri page) =>
-    Uri(path: readPath, queryParameters: {'url': '$page'}).toString();
+const _fromOutside = 'outside';
+
+/// The address of the reader, opened on [page]. [fromOutside]: by a link
+/// pressed in another app, which is where leaving the reader goes back to.
+String readAddress(Uri page, {bool fromOutside = false}) => Uri(
+  path: readPath,
+  queryParameters: {'url': '$page', if (fromOutside) 'from': _fromOutside},
+).toString();
 
 /// The page [address] asks the reader for, if it is a fic site's.
 Uri? readTarget(Uri address) {
@@ -327,6 +338,7 @@ class _FicHoardAppState extends State<FicHoardApp> {
     widget.session,
     initialLocation: widget.initialLocation,
     canRead: widget.reader != null,
+    backOutside: widget.openedLinks?.goBack,
   );
 
   final _read = ReaderClosed();
@@ -380,7 +392,7 @@ class _FicHoardAppState extends State<FicHoardApp> {
     // Only a fic site's page, and only where there is a reader for it:
     // anything else the device handed over is left alone.
     if (widget.reader == null || !isStorySite(link)) return;
-    unawaited(_router.push<void>(readAddress(link)));
+    unawaited(_router.push<void>(readAddress(link, fromOutside: true)));
   }
 
   Future<void> _takeShared() async {

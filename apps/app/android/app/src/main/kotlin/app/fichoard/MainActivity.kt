@@ -54,8 +54,8 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        // The same for a link opened with the app ("take", "opened"); and "browser" opens a page
-        // in the phone's browser.
+        // The same for a link opened with the app ("take", "opened"); "browser" opens a page in
+        // the phone's browser; and "away" puts the app behind the one a link was opened from.
         opens = MethodChannel(messenger, "app.fichoard/open").also { channel ->
             channel.setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -64,6 +64,8 @@ class MainActivity : FlutterActivity() {
                         opened = null
                     }
                     "browser" -> result.success(openInBrowser(call.argument<String>("url")))
+                    // Behind the app the link was opened from: the reader is back where they were.
+                    "away" -> result.success(moveTaskToBack(true))
                     else -> result.notImplemented()
                 }
             }

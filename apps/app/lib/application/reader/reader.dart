@@ -219,6 +219,7 @@ class Reader extends ChangeNotifier implements SiteEvents {
     _marks.clear();
     _busy = false;
     _laidOut = false;
+    _leftAt = null;
     _end = EndWatch(_now());
     _place = PlaceWatch();
     // (A chapter list sending the reader on is still being waited for
@@ -370,15 +371,16 @@ class Reader extends ChangeNotifier implements SiteEvents {
       }
       _changed();
     }
-    // Which fic it is cannot be told from where it is: shown, and nothing
-    // kept about it.
-    final fic = seen.fic;
-    if (fic == null) return;
+    // (Nobody signed in is told so on any fic's page, whatever it is.)
     final fics = _fics();
     if (fics == null) {
       _say(const SignInLine());
       return;
     }
+    // Which fic it is cannot be told from where it is: shown, and nothing
+    // kept about it.
+    final fic = seen.fic;
+    if (fic == null) return;
     if (!_asked) {
       _asked = true;
       _say(const LookingLine());
@@ -711,13 +713,26 @@ class Reader extends ChangeNotifier implements SiteEvents {
   Future<void> switchView() async {
     final seen = _story;
     final from = _showsChapter ? _screen.through : seen?.through;
+    if (_showsChapter) _leftAt = from;
     _showsChapter = !_showsChapter;
     _settings.prefersReaderView = _showsChapter;
     _others = 0;
     _changed();
-    if (seen == null || seen.whole || from == null || _chapter == null) return;
+    if (_chapter == null) return;
+    if (seen == null || seen.whole || from == null) {
+      // The site's page does not say where it is in what the app draws
+      // (a whole fic on one page): back to the chapter drawn is back to
+      // where it was left.
+      final left = _leftAt;
+      if (_showsChapter && left != null) _screen.goTo(left);
+      return;
+    }
     await _goTo(from);
   }
+
+  /// How far through the chapter drawn the reader was when they last went
+  /// from it to the site's page.
+  double? _leftAt;
 
   /// The reader pressed a link in the chapter.
   Future<void> follow(Uri link) async {

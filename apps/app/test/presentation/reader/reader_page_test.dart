@@ -12,6 +12,7 @@ import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:fic_hoard/presentation/reader/chapter_view.dart';
+import 'package:fic_hoard/presentation/reader/reader_page.dart';
 import 'package:fic_hoard/presentation/reader/text_panel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -423,11 +424,28 @@ void main() {
 
       position.jumpTo(position.maxScrollExtent * 0.6);
       await tester.pump();
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      // Something of the phone's over the app, which is still in sight:
+      // where the reader is is told at once, and they are still reading.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       await tester.pumpAndSettle();
       expect(
         (await held_(longWay)).place?.fraction,
         moreOrLessEquals(0.6, epsilon: 0.002),
+      );
+      position.jumpTo(position.maxScrollExtent * 0.7);
+      await seconds(tester, 4);
+      expect(
+        (await held_(longWay)).place?.fraction,
+        moreOrLessEquals(0.7, epsilon: 0.002),
+      );
+
+      position.jumpTo(position.maxScrollExtent * 0.8);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pumpAndSettle();
+      expect(
+        (await held_(longWay)).place?.fraction,
+        moreOrLessEquals(0.8, epsilon: 0.002),
       );
 
       // Put away, nothing is being read: time passing marks nothing.
@@ -459,16 +477,17 @@ void main() {
       await read(tester, at);
 
       expect(find.text('Loading…'), findsOneWidget);
-      // Nothing to adjust yet; the rest of the menu is there.
+      // The menu is there already, all of it: how the text is to look
+      // can be set while the chapter loads.
       await tester.tapAt(tester.getCenter(find.text('Loading…')));
       await tester.pumpAndSettle();
       expect(find.text('Close reader'), findsOneWidget);
-      expect(
-        tester
-            .widget<TextButton>(find.widgetWithText(TextButton, 'Adjust text'))
-            .onPressed,
-        isNull,
-      );
+      await press(tester, 'Adjust text');
+      expect(find.byType(TextPanel), findsOneWidget);
+      expect(find.text('Loading…'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(TextPanel), findsNothing);
 
       phone.site.blank = false;
       await seconds(tester, 1);
@@ -1103,9 +1122,84 @@ void main() {
       expect(find.text('Chapter 4'), findsOneWidget);
       expect(await links.take(), isNull);
 
+      // Closed, the reader is back in the app the link was pressed in;
+      // and this app is where it was, for when it is next opened.
+      expect(links.wentBack, 0);
       await choose(tester, 'Close reader');
       expectOpenPlace(tester, 'Account');
       expect(phone.windows, 1);
+      expect(links.wentBack, 1);
+    });
+
+    testWidgets('the phone’s Back out of a link opened from another app '
+        'goes back to that app; out of a fic opened in this one, it does '
+        'not', (tester) async {
+      final links = FakeLinks('${chapter(longWay, 4)}');
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: store,
+        location: '/hoard',
+        reader: phone.reader,
+        links: links,
+      );
+      await tester.pumpAndSettle();
+      await seconds(tester, 1);
+      expect(find.text('Chapter 4'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expectOpenPlace(tester, 'Hoard');
+      expect(links.wentBack, 1);
+
+      // Opened from the hoard, the reader is left for the hoard.
+      final router = GoRouter.of(tester.element(placesBar));
+      unawaited(router.push(readAddress(chapter(longWay, 4))));
+      await tester.pumpAndSettle();
+      await seconds(tester, 1);
+      await choose(tester, 'Close reader');
+
+      expectOpenPlace(tester, 'Hoard');
+      expect(links.wentBack, 1);
+    });
+
+    testWidgets('a second link opened over a fic being read: only the one '
+        'in front is looked at, until it is closed', (tester) async {
+      chapter(studyInRain, 3);
+      final links = FakeLinks();
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: store,
+        location: '/hoard',
+        reader: phone.reader,
+        links: links,
+      );
+      links.open('${chapter(longWay, 4)}');
+      await tester.pumpAndSettle();
+      await seconds(tester, 2);
+      var before = phone.site.looks;
+      await seconds(tester, 5);
+      expect(phone.site.looks - before, 5);
+
+      links.open('${ao3Chapter(studyInRain, 3)}');
+      await tester.pumpAndSettle();
+      await seconds(tester, 2);
+      expect(phone.windows, 2);
+      before = phone.site.looks;
+      await seconds(tester, 5);
+      expect(phone.site.looks - before, 5);
+
+      // (The one in front is closed by name: the stand-in site is one
+      // site for both, and its Back would be a page back in it.)
+      await choose(tester, 'Close reader');
+      expect(find.byType(ReaderPage), findsOneWidget);
+      await seconds(tester, 2);
+      before = phone.site.looks;
+      await seconds(tester, 5);
+      expect(phone.site.looks - before, 5);
+      expect(links.wentBack, 1);
     });
 
     testWidgets('a link that is not a fic site’s, handed to the app, opens '

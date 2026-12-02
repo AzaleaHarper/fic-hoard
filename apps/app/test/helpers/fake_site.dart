@@ -218,6 +218,7 @@ class FakeSite implements SiteView {
 
   @override
   Future<SitePage?> look() async {
+    looks++;
     if (blank) return null;
     final page = pages[showing] ?? const OtherPage();
     if (page case ListingPage(wanted: [_, ...])) {
@@ -230,6 +231,9 @@ class FakeSite implements SiteView {
     }
     return page;
   }
+
+  /// How often the page was looked at.
+  int looks = 0;
 
   @override
   Future<Chapter?> chapter() async => chapters[showing];

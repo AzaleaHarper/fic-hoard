@@ -20,6 +20,9 @@ class DeviceLinks implements OpenedLinks {
     });
   }
 
+  @override
+  Future<void> goBack() => _channel.invokeMethod<void>('away');
+
   /// Opens [address] in the phone's browser: not in this app, even where
   /// the reader has set it to open a fic site's links. Fails with a
   /// [PlatformException] where no browser takes it.

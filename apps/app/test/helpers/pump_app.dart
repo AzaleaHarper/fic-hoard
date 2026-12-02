@@ -407,6 +407,12 @@ class FakeLinks implements OpenedLinks {
 
   @override
   void listen(void Function() onOpened) => _onOpened = onOpened;
+
+  /// How often the app was put behind the one a link came from.
+  int wentBack = 0;
+
+  @override
+  Future<void> goBack() async => wentBack++;
 }
 
 class FakeShares implements SharedLinks {

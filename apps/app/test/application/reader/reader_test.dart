@@ -602,6 +602,26 @@ void main() {
       expect((await ReaderSettings.load(store)).prefersReaderView, isTrue);
     });
 
+    test('a whole fic on one page: the site’s page looked at and left, '
+        'the chapter drawn is where it was left', () async {
+      await read(longWay, 7, whole: true);
+      await wait(1);
+      screen.through = 0.62;
+
+      await reader.switchView();
+      expect(reader.showsChapter, isFalse);
+      // (The site's page is left where it is: it cannot be put where
+      // the drawn one was.)
+      expect(site.wentTo, isNull);
+      // The drawn chapter goes from the screen, and comes back new.
+      screen.through = 0;
+
+      await reader.switchView();
+
+      expect(reader.showsChapter, isTrue);
+      expect(screen.went, [0.62]);
+    });
+
     test('a kept place is gone back to in the site’s page too', () async {
       settings.prefersReaderView = false;
       await api!.keepPlace(idOf(longWay), chapter: 4, fraction: 0.3);
@@ -747,6 +767,28 @@ void main() {
 
   group('who is not signed in', () {
     setUp(() => api = null);
+
+    test('is told so on a fic’s page that cannot be told which fic it '
+        'is, too', () async {
+      final at = ao3Chapter(longWay, 4);
+      site.put(
+        at,
+        const StoryPage(
+          fic: null,
+          meta: {},
+          here: 1,
+          whole: false,
+          atEnd: false,
+          through: 0,
+        ),
+        chapter: chapterOf(longWay, 4),
+      );
+      await reader.open(at);
+      await wait(2);
+
+      expect(reader.chapter, isNotNull);
+      expect(reader.line, isA<SignInLine>());
+    });
 
     test('still reads, and is told nothing is kept', () async {
       await read(longWay, 4);

@@ -53,6 +53,21 @@ void main() {
     expect(told, 1);
   });
 
+  test(
+    'going back to the app a link came from is asked of the phone',
+    () async {
+      final asked = <String>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        asked.add(call.method);
+        return true;
+      });
+
+      await const DeviceLinks().goBack();
+
+      expect(asked, ['away']);
+    },
+  );
+
   test('the phone’s browser is asked for the page, by its address', () async {
     final asked = <MethodCall>[];
     messenger.setMockMethodCallHandler(channel, (call) async {

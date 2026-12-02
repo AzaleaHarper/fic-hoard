@@ -26,10 +26,14 @@ import 'package:provider/provider.dart';
 /// is in a menu that comes down over the chapter when the reader touches
 /// it.
 class ReaderPage extends StatefulWidget {
-  const new({required this.address, super.key});
+  const new({required this.address, this.onLeft, super.key});
 
   /// The page of a fic site to open.
   final Uri address;
+
+  /// Called once the reader has been left, where leaving it goes on
+  /// somewhere: back to the app a link was opened from.
+  final Future<void> Function()? onLeft;
 
   @override
   State<ReaderPage> createState() => _ReaderPageState();
@@ -65,6 +69,11 @@ class _ReaderPageState extends State<ReaderPage>
 
   /// True once the reader has been closed from here.
   var _left = false;
+
+  /// The readers open, the one in front last; and whether this one has
+  /// been found under another.
+  static final _open = <_ReaderPageState>[];
+  var _covered = false;
 
   /// What shows of the menu. A chapter opens with none of it.
   _Menu _menu = _Menu.away;
@@ -106,6 +115,7 @@ class _ReaderPageState extends State<ReaderPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _open.add(this);
     _closed = context.read<ReaderClosed>();
     _bars = context.read<BarsGround>();
   }
@@ -204,6 +214,15 @@ class _ReaderPageState extends State<ReaderPage>
   }
 
   Future<void> _lookNow() async {
+    // Another reader opened over this one (a second link, from another
+    // app): nothing is being read here until that one is closed. Where
+    // the reader was is told as it is covered, as when the app is left.
+    if (!identical(_open.lastOrNull, this)) {
+      if (!_covered) _reader?.leaving();
+      _covered = true;
+      return;
+    }
+    _covered = false;
     await _reader?.look();
     if (!mounted) return;
     final at = await _site.view.address();
@@ -214,20 +233,29 @@ class _ReaderPageState extends State<ReaderPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      if (_reader != null) _look();
-    } else {
-      // Gone from the screen: nothing is being read, and where the reader
-      // was is told now, while it still can be.
-      _looking?.cancel();
-      _looking = null;
-      _reader?.leaving();
+    switch (state) {
+      case AppLifecycleState.resumed:
+        if (_reader != null && _looking == null) _look();
+      case AppLifecycleState.inactive:
+        // Still in sight (the phone's own panel pulled over it, or the
+        // other half of a split screen being typed in): still being
+        // read. Where the reader is is told now all the same: this is
+        // also the first that is heard of the app being left.
+        _reader?.leaving();
+      case AppLifecycleState.hidden ||
+          AppLifecycleState.paused ||
+          AppLifecycleState.detached:
+        // Gone from the screen: nothing is being read.
+        _looking?.cancel();
+        _looking = null;
+        _reader?.leaving();
     }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _open.remove(this);
     _looking?.cancel();
     _reader?.leaving();
     _settings?.removeListener(_changed);
@@ -251,6 +279,8 @@ class _ReaderPageState extends State<ReaderPage>
     } else {
       router.go('/');
     }
+    final onLeft = widget.onLeft;
+    if (onLeft != null) unawaited(onLeft());
   }
 
   /// The phone's back: the text settings or the open menu away first,
@@ -409,7 +439,9 @@ class _ReaderPageState extends State<ReaderPage>
       canSwitch: reader?.canSwitch ?? false,
       onUnhoard: reader?.entry == null || reader!.busy ? null : _unhoard,
       hoarded: reader?.entry != null,
-      onAdjust: chapter == null
+      // (Before the chapter is there too: how it is to look can be set
+      // while it loads.)
+      onAdjust: settings == null
           ? null
           : () => setState(() {
               _adjusting = true;

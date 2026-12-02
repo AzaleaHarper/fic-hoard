@@ -8,4 +8,9 @@ abstract interface class OpenedLinks {
   /// Has [onOpened] called each time another link is opened while the app
   /// is open; [take] then has it.
   void listen(void Function() onOpened);
+
+  /// Puts the app behind the one the link was opened from: where the
+  /// reader was before, and where they expect to be when they are done
+  /// with what the link opened.
+  Future<void> goBack();
 }
