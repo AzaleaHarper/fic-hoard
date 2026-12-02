@@ -283,6 +283,7 @@ public class ReaderActivity extends Activity {
         stage.addView(reading, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         bar = row();
+        bar.setMinimumHeight(dp(56)); // the same height with or without a button, and clear of the gesture bar
         bar.setVisibility(View.GONE);
         status = new TextView(this);
         status.setTextColor(Color.WHITE);
