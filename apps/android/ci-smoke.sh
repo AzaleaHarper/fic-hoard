@@ -31,7 +31,7 @@ shot() { sleep "$2"; adb exec-out screencap -p > "$OUT/$1.png"; echo "screenshot
 # The words on screen, native or inside the web view, as an accessibility service would read them.
 # Empty when nothing can be read (a web view does not always expose its text).
 screen_text() { { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb shell cat /sdcard/ui.xml | tr '>' '>\n' | grep -o -E '(text|content-desc)="[^"]+"' | cut -d'"' -f2 | tr '\n' '|'; } || true; }
-fail() { echo "FAIL: $1"; echo "on screen: $(screen_text)"; exit 1; }
+fail() { echo "FAIL: $1"; t="$(screen_text)"; echo "on screen: ${t:0:300} ... ${t: -300}"; curl -s -H "authorization: Bearer ${TOKEN:-}" "$API/library" | head -c 600; echo; exit 1; }
 # Tap the middle of whatever shows exactly these words. Fails when nothing does.
 tap_text() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true

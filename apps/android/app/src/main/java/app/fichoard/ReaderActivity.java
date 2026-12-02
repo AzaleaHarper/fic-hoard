@@ -347,6 +347,8 @@ public class ReaderActivity extends Activity {
             return api.call("POST", "/progress", new JSONObject().put("work", ref(w)).put("chapter", upTo).put("client", "android"));
         }, done -> {
             entry = done;
+            // Start the wait again from now, as the browser script does: hoarding a story is not finishing its chapter.
+            loadedAt = SystemClock.elapsedRealtime();
             due = 0;
             showStory();
         });
