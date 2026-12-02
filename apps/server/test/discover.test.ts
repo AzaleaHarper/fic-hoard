@@ -61,6 +61,9 @@ test('recommendations: follow the shelves, say why, and leave out what the reade
   const r = await s.call('GET', '/v1/discover/recommendations', undefined, t);
   assert.deepEqual(titles(r), ['Same Pairing', 'Same Trope'], 'a shared pairing leads; two shared tags are enough; one common tag, or nothing, is not');
   assert.equal(r.body.catalogue, 5);
+  assert.equal(r.body.total, 2);
+  const second = await s.call('GET', '/v1/discover/recommendations?limit=1&offset=1', undefined, t);
+  assert.deepEqual([titles(second), second.body.total], [['Same Trope'], 2], 'suggestions come in pages');
   assert.deepEqual(r.body.recommendations[0].reasons[0], { kind: 'relationship', tag: 'Ada/Bea', because: 'Liked', explicit: false });
 
   // Another story by an author the reader finished is suggested for that reason alone.

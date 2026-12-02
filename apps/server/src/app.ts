@@ -272,7 +272,11 @@ export function createApp(opts: AppOptions) {
 
   router.on('GET', '/v1/discover/recommendations', ({ user, url }) => {
     const complete = url.searchParams.get('complete');
-    return recommend(db, user.id, { limit: Math.min(50, Math.max(1, Number(url.searchParams.get('limit')) || 20)), complete: complete === null || complete === '' ? undefined : complete === '1' });
+    return recommend(db, user.id, {
+      limit: Math.min(50, Math.max(1, Number(url.searchParams.get('limit')) || 20)),
+      offset: Math.max(0, Number(url.searchParams.get('offset')) || 0),
+      complete: complete === null || complete === '' ? undefined : complete === '1',
+    });
   });
 
   router.on('GET', '/v1/signals', ({ user }) => ({ signals: listSignals(db, user.id) }));

@@ -23,7 +23,7 @@ tap; things done rarely are one level in, grouped with their own kind.
 | Place | Holds | Why there |
 |---|---|---|
 | **Home** | "New since you last looked", then "Continue reading", then a prompt about stories just finished | Tasks 1 and 2: the answer to "what should I read now?" |
-| **Discover** | "Suggested for you" with the reason for each and the buttons that steer it; what steers your suggestions, folded beneath; then "Browse": search of everything the server knows | Finding something new is its own task, between "what now?" (Home) and "what do I have?" (Library). Steering sits with the suggestions it changes. |
+| **Discover** | Two tabs. **For you**: suggestions, each with its reason and the buttons that steer it; what steers your suggestions, folded above the list. **Browse**: search of everything the server knows, with fandom, sort order and "Complete only". Long lists come a page at a time; "Keep loading as I scroll" sits at the top of each list | Finding something new is its own task, between "what now?" (Home) and "what do I have?" (Library). Being offered stories and looking for one are different moods, so each gets its own tab and neither pushes the other down the page. Steering sits with the suggestions it changes. |
 | **Library** | Every story. Shelves are a filter (All, Reading, To read, Waiting, Finished, Dropped), with search, filters and sorting | Task 3. A story is found without knowing which shelf it is on. |
 | **Add story** | A button in the header on every screen, opening a small dialog | Task 4 is needed from anywhere, but is not a place to visit. |
 | **A story's card** | Title, state, position; one prominent action (read it); "More" for shelf, chapter, rating, note, remove | Task 5 belongs with the story it changes. |
@@ -39,9 +39,10 @@ Each has its own address, so the browser's Back button and bookmarks work.
 
 1. **One prominent action per card**, and it is the thing people came for:
    open the story where they left off.
-2. **Say it in words.** Every field has a visible label, buttons say what
-   will happen ("Mark chapter 8 read"), and a symbol never stands alone: it
-   sits beside words that say what it changes.
+2. **Say it in words.** Every field has a visible label, or always shows a
+   value that says what it is ("Any fandom", "Longest first"). Buttons say
+   what will happen ("Mark chapter 8 read"), and a symbol never stands
+   alone: it sits beside words that say what it changes.
 3. **Status at a glance.** Finished or not, when it last updated, how much is
    left: visible without opening anything.
 4. **Every action answers back**: a short confirmation, or a plain-words
@@ -55,7 +56,12 @@ Each has its own address, so the browser's Back button and bookmarks work.
 8. **Same thing, same name, same place** on every screen and at every size.
 9. **Nothing is hidden behind a gesture.** Anything scrollable sideways is
    also reachable another way.
-10. **Readable by everyone**: WCAG AA contrast, 44 px controls where space
+10. **The reader is never moved.** Filtering, loading more, or pressing a
+    button on a card changes that list or that card where it stands. The
+    screen is not redrawn, the scroll position and the keyboard focus stay
+    put, and a list is not reshuffled under a finger: it catches up when
+    asked.
+11. **Readable by everyone**: WCAG AA contrast, 44 px controls where space
     allows (never under 24), and a name for every control that a screen
     reader can announce.
 
@@ -88,6 +94,10 @@ and answers these, screen by screen:
 **Does it behave?**
 - After every action: is there feedback, in the right place, in plain words?
 - After every refusal: is what was typed still there, and is the way forward clear?
+- After a filter, "Show more" or a button on a card far down a list: is the
+  reader still where they were?
+- How many stories fit on one phone screen? Is every line on a card earning
+  its place?
 - Do Back, reload and a shared link do what a person would expect?
 
 **Does it hold together?**

@@ -178,7 +178,7 @@ export interface Recommendation {
  * Stories carrying a tag the reader
  * has excluded, and stories marked "not interested", are never suggested.
  */
-export function recommend(db: Db, userId: number, opts: { limit: number; complete?: boolean }): { catalogue: number; recommendations: Recommendation[] } {
+export function recommend(db: Db, userId: number, opts: { limit: number; offset?: number; complete?: boolean }): { catalogue: number; total: number; recommendations: Recommendation[] } {
   const sources = db
     .prepare(
       `SELECT w.id, w.title, w.words, l.status, l.rating, s.signal, s.aspects
@@ -219,7 +219,7 @@ export function recommend(db: Db, userId: number, opts: { limit: number; complet
   }
 
   const catalogue = (db.prepare("SELECT COUNT(*) AS n FROM works WHERE observed_at IS NOT NULL AND title <> ''").get() as { n: number }).n;
-  if (!taste.size) return { catalogue, recommendations: [] };
+  if (!taste.size) return { catalogue, total: 0, recommendations: [] };
 
   // How common each tag is, so that a rare shared tag counts for more than a ubiquitous one.
   const df = new Map<string, number>();
@@ -263,5 +263,6 @@ export function recommend(db: Db, userId: number, opts: { limit: number; complet
     scored.push({ work: w, score, reasons: hits.slice(0, 3).map(({ kind, tag, because, explicit }) => ({ kind, tag, because, explicit })) });
   }
   scored.sort((a, b) => b.score - a.score);
-  return { catalogue, recommendations: scored.slice(0, opts.limit).map((s) => ({ work: found(db, userId, s.work), reasons: s.reasons })) };
+  const from = opts.offset ?? 0;
+  return { catalogue, total: scored.length, recommendations: scored.slice(from, from + opts.limit).map((s) => ({ work: found(db, userId, s.work), reasons: s.reasons })) };
 }

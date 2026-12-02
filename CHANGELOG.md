@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.6.0
+
+Discover, reworked.
+
+- Discover is now two tabs: **For you** (suggestions) and **Browse**
+  (everything the server has seen). Each has its own address.
+- Changing a filter, searching, adding a story or steering a suggestion
+  changes the list where it stands. Nothing sends you back to the top.
+  Browse searches as you type and can be sorted.
+- Story cards on Discover are about a third shorter.
+- Long lists come a page at a time, with "Show more". Tick "Keep loading as
+  I scroll" to have the next page load by itself; the choice is remembered
+  in that browser and applies to both tabs.
+- "More like this" and "Less like this" on a suggestion show as chosen and
+  can be undone there. The list is refreshed when you ask, not under your
+  finger.
+- Confirmations no longer redraw the screen when they fade, so nothing being
+  typed is interrupted.
+- API: `GET /v1/discover/recommendations` takes `offset` and returns `total`.
+
 ## 0.5.2
 
 - The privacy screen lists everything that is kept, including what you have

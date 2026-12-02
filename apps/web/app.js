@@ -26,6 +26,7 @@ const SORTS = [
   ['title', 'Title'],
 ];
 const SITE_NAMES = { ao3: 'Archive of Our Own', ffn: 'FanFiction.Net' };
+const SITE_SHORT = { ao3: 'AO3', ffn: 'FanFiction.Net' };
 const PROJECT = 'https://github.com/AzaleaHarper/fic-hoard';
 const SCRIPT_URL = `${PROJECT}/releases/latest/download/fic-hoard.user.js`;
 
@@ -34,7 +35,7 @@ function connectionCode(token) {
   return 'fichoard1.' + btoa(JSON.stringify({ s: location.origin, t: token })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-const defaultPrefs = () => ({ shelf: 'all', done: 'all', fandom: '', site: '', sort: 'recent' });
+const defaultPrefs = () => ({ shelf: 'all', done: 'all', fandom: '', site: '', sort: 'recent', autoload: false });
 function loadPrefs() {
   try {
     return { ...defaultPrefs(), ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') };
@@ -53,13 +54,18 @@ const state = {
   query: '',
   /** Cards whose "More" section is open, so a redraw does not close them. */
   open: new Set(),
-  toast: null,
   error: null,
   newToken: null,
   newInvite: null,
   newCode: null,
   /** The Discover screen's own data, kept while moving between screens. */
-  discover: { loaded: false, recs: [], catalogue: 0, fandoms: [], results: [], total: 0, q: '', fandom: '', complete: false, signals: [], exclusions: [] },
+  discover: {
+    you: { items: [], total: 0, fetched: 0, catalogue: 0, turn: 0, loaded: false, loading: false, done: false, stale: false, steered: false },
+    browse: { items: [], total: 0, fetched: 0, turn: 0, loaded: false, loading: false, done: false, stale: false, steered: false, q: '', fandom: '', complete: false, sort: 'updated' },
+    fandoms: [], fandomsLoaded: false, signals: [], exclusions: [],
+    /** Set by the list on screen: called on scroll, to load more when its end comes near. */
+    near: null,
+  },
 };
 const root = document.getElementById('app');
 const savePrefs = () => localStorage.setItem(PREFS_KEY, JSON.stringify(state.prefs));
@@ -124,16 +130,15 @@ async function api(method, path, body) {
   return data;
 }
 
-/** A short confirmation that fades by itself. */
+/**
+ * A short confirmation that fades by itself. It lives outside the screens, so showing or
+ * clearing one never redraws what the reader is looking at or typing into.
+ */
+const toasts = document.body.appendChild(h('div', { id: 'toasts', role: 'status' }));
 function toast(text) {
-  const mine = { text };
-  state.toast = mine;
-  setTimeout(() => {
-    if (state.toast === mine) {
-      state.toast = null;
-      render();
-    }
-  }, 4000);
+  const el = h('div', { class: 'toast' }, text);
+  fill(toasts, el);
+  setTimeout(() => el.remove(), 4000);
 }
 
 /** Run an action; on failure show why and leave everything else as it was. */
@@ -200,7 +205,7 @@ const hasUpdate = (e) => e.status !== 'dropped' && e.status !== 'finished' && (e
 const byRecent = (a, b) => (b.progressAt ?? b.addedAt).localeCompare(a.progressAt ?? a.addedAt);
 
 function replaceEntry(entry) {
-  state.discover.loaded = false; // shelves changed: suggestions and shelf marks are out of date
+  discoverStale(); // shelves changed: suggestions and shelf marks are out of date
   const i = state.entries.findIndex((e) => keyOf(e) === keyOf(entry));
   if (i >= 0) state.entries[i] = entry;
   else state.entries.unshift(entry);
@@ -234,13 +239,13 @@ function applyFilters(entries, p, query) {
 // --- describing a story ------------------------------------------------------------
 
 /** "Complete · finished 6 May 2024" / "In progress · updated 3 days ago". `w` needs complete and updatedAt. */
-function stateLine(w) {
+function stateLine(w, brief = false) {
   // An unfinished story with no update for over a year is flagged, not hidden.
   const stale = !w.complete && (daysSince(w.updatedAt) ?? 0) > 365;
   return h('div', { class: `state ${w.complete ? 'done' : stale ? 'stale' : 'wip'}`, title: w.updatedAt ? `Last updated ${longDate(w.updatedAt)}` : '' },
     w.complete
       ? ['Complete', w.updatedAt && h('span', {}, ` · finished ${longDate(w.updatedAt)}`)]
-      : ['In progress', w.updatedAt ? h('span', {}, ` · updated ${ago(w.updatedAt)} (${longDate(w.updatedAt)})`) : h('span', {}, ' · last update unknown'), stale && h('span', {}, ' · may be abandoned')]);
+      : ['In progress', w.updatedAt ? h('span', {}, ` · updated ${ago(w.updatedAt)}${brief ? '' : ` (${longDate(w.updatedAt)})`}`) : h('span', {}, ' · last update unknown'), stale && h('span', {}, ' · may be abandoned')]);
 }
 const byline = (meta) => [(meta.authors ?? []).map((a) => a.name).join(', ') || 'Anonymous', (meta.fandoms ?? []).slice(0, 2).join(', ')].filter(Boolean).join(' · ');
 const SIGNAL_TEXT = { more: 'More like this', less: 'Less like this', exclude: 'Not used for suggestions' };
@@ -339,32 +344,92 @@ function storyCard(e) {
 function setSignal(e, change) {
   return act(() => api('PUT', signalPath(e.work), change), (f) => {
     Object.assign(e, { signal: f.signal, aspects: f.aspects });
-    state.discover.loaded = false;
+    discoverStale();
     if (change.signal !== undefined) toast(f.signal ? `${SIGNAL_TEXT[f.signal]}.` : 'Back to learning from it as usual.');
   });
 }
 
-// --- Discover: suggestions, and browsing everything the server knows ------------------
+// --- Discover: suggestions ("For you"), and everything the server knows ("Browse") ----
+//
+// Both are lists that are added to and changed where they stand: a filter, "Show more" or
+// a button on a card never redraws the screen, so the reader is never moved.
 
-async function loadDiscover() {
-  const d = state.discover;
-  const params = new URLSearchParams({ limit: '20', ...(d.q ? { q: d.q } : {}), ...(d.fandom ? { fandom: d.fandom } : {}), ...(d.complete ? { complete: '1' } : {}) });
-  const [recs, fandoms, found, signals, exclusions] = await Promise.all([
-    api('GET', '/discover/recommendations?limit=12'), api('GET', '/discover/fandoms'), api('GET', `/discover/search?${params}`), api('GET', '/signals'), api('GET', '/exclusions'),
-  ]);
-  Object.assign(d, { loaded: true, recs: recs.recommendations, catalogue: recs.catalogue, fandoms: fandoms.fandoms, results: found.works, total: found.total, signals: signals.signals, exclusions: exclusions.tags });
+const PAGE = 20;
+const foundKey = (f) => `${f.site}:${f.siteWorkId}`;
+const BROWSE_SORTS = [['updated', 'Latest update'], ['longest', 'Longest first'], ['shortest', 'Shortest first'], ['title', 'Title, A to Z']];
+
+/** The shelves changed somewhere else: fetch both lists again at the next visit. */
+function discoverStale() {
+  state.discover.you.stale = true;
+  state.discover.browse.stale = true;
 }
 
-/** A story from the catalogue (not necessarily in the library), with why it is suggested when it is. */
-function foundCard(f, reasons) {
+function listUrl(view, offset) {
+  if (view === 'you') return `/discover/recommendations?limit=${PAGE}&offset=${offset}`;
+  const b = state.discover.browse;
+  return `/discover/search?${new URLSearchParams({ limit: String(PAGE), offset: String(offset), sort: b.sort, ...(b.q ? { q: b.q } : {}), ...(b.fandom ? { fandom: b.fandom } : {}), ...(b.complete ? { complete: '1' } : {}) })}`;
+}
+
+/**
+ * Fetch one page of a list: from the start when `fresh`, otherwise the next one.
+ * Returns the stories it added, or false when a newer request has overtaken this one.
+ */
+async function fetchPage(view, fresh) {
+  const l = state.discover[view];
+  const turn = ++l.turn;
+  l.loading = true;
+  try {
+    const got = await api('GET', listUrl(view, fresh ? 0 : l.fetched));
+    if (turn !== l.turn) return false;
+    const page = view === 'you' ? got.recommendations : got.works.map((work) => ({ work }));
+    const seen = new Set(fresh ? [] : l.items.map((i) => foundKey(i.work)));
+    const added = page.filter((i) => !seen.has(foundKey(i.work)));
+    const fetched = (fresh ? 0 : l.fetched) + page.length;
+    Object.assign(l, { items: fresh ? added : [...l.items, ...added], fetched, total: got.total, done: !page.length || fetched >= got.total, loaded: true, stale: false, steered: false });
+    if (view === 'you') l.catalogue = got.catalogue;
+    return added;
+  } finally {
+    if (turn === l.turn) l.loading = false;
+  }
+}
+
+/**
+ * A story from the catalogue, with why it is suggested when it is. It changes in place.
+ * `on.added`, `on.hidden` and `on.steered` tell the list what the reader did.
+ */
+function foundCard(item, on = {}) {
+  const f = item.work;
   const meta = f.meta ?? {};
-  const refresh = () => { state.discover.loaded = false; };
-  const add = () => act(() => api('PUT', '/library', { work: { site: f.site, siteWorkId: f.siteWorkId }, status: 'to_read' }), (entry) => { replaceEntry(entry); refresh(); toast('Added to To read.'); });
-  const tell = (change, message) => act(() => api('PUT', signalPath(f), change), () => { refresh(); toast(message); });
+  const el = h('article', { class: 'card found' });
+  const run = async (request, done) => {
+    try {
+      done(await request());
+    } catch (e) {
+      toast(`That did not work: ${e.message}`);
+    }
+  };
+  const add = () => run(() => api('PUT', '/library', { work: { site: f.site, siteWorkId: f.siteWorkId }, status: 'to_read' }), (entry) => {
+    replaceEntry(entry);
+    f.shelf = entry.status;
+    on.added?.(item);
+    draw();
+    toast(`Added to ${shelfName(entry.status)}.`);
+  });
+  const steer = (signal) => run(() => api('PUT', signalPath(f), { signal: f.signal === signal ? null : signal }), (out) => {
+    f.signal = out.signal;
+    on.steered?.(item);
+    draw();
+    toast(out.signal ? `${SIGNAL_TEXT[out.signal]}: noted.` : 'Cleared.');
+  });
+  const hide = () => run(() => api('PUT', signalPath(f), { hidden: true }), () => {
+    el.remove();
+    on.hidden?.(item);
+    toast('You will not be shown this one again.');
+  });
   // One sentence per story on the reader's side: "Shares the pairing X and the tag Y with Z."
   const why = () => {
     const groups = new Map();
-    for (const r of reasons ?? []) {
+    for (const r of item.reasons ?? []) {
       const what = { relationship: 'the pairing', fandom: 'the fandom', author: 'the author', tag: 'the tag', character: 'the character' }[r.kind] ?? r.kind;
       const g = groups.get(r.because) ?? { explicit: r.explicit, parts: [] };
       g.parts.push(`${what} ${r.tag}`);
@@ -375,79 +440,203 @@ function foundCard(f, reasons) {
       return g.explicit ? `You chose "more like this" on ${because}: this shares ${list}.` : `Shares ${list} with ${because}.`;
     });
   };
-  return h('article', { class: 'card' },
-    h('h3', {}, h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer', title: 'Open the story on its site' }, f.title)),
-    h('div', { class: 'sub' }, `${byline(meta)} · ${SITE_NAMES[f.site] ?? f.site}`),
-    stateLine(f),
-    h('div', { class: 'position' }, `${plural(f.chaptersPosted ?? 0, 'chapter')}${f.complete ? '' : ' so far'}${f.words != null ? ` · ${fmt(f.words)} words` : ''}`),
-    reasons?.length ? h('p', { class: 'why' }, why().join(' ')) : null,
-    (meta.relationships?.length || meta.tags?.length) ? h('div', { class: 'tags' }, [...(meta.relationships ?? []), ...(meta.tags ?? [])].slice(0, 8).map((t) => h('span', { class: 'badge' }, t))) : null,
-    h('div', { class: 'actions' },
-      f.shelf
-        ? h('span', { class: 'badge on-shelf' }, `On your ${shelfName(f.shelf)} shelf`)
-        : h('button', { class: 'button primary', onclick: add }, 'Add to my hoard'),
-      h('a', { class: 'button', href: f.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open story'),
-    ),
-    reasons && h('div', { class: 'actions steer', role: 'group', 'aria-label': 'Steer your suggestions' },
-      h('button', { class: 'button small', onclick: () => tell({ signal: 'more' }, 'More like this: noted.') }, 'More like this'),
-      h('button', { class: 'button small', onclick: () => tell({ signal: 'less' }, 'Less like this: noted.') }, 'Less like this'),
-      h('button', { class: 'button small', onclick: () => tell({ hidden: true }, 'You will not be shown this one again.') }, 'Not interested'),
-    ),
-  );
-}
-
-function discoverScreen() {
-  const d = state.discover;
-  const box = h('div', {}, h('h2', {}, 'Discover'), h('p', { class: 'quiet' }, 'Looking…'));
-  const draw = () => {
-    const search = h('input', { type: 'search', class: 'search', placeholder: 'Title, author, fandom, pairing or tag', 'aria-label': 'Search the catalogue', value: d.q });
-    const fandom = h('select', { id: 'browse-fandom' }, [['', 'Any fandom'], ...d.fandoms.map((x) => [x.fandom, `${x.fandom} (${x.works})`])].map(([v, text]) => h('option', { value: v, selected: d.fandom === v }, text)));
-    const complete = h('input', { type: 'checkbox', id: 'browse-complete', checked: d.complete });
-    const go2 = (ev) => { ev?.preventDefault(); Object.assign(d, { q: search.value.trim(), fandom: fandom.value, complete: complete.checked, loaded: false }); render(); };
-    fandom.addEventListener('change', go2);
-    complete.addEventListener('change', go2);
-    const siteSearch = d.q && [
-      ['Archive of Our Own', `https://archiveofourown.org/works/search?work_search[query]=${encodeURIComponent(d.q)}`],
-      ['FanFiction.Net', `https://www.fanfiction.net/search/?keywords=${encodeURIComponent(d.q)}&type=story`],
-    ];
-    const said = d.signals.length + d.exclusions.length;
-    const excl = h('input', { id: 'never-tags', placeholder: 'Major Character Death, Unhappy Ending', value: d.exclusions.join(', ') });
-    fill(box,
-      h('h2', {}, 'Discover'),
-      h('section', {},
-        h('div', { class: 'heading' }, h('h2', {}, 'Suggested for you')),
-        d.recs.length
-          ? d.recs.map((r) => foundCard(r.work, r.reasons))
-          : h('p', { class: 'quiet' }, state.entries.length
-              ? `Nothing to suggest yet. Suggestions are chosen from stories this server has seen (${plural(d.catalogue, 'story', 'stories')} so far) that share something with your shelves. It learns about more stories as you browse with the browser script.`
-              : 'Add a few stories you like first: suggestions are built from your shelves.'),
-        h('details', { class: 'steering', open: state.open.has('steering'), ontoggle: (ev) => (ev.target.open ? state.open.add('steering') : state.open.delete('steering')) },
-          h('summary', {}, `What steers your suggestions${said ? ` (${said} said)` : ''}`),
-        h('p', { class: 'sub' }, 'Your shelves and private ratings, plus anything you say here. It only affects what you are shown, never anyone else.'),
-        h('form', { class: 'inline', onsubmit: (ev) => { ev.preventDefault(); act(() => api('PUT', '/exclusions', { tags: excl.value.split(',').map((t) => t.trim()).filter(Boolean) }), () => { d.loaded = false; toast('Saved.'); }); } },
-          h('label', { for: 'never-tags' }, 'Never suggest stories with these tags (separate with commas)'), excl, h('button', { class: 'button' }, 'Save')),
-        d.signals.length
-          ? h('ul', { class: 'plain' }, d.signals.map((f) => h('li', {}, h('span', {}, f.title || f.url, h('div', { class: 'sub' }, [f.signal && SIGNAL_TEXT[f.signal] + (f.aspects.length ? ` (only its ${f.aspects.join(', ')})` : ''), f.hidden && 'Not interested'].filter(Boolean).join(' · '))),
-              h('button', { class: 'button', onclick: () => act(() => api('DELETE', signalPath(f)), () => { d.loaded = false; const mine = state.entries.find((e) => e.work.site === f.site && e.work.siteWorkId === f.siteWorkId); if (mine) Object.assign(mine, { signal: null, aspects: [] }); toast('Cleared.'); }) }, 'Clear'))))
-          : h('p', { class: 'sub' }, 'You have not said anything yet. Use "More like this", "Less like this" and "Not interested" on suggestions, or under "More" on any story in your library.'),
+  // Sites allow any number of fandoms, pairings and tags, some of them very long: a card shows
+  // enough to recognise the story by, and says how many more there are.
+  const authors = (meta.authors ?? []).map((a) => a.name).slice(0, 2).join(', ') || 'Anonymous';
+  const fandoms = meta.fandoms?.length ? meta.fandoms[0] + (meta.fandoms.length > 1 ? ` +${meta.fandoms.length - 1} more` : '') : '';
+  const tags = [...(meta.relationships ?? []), ...(meta.tags ?? [])];
+  const shown = [];
+  for (const t of [...(meta.relationships ?? []).slice(0, 2), ...(meta.tags ?? []).slice(0, 4)]) {
+    if (shown.length && shown.join(' · ').length + t.length > 80) break;
+    shown.push(t);
+  }
+  function draw() {
+    fill(el,
+      h('div', { class: 'head' },
+        h('h3', {}, h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer', title: 'Open the story on its site' }, f.title)),
+        f.shelf
+          ? h('span', { class: 'badge on-shelf', title: `On your ${shelfName(f.shelf)} shelf` }, shelfName(f.shelf))
+          : h('button', { class: 'button primary small', 'aria-label': `Add ${f.title} to my hoard`, onclick: add }, icon(ICONS.add), 'Add'),
       ),
-      ),
-      h('section', {},
-        h('div', { class: 'heading' }, h('h2', {}, 'Browse'), h('span', { class: 'quiet' }, `${plural(d.total, 'story', 'stories')} from every site`)),
-        h('form', { class: 'browse', onsubmit: go2 }, search, h('button', { class: 'button primary' }, 'Search'),
-          h('div', { class: 'field' }, h('label', { for: 'browse-fandom' }, 'Fandom'), fandom),
-          h('label', { class: 'check' }, complete, 'Complete stories only'),
-        ),
-        d.results.length ? d.results.map((f) => foundCard(f)) : h('p', { class: 'quiet' }, d.q || d.fandom || d.complete ? 'Nothing here matches.' : 'This server has not seen any stories yet.'),
-        d.total > d.results.length && h('p', { class: 'quiet' }, `Showing the first ${d.results.length}. Search to narrow it down.`),
-        siteSearch && h('p', { class: 'quiet' }, 'Not here? Search for it on ', siteSearch.map(([name, url], i) => [i ? ' or ' : '', h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, name)]), '.'),
+      h('div', { class: 'sub' }, [authors, fandoms, SITE_SHORT[f.site] ?? f.site, `${plural(f.chaptersPosted ?? 0, 'chapter')}${f.complete ? '' : ' so far'}`, f.words != null && `${fmt(f.words)} words`].filter(Boolean).join(' · ')),
+      stateLine(f, true),
+      // The strongest reason only: the card says why in a line or two, not everything it shares.
+      item.reasons?.length ? h('p', { class: 'why' }, why()[0]) : null,
+      shown.length ? h('p', { class: 'taglist' }, [...shown, tags.length > shown.length && `+${tags.length - shown.length} more`].filter(Boolean).join(' · ')) : null,
+      item.reasons && h('div', { class: 'actions steer', role: 'group', 'aria-label': 'Steer your suggestions' },
+        h('button', { class: 'button small', 'aria-pressed': String(f.signal === 'more'), onclick: () => steer('more') }, 'More like this'),
+        h('button', { class: 'button small', 'aria-pressed': String(f.signal === 'less'), onclick: () => steer('less') }, 'Less like this'),
+        h('button', { class: 'button small', onclick: hide }, 'Not interested'),
       ),
     );
-  };
-  if (d.loaded) draw();
-  else loadDiscover().then(() => { if (location.pathname === '/discover') render(); }).catch((e) => { state.error = e.message; d.loaded = true; render(); });
+  }
+  draw();
+  return el;
+}
+
+function discoverScreen(view) {
+  const d = state.discover;
+  const l = d[view];
+  const b = d.browse;
+  const box = h('div', {});
+  const here = () => box.isConnected;
+  const count = h('span', { class: 'quiet', role: 'status' });
+  const list = h('div', { class: 'found-list' });
+  const foot = h('div', { class: 'list-foot' });
+  const aside = h('p', { class: 'quiet' });
+
+  const card = (item) => foundCard(item, {
+    // What the reader does to a card is shown on that card; the list is not fetched again
+    // under their finger. Suggestions catch up on "Refresh" or at the next visit.
+    added: () => { l.stale = false; if (view === 'you') l.fetched = Math.max(0, l.fetched - 1); },
+    steered: () => { l.steered = true; drawCount(); loadSteering(); },
+    hidden: (it) => { l.items = l.items.filter((x) => x !== it); l.total = Math.max(0, l.total - 1); l.fetched = Math.max(0, l.fetched - 1); if (!l.items.length) drawList(); else drawCount(); loadSteering(); near(); },
+  });
+
+  function drawCount() {
+    fill(count, !l.loaded ? '' : view === 'you' ? plural(l.total, 'suggestion') : plural(l.total, 'story', 'stories'),
+      view === 'you' && l.steered && h('button', { class: 'button small refresh', onclick: reload }, 'Refresh suggestions'));
+  }
+  function drawFoot() {
+    fill(foot,
+      !l.loaded ? h('p', { class: 'quiet' }, 'Looking…')
+        : l.done ? (l.items.length > PAGE ? h('p', { class: 'quiet' }, 'That is all of them.') : null)
+          : state.prefs.autoload ? h('p', { class: 'quiet' }, 'Loading more…')
+            : h('button', { class: 'button', onclick: more }, 'Show more'));
+  }
+  function drawList() {
+    const empty = view === 'you'
+      ? (state.entries.length
+          ? `Nothing to suggest yet. Suggestions are chosen from stories this server has seen (${plural(l.catalogue ?? 0, 'story', 'stories')} so far) that share something with your shelves. It learns about more stories as you browse with the browser script.`
+          : 'Add a few stories you like first: suggestions are built from your shelves.')
+      : (b.q || b.fandom || b.complete ? 'Nothing here matches.' : 'This server has not seen any stories yet.');
+    fill(list, l.items.length ? l.items.map(card) : l.loaded ? h('p', { class: 'quiet' }, empty) : null);
+    drawCount();
+    drawFoot();
+    if (view === 'browse') {
+      fill(aside, b.q ? ['Not here? Search for it on ',
+        h('a', { href: `https://archiveofourown.org/works/search?work_search[query]=${encodeURIComponent(b.q)}`, target: '_blank', rel: 'noopener noreferrer' }, 'Archive of Our Own'), ' or ',
+        h('a', { href: `https://www.fanfiction.net/search/?keywords=${encodeURIComponent(b.q)}&type=story`, target: '_blank', rel: 'noopener noreferrer' }, 'FanFiction.Net'), '.'] : null);
+      aside.hidden = !b.q;
+    }
+  }
+  /** Start the list again (first visit, a changed filter, "Refresh"). What is shown stays until the answer arrives. */
+  async function reload() {
+    list.setAttribute('aria-busy', 'true');
+    try {
+      if ((await fetchPage(view, true)) === false) return;
+    } catch (e) {
+      Object.assign(l, { loaded: true, stale: false });
+      state.error = e.message;
+      if (location.pathname.startsWith('/discover')) render();
+      return;
+    }
+    if (!here()) {
+      if (location.pathname === (view === 'you' ? '/discover' : '/discover/browse')) render();
+      return;
+    }
+    list.removeAttribute('aria-busy');
+    drawList();
+    near();
+  }
+  /** Add the next page to the end of the list. */
+  async function more() {
+    if (l.loading || l.done) return;
+    const button = foot.querySelector('button');
+    if (button) button.disabled = true;
+    try {
+      const added = await fetchPage(view, false);
+      if (added === false || !here()) return;
+      list.append(...added.map(card));
+    } catch (e) {
+      toast(`Could not load more: ${e.message}`);
+    }
+    drawCount();
+    drawFoot();
+    near();
+  }
+  /** With "Keep loading as I scroll" on: fetch the next page when the end of the list comes near. */
+  function near() {
+    if (state.prefs.autoload && here() && l.loaded && !l.loading && !l.done && foot.getBoundingClientRect().top < window.innerHeight + 600) more();
+  }
+  d.near = near;
+
+  // --- what steers suggestions (For you) ---
+  const summary = h('summary', {});
+  const steeringBody = h('div', {});
+  function drawSteering() {
+    const said = d.signals.length + d.exclusions.length;
+    fill(summary, `What steers your suggestions${said ? ` (${said} said)` : ''}`);
+    const excl = h('input', { id: 'never-tags', placeholder: 'Major Character Death, Unhappy Ending', value: d.exclusions.join(', ') });
+    fill(steeringBody,
+      h('p', { class: 'sub' }, 'Your shelves and private ratings, plus anything you say here. It only affects what you are shown, never anyone else.'),
+      h('form', { class: 'inline', onsubmit: (ev) => { ev.preventDefault(); act(() => api('PUT', '/exclusions', { tags: excl.value.split(',').map((t) => t.trim()).filter(Boolean) }), (out) => { d.exclusions = out.tags; l.stale = true; toast('Saved.'); }); } },
+        h('label', { for: 'never-tags' }, 'Never suggest stories with these tags (separate with commas)'), excl, h('button', { class: 'button' }, 'Save')),
+      d.signals.length
+        ? h('ul', { class: 'plain' }, d.signals.map((f) => h('li', {}, h('span', {}, f.title || f.url, h('div', { class: 'sub' }, [f.signal && SIGNAL_TEXT[f.signal] + (f.aspects.length ? ` (only its ${f.aspects.join(', ')})` : ''), f.hidden && 'Not interested'].filter(Boolean).join(' · '))),
+            h('button', { class: 'button', onclick: () => act(() => api('DELETE', signalPath(f)), () => { d.signals = d.signals.filter((x) => x !== f); l.stale = true; const mine = state.entries.find((e) => e.work.site === f.site && e.work.siteWorkId === f.siteWorkId); if (mine) Object.assign(mine, { signal: null, aspects: [] }); toast('Cleared.'); }) }, 'Clear'))))
+        : h('p', { class: 'sub' }, 'You have not said anything yet. Use "More like this", "Less like this" and "Not interested" on suggestions, or under "More" on any story in your library.'),
+    );
+  }
+  async function loadSteering() {
+    try {
+      const [signals, exclusions] = await Promise.all([api('GET', '/signals'), api('GET', '/exclusions')]);
+      Object.assign(d, { signals: signals.signals, exclusions: exclusions.tags });
+      if (here()) drawSteering();
+    } catch { /* the list still works without it */ }
+  }
+
+  // --- filters (Browse): each change refills the list below and nothing else ---
+  const fandom = h('select', { 'aria-label': 'Fandom' });
+  const drawFandoms = () => fill(fandom, [['', 'Any fandom'], ...d.fandoms.map((x) => [x.fandom, `${x.fandom} (${x.works})`])].map(([v, text]) => h('option', { value: v, selected: b.fandom === v }, text)));
+  let controls = null;
+  if (view === 'browse') {
+    const search = h('input', { type: 'search', class: 'search', placeholder: 'Title, author, fandom, pairing or tag', 'aria-label': 'Search the catalogue', enterkeyhint: 'search', value: b.q });
+    const sort = h('select', { 'aria-label': 'Sort order' }, BROWSE_SORTS.map(([v, text]) => h('option', { value: v, selected: b.sort === v }, text)));
+    const complete = h('input', { type: 'checkbox', checked: b.complete });
+    let timer = null;
+    const apply = () => {
+      clearTimeout(timer);
+      const next = { q: search.value.trim(), fandom: fandom.value, sort: sort.value, complete: complete.checked };
+      if (Object.keys(next).every((k) => next[k] === b[k])) return;
+      Object.assign(b, next);
+      reload();
+    };
+    search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(apply, 350); });
+    for (const el of [fandom, sort, complete]) el.addEventListener('change', apply);
+    drawFandoms();
+    controls = h('form', { class: 'browse', role: 'search', onsubmit: (ev) => { ev.preventDefault(); apply(); } }, search, fandom, sort, h('label', { class: 'check' }, complete, 'Complete only'));
+    if (!d.fandomsLoaded) api('GET', '/discover/fandoms').then((r) => { Object.assign(d, { fandoms: r.fandoms, fandomsLoaded: true }); if (here()) drawFandoms(); }).catch(() => {});
+  }
+
+  const auto = h('input', { type: 'checkbox', checked: !!state.prefs.autoload, onchange: (ev) => { state.prefs.autoload = ev.target.checked; savePrefs(); drawFoot(); near(); } });
+  fill(box,
+    h('div', { class: 'heading' },
+      h('h2', {}, 'Discover'),
+      h('nav', { class: 'tabs', 'aria-label': 'Discover' }, [['/discover', 'For you', 'you'], ['/discover/browse', 'Browse', 'browse']].map(([to, label, v]) =>
+        h('a', { href: to, 'aria-current': v === view ? 'page' : null, onclick: (ev) => { ev.preventDefault(); go(to); } }, label)))),
+    view === 'you'
+      ? h('details', { class: 'steering', open: state.open.has('steering'), ontoggle: (ev) => (ev.target.open ? state.open.add('steering') : state.open.delete('steering')) }, summary, steeringBody)
+      : controls,
+    h('div', { class: 'heading list-head' }, count, h('label', { class: 'check small' }, auto, 'Keep loading as I scroll')),
+    aside,
+    list,
+    foot,
+  );
+  aside.hidden = true;
+  drawList();
+  if (view === 'you') {
+    drawSteering();
+    loadSteering();
+  }
+  if ((!l.loaded || l.stale) && !l.loading) reload();
   return box;
 }
+// A browser only sends scroll events while it is drawing the page, which it stops doing for a
+// window that is covered; the slow timer catches whatever those events miss.
+window.addEventListener('scroll', () => state.discover.near?.(), { passive: true });
+window.addEventListener('resize', () => state.discover.near?.(), { passive: true });
+setInterval(() => state.discover.near?.(), 1000);
 
 // --- screens ------------------------------------------------------------------------
 
@@ -801,23 +990,23 @@ function frame(path, content) {
       state.error && h('div', { class: 'notice err', role: 'alert' }, h('span', {}, state.error), h('button', { class: 'button', onclick: () => { state.error = null; render(); } }, 'Dismiss')),
       content,
     ),
-    state.toast && h('div', { class: 'toast', role: 'status' }, state.toast.text),
   ];
 }
 
 function render() {
   const path = location.pathname;
+  state.discover.near = null;
   if (!(state.token && state.user)) {
-    fill(root, path === '/privacy' ? h('main', { class: 'solo' }, privacyScreen(), h('button', { class: 'button', onclick: () => go('/') }, 'Back to sign in')) : authScreen(),
-      state.toast && h('div', { class: 'toast', role: 'status' }, state.toast.text));
+    fill(root, path === '/privacy' ? h('main', { class: 'solo' }, privacyScreen(), h('button', { class: 'button', onclick: () => go('/') }, 'Back to sign in')) : authScreen());
     document.title = 'Fic Hoard';
     return;
   }
-  const screens = { '/discover': discoverScreen, '/library': libraryScreen, '/account': accountScreen, '/privacy': privacyScreen, '/people': peopleScreen };
+  const screens = { '/discover': () => discoverScreen('you'), '/discover/browse': () => discoverScreen('browse'), '/library': libraryScreen, '/account': accountScreen, '/privacy': privacyScreen, '/people': peopleScreen };
   const known = path in screens ? path : '/';
   // Privacy and People are reached from Account, so Account stays lit in the navigation.
-  fill(root, frame(known === '/privacy' || known === '/people' ? '/account' : known, (screens[known] ?? homeScreen)()));
-  document.title = `${{ '/': 'Home', '/discover': 'Discover', '/library': 'Library', '/account': 'Account', '/privacy': 'Privacy', '/people': 'People' }[known]} · Fic Hoard`;
+  // The two halves of Discover share its place in the navigation.
+  fill(root, frame(known === '/privacy' || known === '/people' ? '/account' : known === '/discover/browse' ? '/discover' : known, (screens[known] ?? homeScreen)()));
+  document.title = `${{ '/': 'Home', '/discover': 'Discover', '/discover/browse': 'Browse · Discover', '/library': 'Library', '/account': 'Account', '/privacy': 'Privacy', '/people': 'People' }[known]} · Fic Hoard`;
 }
 
 async function start() {

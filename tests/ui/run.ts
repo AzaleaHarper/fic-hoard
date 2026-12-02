@@ -244,38 +244,90 @@ try {
   await api(page, 'POST', '/observations', { works: [
     work(910001, 'Delta Echo', 'Fandom One', true, '2025-11-02', 15_000),
     work(910002, 'Epsilon Drift', 'Fandom One', false, daysAgo(10), 42_000),
-    { ...work(910003, 'Zeta Unrelated', LONG_FANDOM, true, '2023-01-01', 2000), authors: [{ name: 'nobody else' }], relationships: [], tags: ['Crack', LONG_TAG] },
+    { ...work(910003, 'Zeta Unrelated', LONG_FANDOM, true, '2023-01-01', 2000), authors: [{ name: 'nobody else' }], relationships: [], tags: [LONG_TAG, 'Crack'] },
     work(910004, 'Eta: A Story With A Rather Long Title That Goes On And On, Or: How I Learned To Stop Worrying', LONG_FANDOM, false, daysAgo(40), 7000),
   ] });
   await page.click('Discover', 'a');
   await page.waitFor(`document.querySelector('p.why')`, 'suggestions on the Discover screen');
   text = await page.text();
-  check('Discover suggests stories that share something with the shelves, and says why', (await page.path()) === '/discover' && text.includes('Suggested for you') && text.includes('Delta Echo') && text.includes('Shares the pairing Ada Example/Bea Sample'), text);
-  check('a story with nothing in common is not suggested, but can be browsed', text.indexOf('Zeta Unrelated') > text.indexOf('Browse'), text);
+  check('Discover opens on suggestions that share something with the shelves, and says why', (await page.path()) === '/discover' && text.includes('For you') && text.includes('Delta Echo') && text.includes('Shares the pairing Ada Example/Bea Sample'), text);
+  check('a story with nothing in common is not suggested', !text.includes('Zeta Unrelated'), text);
   await audit(page, 'discover');
-  const suggested = () => page.eval<string[]>(`[...document.querySelectorAll('section')].find((s) => s.textContent.startsWith('Suggested for you')) ? [...[...document.querySelectorAll('section')].find((s) => s.textContent.startsWith('Suggested for you')).querySelectorAll('article h3')].map((e) => e.textContent) : []`);
-  const before = await suggested();
+  const before = await titles(page);
   await page.click('Not interested');
   await page.waitFor(`document.querySelector('.toast')`, 'a confirmation');
-  check('"Not interested" removes that suggestion and confirms', !(await suggested()).includes(before[0]!) && (await page.text()).includes('will not be shown this one again'), [before, await suggested()]);
-  const second = (await suggested())[0]!;
+  check('"Not interested" removes that suggestion where it stood, and confirms', !(await titles(page)).includes(before[0]!) && (await titles(page)).length === before.length - 1 && (await page.text()).includes('will not be shown this one again'), [before, await titles(page)]);
+  const second = (await titles(page))[0]!;
   await page.click('More like this');
   await page.waitFor(`document.querySelector('details.steering summary').textContent.includes('2 said')`, 'the count of what the reader has said');
+  check('"More like this" shows as chosen on its card, and the list waits to be refreshed', (await page.eval<string>(`document.querySelector('article .steer button').getAttribute('aria-pressed')`)) === 'true' && (await titles(page))[0] === second && (await page.text()).includes('Refresh suggestions'), await page.text());
   await page.clickSelector('details.steering summary');
   text = await page.text();
   check('"More like this" is recorded where the reader can see and clear it', text.includes('What steers your suggestions') && text.includes(second) && text.includes('More like this') && text.includes('Not interested'), text);
+  await page.clickSelector('details.steering summary');
 
+  // Browse: the other half of Discover. Its filters change the list and nothing else.
+  await page.front();
+  await page.click('Browse', 'a');
+  await page.waitFor(`document.querySelectorAll('article.found').length >= 4`, 'the catalogue on the Browse tab');
+  check('Browse has its own address, and Discover stays lit in the navigation', (await page.path()) === '/discover/browse' && (await page.eval<string>(`document.querySelector('nav.main a[aria-current=page]').textContent`)).includes('Discover') && (await page.eval<string>(`document.querySelector('nav.tabs a[aria-current=page]').textContent`)) === 'Browse');
+  await page.eval(`document.querySelector('input.search').dataset.same = 'yes'`);
   await page.type('input[aria-label="Search the catalogue"]', 'zeta');
-  await page.click('Search');
-  await page.waitFor(`[...document.querySelectorAll('article h3')].some((e) => e.textContent === 'Zeta Unrelated') && !document.body.innerText.includes('Looking')`, 'search results');
+  await page.waitFor(`document.querySelectorAll('article').length === 1 && document.querySelector('article h3').textContent === 'Zeta Unrelated'`, 'results to follow the search box');
   text = await page.text();
-  check('browsing finds a catalogued story and offers the sites\' own search too', text.includes('1 story from every site') && text.includes('Not here? Search for it on Archive of Our Own or FanFiction.Net'), text);
-  await page.eval(`[...document.querySelectorAll('article')].find((a) => a.querySelector('h3').textContent === 'Zeta Unrelated').querySelector('button.primary').click()`);
+  check('typing in the search box refills the list, and the sites\' own search is offered too', /(^|\n)1 story(\n|$)/.test(text) && text.includes('Not here? Search for it on Archive of Our Own or FanFiction.Net'), text);
+  check('the search box is not redrawn and keeps the focus', await page.eval<boolean>(`document.activeElement === document.querySelector('input.search') && document.activeElement.dataset.same === 'yes'`));
+  await page.clickSelector('article button.primary');
   await page.waitFor(`document.querySelector('.on-shelf')`, 'the shelf mark after adding');
-  check('adding from Discover puts it on a shelf and says which', (await page.text()).includes('On your To read shelf') && (await api(page, 'GET', '/library/ao3/910003')).status === 'to_read');
+  check('adding from Discover marks the card with its shelf and confirms', (await page.eval<string>(`document.querySelector('.on-shelf').textContent`)) === 'To read' && (await page.text()).includes('Added to To read') && (await api(page, 'GET', '/library/ao3/910003')).status === 'to_read', await page.text());
   check('a very long fandom name and tag do not widen the page', (await page.eval<number>('window.innerWidth')) === 390 && (await page.text()).includes(LONG_TAG));
-  await audit(page, 'discover (search)');
+  await audit(page, 'discover (browse, search)');
 
+  // Enough stories for several pages.
+  await api(page, 'POST', '/observations', { works: Array.from({ length: 45 }, (_, i) => work(920000 + i, `Filler ${String(i + 1).padStart(2, '0')}`, 'Fandom One', i % 2 === 0, daysAgo(i + 1), 1000 * (i + 1))) });
+  const scrollY = () => page.eval<number>('Math.round(window.scrollY)');
+  const steady = `!document.querySelector('.found-list').hasAttribute('aria-busy')`;
+  await page.eval(`(() => { const s = document.querySelector('input.search'); s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await page.waitFor(`document.querySelectorAll('article').length === 20`, 'the first page of the whole catalogue');
+  text = await page.text();
+  check('a long list comes a page at a time and says how many there are', /(^|\n)5\d stories(\n|$)/.test(text) && text.includes('Show more') && !text.includes('Not here?'), text);
+  await page.eval(`window.scrollTo(0, 700)`);
+  const firstBefore = (await titles(page))[0];
+  await page.eval(`(() => { const s = document.querySelector('select[aria-label="Sort order"]'); s.value = 'longest'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await page.waitFor(`${steady} && document.querySelector('article h3').textContent !== ${JSON.stringify(firstBefore)}`, 'the list in its new order');
+  check('changing the sort order refills the list in place: same address, same scroll position, same controls', (await page.path()) === '/discover/browse' && (await scrollY()) >= 600 && (await page.eval<string>(`document.querySelector('input.search').dataset.same`)) === 'yes', [await page.path(), await scrollY()]);
+  await page.clickSelector('form.browse input[type=checkbox]');
+  await page.waitFor(`${steady} && [...document.querySelectorAll('article .state')].every((e) => e.textContent.startsWith('Complete'))`, 'only complete stories');
+  check('"Complete only" narrows the list where the reader is', (await page.path()) === '/discover/browse' && (await scrollY()) >= 600 && (await titles(page)).length === 20, [await scrollY(), (await titles(page)).length]);
+  await page.clickSelector('form.browse input[type=checkbox]');
+  await page.waitFor(`${steady} && [...document.querySelectorAll('article .state')].some((e) => e.textContent.startsWith('In progress'))`, 'every story again');
+
+  await page.eval(`window.scrollTo(0, document.documentElement.scrollHeight)`);
+  const atEnd = await scrollY();
+  await page.click('Show more');
+  await page.waitFor(`document.querySelectorAll('article').length === 40`, 'the second page');
+  check('"Show more" adds the next page below without moving the reader', (await scrollY()) >= atEnd - 4 && (await page.text()).includes('Show more'), [atEnd, await scrollY()]);
+  await audit(page, 'discover (browse, long list)');
+
+  await page.click('Keep loading as I scroll', 'label');
+  check('with "Keep loading as I scroll" on, the button goes and nothing loads until the end is near', (await titles(page)).length === 40 && !(await page.text()).includes('Show more') && (await page.text()).includes('Loading more'), await page.text());
+  await page.eval(`window.scrollTo(0, document.documentElement.scrollHeight)`);
+  await page.waitFor(`document.querySelectorAll('article').length > 40 && document.body.innerText.includes('That is all of them')`, 'the rest of the list to load on scrolling');
+  check('scrolling to the end loads the rest, and says when there is no more', (await titles(page)).length === Number(/(\d+) stories/.exec(await page.text())?.[1]), await page.text());
+
+  await page.goto(`${main.url}/discover`);
+  await page.front();
+  await page.waitFor(`document.querySelectorAll('article').length === 20`, 'the first page of suggestions');
+  check('the choice is remembered, and applies to suggestions too', (await page.eval<boolean>(`document.querySelector('.list-head input').checked`)) && /(^|\n)4\d suggestions(\n|$)/.test(await page.text()), await page.text());
+  await page.eval(`window.scrollTo(0, document.documentElement.scrollHeight)`);
+  await page.waitFor(`document.querySelectorAll('article').length === 40`, 'more suggestions on scrolling');
+  check('suggestions load as the reader scrolls, a page at a time', (await titles(page)).length === 40);
+  await page.click('Keep loading as I scroll', 'label');
+  check('switching it off brings the "Show more" button back', (await page.text()).includes('Show more') && !(await page.eval<boolean>(`document.querySelector('.list-head input').checked`)));
+  await audit(page, 'discover (long list)');
+
+  await page.eval(`window.scrollTo(0, 0)`);
+  await page.clickSelector('details.steering summary');
   await page.type('#never-tags', 'Found Family');
   await page.click('Save');
   await page.waitFor(`document.body.innerText.includes('Nothing to suggest yet')`, 'suggestions to disappear once their tag is excluded');
@@ -390,8 +442,12 @@ try {
     await page.goto(main.url);
     await audit(page, 'home');
     await page.click('Discover', 'a');
-    await page.waitFor(`!document.body.innerText.includes('Looking')`, 'the Discover screen');
+    await page.waitFor(`document.querySelector('article.found')`, 'the For you tab');
     await audit(page, 'discover');
+    await page.goto(`${main.url}/discover/browse`);
+    await page.waitFor(`document.querySelector('article.found')`, 'the Browse tab, opened by its address');
+    await audit(page, 'discover (browse)');
+    await page.goto(main.url);
     await page.clickSelector('header .add');
     await audit(page, 'add dialog');
     await page.click('Cancel');

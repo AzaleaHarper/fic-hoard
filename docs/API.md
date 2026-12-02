@@ -105,7 +105,7 @@ the history allows it, `newWords` and `unreadWords`.
 |---|---|
 | `GET /v1/discover/search?q=&fandom=&site=&complete=1&sort=&limit=&offset=` | Search the catalogue. `sort`: `updated` (default), `longest`, `shortest`, `title`. Each story carries `shelf` (the reader's, or null). |
 | `GET /v1/discover/fandoms` | Fandoms in the catalogue with story counts. |
-| `GET /v1/discover/recommendations?limit=&complete=1` | Suggestions, each with up to three `reasons` (`kind`, `tag`, `because`, `explicit`), and `catalogue` (how many stories there were to choose from). |
+| `GET /v1/discover/recommendations?limit=&offset=&complete=1` | Suggestions, best first, each with up to three `reasons` (`kind`, `tag`, `because`, `explicit`); `total` (how many there are) and `catalogue` (how many stories there were to choose from). |
 | `PUT /v1/signals/:site/:id` `{signal?, aspects?, hidden?}` | Steer suggestions. `signal`: `more`, `less`, `exclude` (do not learn from it) or `null`. `aspects` narrows more / less to any of `pairing`, `tropes`, `fandom`, `author`, `length`. `hidden: true` = never suggest it. |
 | `GET /v1/signals` · `DELETE /v1/signals/:site/:id` | Everything the reader has said; take one back. |
 | `GET /v1/exclusions` · `PUT /v1/exclusions` `{tags}` | Tags never to suggest. |
