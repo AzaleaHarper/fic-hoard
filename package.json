@@ -11,9 +11,11 @@
     "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/content --noEmit && tsc -p apps/server --noEmit && tsc -p tests/ui --noEmit && tsc -p tests/managers --noEmit",
     "server": "node apps/server/src/main.ts",
     "test:ui": "node packages/content/build.mjs && node tests/ui/run.ts",
-    "build": "node packages/content/build.mjs"
+    "build": "node packages/content/build.mjs",
+    "test:web": "playwright test -c tests/web"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@types/node": "^22.0.0",
     "esbuild": "^0.24.2",
     "linkedom": "^0.18.0",

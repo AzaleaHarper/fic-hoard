@@ -1,0 +1,139 @@
+import { readFile } from 'node:fs/promises';
+import { button, expect, place, said, showWhole, signIn, test } from './served.ts';
+
+const fic = 'https://archiveofourown.org/works/555';
+
+/** The fics in the account's hoard, as the server has them. */
+const hoarded = async (hoard: { api(method: string, path: string): Promise<any> }): Promise<string[]> =>
+  (await hoard.api('GET', '/library')).entries.map((entry: any) => `${entry.work.site}:${entry.work.siteWorkId} ${entry.status}`);
+
+const outside = (origin: string, requests: string[]) => requests.filter((address) => !address.startsWith(origin) && !/^(data|blob):/.test(address));
+
+test('the page comes from this server alone, and its content policy refuses nothing it needs', async ({ page, hoard, seen }) => {
+  const first = await page.goto(hoard.origin);
+
+  await expect(button(page, 'Sign in')).toBeVisible();
+  expect(first?.headers()['content-security-policy']).toContain("default-src 'self'");
+  await signIn(page);
+  await expect(said(page, 'Your hoard is empty')).toBeVisible();
+  expect(outside(hoard.origin, seen.requests)).toEqual([]);
+  expect(seen.complaints).toEqual([]);
+});
+
+test('the engine is sent compressed, and not again to a browser that has it', async ({ page, hoard }) => {
+  const sent = page.waitForResponse((answer) => answer.url().endsWith('/main.dart.js'));
+  await page.goto(hoard.origin);
+  expect((await sent).headers()['content-encoding']).toBe('br');
+  await expect(button(page, 'Sign in')).toBeVisible();
+
+  // The browser asks whether what it has is still current, and is sent no file.
+  const again = page.waitForResponse((answer) => answer.url().endsWith('/main.dart.js'));
+  await page.reload();
+  const asked = (await again).request();
+  expect(await asked.headerValue('if-none-match')).toBeTruthy();
+  expect((await asked.sizes()).responseBodySize).toBe(0);
+  await expect(button(page, 'Sign in')).toBeVisible();
+});
+
+test('a link shared to the app by someone not signed in is hoarded once they are', async ({ page, hoard, seen }) => {
+  await page.goto(`${hoard.origin}/share?title=${encodeURIComponent('A fic')}&text=${encodeURIComponent(`Read this ${fic} now`)}`);
+
+  await signIn(page);
+
+  await expect(said(page, 'Hoarded: To read.')).toBeVisible();
+  await expect(page).toHaveURL(`${hoard.origin}/hoard`);
+  expect(await hoarded(hoard)).toEqual(['ao3:555 to_read']);
+  expect(seen.complaints).toEqual([]);
+});
+
+test('loading the page again keeps the reader signed in, where they were, and shares nothing twice', async ({ page, hoard }) => {
+  await page.goto(`${hoard.origin}/share?url=${encodeURIComponent(fic)}`);
+  await signIn(page);
+  await expect(said(page, 'Hoarded: To read.')).toBeVisible();
+  await hoard.api('DELETE', '/library/ao3/555');
+
+  await page.reload();
+
+  await expect(said(page, 'Your hoard is empty')).toBeVisible();
+  await expect(page).toHaveURL(`${hoard.origin}/hoard`);
+  expect(await hoarded(hoard)).toEqual([]);
+});
+
+test('an address inside the app opens that place, after signing in when that is needed', async ({ page, hoard }) => {
+  await page.goto(`${hoard.origin}/discover/browse`);
+  await signIn(page);
+  await expect(page.getByLabel('Search the catalogue')).toBeVisible();
+  await expect(page).toHaveURL(`${hoard.origin}/discover/browse`);
+
+  await page.goto(`${hoard.origin}/account/privacy`);
+  await expect(button(page, 'Go back to Account')).toBeVisible();
+  await expect(page).toHaveURL(`${hoard.origin}/account/privacy`);
+});
+
+test("the browser's back and forward buttons move between the places", async ({ page, hoard }) => {
+  await page.goto(hoard.origin);
+  await signIn(page);
+  await expect(said(page, 'Your hoard is empty')).toBeVisible();
+
+  await place(page, 'Account').click();
+  await expect(button(page, 'Sign out')).toBeVisible();
+  await expect(page).toHaveURL(`${hoard.origin}/account`);
+
+  await page.goBack();
+  await expect(said(page, 'Your hoard is empty')).toBeVisible();
+  await expect(page).toHaveURL(`${hoard.origin}/`);
+
+  await page.goForward();
+  await expect(button(page, 'Sign out')).toBeVisible();
+  await expect(page).toHaveURL(`${hoard.origin}/account`);
+});
+
+test('"Download my data" hands the browser a file of everything kept about the reader', async ({ page, hoard }) => {
+  await hoard.api('PUT', '/library', { work: { url: fic } });
+  await page.goto(`${hoard.origin}/account`);
+  await signIn(page);
+  await showWhole(page);
+
+  const download = page.waitForEvent('download');
+  await button(page, 'Download my data').click();
+  const file = await download;
+
+  expect(file.suggestedFilename()).toBe('fic-hoard-export.json');
+  const kept = JSON.parse(await readFile(await file.path(), 'utf8'));
+  expect(kept.user.username).toBe('reader');
+  expect(JSON.stringify(kept)).toContain('"555"');
+});
+
+test('signing out leaves nothing in the browser to sign in with', async ({ page, hoard }) => {
+  await page.goto(`${hoard.origin}/account`);
+  await signIn(page);
+  await button(page, 'Sign out').click();
+  await expect(button(page, 'Sign in')).toBeVisible();
+
+  await page.goto(`${hoard.origin}/hoard`);
+
+  await expect(button(page, 'Sign in')).toBeVisible();
+  const stored = await page.evaluate(() => Object.entries(localStorage).map(([name, value]) => `${name}=${value}`).join('\n'));
+  expect(stored).not.toMatch(/fichoard\.token/);
+});
+
+test('the installed app is told where shared links go', async ({ page, hoard }) => {
+  await page.goto(hoard.origin);
+  await expect(button(page, 'Sign in')).toBeVisible();
+
+  const address = await page.locator('link[rel=manifest]').evaluate((link: HTMLLinkElement) => link.href);
+  const manifest = await (await page.request.get(address)).json();
+
+  expect(manifest.share_target).toEqual({ action: '/share', method: 'GET', params: { title: 'title', text: 'text', url: 'url' } });
+  expect(manifest.start_url).toBe('/');
+  for (const icon of manifest.icons) expect((await page.request.get(new URL(icon.src, address).href)).status(), icon.src).toBe(200);
+});
+
+test('a browser that kept the service worker of the web app before this one is rid of it', async ({ page, hoard }) => {
+  await page.goto(hoard.origin);
+  await expect(button(page, 'Sign in')).toBeVisible();
+  // What the old app did on every visit.
+  await page.evaluate(() => navigator.serviceWorker.register('/sw.js').then(() => undefined));
+
+  await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
+});

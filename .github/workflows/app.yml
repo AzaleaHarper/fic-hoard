@@ -8,6 +8,7 @@ on:
       - apps/app/**
       - apps/server/**
       - packages/**
+      - tests/web/**
       - package.json
       - package-lock.json
       - .github/workflows/app.yml
@@ -16,6 +17,7 @@ on:
       - apps/app/**
       - apps/server/**
       - packages/**
+      - tests/web/**
       - .github/workflows/app.yml
 
 # Only the newest commit of a branch matters: a newer push stops the run of an older one.
@@ -68,7 +70,7 @@ jobs:
           retention-days: 14
 
   build:
-    name: build (web, Android)
+    name: build (web, Android), the web build in a browser
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -88,4 +90,25 @@ jobs:
       - run: flutter pub get
       # Everything the page needs comes from the server that serves it: nothing is fetched from elsewhere.
       - run: flutter build web --no-web-resources-cdn
+      # The build as a browser gets it: served by the real server (apps/server, on Node) under its
+      # real content policy, and used through Playwright in Chromium.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        working-directory: .
+      - run: npx playwright install --with-deps --only-shell chromium
+        working-directory: .
+      - name: The web build in a browser
+        run: npm run test:web
+        working-directory: .
+      # What the browser did in a test that failed, step by step (open with `npx playwright show-trace`).
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure()
+        with:
+          name: web-test-traces
+          path: tests/web/out
+          if-no-files-found: ignore
+          retention-days: 14
       - run: flutter build apk --debug
