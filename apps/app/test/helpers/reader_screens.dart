@@ -6,6 +6,7 @@ import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/domain/reader/chapter.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
+import 'package:fic_hoard/domain/reader/web_view_part.dart';
 import 'package:fic_hoard/infrastructure/reader/chapter_reader.dart';
 import 'package:fic_hoard/presentation/reader/chapter_view.dart';
 import 'package:fic_hoard/presentation/reader/reader_fonts.dart';
@@ -188,12 +189,19 @@ Future<void> showReader(
   List<String> presses = const [],
   bool reading = false,
   bool touched = false,
+  int? webView,
 }) async {
   await tester.runAsync(ReaderFonts.loadAll);
   final hoard = FakeHoard();
   final store = await stockedPhone(hoard);
   stockCatalogue(hoard);
   final phone = FakePhone();
+  if (webView != null) {
+    phone.webView = WebViewPart(
+      package: 'com.google.android.webview',
+      version: webView,
+    );
+  }
   final fic = hoarded ? longWay : studyInRain;
   final Uri page;
   if (listing) {

@@ -80,7 +80,25 @@ void main() {
     await tester.binding.handlePopRoute();
     await shows(tester, find.text('Continue at chapter 3'));
     expect(find.byType(ChapterView), findsNothing);
-  });
+  }, skip: !readsFics);
+
+  testWidgets('on a phone whose web view is too old to read a fic site’s '
+      'page with, a fic opened says what to update, and no page is left '
+      'loading; Back leaves it', (tester) async {
+    await app.main();
+
+    await press(tester, find.text('Continue at chapter 3'));
+
+    await shows(tester, find.text('Update Android System WebView'));
+    await shows(tester, says('this phone has version $webView of it'));
+    expect(find.text('Try again'), findsOneWidget);
+    expect(find.byType(WebViewWidget), findsNothing);
+    expect(find.text('Loading…'), findsNothing);
+
+    await tester.binding.handlePopRoute();
+    await shows(tester, find.text('Continue at chapter 3'));
+    expect(find.text('Update Android System WebView'), findsNothing);
+  }, skip: readsFics);
 
   testWidgets('a chapter read to its end is marked read, on the server '
       'too; the site’s own page is a touch away, and the reader view '
@@ -112,7 +130,7 @@ void main() {
     // Its card says so at once: nothing is left to carry on with.
     await shows(tester, find.text('An Invented Title'));
     await gone(tester, find.text('Continue at chapter 3'));
-  });
+  }, skip: !readsFics);
 
   // (The app built again inside the same process: what it shows comes
   // from what it kept and from its server. A phone stopping the app and
@@ -133,7 +151,7 @@ void main() {
     await shows(tester, find.text('An Invented Title'));
     expect(find.text('Continue at chapter 3'), findsNothing);
     expect((await held())?['lastChapter'], 3);
-  });
+  }, skip: !readsFics);
   testWidgets('a fic shared to the app from another app is hoarded, and '
       'the reader is told; shared again, nothing is changed', (tester) async {
     await app.main();
@@ -172,5 +190,5 @@ void main() {
 
     await shows(tester, find.byType(ChapterView));
     await shows(tester, says('Invented paragraph 1 of a sample chapter'));
-  });
+  }, skip: !readsFics);
 }

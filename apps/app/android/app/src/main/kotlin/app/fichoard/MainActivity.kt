@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.webkit.WebView
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -89,8 +90,16 @@ class MainActivity : FlutterActivity() {
         // its page may go on to by itself), which then says here
         // when its page's process has died ("died") and, each time its page asks to go somewhere,
         // whether the reader pressed a link for it ("asked").
+        // "webView": the part of the phone that shows a web page inside an app, as the phone's
+        // store knows it, and its version as the phone gives it ("124.0.6367.123"). It is updated
+        // apart from Android, and a phone can have an old one.
         MethodChannel(messenger, "app.fichoard/site").also { channel ->
             channel.setMethodCallHandler { call, result ->
+                if (call.method == "webView") {
+                    val part = WebView.getCurrentWebViewPackage()
+                    result.success(part?.let { mapOf("package" to it.packageName, "version" to it.versionName) })
+                    return@setMethodCallHandler
+                }
                 val number = call.argument<Number>("view")?.toLong()
                 @Suppress("DEPRECATION") // (the other way to ask needs a plugin's binding: an app has none)
                 val view = number?.let { WebViewFlutterAndroidExternalApi.getWebView(flutterEngine, it) }

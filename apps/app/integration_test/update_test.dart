@@ -30,6 +30,12 @@ void main() {
     expect(find.widgetWithText(TextField, 'Username'), findsNothing);
 
     await press(tester, find.text('Continue at chapter 3'));
+    if (!readsFics) {
+      // (A device whose web view is too old to read with: said, and
+      // how the reader view was set is not to be seen here.)
+      await shows(tester, find.text('Update Android System WebView'));
+      return;
+    }
     await shows(tester, find.byType(ChapterView));
     await shows(tester, says('Invented paragraph 1 of a sample chapter'));
 

@@ -47,6 +47,8 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
       showReader(tester, reading: true, touched: true),
   'the reader, a chapter marked read': (tester) =>
       showReader(tester, paragraphs: 2, seconds: 6, touched: true),
+  'the reader, on a phone whose web view is too old': (tester) =>
+      showReader(tester, webView: 69),
   'the reader, a fic not in the hoard': (tester) =>
       showReader(tester, hoarded: false),
   'the reader, nobody signed in': (tester) =>

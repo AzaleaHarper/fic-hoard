@@ -1686,6 +1686,18 @@
     }
   },
   "readerTryAgain": "Try again",
+  "readerOldWebView": "Fic Hoard cannot open a fic on this phone as it is. It shows a fic site's pages with a part of Android called Android System WebView, and this phone has version {has} of it. Version {needs} or newer is needed. Update it, then try again.",
+  "@readerOldWebView": {
+    "placeholders": {
+      "has": {
+        "type": "int"
+      },
+      "needs": {
+        "type": "int"
+      }
+    }
+  },
+  "readerOldWebViewUpdate": "Update Android System WebView",
   "readerPageYes": "Yes, go ahead",
   "readerPageOk": "OK",
   "readerNoBrowser": "No app on this device can open that link.",

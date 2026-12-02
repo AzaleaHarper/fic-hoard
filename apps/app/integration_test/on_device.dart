@@ -8,6 +8,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fic_hoard/domain/reader/web_view_part.dart';
 import 'package:fic_hoard/presentation/reader/chapter_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +18,14 @@ const server = String.fromEnvironment('TEST_SERVER');
 
 /// Where the device asks for what only something outside the app can do.
 const hand = String.fromEnvironment('TEST_HAND');
+
+/// The version of what shows a web page inside an app on the device
+/// (0: the device did not say).
+const webView = int.fromEnvironment('TEST_WEB_VIEW');
+
+/// False on a device where that is too old to read a fic site's page
+/// with: there the reader says what to update, and reads nothing.
+const bool readsFics = !(webView > 0 && webView < WebViewPart.oldest);
 
 /// The environment's one reader (tests/env/hoard.ts).
 const username = 'reader';

@@ -18,6 +18,7 @@ import 'package:fic_hoard/infrastructure/pick_file.dart';
 import 'package:fic_hoard/infrastructure/reader/stand_ins.dart';
 import 'package:fic_hoard/infrastructure/reader/web_site_view_none.dart'
     if (dart.library.io) 'package:fic_hoard/infrastructure/reader/web_site_view.dart';
+import 'package:fic_hoard/infrastructure/reader/web_view_part_here.dart';
 import 'package:fic_hoard/infrastructure/real_links.dart';
 import 'package:fic_hoard/infrastructure/save_file.dart';
 import 'package:fic_hoard/presentation/reader/reader_device.dart';
@@ -103,6 +104,9 @@ Future<void> main() async {
               // On Android the phone's browser is asked for by name: the
               // reader may have set this app to open a fic site's links.
               openInBrowser: links?.openInBrowser ?? outside,
+              // On Android, what shows a site's page is a part of the
+              // phone that can be too old to read one with.
+              webView: webViewPartHere,
             ),
       openedLinks: links,
       pickFile: pickListFile,

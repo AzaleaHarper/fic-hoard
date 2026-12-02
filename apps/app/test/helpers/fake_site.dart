@@ -3,6 +3,7 @@ import 'package:fic_hoard/application/reader/site_view.dart';
 import 'package:fic_hoard/domain/reader/chapter.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/reader/story_site.dart';
+import 'package:fic_hoard/domain/reader/web_view_part.dart';
 import 'package:fic_hoard/presentation/reader/reader_device.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -26,8 +27,18 @@ class FakePhone {
   /// True: nothing on the phone opens a link that leaves the app.
   bool opensNothing = false;
 
+  /// The links nothing on the phone opens, though it opens others (a
+  /// phone with no store, asked for a page of the store).
+  bool Function(Uri address)? refuses;
+
   /// How many windows on the site have been made.
   int windows = 0;
+
+  /// What shows a site's page on this phone, where it is a part of the
+  /// phone with a version of its own. Null: it is not. (To be set before
+  /// [reader] is first asked for; changed after, it is what the phone
+  /// then says.)
+  WebViewPart? webView;
 
   late final ReaderDevice reader = ReaderDevice(
     openSite: () {
@@ -35,13 +46,17 @@ class FakePhone {
       return (view: site, window: FakeWindow(site));
     },
     openOutside: (address) async {
-      if (opensNothing) throw PlatformException(code: 'nothing_opens');
+      if (opensNothing || (refuses?.call(address) ?? false)) {
+        throw PlatformException(code: 'nothing_opens');
+      }
       outside.add(address);
     },
     openInBrowser: (address) async {
       if (noBrowser) throw PlatformException(code: 'no browser');
       inBrowser.add(address);
     },
+    // (Asked each time; a phone that has no such part is not asked.)
+    webView: webView == null ? null : () async => webView,
   );
 }
 

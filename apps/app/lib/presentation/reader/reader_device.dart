@@ -1,4 +1,5 @@
 import 'package:fic_hoard/application/reader/site_view.dart';
+import 'package:fic_hoard/domain/reader/web_view_part.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:flutter/widgets.dart';
 
@@ -32,6 +33,7 @@ class ReaderDevice {
     required this.openSite,
     required this.openOutside,
     required this.openInBrowser,
+    this.webView,
   });
 
   /// Makes a window for a site's pages: one for each time the reader is
@@ -45,4 +47,10 @@ class ReaderDevice {
   /// Opens a fic site's page in the device's browser: not in this app,
   /// even where it is the one set to open such links.
   final OpenLink openInBrowser;
+
+  /// What shows a site's page inside the app on this device, where that
+  /// is a part of the device with a version of its own (Android's), asked
+  /// each time a fic is opened: it may have been updated since. Null: it
+  /// is not such a part.
+  final Future<WebViewPart?> Function()? webView;
 }

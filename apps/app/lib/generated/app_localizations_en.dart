@@ -2582,6 +2582,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readerTryAgain => 'Try again';
 
   @override
+  String readerOldWebView(int has, int needs) {
+    return 'Fic Hoard cannot open a fic on this phone as it is. It shows a fic site\'s pages with a part of Android called Android System WebView, and this phone has version $has of it. Version $needs or newer is needed. Update it, then try again.';
+  }
+
+  @override
+  String get readerOldWebViewUpdate => 'Update Android System WebView';
+
+  @override
   String get readerPageYes => 'Yes, go ahead';
 
   @override

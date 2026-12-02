@@ -3520,6 +3520,18 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get readerTryAgain;
 
+  /// No description provided for @readerOldWebView.
+  ///
+  /// In en, this message translates to:
+  /// **'Fic Hoard cannot open a fic on this phone as it is. It shows a fic site\'s pages with a part of Android called Android System WebView, and this phone has version {has} of it. Version {needs} or newer is needed. Update it, then try again.'**
+  String readerOldWebView(int has, int needs);
+
+  /// No description provided for @readerOldWebViewUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Android System WebView'**
+  String get readerOldWebViewUpdate;
+
   /// No description provided for @readerPageYes.
   ///
   /// In en, this message translates to:

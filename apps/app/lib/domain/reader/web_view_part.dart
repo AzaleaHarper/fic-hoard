@@ -1,0 +1,21 @@
+/// The part of an Android phone that shows a web page inside an app
+/// ("Android System WebView"; on some phones, the browser itself). It has
+/// a version of its own and is updated apart from Android, from the
+/// phone's store: a phone can have an old one.
+class WebViewPart {
+  const new({required this.package, required this.version});
+
+  /// The oldest a fic site's page is read with. An older one does not run
+  /// what reads the page, and nothing would ever come of opening a fic.
+  static const oldest = 105;
+
+  /// What the phone's store knows it by.
+  final String package;
+
+  /// Its version, as far as it counts ("124"). 0: the phone does not say.
+  final int version;
+
+  /// True where a fic cannot be read with it. (One that does not say its
+  /// version is tried.)
+  bool get tooOld => version > 0 && version < oldest;
+}

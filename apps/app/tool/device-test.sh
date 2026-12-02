@@ -21,7 +21,13 @@ OLD_APK="${2:-}"
 HOST=10.0.2.2
 API=http://127.0.0.1:8787/v1
 APP=app.fichoard
+# What shows a web page inside an app on this device, by its version ("124"; 0: it does not
+# say). With too old a one the reader says what to update in place of reading, and the tests
+# look for that.
+WEB_VIEW="$(adb shell dumpsys webviewupdate 2>/dev/null | sed -n 's/.*Current WebView package[^:]*: *(\([^,]*\), *\([0-9]*\).*/\2/p' | head -1)"
+echo "This device's web view: version ${WEB_VIEW:-unknown}"
 DEFINES=(
+  --dart-define=TEST_WEB_VIEW="${WEB_VIEW:-0}"
   --dart-define=TEST_SERVER="http://$HOST:8787"
   --dart-define=TEST_HAND="http://$HOST:8793"
   --dart-define=STAND_INS="archiveofourown.org=http://$HOST:8790,www.fanfiction.net=http://$HOST:8791,m.fanfiction.net=http://$HOST:8792"
@@ -94,12 +100,13 @@ adb shell "run-as $APP sh -c 'mkdir -p shared_prefs && cat > shared_prefs/fichoa
 </map>
 XML
 # That is where that app looks: started, it has its server (it shows the server's page, or says
-# it could not reach it), and does not ask for one.
+# it could not reach it, or that this device's web view is too old to show it), and does not ask
+# for one.
 adb shell am start -W -n "$APP/.MainActivity" || failed update "the app before this one did not start"
 HAS_SERVER=
 for _ in $(seq 1 60); do
   NOW="$(screen || true)"
-  if printf '%s' "$NOW" | grep -q -e 'android.webkit.WebView' -e "$HOST:8787"; then
+  if printf '%s' "$NOW" | grep -q -e 'android.webkit.WebView' -e "$HOST:8787" -e 'Update Android System WebView'; then
     HAS_SERVER=yes
     break
   fi

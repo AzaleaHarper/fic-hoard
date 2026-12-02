@@ -8,8 +8,10 @@ import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/reader/story_site.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
+import 'package:fic_hoard/domain/reader/web_view_part.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/reader/chapter_view.dart';
+import 'package:fic_hoard/presentation/reader/old_web_view_page.dart';
 import 'package:fic_hoard/presentation/reader/reader_device.dart';
 import 'package:fic_hoard/presentation/reader/text_panel.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
@@ -64,6 +66,18 @@ class _ReaderPageState extends State<ReaderPage>
   ReaderSettings? _settings;
   Reader? _reader;
   Timer? _looking;
+
+  /// What shows a site's page on this phone, when it is too old to read
+  /// one with: said, in place of a page that would never load.
+  WebViewPart? _tooOld;
+
+  /// True while the phone is asked again about it.
+  var _asking = false;
+
+  /// True once it is known that the phone can read a site's page: until
+  /// then no window on the site is made. (Where there is nothing to ask,
+  /// it is known from the start.)
+  late var _canRead = _device.webView == null;
 
   /// True while how the text looks is shown to change.
   var _adjusting = false;
@@ -124,6 +138,18 @@ class _ReaderPageState extends State<ReaderPage>
   Future<void> _start() async {
     final session = context.read<Session>();
     final now = context.read<Now>();
+    // Before a window on the site is made: one that cannot read a page
+    // is not opened to wait on for ever.
+    final part = await _device.webView?.call();
+    if (!mounted) return;
+    if (part != null && part.tooOld) {
+      setState(() => _tooOld = part);
+      return;
+    }
+    setState(() {
+      _tooOld = null;
+      _canRead = true;
+    });
     final settings = await ReaderSettings.load(session.store);
     if (!mounted) return;
     final reader = Reader(
@@ -260,7 +286,10 @@ class _ReaderPageState extends State<ReaderPage>
     _looking?.cancel();
     _reader?.leaving();
     _settings?.removeListener(_changed);
-    if (identical(_site.view.dialogs, this)) _site.view.dialogs = null;
+    // (Only where a window on the site was ever made.)
+    if (_reader != null && identical(_site.view.dialogs, this)) {
+      _site.view.dialogs = null;
+    }
     _reader?.dispose();
     _place.dispose();
     _at.dispose();
@@ -309,6 +338,38 @@ class _ReaderPageState extends State<ReaderPage>
       await _device.openOutside(address);
     } on Exception {
       _warn(messenger, words.readerNoBrowser);
+    }
+  }
+
+  /// To where the phone's store updates what shows a site's page; in a
+  /// browser, on a phone with no store that opens.
+  Future<void> _update(WebViewPart part) async {
+    final words = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final of = {'id': part.package};
+    try {
+      await _device.openOutside(
+        Uri(scheme: 'market', host: 'details', queryParameters: of),
+      );
+    } on Exception {
+      try {
+        await _device.openOutside(
+          Uri.https('play.google.com', '/store/apps/details', of),
+        );
+      } on Exception {
+        _warn(messenger, words.readerNoBrowser);
+      }
+    }
+  }
+
+  /// Asks the phone again, and opens the fic if it can now be read.
+  Future<void> _tryAgain() async {
+    if (_asking) return;
+    setState(() => _asking = true);
+    try {
+      await _start();
+    } finally {
+      if (mounted) setState(() => _asking = false);
     }
   }
 
@@ -405,6 +466,21 @@ class _ReaderPageState extends State<ReaderPage>
   Widget build(BuildContext context) {
     final words = AppLocalizations.of(context);
     final colors = HoardColors.of(context);
+    final tooOld = _tooOld;
+    if (tooOld != null) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) _leave();
+        },
+        child: OldWebViewPage(
+          part: tooOld,
+          onUpdate: () => unawaited(_update(tooOld)),
+          onTryAgain: _asking ? null : () => unawaited(_tryAgain()),
+          onClose: _leave,
+        ),
+      );
+    }
     final reader = _reader;
     final settings = _settings;
     final look = settings?.look ?? const TextLook();
@@ -515,7 +591,9 @@ class _ReaderPageState extends State<ReaderPage>
                           child: Semantics(
                             label: words.readerSitePage,
                             container: true,
-                            child: _site.window,
+                            child: _canRead
+                                ? _site.window
+                                : const SizedBox.shrink(),
                           ),
                         ),
                       ),
