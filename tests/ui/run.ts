@@ -140,12 +140,12 @@ try {
 
   // A new reader lands on a screen that says what to do first.
   text = await page.text();
-  check('a new reader is told how to start', text.includes('Your hoard is empty') && text.includes('Add your first story'), text);
-  check('the four destinations and Add are always visible', ['Home', 'Discover', 'Hoard', 'Account', 'Add story'].every((s) => text.includes(s)), text);
+  check('a new reader is told how to start', text.includes('Your hoard is empty') && text.includes('Hoard your first story'), text);
+  check('the four destinations and Add are always visible', ['Home', 'Discover', 'Hoard', 'Account', 'Hoard a story'].every((s) => text.includes(s)), text);
   await audit(page, 'home (empty)');
 
   // Add a story by link, from the dialog.
-  await page.click('Add your first story');
+  await page.click('Hoard your first story');
   check('adding opens a dialog with a labelled link field', await page.eval(`Boolean(document.querySelector('dialog[open] label[for=add-link]'))`));
   await audit(page, 'add dialog');
   await page.type('#add-link', 'https://example.org/not-a-story');
@@ -155,7 +155,7 @@ try {
   await page.type('#add-link', `${URL_1}/chapters/123`);
   await page.clickSelector('dialog button.primary');
   text = await page.text();
-  check('adding confirms where the story went', text.includes('Added to To read') && !(await page.eval(`Boolean(document.querySelector('dialog[open]'))`)), text);
+  check('adding confirms where the story went', text.includes('Hoarded: To read') && !(await page.eval(`Boolean(document.querySelector('dialog[open]'))`)), text);
   await page.click('Hoard', 'a');
   text = await page.text();
   check('the story is in the library under its canonical link', (await page.path()) === '/hoard' && text.includes(URL_1) && text.includes('details will appear once'), text);
@@ -193,7 +193,7 @@ try {
   // A link shared from a phone's share sheet.
   await page.goto(`${main.url}/share?text=${encodeURIComponent('Look at this https://www.fanfiction.net/s/555/3/Some-Story')}`);
   text = await page.text();
-  check('a shared link is added, confirmed, and shown in the hoard', text.includes('fanfiction.net/s/555/1/') && text.includes('Added to To read') && (await page.path()) === '/hoard', [await page.path(), text]);
+  check('a shared link is added, confirmed, and shown in the hoard', text.includes('fanfiction.net/s/555/1/') && text.includes('Hoarded: To read') && (await page.path()) === '/hoard', [await page.path(), text]);
 
   // Library: shelves, last update at a glance, search, filters, sorting.
   for (const w of [work(900001, 'Alpha Story', 'Fandom One', false, daysAgo(2200), 9000), work(900002, 'Beta Tale', 'Fandom Two', true, '2024-05-06', 3000), work(900003, 'Gamma Saga', 'Fandom One', false, daysAgo(3), 50_000)]) {
@@ -270,7 +270,7 @@ try {
   // A card is short until asked: "More about this story" opens everything known about it.
   await page.clickSelector('article.found details.about summary');
   text = await page.eval<string>(`document.querySelector('article.found').innerText`);
-  check('a suggestion opens to show everything known about the story before adding it', text.includes('Fandom: ') && text.includes('Pairing: Ada Example/Bea Sample') && text.includes('Tags: Slow Burn · Found Family') && text.includes('Chapters: 4') && text.includes('Read the summary on Archive of Our Own') && text.includes('Add to my hoard'), text);
+  check('a suggestion opens to show everything known about the story before adding it', text.includes('Fandom: ') && text.includes('Pairing: Ada Example/Bea Sample') && text.includes('Tags: Slow Burn · Found Family') && text.includes('Chapters: 4') && text.includes('Read the summary on Archive of Our Own') && text.includes('Hoard it'), text);
   await audit(page, 'discover (card open)');
   await page.clickSelector('article.found details.about summary');
 
@@ -282,17 +282,17 @@ try {
   check('Browse leaves out what is already in the hoard', !(await titles(page)).includes('An Invented Title') && (await titles(page)).includes('Zeta Unrelated'), await titles(page));
   await page.eval(`document.querySelector('input.search').dataset.same = 'yes'`);
   await page.type('input[aria-label="Search the catalogue"]', 'invented');
-  await page.waitFor(`document.body.innerText.includes('already in your hoard')`, 'the note about a match that is already hoarded');
+  await page.waitFor(`document.body.innerText.includes('already hoarded')`, 'the note about a match that is already hoarded');
   text = await page.text();
-  check('searching for a story already hoarded says so and points to the hoard', text.includes('Nothing new here matches') && text.includes('1 match already in your hoard: see your hoard'), text);
+  check('searching for a story already hoarded says so and points to the hoard', text.includes('Nothing unhoarded matches') && text.includes('1 match already hoarded: see your hoard'), text);
   await page.type('input[aria-label="Search the catalogue"]', 'zeta');
   await page.waitFor(`document.querySelectorAll('article').length === 1 && document.querySelector('article h3').textContent === 'Zeta Unrelated'`, 'results to follow the search box');
   text = await page.text();
-  check('typing in the search box refills the list, and the sites\' own search is offered too', /(^|\n)1 story(\n|$)/.test(text) && text.includes('Not here? Search for it on Archive of Our Own or FanFiction.Net'), text);
+  check('typing in the search box refills the list, and the sites\' own search is offered too', /(^|\n)1 unhoarded story(\n|$)/.test(text) && text.includes('Not here? Search for it on Archive of Our Own or FanFiction.Net'), text);
   check('the search box is not redrawn and keeps the focus', await page.eval<boolean>(`document.activeElement === document.querySelector('input.search') && document.activeElement.dataset.same === 'yes'`));
-  await page.click('Add to my hoard');
+  await page.clickSelector('article.found .head button.primary');
   await page.waitFor(`document.querySelector('.on-shelf')`, 'the shelf mark after adding');
-  check('adding from Discover marks the card with its shelf and confirms', (await page.eval<string>(`document.querySelector('.on-shelf').textContent`)) === 'In your hoard: To read' && (await page.text()).includes('Added to To read') && (await api(page, 'GET', '/library/ao3/910003')).status === 'to_read', await page.text());
+  check('adding from Discover marks the card with its shelf and confirms', (await page.eval<string>(`document.querySelector('.on-shelf').textContent`)) === 'Hoarded: To read' && (await page.text()).includes('Hoarded: To read') && (await api(page, 'GET', '/library/ao3/910003')).status === 'to_read', await page.text());
   check('a very long fandom name and tag do not widen the page', (await page.eval<number>('window.innerWidth')) === 390 && (await page.text()).includes(LONG_TAG));
   await audit(page, 'discover (browse, search)');
 
@@ -303,7 +303,7 @@ try {
   await page.eval(`(() => { const s = document.querySelector('input.search'); s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await page.waitFor(`document.querySelectorAll('article').length === 20`, 'the first page of the whole catalogue');
   text = await page.text();
-  check('a long list comes a page at a time, says how many there are, and loads on by itself by default', /(^|\n)4\d stories(\n|$)/.test(text) && text.includes('Loading more') && !text.includes('Show more') && !text.includes('Not here?') && (await page.eval<boolean>(`document.querySelector('.list-head input').checked`)), text);
+  check('a long list comes a page at a time, says how many there are, and loads on by itself by default', /(^|\n)4\d unhoarded stories(\n|$)/.test(text) && text.includes('Loading more') && !text.includes('Show more') && !text.includes('Not here?') && (await page.eval<boolean>(`document.querySelector('.list-head input').checked`)), text);
   await page.eval(`window.scrollTo(0, 400)`);
   const firstBefore = (await titles(page))[0];
   await page.eval(`(() => { const s = document.querySelector('select[aria-label="Sort order"]'); s.value = 'longest'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
@@ -326,7 +326,7 @@ try {
   check('with it off, nothing loads until asked', (await titles(page)).length === 40);
   await page.click('Show more');
   await page.waitFor(`document.querySelectorAll('article').length > 40 && document.body.innerText.includes('That is all of them')`, 'the rest of the list');
-  check('"Show more" loads the rest, and the list says when there is no more', (await titles(page)).length === Number(/(\d+) stories/.exec(await page.text())?.[1]), await page.text());
+  check('"Show more" loads the rest, and the list says when there is no more', (await titles(page)).length === Number(/(\d+) unhoarded stories/.exec(await page.text())?.[1]), await page.text());
   await audit(page, 'discover (browse, long list)');
 
   await page.goto(`${main.url}/discover`);
@@ -537,7 +537,7 @@ try {
   await panelClick('Connect');
   check('the real code connects, and the story is offered for tracking', (await panelText()).includes('not in your hoard'), await panelText());
   writeFileSync(`${OUT}content--story-not-tracked.png`, await site.screenshot());
-  await panelClick('Track this story');
+  await panelClick('Hoard it');
   await new Promise((r) => setTimeout(r, 900));
   check('a chapter is not marked read before its end has been on screen', (await api(page, 'GET', '/library/ao3/1234567')).lastChapter === 2 && (await panelText()).includes('chapter 2 of 3'), await panelText());
   await site.eval(`window.scrollTo(0, document.documentElement.scrollHeight)`);
@@ -567,7 +567,7 @@ try {
   await site.eval(`document.querySelector('#storytext').style.minHeight = '2400px'`);
   await inject('https://www.fanfiction.net/s/9876543/4/An-Invented-Story', true);
   check('FanFiction.Net: a story not in the hoard is offered for tracking', (await panelText()).includes('not in your hoard'), await panelText());
-  await panelClick('Track this story');
+  await panelClick('Hoard it');
   await new Promise((r) => setTimeout(r, 900));
   check('FanFiction.Net: tracking starts just before the chapter being read', (await api(page, 'GET', '/library/ffn/9876543')).lastChapter === 3 && (await panelText()).includes('chapter 3 of 12'), await panelText());
   await site.eval(`window.scrollTo(0, document.documentElement.scrollHeight)`);

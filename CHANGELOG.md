@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.1
+
+Fic Hoard gets a vocabulary, defined in docs/UX.md.
+
+- To add a story is to **hoard** it: "Hoard it" on Discover and on story
+  pages, "Hoard a story" in the header. The short button sits beside the
+  title again, so more stories fit on a screen.
+- A story you have is **hoarded** ("Hoarded: To read"); Discover counts
+  **unhoarded** stories; taking one out is **Unhoard**, which still asks
+  first and says what goes with it.
+
 ## 0.7.0
 
 - **Library is now your Hoard**, everywhere you see it. Old `/library` links

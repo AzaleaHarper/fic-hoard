@@ -335,7 +335,7 @@ function storyCard(e) {
         h('legend', {}, `${SIGNAL_TEXT[e.signal]}: all of it, or only its`),
         ASPECTS.map(([id, label]) => h('label', {}, h('input', { type: 'checkbox', checked: e.aspects.includes(id), onchange: (ev) => setSignal(e, { aspects: ev.target.checked ? [...e.aspects, id] : e.aspects.filter((x) => x !== id) }) }), label))),
       known && (meta.relationships?.length || meta.tags?.length) ? h('div', { class: 'tags' }, [...(meta.relationships ?? []), ...(meta.tags ?? [])].slice(0, 30).map((t) => h('span', { class: 'badge' }, t))) : null,
-      h('div', { class: 'field' }, h('button', { class: 'button danger', onclick: () => confirm('Remove this story and its reading log from your hoard?') && act(() => api('DELETE', entryPath(e)), () => { state.entries = state.entries.filter((x) => keyOf(x) !== key); toast('Removed from your hoard.'); }) }, 'Remove from my hoard')),
+      h('div', { class: 'field' }, h('button', { class: 'button danger', onclick: () => confirm('Unhoard this story? It leaves your hoard, and its reading log goes with it.') && act(() => api('DELETE', entryPath(e)), () => { state.entries = state.entries.filter((x) => keyOf(x) !== key); toast('Unhoarded.'); }) }, 'Unhoard')),
     ),
   );
 }
@@ -414,7 +414,7 @@ function foundCard(item, on = {}) {
     f.shelf = entry.status;
     on.added?.(item);
     draw();
-    toast(`Added to ${shelfName(entry.status)}.`);
+    toast(`Hoarded: ${shelfName(entry.status)}.`);
   });
   const steer = (signal) => run(() => api('PUT', signalPath(f), { signal: f.signal === signal ? null : signal }), (out) => {
     f.signal = out.signal;
@@ -474,21 +474,21 @@ function foundCard(item, on = {}) {
   );
   function draw() {
     fill(el,
-      h('h3', {}, h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer', title: 'Open the story on its site' }, f.title)),
+      h('div', { class: 'head' },
+        h('h3', {}, h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer', title: 'Open the story on its site' }, f.title)),
+        f.shelf
+          ? h('span', { class: 'badge on-shelf' }, `Hoarded: ${shelfName(f.shelf)}`)
+          : h('button', { class: 'button primary small', 'aria-label': `Hoard it: ${f.title}`, onclick: add }, icon(ICONS.add), 'Hoard it'),
+      ),
       h('div', { class: 'sub' }, [authors, fandoms, SITE_SHORT[f.site] ?? f.site, `${plural(f.chaptersPosted ?? 0, 'chapter')}${f.complete ? '' : ' so far'}`, f.words != null && `${fmt(f.words)} words`].filter(Boolean).join(' · ')),
       stateLine(f, true),
       // The strongest reason only: the card says why in a line or two; the rest is under "More".
       item.reasons?.length ? h('p', { class: 'why' }, why()[0]) : null,
       more(),
-      h('div', { class: 'actions' },
-        f.shelf
-          ? h('span', { class: 'badge on-shelf' }, `In your hoard: ${shelfName(f.shelf)}`)
-          : h('button', { class: 'button primary small', onclick: add }, icon(ICONS.add), 'Add to my hoard'),
-        item.reasons && h('div', { class: 'steer', role: 'group', 'aria-label': 'Steer your suggestions' },
-          h('button', { class: 'button small', 'aria-pressed': String(f.signal === 'more'), onclick: () => steer('more') }, 'More like this'),
-          h('button', { class: 'button small', 'aria-pressed': String(f.signal === 'less'), onclick: () => steer('less') }, 'Less like this'),
-          h('button', { class: 'button small', onclick: hide }, 'Not interested'),
-        ),
+      item.reasons && h('div', { class: 'actions steer', role: 'group', 'aria-label': 'Steer your suggestions' },
+        h('button', { class: 'button small', 'aria-pressed': String(f.signal === 'more'), onclick: () => steer('more') }, 'More like this'),
+        h('button', { class: 'button small', 'aria-pressed': String(f.signal === 'less'), onclick: () => steer('less') }, 'Less like this'),
+        h('button', { class: 'button small', onclick: hide }, 'Not interested'),
       ),
     );
   }
@@ -516,7 +516,7 @@ function discoverScreen(view) {
   });
 
   function drawCount() {
-    fill(count, !l.loaded ? '' : view === 'you' ? plural(l.total, 'suggestion') : plural(l.total, 'story', 'stories'),
+    fill(count, !l.loaded ? '' : view === 'you' ? plural(l.total, 'suggestion') : plural(l.total, 'unhoarded story', 'unhoarded stories'),
       view === 'you' && l.steered && h('button', { class: 'quiet-button refresh', 'aria-label': 'Refresh suggestions', onclick: reload }, 'Refresh'));
   }
   function drawFoot() {
@@ -530,8 +530,8 @@ function discoverScreen(view) {
     const empty = view === 'you'
       ? (state.entries.length
           ? `Nothing to suggest yet. Suggestions are chosen from stories this server has seen (${plural(l.catalogue ?? 0, 'story', 'stories')} so far) that share something with your shelves. It learns about more stories as you browse with the browser script.`
-          : 'Add a few stories you like first: suggestions are built from your shelves.')
-      : (b.q || b.fandom || b.complete ? 'Nothing new here matches.' : l.inLibrary ? 'Everything this server has seen is already in your hoard.' : 'This server has not seen any stories yet.');
+          : 'Hoard a few stories you like first: suggestions are built from your shelves.')
+      : (b.q || b.fandom || b.complete ? 'Nothing unhoarded matches.' : l.inLibrary ? 'Nothing left unhoarded: you have everything this server has seen.' : 'This server has not seen any stories yet.');
     fill(list, l.items.length ? l.items.map(card) : l.loaded ? h('p', { class: 'quiet' }, empty) : null);
     drawCount();
     drawFoot();
@@ -540,7 +540,7 @@ function discoverScreen(view) {
         h('a', { href: `https://archiveofourown.org/works/search?work_search[query]=${encodeURIComponent(b.q)}`, target: '_blank', rel: 'noopener noreferrer' }, 'Archive of Our Own'), ' or ',
         h('a', { href: `https://www.fanfiction.net/search/?keywords=${encodeURIComponent(b.q)}&type=story`, target: '_blank', rel: 'noopener noreferrer' }, 'FanFiction.Net'), '.'] : null);
       const narrowed = b.q || b.fandom || b.complete;
-      if (narrowed && l.inLibrary) aside.prepend(h('span', {}, `${plural(l.inLibrary, 'match', 'matches')} already in your hoard: `,
+      if (narrowed && l.inLibrary) aside.prepend(h('span', {}, `${plural(l.inLibrary, 'match', 'matches')} already hoarded: `,
         h('a', { href: '/hoard', onclick: (ev) => { ev.preventDefault(); state.query = b.q; Object.assign(state.prefs, { shelf: 'all', done: 'all', fandom: '', site: '' }); savePrefs(); go('/hoard'); } }, 'see your hoard'), '. '));
       aside.hidden = !(b.q || (narrowed && l.inLibrary));
     }
@@ -675,8 +675,8 @@ function homeScreen() {
     return h('div', { class: 'empty' },
       h('img', { src: '/icons/icon-192.png', alt: '', width: 96, height: 96 }),
       h('h2', {}, 'Your hoard is empty'),
-      h('p', {}, 'Add a story you are reading or want to read. Fic Hoard remembers where you are and tells you when it updates.'),
-      h('button', { class: 'button primary', onclick: openAdd }, 'Add your first story'),
+      h('p', {}, 'Hoard a story you are reading or want to read. Fic Hoard remembers where you are and tells you when it updates.'),
+      h('button', { class: 'button primary', onclick: openAdd }, 'Hoard your first story'),
       h('p', { class: 'sub' }, 'On a phone: install this app from your browser menu, then use Share on any story page.'),
     );
   }
@@ -725,7 +725,7 @@ function libraryScreen() {
     fill(list, shown.length
       ? shown.map(storyCard)
       : h('div', { class: 'empty small' }, h('p', {}, narrowed ? 'No stories match your search and filters.' : p.shelf === 'all' ? 'Your hoard is empty. Every dragon starts with one.' : `Nothing on the ${shelfName(p.shelf)} shelf.`),
-          !narrowed && h('button', { class: 'button primary', onclick: openAdd }, 'Add a story')));
+          !narrowed && h('button', { class: 'button primary', onclick: openAdd }, 'Hoard a story')));
   };
   const set = (key) => (ev) => { p[key] = ev.target.value; savePrefs(); draw(); };
   const select = (key, label, options) => {
@@ -978,7 +978,7 @@ function openAdd() {
           const entry = await api('PUT', '/library', { work: { url: link.value.trim() }, status: shelf.value });
           replaceEntry(entry);
           close();
-          toast(`Added to ${shelfName(entry.status)}.`);
+          toast(`Hoarded: ${shelfName(entry.status)}.`);
           render();
         } catch (e) {
           problem.textContent = e.message;
@@ -986,12 +986,12 @@ function openAdd() {
         }
       },
     },
-      h('h2', { id: 'add-title' }, 'Add a story'),
+      h('h2', { id: 'add-title' }, 'Hoard a story'),
       h('div', { class: 'field column' }, h('label', { for: 'add-link' }, 'Link to the story'), link,
         h('span', { class: 'sub' }, 'Any page of the story on Archive of Our Own or FanFiction.Net.')),
       h('div', { class: 'field column' }, h('label', { for: 'add-shelf' }, 'Put it on'), shelf),
       problem,
-      h('div', { class: 'actions end' }, h('button', { class: 'button', type: 'button', onclick: close }, 'Cancel'), h('button', { class: 'button primary' }, 'Add story')),
+      h('div', { class: 'actions end' }, h('button', { class: 'button', type: 'button', onclick: close }, 'Cancel'), h('button', { class: 'button primary' }, 'Hoard it')),
     ),
   );
   document.body.append(addDialog);
@@ -1009,7 +1009,7 @@ function frame(path, content) {
     h('header', { class: 'top' },
       h('a', { class: 'brand', href: '/', onclick: (ev) => { ev.preventDefault(); go('/'); } }, h('img', { src: '/icons/icon-48.png', alt: '' }), h('span', {}, 'Fic Hoard')),
       h('nav', { class: 'main', 'aria-label': 'Main' }, tab('/', 'Home', ICONS.home, news), tab('/discover', 'Discover', ICONS.discover), tab('/hoard', 'Hoard', ICONS.library), tab('/account', 'Account', ICONS.account)),
-      h('button', { class: 'button add', onclick: openAdd }, icon(ICONS.add), h('span', {}, 'Add story')),
+      h('button', { class: 'button add', onclick: openAdd }, icon(ICONS.add), h('span', {}, 'Hoard a story')),
     ),
     h('main', {},
       state.error && h('div', { class: 'notice err', role: 'alert' }, h('span', {}, state.error), h('button', { class: 'button', onclick: () => { state.error = null; render(); } }, 'Dismiss')),
@@ -1061,7 +1061,7 @@ async function start() {
         replaceEntry(entry);
         state.prefs.shelf = entry.status;
         savePrefs();
-        toast(`Added to ${shelfName(entry.status)}.`);
+        toast(`Hoarded: ${shelfName(entry.status)}.`);
       } catch (e) {
         state.error = e.message;
       }

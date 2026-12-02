@@ -37,15 +37,33 @@ Each has its own address, so the browser's Back button and bookmarks work.
 
 ## Words
 
-The app has a little voice of its own, and it stops where clarity starts.
+Fic Hoard has a small vocabulary of its own. These words are used the same
+way everywhere: the web app, the browser script, the Android app and the
+documents.
 
-- The reader's collection is their **hoard** ("Add to my hoard", "In your
-  hoard"). It is the one themed word that names a thing.
-- Shelves, buttons that do something to a story, settings, privacy and
-  anything about deleting keep plain names: To read, Reading, Waiting,
-  Finished, Dropped; Sign out; Delete my account.
-- A light touch is welcome where nothing is at stake: an empty screen, a
-  confirmation.
+| Word | Means | Seen as |
+|---|---|---|
+| **hoard** (noun) | A reader's own collection: every story they keep, on whatever shelf | "Your hoard", the Hoard tab |
+| **hoard** (verb) | Add a story to your hoard | "Hoard it", "Hoard a story", "+ Hoard" on the story sites |
+| **hoarded** | In your hoard | "Hoarded: To read" |
+| **unhoarded** | Not in your hoard. Discover only ever shows unhoarded stories | "20 unhoarded stories" |
+| **unhoard** | Take a story out of your hoard, with its reading log | "Unhoard", and it asks first |
+| **shelf** | Where a hoarded story sits: To read, Reading, Waiting, Finished, Dropped | the shelf chips |
+| **catalogue** | Every story a server has seen, shared by everyone on it. Details only, never text | Discover |
+| **steer** | Tell suggestions what you want: more like this, less like this, not interested | the buttons on a suggestion |
+| **bridge** | A small program that reports reading from somewhere else, such as an e-reader | Account, "Devices and bridges" |
+
+How the voice is used:
+
+- A coined word is welcome where it is shorter than the plain phrase and
+  its meaning is plain from the word itself ("unhoarded" for "not already
+  in your hoard"). New ones are added to this table in the change that
+  introduces them.
+- Shelf names, settings, the privacy screen and anything about an account
+  stay in plain words: To read, Sign out, Delete my account.
+- An action that loses something says what will be lost when it asks,
+  whatever the button is called.
+- The API was named first and calls the hoard `library`.
 
 ## Principles
 

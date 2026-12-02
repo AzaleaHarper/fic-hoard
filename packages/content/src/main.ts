@@ -101,8 +101,8 @@ async function storyPage(server: Server, adapter: SiteAdapter, read: PageRead, d
     watch();
   };
   const show = () => {
-    if (!entry) return panel.show('This story is not in your hoard.', [{ label: 'Track this story', run: track, primary: true }]);
-    panel.show(`In your hoard: ${describe(entry)}`);
+    if (!entry) return panel.show('Unhoarded: this story is not in your hoard.', [{ label: 'Hoard it', run: track, primary: true }]);
+    panel.show(`Hoarded: ${describe(entry)}`);
   };
 
   let watching = false;
@@ -174,7 +174,7 @@ async function listingPage(server: Server, adapter: SiteAdapter, listing: WorkMe
     button.type = 'button';
     button.className = 'fichoard-mark';
     button.textContent = '+ Hoard';
-    button.title = 'Add to your Fic Hoard, on the To read shelf';
+    button.title = 'Hoard it: it goes on your To read shelf';
     button.addEventListener('click', async (ev) => {
       ev.preventDefault();
       button.disabled = true;
@@ -189,7 +189,7 @@ async function listingPage(server: Server, adapter: SiteAdapter, listing: WorkMe
     });
     anchor.append(button);
   };
-  const summarise = () => panel.show(`${mine.size} of the ${listing.length} stories on this page are in your hoard.`);
+  const summarise = () => panel.show(`${mine.size} of the ${listing.length} stories on this page are hoarded.`);
   for (const { siteWorkId, anchor } of adapter.listingAnchors(doc)) mark(anchor, siteWorkId);
   summarise();
 }

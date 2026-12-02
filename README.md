@@ -22,6 +22,13 @@ Not built yet: the server checking sites for updates by itself, the browser
 extension, reading inside the Android app, and reading statistics. See
 [CHANGELOG.md](CHANGELOG.md) and [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 
+## Words
+
+A reader's collection is their **hoard**. To **hoard** a story is to add it;
+a story is then **hoarded**, and everything else is **unhoarded**. To
+**unhoard** it is to take it out again. The full list is in
+[docs/UX.md](docs/UX.md#words).
+
 ## Try it
 
 The maintainer runs a small server at **https://fic-hoard.duckdns.org**. New
