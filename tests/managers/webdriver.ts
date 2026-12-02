@@ -13,6 +13,7 @@ export class Driver {
   private readonly base: string;
   private readonly proc: ChildProcess;
   private session = '';
+  private bidiUrl = '';
 
   private constructor(base: string, proc: ChildProcess) {
     this.base = base;
@@ -30,12 +31,41 @@ export class Driver {
       if (i > 100) throw new Error(`${program} did not start`);
       await sleep(100);
     }
-    const made = await d.raw('POST', '/session', { capabilities: { alwaysMatch: capabilities } });
+    // A page that never finishes loading (a manager takes over the address of a script) must not hold
+    // the driver for minutes: every command after it would wait behind it.
+    const made = await d.raw('POST', '/session', { capabilities: { alwaysMatch: { timeouts: { pageLoad: 10_000, script: 20_000 }, ...capabilities } } });
     d.session = made.sessionId;
+    d.bidiUrl = typeof made.capabilities?.webSocketUrl === 'string' ? made.capabilities.webSocketUrl : '';
     return d;
   }
 
+  /** One command over WebDriver BiDi (the session must have been opened with `webSocketUrl: true`). */
+  async bidi(method: string, params: object): Promise<any> {
+    if (!this.bidiUrl) throw new Error('this browser gave no BiDi address');
+    const ws = new WebSocket(this.bidiUrl);
+    try {
+      await new Promise<void>((resolve, reject) => {
+        ws.addEventListener('open', () => resolve(), { once: true });
+        ws.addEventListener('error', () => reject(new Error('cannot open the BiDi connection')), { once: true });
+      });
+      return await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(`no answer to ${method} within 30 s`)), 30_000);
+        ws.addEventListener('message', (ev) => {
+          const msg = JSON.parse(String(ev.data));
+          if (msg.id !== 1) return;
+          clearTimeout(timer);
+          if (msg.type === 'error') reject(new Error(`${method}: ${msg.error}: ${msg.message}`));
+          else resolve(msg.result);
+        });
+        ws.send(JSON.stringify({ id: 1, method, params }));
+      });
+    } finally {
+      ws.close();
+    }
+  }
+
   private async raw(method: string, path: string, body?: object): Promise<any> {
+    if (process.env.TRACE) console.log(`  . ${method} ${path.replace(/^\/session\/[^/]+/, '')} ${body ? JSON.stringify(body).slice(0, 160) : ''}`);
     const res = await fetch(this.base + path, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(60_000) });
     const json = (await res.json()) as { value: any };
     if (!res.ok) throw new Error(`${method} ${path}: ${json.value?.error}: ${String(json.value?.message).split('\n')[0]}`);

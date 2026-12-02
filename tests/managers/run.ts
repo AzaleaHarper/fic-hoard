@@ -97,12 +97,16 @@ if (browser === 'firefox') {
 } else {
   driver = await Driver.start('chromedriver', 9515, {
     acceptInsecureCerts: true,
+    webSocketUrl: true,
     'goog:chromeOptions': {
       ...(process.env.CHROME_BIN ? { binary: process.env.CHROME_BIN } : {}),
+      // Chrome takes an unpacked extension from a test only over its debugging pipe, and only when told it may.
       args: ['--headless=new', '--no-sandbox', '--disable-gpu', '--window-size=1280,900', `--proxy-server=${sites.proxy}`,
-        `--load-extension=${manager}`, `--disable-extensions-except=${manager}`, '--disable-features=DisableLoadExtensionCommandLineSwitch'],
+        '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', '--no-first-run', '--disable-background-networking', '--disable-component-update', '--disable-sync'],
     },
   });
+  const loaded = await driver.bidi('webExtension.install', { extensionData: { type: 'path', path: manager } }).then((r) => `loaded as ${r.extension}`, (e) => String(e.message));
+  check('the manager can be loaded into Chrome', loaded.startsWith('loaded as '), loaded);
   // Chrome runs userscripts only for an extension the reader has allowed to ("Allow User Scripts").
   await driver.goto('chrome://extensions/');
   const allowed = await driver.jsAsync<string>(`
