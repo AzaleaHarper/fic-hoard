@@ -29,6 +29,8 @@ const header = `// ==UserScript==
 // @grant        GM_registerMenuCommand
 // @grant        GM_xmlhttpRequest
 // @connect      *
+// @sandbox      DOM
+// @inject-into  content
 // @run-at       document-idle
 // @noframes
 // ==/UserScript==

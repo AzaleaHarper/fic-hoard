@@ -12,10 +12,14 @@ A flow that is in neither list is not claimed to work.
 | Bridge | `python3 -m unittest discover -s examples/kobo-bridge` | Python | The example Kobo bridge: what it hands over, how often, and what it refuses. |
 | UI and UX | `npm run test:ui` | Chrome | The web app as a reader uses it, and the browser script on sample fic pages. Phone and desktop, light and dark. Screenshots are kept. |
 | Android | `apps/android/ci-smoke.sh` | Emulator, Android 15 | The app built from this commit, and the last released signed app. Screenshots are kept. |
+| Managers | `node tests/managers/run.ts firefox\|chrome <manager>` | Firefox and Chrome, each with Violentmonkey | The built browser script, installed through the manager's own install page and used: connect with a code, a listing marked, "+ Hoard", a chapter marked read, on from a chapter list. Screenshots are kept. |
 
 The sample pages in `packages/core/test/fixtures` are hand-written copies
 of each site's markup. No test on GitHub touches the real sites: they
-refuse visitors from there.
+refuse visitors from there. A userscript manager runs the script only at
+the sites' own addresses, so for the Managers suite the sample pages are
+served at those addresses by a server on the test machine, and the browser
+is given a proxy that leads there and nowhere else.
 
 ## Flow by flow
 
@@ -51,6 +55,11 @@ refuse visitors from there.
 | Text that looks like HTML is shown as text | A | A (sanitiser) | A (sanitiser) | – |
 | A database from every earlier release opens | A (API) | – | – | – |
 
+The Browser script column is the script's code run in Chrome with a stand-in
+for the userscript manager; the Managers suite repeats the main flows
+(connect, listing, "+ Hoard", a chapter read, on from a chapter list) inside
+a real manager in Firefox and Chrome.
+
 "A (API)" means the rule is tested where it is enforced, on the server,
 not once more through that client's screen.
 
@@ -58,10 +67,9 @@ not once more through that client's screen.
 
 - **The real sites.** Archive of Our Own and FanFiction.Net change their
   pages without notice, and neither can be reached from GitHub.
-- **The script inside a userscript manager.** The suite runs the script's
-  code in Chrome with a stand-in for the manager. Installing it in
-  Violentmonkey or Tampermonkey, in Firefox, and in a phone browser is not
-  automated.
+- **Other userscript managers and browsers.** The script is installed and
+  used inside Violentmonkey, in Firefox and in Chrome. Tampermonkey, other
+  managers, and phone browsers are not automated.
 - **Android versions other than 15**, and real phones.
 - **The Kobo bridge's reading of calibre.** Its rules (what counts as the
   same fic, what is handed over and when) are tested; finding books in a

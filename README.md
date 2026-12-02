@@ -1,6 +1,6 @@
 # Fic Hoard
 
-<img src="assets/icon-128.png" alt="Fic Hoard icon: a dragon asleep on a stack of books" width="96">
+<img src="assets/icon-128.png" alt="Fluffnir, the Fic Hoard mascot: a green dragon asleep on a stack of books" width="96">
 
 A reading tracker for fanfiction. It remembers where you are in every fic,
 shows when fics you follow get new chapters or are finished, and suggests
@@ -99,6 +99,7 @@ Needs Node 22.18 or newer.
     npm run typecheck
     npm run build         # the browser script -> packages/content/dist/fic-hoard.user.js
     npm run test:ui       # the UI and UX check; see docs/RELEASING.md
+    node tests/managers/run.ts firefox <Violentmonkey.xpi>   # the script inside a real userscript manager; see docs/TESTING.md
     npm run server        # web app + API on http://127.0.0.1:8787, data in ./fic-hoard.db
 
 The server uses Node's built-in SQLite, which prints an "experimental"
@@ -106,7 +107,23 @@ warning on Node 22.
 
 Documents: [how it works](docs/HOW-IT-WORKS.md), [the API](docs/API.md),
 [design principles and the UX review](docs/UX.md),
-[releasing](docs/RELEASING.md).
+[what is tested](docs/TESTING.md), [releasing](docs/RELEASING.md).
+
+## Fluffnir, and a call for an artist
+
+The dragon asleep on the hoard is **Fluffnir** (they/them). The name is
+"fluff", the cosiest kind of fic, and Fáfnir, the dragon of Norse legend who
+lay on a hoard of his own. Fluffnir's hoard is the to-read pile.
+
+**Fluffnir needs an artist.** The drawing here and in the app is a
+placeholder: a vector graphic made by an AI. Fluffnir should be drawn by a
+person, and we want to commission one. If you draw dragons and take
+commissions, or know someone who does, please
+[open an issue](https://github.com/AzaleaHarper/fic-hoard/issues) and say so.
+
+What is wanted: Fluffnir as an app icon that can still be made out at 16
+pixels, and one larger drawing for this page. The artist is credited here
+by name.
 
 ## Licence
 
