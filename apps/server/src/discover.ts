@@ -102,11 +102,13 @@ export interface SearchOptions {
   site?: string;
   complete?: boolean;
   sort?: 'updated' | 'longest' | 'shortest' | 'title';
+  /** Leave out stories already on the reader's shelves (and count them in `inLibrary`). */
+  hideMine?: boolean;
   limit: number;
   offset: number;
 }
 
-export function searchCatalogue(db: Db, userId: number, o: SearchOptions): { total: number; works: Found[] } {
+export function searchCatalogue(db: Db, userId: number, o: SearchOptions): { total: number; inLibrary: number; works: Found[] } {
   const where = ["w.observed_at IS NOT NULL", "w.title <> ''"];
   const args: (string | number)[] = [];
   for (const word of (o.q ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 8)) {
@@ -127,10 +129,14 @@ export function searchCatalogue(db: Db, userId: number, o: SearchOptions): { tot
     args.push(o.complete ? 1 : 0);
   }
   const order = { updated: 'w.site_updated_at DESC', longest: 'w.words DESC', shortest: 'w.words ASC', title: 'w.title COLLATE NOCASE ASC' }[o.sort ?? 'updated'];
-  const sql = `FROM works w WHERE ${where.join(' AND ')}`;
+  const mine = 'EXISTS (SELECT 1 FROM library l WHERE l.user_id = ? AND l.work_id = w.id)';
+  const matching = `FROM works w WHERE ${where.join(' AND ')}`;
+  const inLibrary = (db.prepare(`SELECT COUNT(*) AS n ${matching} AND ${mine}`).get(...args, userId) as { n: number }).n;
+  const sql = o.hideMine ? `${matching} AND NOT ${mine}` : matching;
+  if (o.hideMine) args.push(userId);
   const total = (db.prepare(`SELECT COUNT(*) AS n ${sql}`).get(...args) as { n: number }).n;
   const rows = db.prepare(`SELECT w.* ${sql} ORDER BY ${order} NULLS LAST, w.id DESC LIMIT ? OFFSET ?`).all(...args, o.limit, o.offset) as unknown as WorkRow[];
-  return { total, works: rows.map((w) => found(db, userId, w)) };
+  return { total, inLibrary, works: rows.map((w) => found(db, userId, w)) };
 }
 
 /** Fandoms in the catalogue, most stories first: for the browse filter. */

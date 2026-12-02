@@ -23,17 +23,29 @@ tap; things done rarely are one level in, grouped with their own kind.
 | Place | Holds | Why there |
 |---|---|---|
 | **Home** | "New since you last looked", then "Continue reading", then a prompt about stories just finished | Tasks 1 and 2: the answer to "what should I read now?" |
-| **Discover** | Two tabs. **For you**: suggestions, each with its reason and the buttons that steer it; what steers your suggestions, folded above the list. **Browse**: search of everything the server knows, with fandom, sort order and "Complete only". Long lists come a page at a time; "Keep loading as I scroll" sits at the top of each list | Finding something new is its own task, between "what now?" (Home) and "what do I have?" (Library). Being offered stories and looking for one are different moods, so each gets its own tab and neither pushes the other down the page. Steering sits with the suggestions it changes. |
-| **Library** | Every story. Shelves are a filter (All, Reading, To read, Waiting, Finished, Dropped), with search, filters and sorting | Task 3. A story is found without knowing which shelf it is on. |
+| **Discover** | Two tabs. **For you**: suggestions, each with its reason and the buttons that steer it; what steers your suggestions, folded above the list. **Browse**: search of everything the server knows, with fandom, sort order and "Complete only". Neither shows stories already in the hoard. A card is short; the end of its line of tags ("+7 more", or "More") opens everything known about it. Lists keep loading as the reader scrolls; a tick box at the top of each list turns that into a "Show more" button | Finding something new is its own task, between "what now?" (Home) and "what do I have?" (Hoard). Being offered stories and looking for one are different moods, so each gets its own tab and neither pushes the other down the page. Steering sits with the suggestions it changes. |
+| **Hoard** | Every story the reader keeps. Shelves are a filter (All, Reading, To read, Waiting, Finished, Dropped), with search, filters and sorting | Task 3. A story is found without knowing which shelf it is on. |
 | **Add story** | A button in the header on every screen, opening a small dialog | Task 4 is needed from anywhere, but is not a place to visit. |
 | **A story's card** | Title, state, position; one prominent action (read it); "More" for shelf, chapter, rating, note, remove | Task 5 belongs with the story it changes. |
 | **On the story sites** (browser script) | A small panel in the corner of a story page: whether it is in your hoard, your position, Track / Undo. On listings: your shelf beside each title, or "+ Hoard" | Progress is recorded where reading happens, and stories are added where they are found, without leaving the site. |
 | **In the Android app** | The same screens. The app adds a first-start screen asking for the server, "Add to Fic Hoard" in the phone's share sheet, and "This app" on the Account screen | The app is a window onto the reader's server, so nothing has to be learned twice. |
 | **Account** | Sign out (here or everywhere else), the browser script, devices and bridges, invites, your data, privacy, delete account. For the people who run the server: a link to **People** (who has an account; suspend, remove) | Task 6. About the person, not about stories, so it is never mixed in with shelves. |
 
-Navigation: Home, Discover, Library and Account are the only destinations. On a phone
+Navigation: Home, Discover, Hoard and Account are the only destinations. On a phone
 they sit at the bottom, under the thumb; on a wide screen, in the header.
 Each has its own address, so the browser's Back button and bookmarks work.
+
+## Words
+
+The app has a little voice of its own, and it stops where clarity starts.
+
+- The reader's collection is their **hoard** ("Add to my hoard", "In your
+  hoard"). It is the one themed word that names a thing.
+- Shelves, buttons that do something to a story, settings, privacy and
+  anything about deleting keep plain names: To read, Reading, Waiting,
+  Finished, Dropped; Sign out; Delete my account.
+- A light touch is welcome where nothing is at stake: an empty screen, a
+  confirmation.
 
 ## Principles
 

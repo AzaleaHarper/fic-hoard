@@ -35,6 +35,9 @@ test('search: finds catalogued stories by title or any tag, with filters, and sh
 
   const all = await s.call('GET', '/v1/discover/search', undefined, t);
   assert.equal(all.body.total, 2);
+  const fresh = await s.call('GET', '/v1/discover/search?hideMine=1', undefined, t);
+  assert.deepEqual([fresh.body.total, fresh.body.inLibrary, fresh.body.works.map((w: { title: string }) => w.title)], [1, 1, ['Harbour Lights']], 'stories already on a shelf can be left out, and are counted');
+  assert.deepEqual([(await s.call('GET', '/v1/discover/search?hideMine=1&q=moonlit', undefined, t)).body.total, (await s.call('GET', '/v1/discover/search?hideMine=1&q=moonlit', undefined, t)).body.inLibrary], [0, 1]);
   const byTag = await s.call('GET', '/v1/discover/search?q=slow+burn', undefined, t);
   assert.deepEqual(byTag.body.works.map((w: { title: string; shelf: string | null }) => [w.title, w.shelf]), [['Moonlit Road', 'reading']]);
   assert.deepEqual((await s.call('GET', '/v1/discover/search?q=harbour', undefined, t)).body.works.map((w: { shelf: string | null }) => w.shelf), [null]);

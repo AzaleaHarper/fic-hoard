@@ -141,7 +141,7 @@ try {
   // A new reader lands on a screen that says what to do first.
   text = await page.text();
   check('a new reader is told how to start', text.includes('Your hoard is empty') && text.includes('Add your first story'), text);
-  check('the four destinations and Add are always visible', ['Home', 'Discover', 'Library', 'Account', 'Add story'].every((s) => text.includes(s)), text);
+  check('the four destinations and Add are always visible', ['Home', 'Discover', 'Hoard', 'Account', 'Add story'].every((s) => text.includes(s)), text);
   await audit(page, 'home (empty)');
 
   // Add a story by link, from the dialog.
@@ -156,9 +156,9 @@ try {
   await page.clickSelector('dialog button.primary');
   text = await page.text();
   check('adding confirms where the story went', text.includes('Added to To read') && !(await page.eval(`Boolean(document.querySelector('dialog[open]'))`)), text);
-  await page.click('Library', 'a');
+  await page.click('Hoard', 'a');
   text = await page.text();
-  check('the story is in the library under its canonical link', (await page.path()) === '/library' && text.includes(URL_1) && text.includes('details will appear once'), text);
+  check('the story is in the library under its canonical link', (await page.path()) === '/hoard' && text.includes(URL_1) && text.includes('details will appear once'), text);
   await audit(page, 'library (story with no details yet)');
 
   // What the extension does: report progress together with what the page shows.
@@ -193,13 +193,13 @@ try {
   // A link shared from a phone's share sheet.
   await page.goto(`${main.url}/share?text=${encodeURIComponent('Look at this https://www.fanfiction.net/s/555/3/Some-Story')}`);
   text = await page.text();
-  check('a shared link is added, confirmed, and shown in the library', text.includes('fanfiction.net/s/555/1/') && text.includes('Added to To read') && (await page.path()) === '/library', [await page.path(), text]);
+  check('a shared link is added, confirmed, and shown in the hoard', text.includes('fanfiction.net/s/555/1/') && text.includes('Added to To read') && (await page.path()) === '/hoard', [await page.path(), text]);
 
   // Library: shelves, last update at a glance, search, filters, sorting.
   for (const w of [work(900001, 'Alpha Story', 'Fandom One', false, daysAgo(2200), 9000), work(900002, 'Beta Tale', 'Fandom Two', true, '2024-05-06', 3000), work(900003, 'Gamma Saga', 'Fandom One', false, daysAgo(3), 50_000)]) {
     await api(page, 'PUT', '/library', { work: { site: 'ao3', siteWorkId: w.siteWorkId }, status: 'to_read', meta: w });
   }
-  await page.goto(`${main.url}/library`);
+  await page.goto(`${main.url}/hoard`);
   await page.click('All', 'button.chip');
   check('"All" shows every shelf together', (await titles(page)).length === 5, await titles(page));
   await page.type('input[type=search]', 'invented');
@@ -211,7 +211,7 @@ try {
   check('a long-silent unfinished story is flagged', text.includes('updated 6 years ago') && text.includes('may be abandoned'), text);
   check('a finished story says Complete with its date', text.includes('Complete · finished') && text.includes('2024'), text);
   check('an unread story says so, with its length', text.includes('Not started · 4 chapters so far · 9,000 words'), text);
-  await audit(page, 'library');
+  await audit(page, 'hoard');
   const named = async () => (await titles(page)).filter((t) => ['Alpha Story', 'Beta Tale', 'Gamma Saga'].includes(t));
   await page.clickSelector('details.filters summary');
   await page.choose('Sort by', 'title');
@@ -238,6 +238,7 @@ try {
   check('an empty shelf says so and offers to add', (await page.text()).includes('Nothing on the Dropped shelf'));
   await page.click('To read', 'button.chip');
   await page.goto(`${main.url}/library`);
+  check('the old address of the hoard still leads to it', (await page.path()) === '/hoard');
   check('shelf and sort order are remembered', (await page.eval(`document.querySelector('#filter-sort').value`)) === 'stale' && (await page.eval<string>(`document.querySelector('.chip[aria-pressed=true]').textContent`)).startsWith('To read'));
 
   // --- Discover: suggestions with reasons, steering them, browsing the catalogue -----------
@@ -260,70 +261,82 @@ try {
   const second = (await titles(page))[0]!;
   await page.click('More like this');
   await page.waitFor(`document.querySelector('details.steering summary').textContent.includes('2 said')`, 'the count of what the reader has said');
-  check('"More like this" shows as chosen on its card, and the list waits to be refreshed', (await page.eval<string>(`document.querySelector('article .steer button').getAttribute('aria-pressed')`)) === 'true' && (await titles(page))[0] === second && (await page.text()).includes('Refresh suggestions'), await page.text());
+  check('"More like this" shows as chosen on its card, and the list waits to be refreshed', (await page.eval<string>(`document.querySelector('article .steer button').getAttribute('aria-pressed')`)) === 'true' && (await titles(page))[0] === second && (await page.eval<boolean>(`Boolean(document.querySelector('button.refresh'))`)), await page.text());
   await page.clickSelector('details.steering summary');
   text = await page.text();
   check('"More like this" is recorded where the reader can see and clear it', text.includes('What steers your suggestions') && text.includes(second) && text.includes('More like this') && text.includes('Not interested'), text);
   await page.clickSelector('details.steering summary');
+
+  // A card is short until asked: "More about this story" opens everything known about it.
+  await page.clickSelector('article.found details.about summary');
+  text = await page.eval<string>(`document.querySelector('article.found').innerText`);
+  check('a suggestion opens to show everything known about the story before adding it', text.includes('Fandom: ') && text.includes('Pairing: Ada Example/Bea Sample') && text.includes('Tags: Slow Burn · Found Family') && text.includes('Chapters: 4') && text.includes('Read the summary on Archive of Our Own') && text.includes('Add to my hoard'), text);
+  await audit(page, 'discover (card open)');
+  await page.clickSelector('article.found details.about summary');
 
   // Browse: the other half of Discover. Its filters change the list and nothing else.
   await page.front();
   await page.click('Browse', 'a');
   await page.waitFor(`document.querySelectorAll('article.found').length >= 4`, 'the catalogue on the Browse tab');
   check('Browse has its own address, and Discover stays lit in the navigation', (await page.path()) === '/discover/browse' && (await page.eval<string>(`document.querySelector('nav.main a[aria-current=page]').textContent`)).includes('Discover') && (await page.eval<string>(`document.querySelector('nav.tabs a[aria-current=page]').textContent`)) === 'Browse');
+  check('Browse leaves out what is already in the hoard', !(await titles(page)).includes('An Invented Title') && (await titles(page)).includes('Zeta Unrelated'), await titles(page));
   await page.eval(`document.querySelector('input.search').dataset.same = 'yes'`);
+  await page.type('input[aria-label="Search the catalogue"]', 'invented');
+  await page.waitFor(`document.body.innerText.includes('already in your hoard')`, 'the note about a match that is already hoarded');
+  text = await page.text();
+  check('searching for a story already hoarded says so and points to the hoard', text.includes('Nothing new here matches') && text.includes('1 match already in your hoard: see your hoard'), text);
   await page.type('input[aria-label="Search the catalogue"]', 'zeta');
   await page.waitFor(`document.querySelectorAll('article').length === 1 && document.querySelector('article h3').textContent === 'Zeta Unrelated'`, 'results to follow the search box');
   text = await page.text();
   check('typing in the search box refills the list, and the sites\' own search is offered too', /(^|\n)1 story(\n|$)/.test(text) && text.includes('Not here? Search for it on Archive of Our Own or FanFiction.Net'), text);
   check('the search box is not redrawn and keeps the focus', await page.eval<boolean>(`document.activeElement === document.querySelector('input.search') && document.activeElement.dataset.same === 'yes'`));
-  await page.clickSelector('article button.primary');
+  await page.click('Add to my hoard');
   await page.waitFor(`document.querySelector('.on-shelf')`, 'the shelf mark after adding');
-  check('adding from Discover marks the card with its shelf and confirms', (await page.eval<string>(`document.querySelector('.on-shelf').textContent`)) === 'To read' && (await page.text()).includes('Added to To read') && (await api(page, 'GET', '/library/ao3/910003')).status === 'to_read', await page.text());
+  check('adding from Discover marks the card with its shelf and confirms', (await page.eval<string>(`document.querySelector('.on-shelf').textContent`)) === 'In your hoard: To read' && (await page.text()).includes('Added to To read') && (await api(page, 'GET', '/library/ao3/910003')).status === 'to_read', await page.text());
   check('a very long fandom name and tag do not widen the page', (await page.eval<number>('window.innerWidth')) === 390 && (await page.text()).includes(LONG_TAG));
   await audit(page, 'discover (browse, search)');
 
-  // Enough stories for several pages.
+  // Enough stories for several pages. Lists keep loading as the reader scrolls unless they say otherwise.
   await api(page, 'POST', '/observations', { works: Array.from({ length: 45 }, (_, i) => work(920000 + i, `Filler ${String(i + 1).padStart(2, '0')}`, 'Fandom One', i % 2 === 0, daysAgo(i + 1), 1000 * (i + 1))) });
   const scrollY = () => page.eval<number>('Math.round(window.scrollY)');
   const steady = `!document.querySelector('.found-list').hasAttribute('aria-busy')`;
   await page.eval(`(() => { const s = document.querySelector('input.search'); s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await page.waitFor(`document.querySelectorAll('article').length === 20`, 'the first page of the whole catalogue');
   text = await page.text();
-  check('a long list comes a page at a time and says how many there are', /(^|\n)5\d stories(\n|$)/.test(text) && text.includes('Show more') && !text.includes('Not here?'), text);
-  await page.eval(`window.scrollTo(0, 700)`);
+  check('a long list comes a page at a time, says how many there are, and loads on by itself by default', /(^|\n)4\d stories(\n|$)/.test(text) && text.includes('Loading more') && !text.includes('Show more') && !text.includes('Not here?') && (await page.eval<boolean>(`document.querySelector('.list-head input').checked`)), text);
+  await page.eval(`window.scrollTo(0, 400)`);
   const firstBefore = (await titles(page))[0];
   await page.eval(`(() => { const s = document.querySelector('select[aria-label="Sort order"]'); s.value = 'longest'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   await page.waitFor(`${steady} && document.querySelector('article h3').textContent !== ${JSON.stringify(firstBefore)}`, 'the list in its new order');
-  check('changing the sort order refills the list in place: same address, same scroll position, same controls', (await page.path()) === '/discover/browse' && (await scrollY()) >= 600 && (await page.eval<string>(`document.querySelector('input.search').dataset.same`)) === 'yes', [await page.path(), await scrollY()]);
+  check('changing the sort order refills the list in place: same address, same scroll position, same controls', (await page.path()) === '/discover/browse' && (await scrollY()) >= 350 && (await page.eval<string>(`document.querySelector('input.search').dataset.same`)) === 'yes', [await page.path(), await scrollY()]);
   await page.clickSelector('form.browse input[type=checkbox]');
   await page.waitFor(`${steady} && [...document.querySelectorAll('article .state')].every((e) => e.textContent.startsWith('Complete'))`, 'only complete stories');
-  check('"Complete only" narrows the list where the reader is', (await page.path()) === '/discover/browse' && (await scrollY()) >= 600 && (await titles(page)).length === 20, [await scrollY(), (await titles(page)).length]);
+  check('"Complete only" narrows the list where the reader is', (await page.path()) === '/discover/browse' && (await scrollY()) >= 350 && (await titles(page)).length === 20, [await scrollY(), (await titles(page)).length]);
   await page.clickSelector('form.browse input[type=checkbox]');
   await page.waitFor(`${steady} && [...document.querySelectorAll('article .state')].some((e) => e.textContent.startsWith('In progress'))`, 'every story again');
 
   await page.eval(`window.scrollTo(0, document.documentElement.scrollHeight)`);
   const atEnd = await scrollY();
-  await page.click('Show more');
-  await page.waitFor(`document.querySelectorAll('article').length === 40`, 'the second page');
-  check('"Show more" adds the next page below without moving the reader', (await scrollY()) >= atEnd - 4 && (await page.text()).includes('Show more'), [atEnd, await scrollY()]);
-  await audit(page, 'discover (browse, long list)');
-
+  await page.waitFor(`document.querySelectorAll('article').length === 40`, 'the second page, loaded by scrolling near the end');
+  check('the next page is added below without moving the reader', (await scrollY()) >= atEnd - 4, [atEnd, await scrollY()]);
   await page.click('Keep loading as I scroll', 'label');
-  check('with "Keep loading as I scroll" on, the button goes and nothing loads until the end is near', (await titles(page)).length === 40 && !(await page.text()).includes('Show more') && (await page.text()).includes('Loading more'), await page.text());
+  check('switching "Keep loading as I scroll" off gives a "Show more" button instead', (await titles(page)).length === 40 && (await page.text()).includes('Show more') && !(await page.text()).includes('Loading more'), await page.text());
   await page.eval(`window.scrollTo(0, document.documentElement.scrollHeight)`);
-  await page.waitFor(`document.querySelectorAll('article').length > 40 && document.body.innerText.includes('That is all of them')`, 'the rest of the list to load on scrolling');
-  check('scrolling to the end loads the rest, and says when there is no more', (await titles(page)).length === Number(/(\d+) stories/.exec(await page.text())?.[1]), await page.text());
+  await new Promise((r) => setTimeout(r, 1500));
+  check('with it off, nothing loads until asked', (await titles(page)).length === 40);
+  await page.click('Show more');
+  await page.waitFor(`document.querySelectorAll('article').length > 40 && document.body.innerText.includes('That is all of them')`, 'the rest of the list');
+  check('"Show more" loads the rest, and the list says when there is no more', (await titles(page)).length === Number(/(\d+) stories/.exec(await page.text())?.[1]), await page.text());
+  await audit(page, 'discover (browse, long list)');
 
   await page.goto(`${main.url}/discover`);
   await page.front();
   await page.waitFor(`document.querySelectorAll('article').length === 20`, 'the first page of suggestions');
-  check('the choice is remembered, and applies to suggestions too', (await page.eval<boolean>(`document.querySelector('.list-head input').checked`)) && /(^|\n)4\d suggestions(\n|$)/.test(await page.text()), await page.text());
+  check('the choice is remembered, and applies to suggestions too', !(await page.eval<boolean>(`document.querySelector('.list-head input').checked`)) && /(^|\n)4\d suggestions(\n|$)/.test(await page.text()) && (await page.text()).includes('Show more'), await page.text());
+  await page.click('Keep loading as I scroll', 'label');
   await page.eval(`window.scrollTo(0, document.documentElement.scrollHeight)`);
   await page.waitFor(`document.querySelectorAll('article').length === 40`, 'more suggestions on scrolling');
-  check('suggestions load as the reader scrolls, a page at a time', (await titles(page)).length === 40);
-  await page.click('Keep loading as I scroll', 'label');
-  check('switching it off brings the "Show more" button back', (await page.text()).includes('Show more') && !(await page.eval<boolean>(`document.querySelector('.list-head input').checked`)));
+  check('switched back on, suggestions load as the reader scrolls, a page at a time', (await titles(page)).length === 40);
   await audit(page, 'discover (long list)');
 
   await page.eval(`window.scrollTo(0, 0)`);
@@ -337,7 +350,7 @@ try {
   await api(page, 'PUT', '/library', { work: { site: 'ao3', siteWorkId: '910004' }, status: 'to_read' });
 
   // Steering from a story already in the library.
-  await page.click('Library', 'a');
+  await page.click('Hoard', 'a');
   await page.click('To read', 'button.chip');
   await page.clickSelector('article summary');
   await page.choose('Suggestions', 'less');
@@ -369,7 +382,7 @@ try {
   await page.click('More like this');
   await page.waitFor(`document.querySelector('.toast')`, 'a confirmation');
   check('answering records it and stops asking', (await api(page, 'GET', '/library/ao3/900002')).signal === 'more' && !(await page.text()).includes('Just finished'), await page.text());
-  await page.click('Library', 'a');
+  await page.click('Hoard', 'a');
   await page.click('Finished', 'button.chip');
   check('a finished story shows the answer on its card, and it can be changed there', (await page.eval<string>(`[...document.querySelectorAll('article .steer button[aria-pressed]')].map((b) => b.textContent + '=' + b.getAttribute('aria-pressed')).join()`)) === 'More like this=true,Less like this=false');
   await audit(page, 'library (finished shelf)');
@@ -379,7 +392,7 @@ try {
   await page.click('Account', 'a');
   check('Account opens at its own address', (await page.path()) === '/account' && (await page.text()).includes('Signed in as tester'));
   await page.eval(`history.back()`);
-  await page.waitFor(`location.pathname === '/library' && document.querySelector('.chips')`, 'the library after going back');
+  await page.waitFor(`location.pathname === '/hoard' && document.querySelector('.chips')`, 'the hoard after going back');
   check("the browser's Back button returns to the previous screen", true);
 
   // Account: tokens, data, privacy.
@@ -406,7 +419,7 @@ try {
   await page.click('People on this server', 'a');
   await page.waitFor(`document.body.innerText.includes('invited by tester')`, 'the list of people');
   text = await page.text();
-  check('People lists accounts with who invited them, and nothing about their reading', joined === 201 && (await page.path()) === '/people' && text.includes('friend') && text.includes('invited by tester') && text.includes('never anyone\'s library'), text);
+  check('People lists accounts with who invited them, and nothing about their reading', joined === 201 && (await page.path()) === '/people' && text.includes('friend') && text.includes('invited by tester') && text.includes('never anyone\'s hoard'), text);
   await audit(page, 'people');
   const manage = async (label: string) => {
     await page.clickSelector('main details summary');
@@ -427,7 +440,7 @@ try {
   await page.goto(`${main.url}/account`);
   await page.click('What is kept about me', 'a');
   text = await page.text();
-  check('the privacy screen shows what is kept, what the server\'s operators can see, and who to contact', (await page.path()) === '/privacy' && text.includes('What is never kept') && text.includes('It does not show your library') && text.includes('the project page'), text);
+  check('the privacy screen shows what is kept, what the server\'s operators can see, and who to contact', (await page.path()) === '/privacy' && text.includes('What is never kept') && text.includes('It does not show your hoard') && text.includes('the project page'), text);
   await audit(page, 'privacy');
 
   // The same screens in dark mode and at desktop size.
@@ -451,9 +464,9 @@ try {
     await page.clickSelector('header .add');
     await audit(page, 'add dialog');
     await page.click('Cancel');
-    await page.click('Library', 'a');
+    await page.click('Hoard', 'a');
     await page.click('All', 'button.chip');
-    await audit(page, 'library');
+    await audit(page, 'hoard');
     await page.clickSelector('article summary');
     await audit(page, 'card (more open)');
     await page.clickSelector('article summary');

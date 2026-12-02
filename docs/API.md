@@ -78,6 +78,8 @@ where the site can be linked by chapter number, otherwise its chapter list.
 
 ## Library
 
+The reader's own stories. The apps call this the reader's hoard.
+
 | Request | Does |
 |---|---|
 | `GET /v1/library?status=reading` | List entries (`status` optional). |
@@ -103,7 +105,7 @@ the history allows it, `newWords` and `unreadWords`.
 
 | Request | Does |
 |---|---|
-| `GET /v1/discover/search?q=&fandom=&site=&complete=1&sort=&limit=&offset=` | Search the catalogue. `sort`: `updated` (default), `longest`, `shortest`, `title`. Each story carries `shelf` (the reader's, or null). |
+| `GET /v1/discover/search?q=&fandom=&site=&complete=1&sort=&hideMine=1&limit=&offset=` | Search the catalogue. `sort`: `updated` (default), `longest`, `shortest`, `title`. Each story carries `shelf` (the reader's, or null). `hideMine=1` leaves out stories the reader already has; `inLibrary` says how many matches they have either way. |
 | `GET /v1/discover/fandoms` | Fandoms in the catalogue with story counts. |
 | `GET /v1/discover/recommendations?limit=&offset=&complete=1` | Suggestions, best first, each with up to three `reasons` (`kind`, `tag`, `because`, `explicit`); `total` (how many there are) and `catalogue` (how many stories there were to choose from). |
 | `PUT /v1/signals/:site/:id` `{signal?, aspects?, hidden?}` | Steer suggestions. `signal`: `more`, `less`, `exclude` (do not learn from it) or `null`. `aspects` narrows more / less to any of `pairing`, `tropes`, `fandom`, `author`, `length`. `hidden: true` = never suggest it. |

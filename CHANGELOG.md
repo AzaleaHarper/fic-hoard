@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.0
+
+- **Library is now your Hoard**, everywhere you see it. Old `/library` links
+  still work. (The API keeps its names.)
+- Discover no longer shows stories you already have. If a search matches
+  stories in your hoard, it says how many and links to them.
+- Every story on Discover opens from the end of its line of tags ("+7 more",
+  or "More") to show all its
+  fandoms, pairings, characters and tags, rating, warnings, language,
+  chapter count and dates, and a link to its summary on the site.
+- The button is "Add to my hoard" again, on its own line of the card.
+- Lists keep loading as you scroll unless you untick "Keep loading as I
+  scroll".
+- API: `GET /v1/discover/search` takes `hideMine=1` and returns `inLibrary`.
+
 ## 0.6.0
 
 Discover, reworked.

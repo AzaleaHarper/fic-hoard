@@ -263,6 +263,7 @@ export function createApp(opts: AppOptions) {
       site: q.get('site') || undefined,
       complete: complete === null || complete === '' ? undefined : complete === '1',
       sort: sort ? oneOf(sort, 'sort', ['updated', 'longest', 'shortest', 'title'] as const) : undefined,
+      hideMine: q.get('hideMine') === '1',
       limit: Math.min(50, Math.max(1, Number(q.get('limit')) || 20)),
       offset: Math.max(0, Number(q.get('offset')) || 0),
     });

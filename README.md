@@ -11,7 +11,7 @@ a story's details and a link to it, never the story's text.
 
 What there is today:
 
-- **A server and web app**: shelves, reading progress, what is new, steerable
+- **A server and web app**: your hoard (every story you keep, on shelves), reading progress, what is new, steerable
   suggestions, search across everything the server has seen.
 - **A browser script** for the story sites: marks chapters read as you finish
   them and shows your shelves on listings.
@@ -35,7 +35,7 @@ on it: moving is a matter of exporting from one and adding your stories to
 the other.
 
 If you run a server of your own: sharing between servers (story details, and
-counts of which stories readers finish together, never anyone's library) is
+counts of which stories readers finish together, never anyone's hoard) is
 planned but not built. This server will be open to it. If you are interested,
 open an issue.
 

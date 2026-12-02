@@ -10,7 +10,7 @@ This describes the software as it is today. For what each release added, see
    text, summaries or author notes.
 2. **The site stays the place to read.** Every story links back to where it
    was posted.
-3. **Private by default.** A library, its ratings and notes, and everything
+3. **Private by default.** A reader's hoard (the stories on their shelves), its ratings and notes, and everything
    said to steer suggestions are visible only to their owner.
 4. **No scores on stories.** There are no public ratings or rankings, and
    nothing one reader says counts for or against a story for anyone else.
@@ -22,10 +22,13 @@ This describes the software as it is today. For what each release added, see
 |---|---|
 | `packages/core` | Site adapters: for each supported site, how to recognise a story's address and read a story page or a listing page. Supported: Archive of Our Own (AO3) and FanFiction.Net. |
 | `packages/content` | The browser script. It runs on the story sites, built as a userscript. |
-| `apps/server` | The server: accounts, libraries, the catalogue, suggestions, and the HTTP API ([API.md](API.md)). It also serves the web app. |
+| `apps/server` | The server: accounts, hoards, the catalogue, suggestions, and the HTTP API ([API.md](API.md)). It also serves the web app. |
 | `apps/web` | The web app. Plain JavaScript, no build step. |
 | `apps/android` | The Android app: the web app of the reader's server in its own window, with "Share". |
 | `tests/ui` | The UI and UX check ([RELEASING.md](RELEASING.md)). |
+
+A reader's collection is called their **hoard** everywhere a person sees it. The API, which was
+named first, calls it the library.
 
 Every client uses the same API. A "bridge" is any small program that reports
 reading from somewhere else, such as an e-reader's sync data, through that
@@ -115,7 +118,7 @@ people, and stay.
 Sign-up can be open, by invite, or closed. The usernames listed as running
 the server can invite without limit and have a **People** screen showing,
 for each account, when it joined and was last active and who invited it.
-It never shows a library. From it an account can be signed out, suspended,
+It never shows anyone's hoard. From it an account can be signed out, suspended,
 or erased, alone or together with everyone it let in.
 
 Settings are listed in the [README](../README.md).

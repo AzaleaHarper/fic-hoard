@@ -54,7 +54,7 @@ in UX.md.
 
 Its native screens get the same review. On every change the `Android`
 workflow builds the app, runs it in an emulator against a real server, checks
-that a story shared to it reaches the library, and keeps a screenshot of each
+that a story shared to it reaches the hoard, and keeps a screenshot of each
 screen. Those screenshots are looked at before a release.
 
 ## Release steps

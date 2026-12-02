@@ -143,16 +143,24 @@ nav.tabs { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(-
 nav.tabs a { display: inline-flex; align-items: center; min-height: 38px; padding: 4px 18px; border-radius: 999px; text-decoration: none; color: var(--ink); font-size: 15px; }
 nav.tabs a[aria-current="page"] { background: var(--brand); color: #ffffff; font-weight: 600; }
 .card.found { padding: 12px 14px; margin-bottom: 8px; }
-.card.found .head { display: flex; align-items: flex-start; gap: 10px; }
-.card.found .head h3 { flex: 1 1 auto; min-width: 0; font-size: 16px; }
-.card.found .head .button { min-height: 34px; padding: 4px 12px; }
-.card.found .head .badge.on-shelf { padding: 4px 12px; }
-.card.found .head .button, .card.found .head .badge { flex: none; }
-.card.found .head .button svg { width: 18px; height: 18px; }
+.card.found h3 { font-size: 16px; }
 .card.found .sub { margin-top: 2px; }
 .card.found .state { margin: 6px 0 0; }
-p.taglist { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 p.why { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+details.about summary { margin-top: 0; min-height: 36px; padding: 8px 0 4px; font-size: 13px; display: flex; gap: 6px; list-style: none; }
+details.about summary::-webkit-details-marker { display: none; }
+details.about summary::before { content: '\25B8'; flex: none; }
+details.about[open] summary::before { content: '\25BE'; }
+details.about summary > span { min-width: 0; }
+details.about .link { color: var(--ink); text-decoration: underline; }
+details.about[open] summary .closed, details.about:not([open]) summary .opened { display: none; }
+p.fact { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+p.fact b { color: var(--ink); font-weight: 600; }
+.card.found .actions { margin-top: 8px; align-items: center; justify-content: space-between; }
+.card.found .actions .steer { display: flex; gap: 6px; flex: 1 1 300px; min-width: 0; }
+.card.found .actions .steer .button { flex: 1 1 0; min-width: 0; min-height: 36px; padding: 4px; font-size: 13px; white-space: nowrap; }
+.card.found .actions .button.primary { min-height: 38px; }
+.card.found .actions .button.primary svg { width: 18px; height: 18px; }
 .badge.on-shelf { border-color: var(--accent); color: var(--accent); font-weight: 600; padding: 6px 12px; }
 .button.small { min-height: 40px; padding: 6px 12px; font-size: 14px; }
 .actions.steer { margin-top: 8px; flex-wrap: nowrap; gap: 6px; }
@@ -165,7 +173,8 @@ form.browse .search { flex: 1 1 100%; }
 form.browse select { flex: 1 1 130px; width: auto; }
 form.browse .check { flex: none; }
 .list-head { margin: 8px 0; flex-wrap: nowrap; }
-.list-head [role="status"] { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.list-head [role="status"] { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.list-head .refresh { margin-left: 0; min-height: 32px; cursor: pointer; font-size: 14px; }
 label.check.small { font-size: 14px; min-height: 32px; color: var(--muted); flex: none; }
 .found-list[aria-busy="true"] { opacity: .55; }
 .list-foot { display: flex; justify-content: center; min-height: 44px; padding-top: 4px; }

@@ -110,7 +110,7 @@ function workById(db: Db, id: number): WorkRow {
 export function getEntry(db: Db, userId: number, ref: WorkRef): Entry {
   const work = db.prepare('SELECT * FROM works WHERE site = ? AND site_work_id = ?').get(ref.site, ref.siteWorkId) as WorkRow | undefined;
   const lib = work && getRow(db, userId, work.id);
-  if (!work || !lib) throw notFound('That work is not in your library.');
+  if (!work || !lib) throw notFound('That story is not in your hoard.');
   return toEntry(db, lib, work);
 }
 
@@ -248,7 +248,7 @@ export function patchEntry(
   patch: { status?: Status; rating?: number | null; note?: string | null }, now: string,
 ): Entry {
   const work = db.prepare('SELECT * FROM works WHERE site = ? AND site_work_id = ?').get(ref.site, ref.siteWorkId) as WorkRow | undefined;
-  if (!work || !getRow(db, userId, work.id)) throw notFound('That work is not in your library.');
+  if (!work || !getRow(db, userId, work.id)) throw notFound('That story is not in your hoard.');
   if (patch.status) applyStatus(db, userId, work, patch.status, now);
   if (patch.rating !== undefined) db.prepare('UPDATE library SET rating = ? WHERE user_id = ? AND work_id = ?').run(patch.rating, userId, work.id);
   if (patch.note !== undefined) db.prepare('UPDATE library SET note = ? WHERE user_id = ? AND work_id = ?').run(patch.note, userId, work.id);
@@ -257,9 +257,9 @@ export function patchEntry(
 
 export function removeEntry(db: Db, userId: number, ref: WorkRef): void {
   const work = db.prepare('SELECT id FROM works WHERE site = ? AND site_work_id = ?').get(ref.site, ref.siteWorkId) as { id: number } | undefined;
-  if (!work) throw notFound('That work is not in your library.');
+  if (!work) throw notFound('That story is not in your hoard.');
   const r = db.prepare('DELETE FROM library WHERE user_id = ? AND work_id = ?').run(userId, work.id);
-  if (r.changes === 0) throw notFound('That work is not in your library.');
+  if (r.changes === 0) throw notFound('That story is not in your hoard.');
   db.prepare('DELETE FROM reads WHERE user_id = ? AND work_id = ?').run(userId, work.id);
 }
 
