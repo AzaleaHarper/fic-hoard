@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.12.1
+
+Android reader view, from its first day on a real phone:
+
+- **The buttons over a chapter say what they do**: "Adjust text" (was
+  "Text"), "View site page" (was "Site page"), "Use reader view" and
+  "‹ Back". On a narrow screen or with large type a label takes two lines
+  instead of pushing another off the screen.
+- **Advertisements are no longer shown as links inside a chapter.**
+  FanFiction.Net puts them between paragraphs; the reader view showed each
+  as a link to the advertiser. They are left out, and so is the empty box
+  one leaves behind.
+
 ## 0.12.0
 
 **A reader view in the Android app.**

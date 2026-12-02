@@ -95,6 +95,9 @@ export interface SafeHtmlOptions {
   skip?: string;
 }
 
+/** Hosts that serve advertisements into a page, not something a writer embedded. */
+const ADVERT = /(^|\.)(googlesyndication\.com|doubleclick\.net|googleadservices\.com|google-analytics\.com|adnxs\.com|amazon-adsystem\.com|taboola\.com|outbrain\.com|criteo\.(com|net)|pubmatic\.com|rubiconproject\.com|adsrvr\.org)$/i;
+
 /** The inside of `root` as safe HTML text. `base` is the page's address, for links and pictures. */
 export function safeHtml(root: Element | null | undefined, base: string, options: SafeHtmlOptions = {}): string {
   if (!root) return '';
@@ -108,7 +111,9 @@ export function safeHtml(root: Element | null | undefined, base: string, options
     if (tag === 'iframe' || tag === 'video' || tag === 'audio') {
       // Something embedded cannot be shown in a view that runs nothing; the way to it can.
       const src = link(el.getAttribute('src') ?? el.querySelector('source')?.getAttribute('src') ?? null, base, ['https:', 'http:']);
-      return src ? `<p class="embed"><a href="${escapeAttr(src)}">${escapeText(new URL(src).hostname.replace(/^www\./, ''))}</a></p>` : '';
+      // An advertisement the site slipped between two paragraphs is not part of the fic.
+      if (!src || ADVERT.test(new URL(src).hostname)) return '';
+      return `<p class="embed"><a href="${escapeAttr(src)}">${escapeText(new URL(src).hostname.replace(/^www\./, ''))}</a></p>`;
     }
     if (!KEEP.has(tag)) return inside();
     if (tag === 'img') {
@@ -128,7 +133,10 @@ export function safeHtml(root: Element | null | undefined, base: string, options
     const title = tag === 'span' || tag === 'abbr' ? clean1(el.getAttribute('title')) : '';
     const dir = /^(rtl|ltr|auto)$/i.exec(el.getAttribute('dir') ?? '')?.[0].toLowerCase();
     const open = `<${out}${align ? ` class="ta-${align}"` : ''}${style ? ` style="${escapeAttr(style)}"` : ''}${title ? ` title="${escapeAttr(title)}"` : ''}${dir ? ` dir="${dir}"` : ''}>`;
-    return VOID.has(tag) ? open : `${open}${inside()}</${out}>`;
+    if (VOID.has(tag)) return open;
+    const held = inside();
+    // A box left with nothing in it (it held an advertisement, usually) would only be a gap in the text.
+    return (out === 'div' || out === 'span') && !held.trim() ? '' : `${open}${held}</${out}>`;
   };
   return [...root.childNodes].map(walk).join('').trim();
 }

@@ -920,6 +920,12 @@ public class ReaderActivity extends Activity {
         b.setBackgroundColor(Color.TRANSPARENT);
         b.setMinHeight(dp(48));
         b.setMinimumHeight(dp(48));
+        // Each says what pressing it does, in words, so the row has to stay narrow another way: no wide
+        // margins around the words, and on a small screen or with large type a label takes two lines.
+        b.setMinWidth(dp(48));
+        b.setMinimumWidth(dp(48));
+        b.setPadding(dp(10), 0, dp(10), 0);
+        b.setMaxLines(2);
         return b;
     }
 }

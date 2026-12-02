@@ -55,7 +55,7 @@ in UX.md.
 Its native screens get the same review. On every change the `Android`
 workflow builds the app, runs it in an emulator against a real server, checks
 that a fic shared to it reaches the hoard, reads a sample fic in the
-reader view (hoarding it, reaching the end of a chapter, Undo, the "Text"
+reader view (hoarding it, reaching the end of a chapter, Undo, the "Adjust text"
 settings, the site's page and back, and a listing), unhoards a fic,
 and keeps a screenshot of each screen. Those screenshots are looked at before a release.
 

@@ -12,3 +12,5 @@ apps/android/app/build/
 apps/android/smoke-out/
 apps/android/local.properties
 apps/android/app/src/main/assets/reader-page.js
+__pycache__/
+*.pyc

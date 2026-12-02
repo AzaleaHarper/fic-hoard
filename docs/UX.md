@@ -28,7 +28,7 @@ tap; things done rarely are one level in, grouped with their own kind.
 | **Add fic** | A button in the header on every screen, opening a small dialog | Task 4 is needed from anywhere, but is not a place to visit. |
 | **A fic's card** | Title, state, position; one prominent action (read it); "More" for shelf, chapter, rating, note, remove | Task 5 belongs with the fic it changes. |
 | **On the fic sites** (browser script) | A small panel in the corner of a fic page: whether it is in your hoard, your position, Track / Undo. On listings: your shelf beside each title, or "+ Hoard" | Progress is recorded where reading happens, and fics are added where they are found, without leaving the site. |
-| **In the Android app** | The same screens. The app adds a first-start screen asking for the server, "Add to Fic Hoard" in the phone's share sheet, "This app" on the Account screen, and the **reader**. A fic link opens in the reader view: the chapter's text in the reader's own colours and type, the author's notes folded beside it, and "Next chapter" at its foot. Above it: the way back, "Text" (how the text looks: colours, typeface, size, weight, line spacing, margins, line ends, coloured text) and "Site page" (the chapter as its site draws it, with "Reader view" to come back and "Open in browser"). Under it: one bar for what the browser script's panel says (Hoarded / Unhoarded, "Hoard it", the chapter just marked read, Undo). A page that is not a chapter (a listing, a sign-in, a question the site asks first) is shown as the site's own page | The app is a window onto the reader's server, so nothing has to be learned twice. Most reading happens on a phone, so the place where a fic is read is also where its progress is kept, and reading is the one thing the reader should be able to shape to their own eyes. "Text" changes the chapter while it is in view, so each choice is judged on the words themselves. The bar sits under the page, by the thumb, and never covers the text. |
+| **In the Android app** | The same screens. The app adds a first-start screen asking for the server, "Add to Fic Hoard" in the phone's share sheet, "This app" on the Account screen, and the **reader**. A fic link opens in the reader view: the chapter's text in the reader's own colours and type, the author's notes folded beside it, and "Next chapter" at its foot. Above it: the way back, "Adjust text" (how the text looks: colours, typeface, size, weight, line spacing, margins, line ends, coloured text) and "View site page" (the chapter as its site draws it, with "Use reader view" to come back and "Open in browser"). Under it: one bar for what the browser script's panel says (Hoarded / Unhoarded, "Hoard it", the chapter just marked read, Undo). A page that is not a chapter (a listing, a sign-in, a question the site asks first) is shown as the site's own page | The app is a window onto the reader's server, so nothing has to be learned twice. Most reading happens on a phone, so the place where a fic is read is also where its progress is kept, and reading is the one thing the reader should be able to shape to their own eyes. "Adjust text" changes the chapter while it is in view, so each choice is judged on the words themselves. The bar sits under the page, by the thumb, and never covers the text. |
 | **Account** | Sign out (here or everywhere else), the browser script, devices and bridges, invites, your data, privacy, delete account. For the people who run the server: a link to **People** (who has an account; suspend, remove) | Task 6. About the person, not about fics, so it is never mixed in with shelves. |
 
 Navigation: Home, Discover, Hoard and Account are the only destinations. On a phone
@@ -52,7 +52,7 @@ documents.
 | **shelf** | Where a hoarded fic sits: To read, Reading, Waiting, Finished, Dropped | the shelf chips |
 | **catalogue** | Every fic a server has seen, shared by everyone on it. Details only, never text | Discover |
 | **steer** | Tell suggestions what you want: more like this, less like this, not interested | the buttons on a suggestion |
-| **reader view** | A chapter shown by the Android app in the reader's own colours and type, instead of as its site draws it | "Reader view", "Site page" |
+| **reader view** | A chapter shown by the Android app in the reader's own colours and type, instead of as its site draws it | "Use reader view", "View site page" |
 | **bridge** | A small program that reports reading from somewhere else, such as an e-reader | Account, "Devices and bridges" |
 
 How the voice is used:
@@ -73,7 +73,9 @@ How the voice is used:
    open the fic where they left off.
 2. **Say it in words.** Every field has a visible label, or always shows a
    value that says what it is ("Any fandom", "Longest first"). Buttons say
-   what will happen ("Mark chapter 8 read"), and a symbol never stands
+   what will happen, starting with the doing word ("Mark chapter 8 read",
+   "Adjust text", "View site page": never a bare noun like "Text", which
+   reads as a heading, not as something to press). A symbol never stands
    alone: it sits beside words that say what it changes.
 3. **Status at a glance.** Finished or not, when it last updated, how much is
    left: visible without opening anything.
@@ -120,6 +122,8 @@ and answers these, screen by screen:
 **Is it clear?**
 - Would each label, button and message make sense to someone who has never
   seen the app? Any jargon, abbreviation, or bare symbol?
+- Does every button say what pressing it does, beginning with a verb? A tab
+  or a choice among settings names the place or the value instead.
 - Is it obvious which action is the main one? Is more than one thing shouting?
 - Does the screen show its state (where am I, what is selected, what is on)?
 

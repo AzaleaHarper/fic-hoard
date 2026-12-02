@@ -257,7 +257,7 @@ test('reader view: chapter text comes out as formatting only', () => {
     '<span style="color:#00aa00;font-size:1.5em"><p>shown text</p></span>',
     '<p><span style="font-size:1.5em;text-decoration:underline;font-weight:bold">big underlined</span> <span title="a translation">mot</span> <u>u</u> <s>s</s></p>',
   ].join(''));
-  for (const bad of ['script', 'onclick', 'onerror', 'javascript:', 'iframe', 'class="x"', 'Chapter Text', '<form', '<input', 'position', 'url(', 'expression', 'data:']) assert.equal(html.includes(bad), false, bad);
+  for (const bad of ['googlesyndication', 'script', 'onclick', 'onerror', 'javascript:', 'iframe', 'class="x"', 'Chapter Text', '<form', '<input', 'position', 'url(', 'expression', 'data:']) assert.equal(html.includes(bad), false, bad);
 });
 
 test('ao3: the chapter on a page, for a reader view', () => {
@@ -280,6 +280,8 @@ test('ffn: the chapter on a page, for a reader view, on both layouts', () => {
   const phone = ffn.readChapters(doc('ffn-m-work.html'), 'https://m.fanfiction.net/s/9876543/4/');
   assert.deepEqual([phone?.parts[0]!.text.id, phone?.parts[0]!.title, phone?.prev, phone?.next],
     ['storycontent', 'Chapter 4: An Invented Chapter', 'https://www.fanfiction.net/s/9876543/3/', 'https://www.fanfiction.net/s/9876543/5/']);
+  // The advertisement the site puts between two paragraphs is no part of the chapter.
+  assert.equal(safeHtml(phone!.parts[0]!.text, 'https://m.fanfiction.net/s/9876543/4/', { skip: phone!.skip }), '<p>placeholder</p><p>second placeholder</p>');
   const short = ffn.readChapters(doc('ffn-m-oneshot.html'), 'https://m.fanfiction.net/s/4444/1/');
   assert.deepEqual([short?.parts[0]!.title, short?.prev, short?.next], [undefined, undefined, undefined]);
   assert.equal(ffn.readChapters(doc('ffn-m-listing.html'), 'https://m.fanfiction.net/book/Example-Fandom/'), null);

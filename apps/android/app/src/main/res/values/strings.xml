@@ -17,7 +17,7 @@
 
     <!-- The reader: a fic site's page, with Fic Hoard's bar under it. -->
     <string name="reader_label">Read with Fic Hoard</string>
-    <string name="reader_back">‹ Fic Hoard</string>
+    <string name="reader_back">‹ Back</string>
     <string name="reader_outside">Open in browser</string>
     <string name="reader_looking">Looking in your hoard…</string>
     <string name="reader_unhoarded">Unhoarded: this fic is not in your hoard.</string>
@@ -33,9 +33,9 @@
     <string name="reader_unreachable">Fic Hoard could not be reached: %1$s</string>
     <string name="reader_no_answer">your server did not answer.</string>
     <!-- The reader view: the chapter in the reader's own colours and type. -->
-    <string name="reader_text">Text</string>
-    <string name="reader_site_page">Site page</string>
-    <string name="reader_reader_view">Reader view</string>
+    <string name="reader_text">Adjust text</string>
+    <string name="reader_site_page">View site page</string>
+    <string name="reader_reader_view">Use reader view</string>
     <string name="reader_loading">Loading…</string>
     <string name="reader_by">by %1$s</string>
     <string name="reader_next">Next chapter ›</string>

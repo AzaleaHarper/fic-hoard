@@ -64,7 +64,7 @@ a percentage but not a chapter.
 ## Reading inside the Android app
 
 A fic link in the app opens in the **reader view**: the chapter's text
-alone, in colours and type the reader chooses. "Text" sets them: colours
+alone, in colours and type the reader chooses. "Adjust text" sets them: colours
 (matching the phone, Paper, Sepia, Dusk or Black), typeface, size, weight,
 line spacing, margins, ragged or justified line ends, and whether text the
 writer coloured keeps its colours. The choices are kept on the device.
@@ -75,7 +75,7 @@ centred and right-aligned lines, quotes, lists, tables, rules and pictures.
 A chapter's summary and the author's notes sit folded beside the text they
 belong to. Something embedded, such as a video, becomes a link to it. A
 site's own decoration of a fic (an AO3 work skin) is not carried over;
-"Site page" shows the chapter as the site draws it.
+"View site page" shows the chapter as the site draws it.
 
 At the foot of a chapter is the way to the next one. Under the page is a
 bar from Fic Hoard: whether the fic is hoarded, "Hoard it", the chapter

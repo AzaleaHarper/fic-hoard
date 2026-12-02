@@ -316,6 +316,8 @@ export const ffn: SiteAdapter = {
     const title = last > 1 ? `Chapter ${here}${name && name !== `Chapter ${here}` ? `: ${name}` : ''}` : undefined;
     return {
       parts: [{ title, before: [], text, after: [] }],
+      // The site puts advertisements between the paragraphs of a chapter; it lets writers embed nothing.
+      skip: 'iframe, ins, .adsbygoogle, [id*="google_ads"], [id^="div-gpt-ad"]',
       prev: here > 1 ? (this.readUrl(id, here - 1) ?? undefined) : undefined,
       next: here < last ? (this.readUrl(id, here + 1) ?? undefined) : undefined,
     };
