@@ -493,6 +493,43 @@ try {
   check('listings teach the catalogue about stories nobody has added', seen.work.title === 'Second Listed' && seen.work.complete === true, seen.work);
   await api(page, 'DELETE', '/library/ao3/222');
   writeFileSync(`${OUT}content--listing.png`, await site.screenshot());
+  // The same on FanFiction.Net pages: a story opened at chapter 4 of 12, then a listing.
+  await site.goto(`${fixtureUrl}/ffn-work.html`);
+  await site.eval(`document.querySelector('#storytext').style.minHeight = '2400px'`);
+  await inject('https://www.fanfiction.net/s/9876543/4/An-Invented-Story', true);
+  check('FanFiction.Net: a story not in the hoard is offered for tracking', (await panelText()).includes('not in your hoard'), await panelText());
+  await panelClick('Track this story');
+  await new Promise((r) => setTimeout(r, 900));
+  check('FanFiction.Net: tracking starts just before the chapter being read', (await api(page, 'GET', '/library/ffn/9876543')).lastChapter === 3 && (await panelText()).includes('chapter 3 of 12'), await panelText());
+  await site.eval(`window.scrollTo(0, document.documentElement.scrollHeight)`);
+  await site.waitFor(`document.querySelector('#fichoard-panel').shadowRoot.querySelector('.box').innerText.includes('marked read')`, 'the FanFiction.Net chapter to be marked read');
+  const ffnStory = await api(page, 'GET', '/library/ffn/9876543');
+  check('FanFiction.Net: reaching the end of the chapter marks it read, with the story\'s details', ffnStory.lastChapter === 4 && ffnStory.work.title === 'An Invented Story' && ffnStory.work.readUrl === 'https://www.fanfiction.net/s/9876543/5/', ffnStory);
+
+  // Coming back to a chapter already read changes nothing.
+  await site.goto(`${fixtureUrl}/ffn-work.html`);
+  await inject('https://www.fanfiction.net/s/9876543/2/An-Invented-Story', true);
+  await site.eval(`window.scrollTo(0, document.documentElement.scrollHeight)`);
+  await new Promise((r) => setTimeout(r, 1800));
+  check('re-opening an earlier chapter does not move progress back', (await api(page, 'GET', '/library/ffn/9876543')).lastChapter === 4 && (await panelText()).includes('chapter 4 of 12'), await panelText());
+
+  await site.goto(`${fixtureUrl}/ffn-listing.html`);
+  await inject('https://www.fanfiction.net/u/1/someone', true);
+  // Story 555 was shared to the app earlier, so it already carries its shelf; 666 is new.
+  check('FanFiction.Net: a listing shows the shelf of a story already in the hoard, and an add button on the rest', (await marks()).join() === 'SPAN:To read,BUTTON:+ Hoard', await marks());
+  check('a story added earlier by its link alone has now gained its details from the listing', (await api(page, 'GET', '/library/ffn/555')).work.title === 'A Favourite');
+  await site.clickSelector('button.fichoard-mark');
+  const ffnAdded = await api(page, 'GET', '/library/ffn/666');
+  check('FanFiction.Net: adding from a listing brings the story\'s details', (await marks()).join() === 'SPAN:To read,SPAN:To read' && ffnAdded.work.title === 'Single' && ffnAdded.work.language === undefined && ffnAdded.work.meta.language === 'Spanish', [await marks(), ffnAdded.work]);
+
+  // A browser whose connection has been withdrawn says so, and stops sending.
+  await site.goto(`${fixtureUrl}/ao3-listing.html`);
+  await site.front();
+  await site.eval(CONTENT);
+  await site.eval(`(() => { window.__cfg = { server: ${JSON.stringify(main.url)}, token: 'fh_this-token-was-removed-000000' }; return FicHoardContent.start({ getConfig: async () => window.__cfg, setConfig: async (c) => { window.__cfg = c; }, pageUrl: () => 'https://archiveofourown.org/tags/Example/works', request: async (method, url, token, body) => { const r = await fetch(url, { method, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: body === undefined ? undefined : JSON.stringify(body) }); const t = await r.text(); return { status: r.status, body: t ? JSON.parse(t) : null }; } }); })()`);
+  await site.settle();
+  check('a withdrawn connection is explained and forgotten', (await panelText()).includes('no longer connected') && (await site.eval(`window.__cfg`)) === null, await panelText());
+
   check('no script errors from the content script', site.errors.length === 0, site.errors.join('\n       '));
   await page.front();
 

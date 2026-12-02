@@ -175,7 +175,9 @@ test('listingAnchors and chapterEnd: where a client can attach to the page', () 
   assert.deepEqual(ffn.listingAnchors(doc('ffn-listing.html')).map((a) => a.siteWorkId), ['555', '666']);
   const end = ao3.chapterEnd(doc('ao3-work.html'));
   assert.deepEqual([end?.element.id, end?.edge], ['chapters', 'bottom'], 'without the comments block, the end is the bottom of the text');
-  assert.equal(ffn.chapterEnd(doc('ffn-work.html')), null);
+  const ffnEnd = ffn.chapterEnd(doc('ffn-work.html'));
+  assert.deepEqual([ffnEnd?.element.id, ffnEnd?.edge], ['storytext', 'bottom']);
+  assert.equal(ffn.chapterEnd(doc('ffn-listing.html')), null, 'a listing has no chapter to finish');
 });
 
 test('siteOf: any page of a supported site', () => {
