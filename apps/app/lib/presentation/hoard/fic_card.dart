@@ -6,6 +6,7 @@ import 'package:fic_hoard/core/theme.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
+import 'package:fic_hoard/presentation/shared/fic_parts.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
 import 'package:material_ui/material_ui.dart';
@@ -48,12 +49,16 @@ class FicCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (Hoard.hasNews(e)) _News(e),
-                _Title(e),
+                FicTitle(
+                  title: known && work.title.isNotEmpty ? work.title : work.url,
+                  url: work.url,
+                ),
                 Text(
                   known ? _byline(words, work) : words.cardUnknown,
                   style: muted,
                 ),
-                if (known) _StateLine(work),
+                if (known)
+                  StateLine(complete: work.complete, updatedAt: work.updatedAt),
                 if (position != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
@@ -115,7 +120,7 @@ class FicCard extends StatelessWidget {
                         runSpacing: 8,
                         children: [
                           for (final signal in [Steer.more, Steer.less])
-                            _Pressed(
+                            Pressed(
                               label: _steerName(words, signal),
                               on: e.signal == signal,
                               onPressed: () => _steer(
@@ -245,14 +250,14 @@ class _News extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         if (e.newChapters > 0)
-          _Badge(
+          Pill(
             [
               words.cardNewChapters(e.newChapters),
               if (newWords != null && newWords > 0) words.wordCount(newWords),
             ].join(' · '),
             loud: true,
           ),
-        if (e.newlyComplete) _Badge(words.cardNowComplete, loud: true),
+        if (e.newlyComplete) Pill(words.cardNowComplete, loud: true),
         Tooltip(
           message: words.cardMarkSeenHint,
           child: TextButton(
@@ -266,156 +271,6 @@ class _News extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// A few words in a pill. [loud] for news; quiet for a tag.
-class _Badge extends StatelessWidget {
-  const new(this.text, {this.loud = false});
-
-  final String text;
-  final bool loud;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final colors = HoardColors.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: loud ? scheme.primary : null,
-        border: Border.all(color: loud ? scheme.primary : colors.line),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-        child: Text(
-          text,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: loud ? FontWeight.w600 : FontWeight.w400,
-            color: loud ? scheme.onPrimary : colors.muted,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The fic's name, which opens it on its site.
-class _Title extends StatelessWidget {
-  const new(this.entry);
-
-  final Entry entry;
-
-  @override
-  Widget build(BuildContext context) {
-    final words = AppLocalizations.of(context);
-    final work = entry.work;
-    return Tooltip(
-      message: words.cardOpenOnSite,
-      child: Semantics(
-        header: true,
-        link: true,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(6),
-          onTap: () => context.read<OpenLink>()(Uri.parse(work.url)),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              widthFactor: 1,
-              child: Text(
-                work.known && work.title.isNotEmpty ? work.title : work.url,
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// "Complete · last chapter 6 May 2024" / "In progress · updated 3 days
-/// ago (4 Mar 2026)".
-class _StateLine extends StatelessWidget {
-  const new(this.work);
-
-  final Work work;
-
-  @override
-  Widget build(BuildContext context) {
-    final words = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final colors = HoardColors.of(context);
-    final updated = work.updatedAt;
-    final days = daysSince(updated, context.read<Hoard>().now);
-    // An unfinished fic with no update for over a year is flagged, not
-    // hidden.
-    final stale = !work.complete && (days ?? 0) > 365;
-    final parts = work.complete
-        ? [
-            words.stateComplete,
-            if (updated != null)
-              words.stateLastChapter(longDate(context, updated)),
-          ]
-        : [
-            words.stateInProgress,
-            if (updated == null || days == null)
-              words.stateUpdateUnknown
-            else
-              words.stateUpdated(ago(words, days), longDate(context, updated)),
-            if (stale) words.stateAbandoned,
-          ];
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Text(
-        parts.join(' · '),
-        style: theme.textTheme.bodyMedium?.copyWith(
-          fontWeight: FontWeight.w600,
-          color: work.complete
-              ? theme.colorScheme.primary
-              : stale
-              ? theme.colorScheme.error
-              : colors.warn,
-        ),
-      ),
-    );
-  }
-}
-
-/// A button that stays pressed: a choice that is on is marked, not
-/// shouted. The solid green is for the one thing to do next.
-class _Pressed extends StatelessWidget {
-  const new({required this.label, required this.on, required this.onPressed});
-
-  final String label;
-  final bool on;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-    return MergeSemantics(
-      child: Semantics(
-        toggled: on,
-        child: OutlinedButton.icon(
-          style: on
-              ? OutlinedButton.styleFrom(
-                  foregroundColor: accent,
-                  side: BorderSide(color: accent, width: 2),
-                )
-              : null,
-          onPressed: onPressed,
-          icon: on ? const Icon(Icons.check, size: 18) : null,
-          label: Text(
-            label,
-            style: on ? const TextStyle(fontWeight: FontWeight.w700) : null,
-          ),
-        ),
-      ),
     );
   }
 }
@@ -618,7 +473,7 @@ class _Manage extends StatelessWidget {
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  for (final tag in tags.take(30)) _Badge(tag),
+                  for (final tag in tags.take(30)) Pill(tag),
                   if (tags.length > 30)
                     Text(words.tagsMore(tags.length - 30), style: muted),
                 ],

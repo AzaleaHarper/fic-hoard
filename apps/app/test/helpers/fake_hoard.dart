@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fic_hoard/core/api/api_failure.dart';
@@ -24,6 +25,11 @@ class FakeHoard {
 
   /// When set, every request fails as if the server could not be reached.
   bool unreachable = false;
+
+  /// While set, a request made waits for it before it is answered: how a
+  /// test sees what the app does while an answer is on its way, and what
+  /// it does with an answer that arrives late.
+  Completer<void>? holding;
 
   /// Invite codes that have not been used yet.
   final Set<String> invites = {};
@@ -162,8 +168,24 @@ class _FakeApi implements HoardApi {
   /// Every answer comes a turn later, as an answer from a server does.
   Future<T> _answer<T>(T Function() answer) async {
     await null;
-    if (_at.unreachable) throw const Unreachable('no route to the fake');
-    return answer();
+    final hold = _at.holding;
+    if (hold == null) {
+      if (_at.unreachable) throw const Unreachable('no route to the fake');
+      return answer();
+    }
+    // Held back on its way: what arrives is what was so when it was asked,
+    // as with a real server that is slow to be heard from.
+    late final T result;
+    ApiFailure? failed;
+    try {
+      if (_at.unreachable) throw const Unreachable('no route to the fake');
+      result = answer();
+    } on ApiFailure catch (failure) {
+      failed = failure;
+    }
+    await hold.future;
+    if (failed != null) throw failed;
+    return result;
   }
 
   String get _reader {

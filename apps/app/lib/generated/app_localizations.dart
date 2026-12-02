@@ -1395,6 +1395,522 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 fic} other{{count} fics}} imported onto {shelf}.'**
   String importDoneOnto(int count, String shelf);
+
+  /// No description provided for @stateUpdatedBrief.
+  ///
+  /// In en, this message translates to:
+  /// **'updated {ago}'**
+  String stateUpdatedBrief(String ago);
+
+  /// No description provided for @discoverForYou.
+  ///
+  /// In en, this message translates to:
+  /// **'For you'**
+  String get discoverForYou;
+
+  /// No description provided for @discoverBrowse.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse'**
+  String get discoverBrowse;
+
+  /// No description provided for @discoverViews.
+  ///
+  /// In en, this message translates to:
+  /// **'Discover\'s lists'**
+  String get discoverViews;
+
+  /// No description provided for @steeringHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Your shelves and private ratings, plus anything you say here. It only affects what you are shown, never anyone else.'**
+  String get steeringHelp;
+
+  /// No description provided for @steeringNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Never suggest fics with these tags'**
+  String get steeringNever;
+
+  /// No description provided for @steeringNeverHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate tags with commas.'**
+  String get steeringNeverHelp;
+
+  /// No description provided for @steeringNeverHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Major Character Death, Unhappy Ending'**
+  String get steeringNeverHint;
+
+  /// No description provided for @steeringSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save tags'**
+  String get steeringSave;
+
+  /// No description provided for @steeringSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved.'**
+  String get steeringSaved;
+
+  /// No description provided for @steeringNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'You have not said anything yet. Use \"More like this\", \"Less like this\" and \"Not interested\" on suggestions, or under \"Manage\" on any fic in your hoard.'**
+  String get steeringNothing;
+
+  /// No description provided for @steeringNotInterested.
+  ///
+  /// In en, this message translates to:
+  /// **'Not interested'**
+  String get steeringNotInterested;
+
+  /// No description provided for @steeringClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear choice'**
+  String get steeringClear;
+
+  /// No description provided for @steeringCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleared.'**
+  String get steeringCleared;
+
+  /// No description provided for @discoverRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh suggestions'**
+  String get discoverRefresh;
+
+  /// No description provided for @discoverLooking.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking…'**
+  String get discoverLooking;
+
+  /// No description provided for @discoverLoadingMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading more…'**
+  String get discoverLoadingMore;
+
+  /// No description provided for @discoverAll.
+  ///
+  /// In en, this message translates to:
+  /// **'That is all of them.'**
+  String get discoverAll;
+
+  /// No description provided for @discoverEmptyNoHoard.
+  ///
+  /// In en, this message translates to:
+  /// **'Hoard a few fics you like first: suggestions are built from your shelves.'**
+  String get discoverEmptyNoHoard;
+
+  /// No description provided for @browseNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing unhoarded matches.'**
+  String get browseNoMatch;
+
+  /// No description provided for @browseAllHoarded.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing left unhoarded: you have everything this server has seen.'**
+  String get browseAllHoarded;
+
+  /// No description provided for @browseNothingSeen.
+  ///
+  /// In en, this message translates to:
+  /// **'This server has not seen any fics yet.'**
+  String get browseNothingSeen;
+
+  /// No description provided for @browseSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search the catalogue'**
+  String get browseSearch;
+
+  /// No description provided for @browseSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Title, author, fandom, pairing or tag'**
+  String get browseSearchHint;
+
+  /// No description provided for @browseTips.
+  ///
+  /// In en, this message translates to:
+  /// **'Search tips'**
+  String get browseTips;
+
+  /// No description provided for @browseTipsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Words are looked for in titles, tags, authors and summaries, on every site at once. A fandom, character or pairing is found however its site writes it. To aim a word:'**
+  String get browseTipsIntro;
+
+  /// No description provided for @tipPairing.
+  ///
+  /// In en, this message translates to:
+  /// **'a pairing, in either order'**
+  String get tipPairing;
+
+  /// No description provided for @tipCharacter.
+  ///
+  /// In en, this message translates to:
+  /// **'a character; quotes keep words together'**
+  String get tipCharacter;
+
+  /// No description provided for @tipFandom.
+  ///
+  /// In en, this message translates to:
+  /// **'a fandom'**
+  String get tipFandom;
+
+  /// No description provided for @tipTag.
+  ///
+  /// In en, this message translates to:
+  /// **'with one tag and without another'**
+  String get tipTag;
+
+  /// No description provided for @tipAuthor.
+  ///
+  /// In en, this message translates to:
+  /// **'an author'**
+  String get tipAuthor;
+
+  /// No description provided for @tipWords.
+  ///
+  /// In en, this message translates to:
+  /// **'by length'**
+  String get tipWords;
+
+  /// No description provided for @tipComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'finished fics, from one site'**
+  String get tipComplete;
+
+  /// No description provided for @browseAnyFandom.
+  ///
+  /// In en, this message translates to:
+  /// **'Any fandom'**
+  String get browseAnyFandom;
+
+  /// No description provided for @browseLongest.
+  ///
+  /// In en, this message translates to:
+  /// **'Longest first'**
+  String get browseLongest;
+
+  /// No description provided for @browseShortest.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortest first'**
+  String get browseShortest;
+
+  /// No description provided for @browseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Title, A to Z'**
+  String get browseTitle;
+
+  /// No description provided for @browseSeeHoard.
+  ///
+  /// In en, this message translates to:
+  /// **'See them in your hoard'**
+  String get browseSeeHoard;
+
+  /// No description provided for @browseElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Not here? Look for it where it is posted:'**
+  String get browseElsewhere;
+
+  /// No description provided for @foundHoardIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Hoard it'**
+  String get foundHoardIt;
+
+  /// No description provided for @foundNotInterested.
+  ///
+  /// In en, this message translates to:
+  /// **'Not interested'**
+  String get foundNotInterested;
+
+  /// No description provided for @foundHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'You will not be shown this one again.'**
+  String get foundHidden;
+
+  /// No description provided for @siteShortAo3.
+  ///
+  /// In en, this message translates to:
+  /// **'AO3'**
+  String get siteShortAo3;
+
+  /// No description provided for @foundShowDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Show details'**
+  String get foundShowDetails;
+
+  /// No description provided for @foundHideDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide details'**
+  String get foundHideDetails;
+
+  /// No description provided for @factFandom.
+  ///
+  /// In en, this message translates to:
+  /// **'Fandom'**
+  String get factFandom;
+
+  /// No description provided for @factFandomsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Fandoms'**
+  String get factFandomsLabel;
+
+  /// No description provided for @factPairing.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing'**
+  String get factPairing;
+
+  /// No description provided for @factPairings.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairings'**
+  String get factPairings;
+
+  /// No description provided for @factAuthor.
+  ///
+  /// In en, this message translates to:
+  /// **'Author'**
+  String get factAuthor;
+
+  /// No description provided for @factAuthors.
+  ///
+  /// In en, this message translates to:
+  /// **'Authors'**
+  String get factAuthors;
+
+  /// No description provided for @factCharacters.
+  ///
+  /// In en, this message translates to:
+  /// **'Characters'**
+  String get factCharacters;
+
+  /// No description provided for @factRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating'**
+  String get factRating;
+
+  /// No description provided for @factWarnings.
+  ///
+  /// In en, this message translates to:
+  /// **'Warnings'**
+  String get factWarnings;
+
+  /// No description provided for @factLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get factLanguage;
+
+  /// No description provided for @factChapters.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters'**
+  String get factChapters;
+
+  /// No description provided for @factFirstPosted.
+  ///
+  /// In en, this message translates to:
+  /// **'First posted'**
+  String get factFirstPosted;
+
+  /// No description provided for @factLastUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Last updated'**
+  String get factLastUpdated;
+
+  /// No description provided for @foundAlsoBecause.
+  ///
+  /// In en, this message translates to:
+  /// **'Also suggested because'**
+  String get foundAlsoBecause;
+
+  /// No description provided for @foundSummaryOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'The summary is the author\'s own, as posted.'**
+  String get foundSummaryOwn;
+
+  /// No description provided for @foundNoSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'No summary seen yet.'**
+  String get foundNoSummary;
+
+  /// No description provided for @steeringTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What steers your suggestions{count, plural, =0{} =1{ (1 choice)} other{ ({count} choices)}}'**
+  String steeringTitle(int count);
+
+  /// No description provided for @steeringOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'{signal} (only its {aspects})'**
+  String steeringOnly(String signal, String aspects);
+
+  /// No description provided for @discoverSuggestions.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 suggestion} other{{count} suggestions}}'**
+  String discoverSuggestions(int count);
+
+  /// No description provided for @discoverUnhoarded.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 unhoarded fic} other{{count} unhoarded fics}}'**
+  String discoverUnhoarded(int count);
+
+  /// No description provided for @discoverFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this list: {why}'**
+  String discoverFailed(String why);
+
+  /// No description provided for @discoverFailedMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load more: {why}'**
+  String discoverFailedMore(String why);
+
+  /// No description provided for @discoverEmptyYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to suggest yet. Suggestions are chosen from fics this server has seen ({count, plural, =1{1 fic} other{{count} fics}} so far) that share something with your shelves. It learns about more fics as you browse with the browser script.'**
+  String discoverEmptyYou(int count);
+
+  /// No description provided for @browseFandomCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} ({count})'**
+  String browseFandomCount(String name, int count);
+
+  /// No description provided for @browseHave.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 match is} other{{count} matches are}} already in your hoard.'**
+  String browseHave(int count);
+
+  /// No description provided for @browseSearchOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Search on {site}'**
+  String browseSearchOn(String site);
+
+  /// No description provided for @foundHoardItFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Hoard it: {title}'**
+  String foundHoardItFor(String title);
+
+  /// No description provided for @foundHoarded.
+  ///
+  /// In en, this message translates to:
+  /// **'Hoarded: {shelf}'**
+  String foundHoarded(String shelf);
+
+  /// No description provided for @foundMore.
+  ///
+  /// In en, this message translates to:
+  /// **'+{count} more'**
+  String foundMore(int count);
+
+  /// No description provided for @foundWhy.
+  ///
+  /// In en, this message translates to:
+  /// **'Shares {shared} with {because}.'**
+  String foundWhy(String shared, String because);
+
+  /// No description provided for @foundWhyExplicit.
+  ///
+  /// In en, this message translates to:
+  /// **'You chose \"more like this\" on {because}: this shares {shared}.'**
+  String foundWhyExplicit(String because, String shared);
+
+  /// No description provided for @whyPairing.
+  ///
+  /// In en, this message translates to:
+  /// **'the pairing {tag}'**
+  String whyPairing(String tag);
+
+  /// No description provided for @whyFandom.
+  ///
+  /// In en, this message translates to:
+  /// **'the fandom {tag}'**
+  String whyFandom(String tag);
+
+  /// No description provided for @whyAuthor.
+  ///
+  /// In en, this message translates to:
+  /// **'the author {tag}'**
+  String whyAuthor(String tag);
+
+  /// No description provided for @whyTag.
+  ///
+  /// In en, this message translates to:
+  /// **'the tag {tag}'**
+  String whyTag(String tag);
+
+  /// No description provided for @whyCharacter.
+  ///
+  /// In en, this message translates to:
+  /// **'the character {tag}'**
+  String whyCharacter(String tag);
+
+  /// No description provided for @listAnd.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} and {last}'**
+  String listAnd(String first, String last);
+
+  /// No description provided for @foundDetailsMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show details, +{count} more'**
+  String foundDetailsMore(int count);
+
+  /// No description provided for @chaptersOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{posted} of {planned}'**
+  String chaptersOf(int posted, int planned);
+
+  /// No description provided for @chaptersNotAnnounced.
+  ///
+  /// In en, this message translates to:
+  /// **'{posted} so far, total not announced'**
+  String chaptersNotAnnounced(int posted);
+
+  /// No description provided for @foundOpenOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the fic on {site}'**
+  String foundOpenOn(String site);
 }
 
 class _AppLocalizationsDelegate

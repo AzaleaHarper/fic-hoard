@@ -2,6 +2,8 @@ import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/core/app_store.dart';
 import 'package:fic_hoard/core/pick_file.dart';
 import 'package:fic_hoard/core/session.dart';
+import 'package:fic_hoard/presentation/discover/discover_page.dart';
+import 'package:fic_hoard/presentation/discover/found_card.dart';
 import 'package:fic_hoard/presentation/hoard/fic_card.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -179,6 +181,13 @@ Future<void> expectSaid(WidgetTester tester, String label) async {
   expect(said, findsOneWidget);
 }
 
+/// Expects the screen to say [text] somewhere, scrolling to it first if it
+/// is further up or down.
+Future<void> expectShown(WidgetTester tester, String text) async {
+  await reveal(tester, find.text(text));
+  expect(find.text(text), findsOneWidget);
+}
+
 /// The shelf called [name] in the row of shelves on the hoard screen.
 Finder shelfChip(String name) => find.descendant(
   of: find.byType(ChoiceChip),
@@ -221,3 +230,57 @@ List<String> cardTitles(WidgetTester tester) => [
   for (final card in tester.widgetList<FicCard>(find.byType(FicCard)))
     card.entry.work.title,
 ];
+
+/// The card of the fic called [title] in one of Discover's lists.
+Finder foundCardOf(String title) =>
+    find.ancestor(of: find.text(title), matching: find.byType(FoundCard));
+
+/// What says [text] on the card of the fic called [title] in Discover.
+Finder onFound(String title, String text) =>
+    find.descendant(of: foundCardOf(title), matching: find.text(text));
+
+/// The titles of the fics Discover is showing, top to bottom: read as a
+/// reader reads them, from the top of the screen down to its end (the
+/// screen builds only what is near what is shown). Each stretch scrolled is
+/// waited out, and with it any page the end of the list asks for.
+Future<List<String>> foundTitles(WidgetTester tester) =>
+    _readDown<FoundCard>(tester, (card) => card.item.work.title);
+
+/// The titles of every fic card of the hoard that is shown, top to bottom,
+/// read from the top of the screen down to its end.
+Future<List<String>> allCardTitles(WidgetTester tester) =>
+    _readDown<FicCard>(tester, (card) => card.entry.work.title);
+
+Future<List<String>> _readDown<T extends Widget>(
+  WidgetTester tester,
+  String Function(T card) title,
+) async {
+  final screen = find.byType(Scrollable).first;
+  final position = tester.state<ScrollableState>(screen).position;
+  while (position.pixels > 0) {
+    await tester.drag(screen, const Offset(0, 300));
+    await tester.pumpAndSettle();
+  }
+  final titles = <String>[];
+  void read() {
+    for (final card in tester.widgetList<T>(find.byType(T))) {
+      if (!titles.contains(title(card))) titles.add(title(card));
+    }
+  }
+
+  read();
+  while (position.pixels < position.maxScrollExtent) {
+    await tester.drag(screen, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    read();
+  }
+  return titles;
+}
+
+/// Types [text] into Browse's search box, and waits as long as the box
+/// does before it asks, and then for the answer.
+Future<void> searchCatalogue(WidgetTester tester, String text) async {
+  await typeInto(tester, 'Search the catalogue', text);
+  await tester.pump(searchPause);
+  await tester.pumpAndSettle();
+}

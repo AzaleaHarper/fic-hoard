@@ -1,9 +1,11 @@
+import 'package:fic_hoard/core/discover.dart';
 import 'package:fic_hoard/core/pick_file.dart';
 import 'package:fic_hoard/core/session.dart';
 import 'package:fic_hoard/core/theme.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/account/account_page.dart';
 import 'package:fic_hoard/presentation/account/import_page.dart';
+import 'package:fic_hoard/presentation/discover/discover_page.dart';
 import 'package:fic_hoard/presentation/hoard/hoard_page.dart';
 import 'package:fic_hoard/presentation/home/home_page.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
@@ -78,7 +80,17 @@ GoRouter buildRouter(Session session, {String initialLocation = '/'}) {
         builder: (_, _, place) => AppShell(place: place),
         branches: [
           _place('/', (_) => const HomePage()),
-          _place('/discover', (words) => ComingPage(title: words.tabDiscover)),
+          _place(
+            '/discover',
+            (_) => const DiscoverPage(view: DiscoverView.forYou),
+            within: [
+              GoRoute(
+                path: 'browse',
+                builder: (_, _) =>
+                    const DiscoverPage(view: DiscoverView.browse),
+              ),
+            ],
+          ),
           _place('/hoard', (_) => const HoardPage()),
           _place(
             '/account',

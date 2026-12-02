@@ -22,6 +22,7 @@ class Hoard extends ChangeNotifier {
     required this._store,
     this._now = DateTime.now,
     this._onSignedOut,
+    this._onChanged,
   });
 
   final HoardApi _api;
@@ -30,6 +31,10 @@ class Hoard extends ChangeNotifier {
 
   /// Told when the server says the sign-in is no longer good.
   final VoidCallback? _onSignedOut;
+
+  /// Told when something about the shelves has changed: what is suggested
+  /// from them is then out of date.
+  final VoidCallback? _onChanged;
 
   /// The moment it is. Screens word their dates ("3 days ago") from this.
   DateTime get now => _now();
@@ -315,11 +320,28 @@ class Hoard extends ChangeNotifier {
     _entries = entries;
   }
 
+  /// Takes in a fic hoarded somewhere else in the app (from Discover).
+  void adopt(Entry entry) {
+    _put(entry);
+    _onChanged?.call();
+    notifyListeners();
+  }
+
+  /// What was said about the fic called [key] has been taken back
+  /// somewhere else in the app.
+  void unsteered(String key) {
+    final held = _entries?.where((e) => e.key == key).firstOrNull;
+    if (held == null) return;
+    _put(held.copyWith(signal: null, aspects: const []));
+    notifyListeners();
+  }
+
   Future<bool> _act(Future<void> Function() action) async {
     if (_acting) return false;
     _acting = true;
     try {
       await _guarded(action);
+      _onChanged?.call();
       return true;
     } finally {
       _acting = false;

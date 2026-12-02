@@ -8,6 +8,7 @@ import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/hoard/add_dialog.dart';
 import 'package:fic_hoard/presentation/hoard/fic_card.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
+import 'package:fic_hoard/presentation/shared/tab_chip.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,12 +23,26 @@ class HoardPage extends StatefulWidget {
 }
 
 class _HoardPageState extends State<HoardPage> {
-  late final _search = TextEditingController(text: context.read<Hoard>().query);
+  late final Hoard _hoard = context.read<Hoard>();
+  late final _search = TextEditingController(text: _hoard.query);
+
+  @override
+  void initState() {
+    super.initState();
+    _hoard.addListener(_follow);
+  }
 
   @override
   void dispose() {
+    _hoard.removeListener(_follow);
     _search.dispose();
     super.dispose();
+  }
+
+  // The search can be set from elsewhere (Discover's "see them in your
+  // hoard"): the box says what is being searched for.
+  void _follow() {
+    if (_search.text != _hoard.query) _search.text = _hoard.query;
   }
 
   @override
@@ -62,7 +77,7 @@ class _HoardPageState extends State<HoardPage> {
             runSpacing: 4,
             children: [
               for (final each in <Shelf?>[null, ...shelvesInOrder])
-                _ShelfChip(
+                TabChip(
                   name: each == null ? words.shelfAll : shelfName(words, each),
                   count: hoard.count(each),
                   chosen: each == shelf,
@@ -197,55 +212,6 @@ class _HoardPageState extends State<HoardPage> {
         else
           for (final e in shown) FicCard(e, key: ValueKey('fic ${e.key}')),
       ],
-    );
-  }
-}
-
-/// A shelf to show, with how many fics are on it.
-class _ShelfChip extends StatelessWidget {
-  const new({
-    required this.name,
-    required this.count,
-    required this.chosen,
-    required this.onChosen,
-  });
-
-  final String name;
-  final int count;
-  final bool chosen;
-  final VoidCallback onChosen;
-
-  @override
-  Widget build(BuildContext context) {
-    final words = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final colors = HoardColors.of(context);
-    final ink = chosen ? colors.onChosen : theme.colorScheme.onSurface;
-    return ChoiceChip(
-      selected: chosen,
-      onSelected: (_) => onChosen(),
-      showCheckmark: false,
-      backgroundColor: theme.colorScheme.surfaceContainer,
-      selectedColor: colors.chosen,
-      side: BorderSide(color: chosen ? colors.chosen : colors.edge),
-      shape: const StadiumBorder(),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-      label: Text.rich(
-        TextSpan(
-          text: name,
-          children: [
-            TextSpan(
-              text: '  ${number(context, count)}',
-              style: const TextStyle(fontSize: 13),
-            ),
-          ],
-        ),
-        semanticsLabel: words.shelfCount(count, name),
-        style: TextStyle(
-          color: ink,
-          fontWeight: chosen ? FontWeight.w600 : FontWeight.w400,
-        ),
-      ),
     );
   }
 }

@@ -344,7 +344,9 @@ void main() {
         // Something only that place shows.
         const shows = {
           'Home': 'Your hoard is empty',
-          'Discover': 'This screen is being rebuilt.',
+          'Discover':
+              'Hoard a few fics you like first: suggestions are built from '
+              'your shelves.',
           'Hoard': 'Your hoard',
           'Account': 'Signed in as reader.',
         };

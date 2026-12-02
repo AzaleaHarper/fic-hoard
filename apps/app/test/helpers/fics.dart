@@ -120,3 +120,83 @@ Future<MemoryStore> stockedPhone(FakeHoard hoard) async {
 /// test sees that what was pressed reached the server.
 Future<Entry> held(FakeHoard hoard, MemoryStore phone, WorkId work) async =>
     await hoard.client(token: await phone.read(StoreKey.token)).entry(work);
+
+/// Complete, of the fandom and pairing of [longWay] and [oldRoads].
+final Map<String, dynamic> studyInRain = fic(
+  id: '2',
+  title: 'A Study in Rain',
+  authors: ['otherwriter'],
+  tags: ['Slow Burn', 'Hurt/Comfort'],
+  summary: 'It rains in Baker Street.',
+  chapters: 20,
+  planned: 20,
+  complete: true,
+  words: 90000,
+  updatedAt: '2026-04-01',
+);
+
+/// Of the fandom of [threeRooms], with more of everything than a card has
+/// room for.
+final Map<String, dynamic> barricadeDays = {
+  ...fic(
+    id: '23',
+    title: 'Barricade Days',
+    authors: ['amis', 'de', 'labc'],
+    fandoms: ['Les Misérables - Victor Hugo', 'Les Misérables (2012)'],
+    relationships: [
+      'Enjolras/Grantaire',
+      'Courfeyrac & Marius',
+      'Joly/Bossuet',
+    ],
+    tags: ['Canon Era', 'Angst', 'Barricade', 'Pining', 'Wine', 'June 1832'],
+    summary: 'Five days in June, and the people who did not sleep.',
+    chapters: 9,
+    planned: null,
+    words: 48200,
+    updatedAt: '2026-05-20',
+  ),
+  'characters': ['Enjolras', 'Grantaire'],
+  'rating': 'Teen And Up Audiences',
+  'warnings': ['Major Character Death'],
+  'language': 'English',
+  'publishedAt': '2025-12-24',
+};
+
+/// Of the fandom of [paperBoats], short and complete.
+final Map<String, dynamic> kites = fic(
+  site: 'ffn',
+  id: '22',
+  title: 'Kites Over Ba Sing Se',
+  authors: ['windrider'],
+  fandoms: ['Avatar: The Last Airbender'],
+  relationships: [],
+  tags: ['Found Family'],
+  summary: null,
+  chapters: 1,
+  planned: 1,
+  complete: true,
+  words: 4000,
+  updatedAt: '2025-01-10',
+);
+
+/// Shares nothing with anything, and has not been updated for years.
+final Map<String, dynamic> elsewhere = fic(
+  id: '24',
+  title: 'Elsewhere',
+  authors: [],
+  fandoms: ['Original Work'],
+  relationships: [],
+  tags: ['Worldbuilding'],
+  summary: null,
+  chapters: 2,
+  planned: null,
+  words: null,
+  updatedAt: '2023-02-02',
+);
+
+/// What the server has seen besides what [stockedPhone] hoards: four fics
+/// nobody on it has. Two share a fandom with the stocked hoard's finished
+/// and reading fics, and are suggested for it; one shares what the hoard
+/// both reads and dropped, and is not; one shares nothing.
+void stockCatalogue(FakeHoard hoard) =>
+    [studyInRain, barricadeDays, kites, elsewhere].forEach(hoard.observe);

@@ -1096,4 +1096,393 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0 imported onto $shelf.';
   }
+
+  @override
+  String stateUpdatedBrief(String ago) {
+    return 'updated $ago';
+  }
+
+  @override
+  String get discoverForYou => 'For you';
+
+  @override
+  String get discoverBrowse => 'Browse';
+
+  @override
+  String get discoverViews => 'Discover\'s lists';
+
+  @override
+  String get steeringHelp =>
+      'Your shelves and private ratings, plus anything you say here. It only affects what you are shown, never anyone else.';
+
+  @override
+  String get steeringNever => 'Never suggest fics with these tags';
+
+  @override
+  String get steeringNeverHelp => 'Separate tags with commas.';
+
+  @override
+  String get steeringNeverHint => 'Major Character Death, Unhappy Ending';
+
+  @override
+  String get steeringSave => 'Save tags';
+
+  @override
+  String get steeringSaved => 'Saved.';
+
+  @override
+  String get steeringNothing =>
+      'You have not said anything yet. Use \"More like this\", \"Less like this\" and \"Not interested\" on suggestions, or under \"Manage\" on any fic in your hoard.';
+
+  @override
+  String get steeringNotInterested => 'Not interested';
+
+  @override
+  String get steeringClear => 'Clear choice';
+
+  @override
+  String get steeringCleared => 'Cleared.';
+
+  @override
+  String get discoverRefresh => 'Refresh suggestions';
+
+  @override
+  String get discoverLooking => 'Looking…';
+
+  @override
+  String get discoverLoadingMore => 'Loading more…';
+
+  @override
+  String get discoverAll => 'That is all of them.';
+
+  @override
+  String get discoverEmptyNoHoard =>
+      'Hoard a few fics you like first: suggestions are built from your shelves.';
+
+  @override
+  String get browseNoMatch => 'Nothing unhoarded matches.';
+
+  @override
+  String get browseAllHoarded =>
+      'Nothing left unhoarded: you have everything this server has seen.';
+
+  @override
+  String get browseNothingSeen => 'This server has not seen any fics yet.';
+
+  @override
+  String get browseSearch => 'Search the catalogue';
+
+  @override
+  String get browseSearchHint => 'Title, author, fandom, pairing or tag';
+
+  @override
+  String get browseTips => 'Search tips';
+
+  @override
+  String get browseTipsIntro =>
+      'Words are looked for in titles, tags, authors and summaries, on every site at once. A fandom, character or pairing is found however its site writes it. To aim a word:';
+
+  @override
+  String get tipPairing => 'a pairing, in either order';
+
+  @override
+  String get tipCharacter => 'a character; quotes keep words together';
+
+  @override
+  String get tipFandom => 'a fandom';
+
+  @override
+  String get tipTag => 'with one tag and without another';
+
+  @override
+  String get tipAuthor => 'an author';
+
+  @override
+  String get tipWords => 'by length';
+
+  @override
+  String get tipComplete => 'finished fics, from one site';
+
+  @override
+  String get browseAnyFandom => 'Any fandom';
+
+  @override
+  String get browseLongest => 'Longest first';
+
+  @override
+  String get browseShortest => 'Shortest first';
+
+  @override
+  String get browseTitle => 'Title, A to Z';
+
+  @override
+  String get browseSeeHoard => 'See them in your hoard';
+
+  @override
+  String get browseElsewhere => 'Not here? Look for it where it is posted:';
+
+  @override
+  String get foundHoardIt => 'Hoard it';
+
+  @override
+  String get foundNotInterested => 'Not interested';
+
+  @override
+  String get foundHidden => 'You will not be shown this one again.';
+
+  @override
+  String get siteShortAo3 => 'AO3';
+
+  @override
+  String get foundShowDetails => 'Show details';
+
+  @override
+  String get foundHideDetails => 'Hide details';
+
+  @override
+  String get factFandom => 'Fandom';
+
+  @override
+  String get factFandomsLabel => 'Fandoms';
+
+  @override
+  String get factPairing => 'Pairing';
+
+  @override
+  String get factPairings => 'Pairings';
+
+  @override
+  String get factAuthor => 'Author';
+
+  @override
+  String get factAuthors => 'Authors';
+
+  @override
+  String get factCharacters => 'Characters';
+
+  @override
+  String get factRating => 'Rating';
+
+  @override
+  String get factWarnings => 'Warnings';
+
+  @override
+  String get factLanguage => 'Language';
+
+  @override
+  String get factChapters => 'Chapters';
+
+  @override
+  String get factFirstPosted => 'First posted';
+
+  @override
+  String get factLastUpdated => 'Last updated';
+
+  @override
+  String get foundAlsoBecause => 'Also suggested because';
+
+  @override
+  String get foundSummaryOwn => 'The summary is the author\'s own, as posted.';
+
+  @override
+  String get foundNoSummary => 'No summary seen yet.';
+
+  @override
+  String steeringTitle(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: ' ($countString choices)',
+      one: ' (1 choice)',
+      zero: '',
+    );
+    return 'What steers your suggestions$_temp0';
+  }
+
+  @override
+  String steeringOnly(String signal, String aspects) {
+    return '$signal (only its $aspects)';
+  }
+
+  @override
+  String discoverSuggestions(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString suggestions',
+      one: '1 suggestion',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String discoverUnhoarded(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString unhoarded fics',
+      one: '1 unhoarded fic',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String discoverFailed(String why) {
+    return 'Could not load this list: $why';
+  }
+
+  @override
+  String discoverFailedMore(String why) {
+    return 'Could not load more: $why';
+  }
+
+  @override
+  String discoverEmptyYou(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString fics',
+      one: '1 fic',
+    );
+    return 'Nothing to suggest yet. Suggestions are chosen from fics this server has seen ($_temp0 so far) that share something with your shelves. It learns about more fics as you browse with the browser script.';
+  }
+
+  @override
+  String browseFandomCount(String name, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$name ($countString)';
+  }
+
+  @override
+  String browseHave(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString matches are',
+      one: '1 match is',
+    );
+    return '$_temp0 already in your hoard.';
+  }
+
+  @override
+  String browseSearchOn(String site) {
+    return 'Search on $site';
+  }
+
+  @override
+  String foundHoardItFor(String title) {
+    return 'Hoard it: $title';
+  }
+
+  @override
+  String foundHoarded(String shelf) {
+    return 'Hoarded: $shelf';
+  }
+
+  @override
+  String foundMore(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '+$countString more';
+  }
+
+  @override
+  String foundWhy(String shared, String because) {
+    return 'Shares $shared with $because.';
+  }
+
+  @override
+  String foundWhyExplicit(String because, String shared) {
+    return 'You chose \"more like this\" on $because: this shares $shared.';
+  }
+
+  @override
+  String whyPairing(String tag) {
+    return 'the pairing $tag';
+  }
+
+  @override
+  String whyFandom(String tag) {
+    return 'the fandom $tag';
+  }
+
+  @override
+  String whyAuthor(String tag) {
+    return 'the author $tag';
+  }
+
+  @override
+  String whyTag(String tag) {
+    return 'the tag $tag';
+  }
+
+  @override
+  String whyCharacter(String tag) {
+    return 'the character $tag';
+  }
+
+  @override
+  String listAnd(String first, String last) {
+    return '$first and $last';
+  }
+
+  @override
+  String foundDetailsMore(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Show details, +$countString more';
+  }
+
+  @override
+  String chaptersOf(int posted, int planned) {
+    final intl.NumberFormat postedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String postedString = postedNumberFormat.format(posted);
+    final intl.NumberFormat plannedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String plannedString = plannedNumberFormat.format(planned);
+
+    return '$postedString of $plannedString';
+  }
+
+  @override
+  String chaptersNotAnnounced(int posted) {
+    final intl.NumberFormat postedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String postedString = postedNumberFormat.format(posted);
+
+    return '$postedString so far, total not announced';
+  }
+
+  @override
+  String foundOpenOn(String site) {
+    return 'Open the fic on $site';
+  }
 }

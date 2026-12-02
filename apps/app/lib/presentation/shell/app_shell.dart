@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:fic_hoard/core/discover.dart';
 import 'package:fic_hoard/core/hoard.dart';
 import 'package:fic_hoard/core/session.dart';
 import 'package:fic_hoard/core/theme.dart';
@@ -36,6 +37,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   late final Hoard _hoard;
+  late final Discover _discover;
   final _folds = Folds();
 
   @override
@@ -47,12 +49,21 @@ class _AppShellState extends State<AppShell> {
       store: session.store,
       now: context.read<Now>(),
       onSignedOut: session.signedOutElsewhere,
+      // What is suggested comes from the shelves: when they change, it is
+      // fetched again at the next visit to Discover.
+      onChanged: () => _discover.shelvesChanged(),
+    );
+    _discover = Discover(
+      api: session.api!,
+      hoard: _hoard,
+      onSignedOut: session.signedOutElsewhere,
     );
     unawaited(_hoard.load());
   }
 
   @override
   void dispose() {
+    _discover.dispose();
     _hoard.dispose();
     super.dispose();
   }
@@ -77,6 +88,7 @@ class _AppShellState extends State<AppShell> {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<Hoard>.value(value: _hoard),
+        ChangeNotifierProvider<Discover>.value(value: _discover),
         Provider<Folds>.value(value: _folds),
       ],
       child: Builder(

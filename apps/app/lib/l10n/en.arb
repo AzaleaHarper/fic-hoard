@@ -652,5 +652,302 @@
         "type": "String"
       }
     }
+  },
+  "stateUpdatedBrief": "updated {ago}",
+  "@stateUpdatedBrief": {
+    "placeholders": {
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
+  "discoverForYou": "For you",
+  "discoverBrowse": "Browse",
+  "discoverViews": "Discover's lists",
+  "steeringHelp": "Your shelves and private ratings, plus anything you say here. It only affects what you are shown, never anyone else.",
+  "steeringNever": "Never suggest fics with these tags",
+  "steeringNeverHelp": "Separate tags with commas.",
+  "steeringNeverHint": "Major Character Death, Unhappy Ending",
+  "steeringSave": "Save tags",
+  "steeringSaved": "Saved.",
+  "steeringNothing": "You have not said anything yet. Use \"More like this\", \"Less like this\" and \"Not interested\" on suggestions, or under \"Manage\" on any fic in your hoard.",
+  "steeringNotInterested": "Not interested",
+  "steeringClear": "Clear choice",
+  "steeringCleared": "Cleared.",
+  "discoverRefresh": "Refresh suggestions",
+  "discoverLooking": "Looking…",
+  "discoverLoadingMore": "Loading more…",
+  "discoverAll": "That is all of them.",
+  "discoverEmptyNoHoard": "Hoard a few fics you like first: suggestions are built from your shelves.",
+  "browseNoMatch": "Nothing unhoarded matches.",
+  "browseAllHoarded": "Nothing left unhoarded: you have everything this server has seen.",
+  "browseNothingSeen": "This server has not seen any fics yet.",
+  "browseSearch": "Search the catalogue",
+  "browseSearchHint": "Title, author, fandom, pairing or tag",
+  "browseTips": "Search tips",
+  "browseTipsIntro": "Words are looked for in titles, tags, authors and summaries, on every site at once. A fandom, character or pairing is found however its site writes it. To aim a word:",
+  "tipPairing": "a pairing, in either order",
+  "tipCharacter": "a character; quotes keep words together",
+  "tipFandom": "a fandom",
+  "tipTag": "with one tag and without another",
+  "tipAuthor": "an author",
+  "tipWords": "by length",
+  "tipComplete": "finished fics, from one site",
+  "browseAnyFandom": "Any fandom",
+  "browseLongest": "Longest first",
+  "browseShortest": "Shortest first",
+  "browseTitle": "Title, A to Z",
+  "browseSeeHoard": "See them in your hoard",
+  "browseElsewhere": "Not here? Look for it where it is posted:",
+  "foundHoardIt": "Hoard it",
+  "foundNotInterested": "Not interested",
+  "foundHidden": "You will not be shown this one again.",
+  "siteShortAo3": "AO3",
+  "foundShowDetails": "Show details",
+  "foundHideDetails": "Hide details",
+  "factFandom": "Fandom",
+  "factFandomsLabel": "Fandoms",
+  "factPairing": "Pairing",
+  "factPairings": "Pairings",
+  "factAuthor": "Author",
+  "factAuthors": "Authors",
+  "factCharacters": "Characters",
+  "factRating": "Rating",
+  "factWarnings": "Warnings",
+  "factLanguage": "Language",
+  "factChapters": "Chapters",
+  "factFirstPosted": "First posted",
+  "factLastUpdated": "Last updated",
+  "foundAlsoBecause": "Also suggested because",
+  "foundSummaryOwn": "The summary is the author's own, as posted.",
+  "foundNoSummary": "No summary seen yet.",
+  "steeringTitle": "What steers your suggestions{count, plural, =0{} =1{ (1 choice)} other{ ({count} choices)}}",
+  "@steeringTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "steeringOnly": "{signal} (only its {aspects})",
+  "@steeringOnly": {
+    "placeholders": {
+      "signal": {
+        "type": "String"
+      },
+      "aspects": {
+        "type": "String"
+      }
+    }
+  },
+  "discoverSuggestions": "{count, plural, =1{1 suggestion} other{{count} suggestions}}",
+  "@discoverSuggestions": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "discoverUnhoarded": "{count, plural, =1{1 unhoarded fic} other{{count} unhoarded fics}}",
+  "@discoverUnhoarded": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "discoverFailed": "Could not load this list: {why}",
+  "@discoverFailed": {
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "discoverFailedMore": "Could not load more: {why}",
+  "@discoverFailedMore": {
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "discoverEmptyYou": "Nothing to suggest yet. Suggestions are chosen from fics this server has seen ({count, plural, =1{1 fic} other{{count} fics}} so far) that share something with your shelves. It learns about more fics as you browse with the browser script.",
+  "@discoverEmptyYou": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "browseFandomCount": "{name} ({count})",
+  "@browseFandomCount": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "browseHave": "{count, plural, =1{1 match is} other{{count} matches are}} already in your hoard.",
+  "@browseHave": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "browseSearchOn": "Search on {site}",
+  "@browseSearchOn": {
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "foundHoardItFor": "Hoard it: {title}",
+  "@foundHoardItFor": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "foundHoarded": "Hoarded: {shelf}",
+  "@foundHoarded": {
+    "placeholders": {
+      "shelf": {
+        "type": "String"
+      }
+    }
+  },
+  "foundMore": "+{count} more",
+  "@foundMore": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "foundWhy": "Shares {shared} with {because}.",
+  "@foundWhy": {
+    "placeholders": {
+      "shared": {
+        "type": "String"
+      },
+      "because": {
+        "type": "String"
+      }
+    }
+  },
+  "foundWhyExplicit": "You chose \"more like this\" on {because}: this shares {shared}.",
+  "@foundWhyExplicit": {
+    "placeholders": {
+      "because": {
+        "type": "String"
+      },
+      "shared": {
+        "type": "String"
+      }
+    }
+  },
+  "whyPairing": "the pairing {tag}",
+  "@whyPairing": {
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "whyFandom": "the fandom {tag}",
+  "@whyFandom": {
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "whyAuthor": "the author {tag}",
+  "@whyAuthor": {
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "whyTag": "the tag {tag}",
+  "@whyTag": {
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "whyCharacter": "the character {tag}",
+  "@whyCharacter": {
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "listAnd": "{first} and {last}",
+  "@listAnd": {
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "foundDetailsMore": "Show details, +{count} more",
+  "@foundDetailsMore": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "chaptersOf": "{posted} of {planned}",
+  "@chaptersOf": {
+    "placeholders": {
+      "posted": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "planned": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "chaptersNotAnnounced": "{posted} so far, total not announced",
+  "@chaptersNotAnnounced": {
+    "placeholders": {
+      "posted": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "foundOpenOn": "Open the fic on {site}",
+  "@foundOpenOn": {
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
   }
 }
