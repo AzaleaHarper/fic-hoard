@@ -50,6 +50,25 @@ tap_text() {
   set -- $bounds
   adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
 }
+# On a slow machine the emulator's own launcher can stop answering just after it starts, and Android
+# lays an "isn't responding" box over whatever is in front. That is not this app, and it hides this
+# app: the box is told to wait, until it is gone.
+calm() {
+  for _ in $(seq 1 10); do
+    screen_text | grep -q "isn't responding" || return 0
+    tap_text 'Wait' || true
+    sleep 3
+  done
+}
+# Wait until these words are on screen.
+appears() {
+  for _ in $(seq 1 "${2:-15}"); do
+    screen_text | grep -q "$1" && return 0
+    calm
+    sleep 2
+  done
+  return 1
+}
 # Wait until the server says the reader has reached this chapter of this fic.
 chapter_is() {
   for _ in $(seq 1 "${3:-20}"); do
@@ -63,9 +82,10 @@ adb uninstall app.fichoard >/dev/null 2>&1 || true   # a copy signed with anothe
 adb install "$APK"
 
 # 1. First start: the app asks which server to use.
+calm
 adb shell am start -W -n app.fichoard/.MainActivity
-shot 01-setup 8
-screen_text | grep -q 'Server address' || fail "the first-start screen did not appear"
+appears 'Server address' || fail "the first-start screen did not appear"
+shot 01-setup 2
 
 # 2. Type the address as a person would and press Go. (The emulator reaches this machine at 10.0.2.2.)
 adb shell input tap 540 650
