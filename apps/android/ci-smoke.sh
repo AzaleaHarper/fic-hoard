@@ -141,6 +141,12 @@ gone 'Server address' 20 || fail "typing the address and pressing Go did not lea
 # ("Current WebView package (name, version): (com.android.webview, 58.0.3029.125)")
 has=$(adb shell dumpsys webviewupdate | sed -n 's/.*Current WebView package.*, \([0-9][0-9]*\)\..*/\1/p' | head -1 || true)
 if [ -n "$has" ] && [ "$has" -lt 105 ]; then
+  # The released copy is tried too, and releases before 0.14.0 had no such explanation to show.
+  installed=$(adb shell dumpsys package app.fichoard | sed -n 's/.*versionName=\([0-9.]*\).*/\1/p' | head -1)
+  if [ "$MODE" != debug ] && [ "$(printf '%s\n0.14.0\n' "$installed" | sort -V | head -1)" != 0.14.0 ]; then
+    echo "note: the released app ($installed) is older than the explanation of an old web view; nothing to check on this Android"
+    exit 0
+  fi
   appears 'Update Android System WebView' 15 || fail "a web view too old for the app (version $has) was not explained"
   screen_text | grep -q "version $has of it" || fail "the explanation did not name the version the phone has"
   shot 02-old-web-view

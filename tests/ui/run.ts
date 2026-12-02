@@ -608,6 +608,15 @@ try {
   check('listings teach the catalogue about fics nobody has added', seen.work.title === 'Second Listed' && seen.work.complete === true, seen.work);
   await api(page, 'DELETE', '/library/ao3/222');
   writeFileSync(`${OUT}content--listing.png`, await site.screenshot());
+  // The rest of the page at once, onto a shelf the reader chooses: how a page of bookmarks or history is brought in.
+  await panelClick('Hoard the other one');
+  check('"Hoard the other one" asks which shelf first', (await panelText()).includes('Put this fic on which shelf?') && (await api(page, 'GET', '/library')).entries.every((e: any) => e.work.siteWorkId !== '222'), await panelText());
+  writeFileSync(`${OUT}content--listing-which-shelf.png`, await site.screenshot());
+  await panelClick('Finished');
+  await site.waitFor(`document.querySelector('#fichoard-panel').shadowRoot.querySelector('.box').innerText.includes('2 of the 2 fics')`, 'the rest of the page to be hoarded');
+  const rest = await api(page, 'GET', '/library/ao3/222');
+  check('the rest of a listing is hoarded onto the chosen shelf, and the fic hoarded before stays where it was', rest.status === 'finished' && (await marks()).join() === 'SPAN:To read,SPAN:Finished · ch 2/2' && (await api(page, 'GET', '/library/ao3/111')).status === 'to_read' && !(await panelText()).includes('Hoard the other'), [rest.status, await marks(), await panelText()]);
+  await api(page, 'DELETE', '/library/ao3/222');
   // The same on FanFiction.Net pages: a fic opened at chapter 4 of 12, then a listing.
   await site.goto(`${fixtureUrl}/ffn-work.html`);
   await site.eval(`document.querySelector('#storytext').style.minHeight = '2400px'`);
@@ -767,6 +776,13 @@ try {
   const brought = [await api(page, 'GET', '/library/ao3/8800001'), await api(page, 'GET', '/library/ffn/8800002')];
   check('importing puts the new fics on the chosen shelf and leaves a fic already hoarded as it was', brought.every((e) => e.status === 'reading') && (await api(page, 'GET', `/library/${first.site}/${first.siteWorkId}`)).lastChapter === wasAt, brought.map((e) => e.status));
   await audit(page, 'import (done)');
+  // The reader's own lists on Archive of Our Own: links made from their name there, which stays in the browser.
+  await page.type('#import-ao3', 'some_reader');
+  await page.eval(`document.querySelector('#import-ao3').dispatchEvent(new Event('change', { bubbles: true }))`);
+  await page.settle();
+  const lists = await page.eval<string[]>(`[...document.querySelectorAll('a[href^="https://archiveofourown.org/users/"]')].map((a) => a.textContent + ' -> ' + a.getAttribute('href'))`);
+  check('the import screen leads to the reader\'s own lists on Archive of Our Own', lists.join(' | ') === 'Open your Marked for Later -> https://archiveofourown.org/users/some_reader/readings?show=to-read | Open your History -> https://archiveofourown.org/users/some_reader/readings | Open your Bookmarks -> https://archiveofourown.org/users/some_reader/bookmarks', lists);
+  await audit(page, 'import (lists on a site)');
   await page.type('#import-text', 'nothing that is a link');
   await page.click('Check the list');
   said = await page.text();

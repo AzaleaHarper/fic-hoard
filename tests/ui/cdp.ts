@@ -88,7 +88,7 @@ export class Page {
   private browser: Browser;
   private session: string;
   /** Requests this page has sent and not yet had the end of, as the browser reports them. */
-  private inFlight = new Map<string, string>();
+  private inFlight = new Map<string, { what: string; loader: string }>();
   private whenQuiet: (() => void)[] = [];
 
   constructor(browser: Browser, session: string) {
@@ -109,7 +109,7 @@ export class Page {
     this.browser.on(this.session, 'Network.requestWillBeSent', (p) => {
       // Not what stays open by design, and not what the page hands itself (a file made in the page
       // and saved as a download is a "request" for a blob: address that the browser never reports the end of).
-      if (p.type !== 'EventSource' && p.type !== 'WebSocket' && !/^(blob|data):/.test(p.request.url)) this.inFlight.set(p.requestId, `${p.request.method} ${p.request.url}`);
+      if (p.type !== 'EventSource' && p.type !== 'WebSocket' && !/^(blob|data):/.test(p.request.url)) this.inFlight.set(p.requestId, { what: `${p.request.method} ${p.request.url}`, loader: p.loaderId });
     });
     // Chrome does not report the end of every request made by a script (seen: answers to `fetch`
     // that arrive, are read by the page, and never get a "finished"). For those the answer's
@@ -122,6 +122,13 @@ export class Page {
       this.inFlight.delete(p.requestId);
       if (this.inFlight.size === 0) for (const tell of this.whenQuiet.splice(0)) tell();
     };
+    // Leaving a page cuts off what it was still waiting for, and the browser does not always say so:
+    // once another document is in the tab, whatever the one before had asked for is over.
+    this.browser.on(this.session, 'Page.frameNavigated', (p) => {
+      if (p.frame.parentId) return;
+      for (const [id, r] of this.inFlight) if (r.loader !== p.frame.loaderId) this.inFlight.delete(id);
+      if (this.inFlight.size === 0) for (const tell of this.whenQuiet.splice(0)) tell();
+    });
     this.browser.on(this.session, 'Network.loadingFinished', ended);
     this.browser.on(this.session, 'Network.loadingFailed', ended);
     this.browser.on(this.session, 'Runtime.exceptionThrown', (p) => this.errors.push(`exception: ${p.exceptionDetails?.exception?.description ?? p.exceptionDetails?.text}`));
@@ -194,7 +201,7 @@ export class Page {
       last = now;
     }
     // Giving up is said aloud: a request that never ends would otherwise only make every step slow.
-    if (this.inFlight.size) console.error(`note: the page had not settled after ${timeoutMs} ms; still in flight: ${[...this.inFlight.values()].slice(0, 5).join(', ')}`);
+    if (this.inFlight.size) console.error(`note: the page had not settled after ${timeoutMs} ms; still in flight: ${[...this.inFlight.values()].slice(0, 5).map((r) => r.what).join(', ')}`);
   }
 
   async waitFor(expression: string, what: string, timeoutMs = 5000): Promise<void> {

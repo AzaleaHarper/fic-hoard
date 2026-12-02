@@ -1010,7 +1010,50 @@ public class ReaderActivity extends Activity {
                     .put("chaptersPosted", e.getJSONObject("work").opt("chaptersPosted")).put("newChapters", e.optInt("newChapters")));
         }
         web.evaluateJavascript("FicHoardPage.mark(" + JSONObject.quote(marks.toString()) + ")", null);
-        say(getString(R.string.reader_listing, mine.size(), listed.length()), null, null);
+        int rest = listed.length() - mine.size();
+        if (rest <= 0) say(getString(R.string.reader_listing, mine.size(), listed.length()), null, null);
+        else say(getString(R.string.reader_listing, mine.size(), listed.length()), getResources().getQuantityString(mine.isEmpty() ? R.plurals.reader_hoard_all : R.plurals.reader_hoard_rest, rest, rest), this::chooseShelf);
+    }
+
+    /** The whole page at once: what makes a page of bookmarks, or of reading history, quick to bring in. */
+    private void chooseShelf() {
+        final String[] shelves = {"to_read", "reading", "waiting", "finished"};
+        String[] names = new String[shelves.length];
+        for (int i = 0; i < shelves.length; i++) names[i] = shelf(shelves[i]);
+        int rest = listed.length() - mine.size();
+        new AlertDialog.Builder(this)
+                .setTitle(getResources().getQuantityString(R.plurals.reader_which_shelf, rest, rest))
+                .setItems(names, (dialog, which) -> hoardRest(shelves[which]))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void hoardRest(String status) {
+        final JSONArray all = listed;
+        final JSONArray works = new JSONArray();
+        final JSONArray refs = new JSONArray();
+        try {
+            for (int i = 0; i < all.length(); i++) {
+                JSONObject w = all.getJSONObject(i);
+                if (mine.containsKey(w.optString("siteWorkId"))) continue;
+                works.put(new JSONObject().put("work", ref(w)));
+                refs.put(ref(w));
+            }
+        } catch (JSONException e) {
+            return;
+        }
+        if (works.length() == 0) return;
+        background(() -> {
+            // An import only adds: a fic hoarded elsewhere since this page was drawn stays as it is.
+            api.call("POST", "/library/import", new JSONObject().put("status", status).put("works", works));
+            return api.call("POST", "/library/lookup", new JSONObject().put("works", refs)).getJSONArray("entries");
+        }, entries -> {
+            for (int i = 0; i < entries.length(); i++) {
+                JSONObject e = entries.getJSONObject(i);
+                mine.put(e.getJSONObject("work").getString("siteWorkId"), e);
+            }
+            drawMarks();
+        });
     }
 
     // --- talking to the reader's server, off the main thread -----------------------------------

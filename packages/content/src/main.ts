@@ -319,7 +319,34 @@ async function listingPage(server: Server, adapter: SiteAdapter, listing: WorkMe
     });
     anchor.append(button);
   };
-  const summarise = () => panel.show(`Hoarded: ${mine.size} of the ${listing.length === 1 ? 'fic' : `${listing.length} fics`} on this page.`);
+  // The whole page at once: what makes a page of bookmarks, or of reading history, quick to bring in.
+  const others = () => listing.filter((w) => !mine.has(w.siteWorkId));
+  const hoardRest = (status: string) => told.guarded(async () => {
+    const rest = others();
+    // An import only adds: a fic hoarded elsewhere since this page was drawn stays as it is.
+    await server.call('POST', '/library/import', { status, works: rest.map((w) => ({ work: refOf(w) })) });
+    const now: Entry[] = (await server.call('POST', '/library/lookup', { works: rest.map(refOf) })).entries;
+    for (const e of now) mine.set(e.work.siteWorkId, e);
+    for (const { siteWorkId, anchor } of adapter.listingAnchors(doc)) mark(anchor, siteWorkId);
+    summarise();
+  });
+  const chooseShelf = async () => {
+    const n = others().length;
+    panel.show(`Put ${n === 1 ? 'this fic' : `these ${n} fics`} on which shelf?`, [
+      { label: 'To read', run: hoardRest('to_read'), primary: true },
+      { label: 'Reading', run: hoardRest('reading') },
+      { label: 'Waiting', run: hoardRest('waiting') },
+      { label: 'Finished', run: hoardRest('finished') },
+      { label: 'Cancel', run: async () => summarise() },
+    ]);
+  };
+  const summarise = () => {
+    const n = others().length;
+    panel.show(
+      `Hoarded: ${mine.size} of the ${listing.length === 1 ? 'fic' : `${listing.length} fics`} on this page.`,
+      n === 0 ? [] : [{ label: listing.length === 1 ? 'Hoard it' : mine.size === 0 ? `Hoard all ${n}` : n === 1 ? 'Hoard the other one' : `Hoard the other ${n}`, run: chooseShelf }],
+    );
+  };
   told.session.onEnd(() => {
     for (const el of doc.querySelectorAll('.fichoard-mark')) el.remove();
   });

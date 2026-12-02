@@ -31,6 +31,18 @@
     <string name="reader_returned">Back where you stopped: %1$d%% through chapter %2$d.</string>
     <string name="reader_start_again">Start chapter again</string>
     <string name="reader_undone">Undone: back at chapter %1$d of %2$s.</string>
+    <plurals name="reader_hoard_all">
+        <item quantity="one">Hoard it</item>
+        <item quantity="other">Hoard all %d</item>
+    </plurals>
+    <plurals name="reader_hoard_rest">
+        <item quantity="one">Hoard the other one</item>
+        <item quantity="other">Hoard the other %d</item>
+    </plurals>
+    <plurals name="reader_which_shelf">
+        <item quantity="one">Put this fic on which shelf?</item>
+        <item quantity="other">Put these %d fics on which shelf?</item>
+    </plurals>
     <string name="reader_listing">%1$d of the %2$d fics on this page are hoarded.</string>
     <string name="reader_signed_out">Sign in to Fic Hoard to keep your place here.</string>
     <string name="reader_open_app">Back to Fic Hoard</string>

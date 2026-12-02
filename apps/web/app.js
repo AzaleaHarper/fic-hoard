@@ -1069,7 +1069,7 @@ function download(data) {
 
 // --- importing: bringing a reading list from somewhere else ----------------------------------
 
-const importing = { text: '', file: null, found: null, shelf: 'to_read', done: null };
+const importing = { text: '', file: null, found: null, shelf: 'to_read', done: null, ao3: localStorage.getItem('fichoard.ao3name') ?? '' };
 
 /**
  * The fics in a piece of text. A Fic Hoard export brings shelves, chapters reached, ratings and
@@ -1162,7 +1162,34 @@ function importScreen() {
         h('div', { class: 'actions' }, h('a', { class: 'button', href: '/hoard', onclick: (ev) => { ev.preventDefault(); go('/hoard'); } }, 'Go to your hoard')),
       ),
     ),
+    ao3Card(),
   ];
+}
+
+/**
+ * Archive of Our Own has no export, and no address for "my own lists" that works without the
+ * reader's name there. So: the reader's own list pages, opened by them, where the browser script
+ * (or the app's reader) offers to hoard the whole page.
+ */
+function ao3Card() {
+  const m = importing;
+  const name = m.ao3.trim();
+  const at = (rest) => `https://archiveofourown.org/users/${encodeURIComponent(name)}/${rest}`;
+  const list = (label, href, text) => h('li', {}, h('span', {}, h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, label), h('div', { class: 'sub' }, text)));
+  return h('section', { class: 'card' },
+    h('h3', {}, 'From your Archive of Our Own account'),
+    h('p', { class: 'sub' }, 'Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script', window.FicHoardApp ? ' or here in the app' : ' or in the Fic Hoard app', '. On each page, press "Hoard all" in the Fic Hoard panel and choose a shelf, then go on to the next page. Fic Hoard never signs in for you and never sees your password.'),
+    h('div', { class: 'field column' }, h('label', { for: 'import-ao3' }, 'Your name on Archive of Our Own'),
+      h('input', { type: 'text', id: 'import-ao3', value: m.ao3, autocapitalize: 'none', autocomplete: 'off', spellcheck: false, maxlength: 60,
+        onchange: (ev) => { m.ao3 = ev.target.value; localStorage.setItem('fichoard.ao3name', m.ao3.trim()); render(); } }),
+      h('span', { class: 'sub' }, 'Only used to make the links below. It is kept in this browser, not on the server.')),
+    name
+      ? h('ul', { class: 'plain' },
+        list('Open your Marked for Later', at('readings?show=to-read'), 'Fics you set aside. "To read" is the shelf for these.'),
+        list('Open your History', at('readings'), 'Every fic you have opened there. Archive of Our Own does not record how far you read, so choose the shelf that fits most of a page.'),
+        list('Open your Bookmarks', at('bookmarks'), 'Fics you bookmarked, private bookmarks included.'))
+      : h('p', { class: 'sub' }, 'Type your name there to get the links to your lists.'),
+  );
 }
 
 function privacyScreen() {
