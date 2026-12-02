@@ -1,5 +1,5 @@
 /**
- * The small panel the script shows in a corner of a story site. It lives in a
+ * The small panel the script shows in a corner of a fic site. It lives in a
  * shadow root so the site's styles and ours cannot affect each other.
  */
 

@@ -98,7 +98,7 @@ const MIGRATIONS: string[] = [
   );
   `,
   `
-  -- Every tag of every catalogued work, one row each, so stories can be found and
+  -- Every tag of every catalogued work, one row each, so fics can be found and
   -- compared by fandom, pairing, character, trope and author. Rebuilt from works.meta.
   CREATE TABLE work_tags (
     work_id  INTEGER NOT NULL REFERENCES works(id) ON DELETE CASCADE,
@@ -108,10 +108,10 @@ const MIGRATIONS: string[] = [
   ) WITHOUT ROWID;
   CREATE INDEX work_tags_tag ON work_tags (kind, tag);
 
-  -- What a reader has told the recommender about a story. Private to them.
+  -- What a reader has told the recommender about a fic. Private to them.
   --   signal:  more = more like this, less = less like this, exclude = do not learn from this one
-  --   aspects: JSON list narrowing more/less to parts of the story (pairing, tropes, fandom, author, length)
-  --   hidden:  never suggest this story to me
+  --   aspects: JSON list narrowing more/less to parts of the fic (pairing, tropes, fandom, author, length)
+  --   hidden:  never suggest this fic to me
   CREATE TABLE signals (
     user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     work_id     INTEGER NOT NULL REFERENCES works(id),

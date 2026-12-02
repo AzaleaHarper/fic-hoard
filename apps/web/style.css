@@ -159,6 +159,9 @@ details.about summary > span { min-width: 0; }
 details.about .link { color: var(--ink); text-decoration: underline; }
 details.about[open] summary .closed, details.about:not([open]) summary .opened { display: none; }
 p.summary { margin: 6px 0 8px; font-size: 14px; white-space: pre-line; }
+/* Two lines of the summary on the closed card; opening the card shows all of it instead. */
+p.teaser { margin: 6px 0 0; font-size: 14px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.card.found:has(details.about[open]) p.teaser { display: none; }
 p.fact { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
 p.fact b { color: var(--ink); font-weight: 600; }
 .badge.on-shelf { border-color: var(--accent); color: var(--accent); font-weight: 600; padding: 6px 12px; }
@@ -172,10 +175,9 @@ form.browse { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 form.browse .search { flex: 1 1 100%; }
 form.browse select { flex: 1 1 130px; width: auto; }
 form.browse .check { flex: none; }
-.list-head { margin: 8px 0; flex-wrap: nowrap; }
+.list-head { margin: 8px 0; }
 .list-head [role="status"] { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .list-head .refresh { margin-left: 0; min-height: 32px; cursor: pointer; font-size: 14px; }
-label.check.small { font-size: 14px; min-height: 32px; color: var(--muted); flex: none; }
 .found-list[aria-busy="true"] { opacity: .55; }
 .list-foot { display: flex; justify-content: center; min-height: 44px; padding-top: 4px; }
 label.check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }

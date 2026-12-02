@@ -1,8 +1,8 @@
 /**
- * What the Android app's reader runs inside a story site's page.
+ * What the Android app's reader runs inside a fic site's page.
  *
- * It only LOOKS. It reads what the page says about its story or its listing, says whether
- * the end of the chapter is on screen, and draws a mark beside each listed story. It holds
+ * It only LOOKS. It reads what the page says about its fic or its listing, says whether
+ * the end of the chapter is on screen, and draws a mark beside each listed fic. It holds
  * no server address and no token, and it makes no requests: the app asks it questions and
  * does everything else itself, outside the page. A site's own scripts share this page with
  * it, so nothing kept here could be worth taking.
@@ -12,7 +12,7 @@ import type { SiteAdapter, WorkMeta } from '@fic-hoard/core';
 import { MARK_CSS } from './ui.ts';
 import { SHELF } from './words.ts';
 
-/** How the app describes a hoarded story when it asks for marks to be drawn. */
+/** How the app describes a hoarded fic when it asks for marks to be drawn. */
 interface Mark {
   status: string;
   lastChapter: number;
@@ -29,7 +29,7 @@ export function makePageReader(doc: Document) {
   const view = doc.defaultView!;
   let seenAs: string | null = null;
   let seen: Seen = { kind: 'other' };
-  /** Stories the reader pressed "+ Hoard" on, waiting for the app to collect them. */
+  /** Fics the reader pressed "+ Hoard" on, waiting for the app to collect them. */
   const wanted: string[] = [];
 
   const look = (url: string): Seen => {
@@ -37,7 +37,7 @@ export function makePageReader(doc: Document) {
     if (!adapter) return { kind: 'other' };
     const read = adapter.parseWorkPage(doc, url);
     if (read) {
-      // The chapter this page gets the reader to: the one shown, or the last when the whole story is shown.
+      // The chapter this page gets the reader to: the one shown, or the last when the whole fic is shown.
       const here = read.entireWork ? (read.work.chaptersPosted ?? 1) : (read.chapterIndex ?? 1);
       return { kind: 'story', adapter, work: read.work, here };
     }
@@ -69,7 +69,7 @@ export function makePageReader(doc: Document) {
       return JSON.stringify({ kind: 'other' });
     },
 
-    /** Draw the reader's shelf beside each listed story they have, and "+ Hoard" beside the rest. */
+    /** Draw the reader's shelf beside each listed fic they have, and "+ Hoard" beside the rest. */
     mark(json: string): number {
       if (seen.kind !== 'listing') return 0;
       const mine = JSON.parse(json) as Record<string, Mark>;

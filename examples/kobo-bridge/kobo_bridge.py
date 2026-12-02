@@ -24,9 +24,9 @@ Settings (environment variables):
   CALIBRE_WEB_USER      the calibre-web user whose Kobo it is
   FANFICFARE_META       glob of FanFicFare's metadata files, e.g. /books/meta/*.json
   BRIDGE_STATE          where to remember what was sent (default ./kobo-bridge-state.json)
-  FICHOARD_WANTED_CMD   optional: a command run with a story's address as its one argument,
-                        for each story on your To read or Reading shelf (or on Waiting, once
-                        complete) that calibre does not have yet. Use it to hand the story
+  FICHOARD_WANTED_CMD   optional: a command run with a fic's address as its one argument,
+                        for each fic on your To read or Reading shelf (or on Waiting, once
+                        complete) that calibre does not have yet. Use it to hand the fic
                         to whatever fetches your books.
 
 Exit status 1 when any report failed.
@@ -46,7 +46,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 SITES = {"archiveofourown.org": "ao3", "fanfiction.net": "ffn"}
-WANTED_PER_RUN = 5          # stories handed over per run
+WANTED_PER_RUN = 5          # fics handed over per run
 WANTED_RETRY_S = 24 * 3600  # ask again if one still has not arrived after a day...
 WANTED_TRIES = 3            # ...at most this many times
 
@@ -70,7 +70,7 @@ def token():
 
 
 def work_key(url):
-    """(site, id) for a story address on a site Fic Hoard supports, else None."""
+    """(site, id) for a fic address on a site Fic Hoard supports, else None."""
     m = re.match(r"https?://(?:www\.|m\.)?([^/]+)/(?:works|s)/(\d+)", url or "")
     site = SITES.get(m.group(1)) if m else None
     return (site, m.group(2)) if site else None
@@ -109,11 +109,11 @@ def plain(html, limit=3000):
 
 
 def story_details():
-    """{(site, id): (what Fic Hoard may know about the story, chapters in this copy, file time)}.
+    """{(site, id): (what Fic Hoard may know about the fic, chapters in this copy, file time)}.
 
     Built from FanFicFare's metadata file (`fanficfare --json-meta-file`). ONLY the fields
     named here are ever sent. FanFicFare's file can also hold things about YOU (whether you
-    bookmarked or marked the story, your bookmark notes): none of that is read.
+    bookmarked or marked the fic, your bookmark notes): none of that is read.
     """
     out = {}
     for f in glob.glob(setting("FANFICFARE_META")):
@@ -158,7 +158,7 @@ def story_details():
 
 
 def calibre_books():
-    """{calibre book id: (site, id)} for every book whose `url` identifier is a story address."""
+    """{calibre book id: (site, id)} for every book whose `url` identifier is a fic address."""
     db = sqlite3.connect(f"file:{setting('CALIBRE_LIBRARY_DB')}?mode=ro", uri=True)
     books = {b: work_key(u) for b, u in db.execute("SELECT book, val FROM identifiers WHERE type = 'url'")}
     db.close()
@@ -206,12 +206,12 @@ def iso(mod):
 
 
 def wants_a_copy(entry):
-    """To read / Reading: yes. Waiting: once the story is complete. Finished / Dropped: no."""
+    """To read / Reading: yes. Waiting: once the fic is complete. Finished / Dropped: no."""
     return entry["status"] in ("to_read", "reading") or (entry["status"] == "waiting" and entry["work"]["complete"])
 
 
 def hand_over_wanted(tok, state, dry):
-    """Run FICHOARD_WANTED_CMD for hoarded stories that calibre does not have."""
+    """Run FICHOARD_WANTED_CMD for hoarded fics that calibre does not have."""
     cmd = shlex.split(os.environ["FICHOARD_WANTED_CMD"])
     have = set(calibre_books().values())
     asked = state.setdefault("pull", {})

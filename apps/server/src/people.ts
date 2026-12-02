@@ -61,7 +61,7 @@ export function findUser(db: Db, username: string): { id: number; username: stri
 
 /**
  * Erase an account: the person, their library, reading log, signals, exclusions and
- * tokens, and any invites they made that nobody has used. Story details in the shared
+ * tokens, and any invites they made that nobody has used. Fic details in the shared
  * catalogue are not about a person and stay.
  */
 export function deleteAccount(db: Db, userId: number): void {

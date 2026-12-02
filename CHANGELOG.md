@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.0
+
+- **Fic, not story.** Every screen, the browser script, the Android app and
+  the documents now say "fic".
+- Discover cards show the first two lines of the summary. Opening the card
+  shows all of it.
+- Lists on Discover simply keep loading as you scroll. The tick box that
+  switched this off is gone.
+
 ## 0.9.0
 
 **Reading inside the Android app.**

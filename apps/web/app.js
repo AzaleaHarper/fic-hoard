@@ -7,7 +7,7 @@ const TOKEN_KEY = 'fichoard.token';
 const PREFS_KEY = 'fichoard.prefs';
 const ASKED_KEY = 'fichoard.asked';
 
-/** Shelves, in the order a story usually moves through them: [id, short name, full name]. */
+/** Shelves, in the order a fic usually moves through them: [id, short name, full name]. */
 const SHELVES = [
   ['reading', 'Reading', 'Reading'],
   ['to_read', 'To read', 'To read'],
@@ -35,7 +35,7 @@ function connectionCode(token) {
   return 'fichoard1.' + btoa(JSON.stringify({ s: location.origin, t: token })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-const defaultPrefs = () => ({ shelf: 'all', done: 'all', fandom: '', site: '', sort: 'recent', keepLoading: true });
+const defaultPrefs = () => ({ shelf: 'all', done: 'all', fandom: '', site: '', sort: 'recent' });
 function loadPrefs() {
   try {
     return { ...defaultPrefs(), ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') };
@@ -182,7 +182,7 @@ function ago(isoDate) {
   return `${Math.floor(days / 365.25)} years ago`;
 }
 
-/** Find a story link in whatever a share sheet sent (the URL may be inside the text). */
+/** Find a fic link in whatever a share sheet sent (the URL may be inside the text). */
 function sharedUrl(params) {
   const direct = params.get('url');
   if (direct) return direct;
@@ -236,11 +236,11 @@ function applyFilters(entries, p, query) {
   return out.sort(by[p.sort] ?? by.recent);
 }
 
-// --- describing a story ------------------------------------------------------------
+// --- describing a fic ------------------------------------------------------------
 
 /** "Complete · finished 6 May 2024" / "In progress · updated 3 days ago". `w` needs complete and updatedAt. */
 function stateLine(w, brief = false) {
-  // An unfinished story with no update for over a year is flagged, not hidden.
+  // An unfinished fic with no update for over a year is flagged, not hidden.
   const stale = !w.complete && (daysSince(w.updatedAt) ?? 0) > 365;
   return h('div', { class: `state ${w.complete ? 'done' : stale ? 'stale' : 'wip'}`, title: w.updatedAt ? `Last updated ${longDate(w.updatedAt)}` : '' },
     w.complete
@@ -252,7 +252,7 @@ const SIGNAL_TEXT = { more: 'More like this', less: 'Less like this', exclude: '
 const ASPECTS = [['pairing', 'pairing'], ['tropes', 'tropes and tags'], ['fandom', 'fandom'], ['author', 'author'], ['length', 'length']];
 const signalPath = (w) => `/signals/${w.site}/${encodeURIComponent(w.siteWorkId)}`;
 
-// --- a story card -----------------------------------------------------------------
+// --- a fic card -----------------------------------------------------------------
 
 function storyCard(e) {
   const w = e.work;
@@ -286,7 +286,7 @@ function storyCard(e) {
       e.newlyComplete && h('span', { class: 'badge new' }, 'Now complete'),
       h('button', { class: 'button quiet-button', title: 'Stop showing this as new', onclick: () => act(() => api('POST', '/updates/seen', { works: [refOf(e)] }).then(load)) }, 'Dismiss'),
     ),
-    h('h3', {}, h('a', { href: w.url, target: '_blank', rel: 'noopener noreferrer', title: 'Open the story on its site' }, known && w.title ? w.title : w.url)),
+    h('h3', {}, h('a', { href: w.url, target: '_blank', rel: 'noopener noreferrer', title: 'Open the fic on its site' }, known && w.title ? w.title : w.url)),
     known
       ? h('div', { class: 'sub' }, byline(meta))
       : h('div', { class: 'sub' }, 'Its title and details will appear once its page has been opened with the Fic Hoard browser script, or a bridge has reported it.'),
@@ -294,12 +294,12 @@ function storyCard(e) {
     position && h('div', { class: 'position' }, position),
     posted > 0 && h('div', { class: 'bar', role: 'progressbar', 'aria-label': 'Reading progress', 'aria-valuenow': pct, 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('div', { style: `width:${pct}%` })),
     h('div', { class: 'actions' },
-      // The main thing a reader does with a story is read it: that is the prominent action.
+      // The main thing a reader does with a fic is read it: that is the prominent action.
       h('a', { class: 'button primary', href: w.readUrl ?? w.url, target: '_blank', rel: 'noopener noreferrer' },
-        e.status === 'finished' || e.status === 'dropped' ? 'Open story' : e.lastChapter === 0 ? 'Start reading' : e.unreadChapters > 0 ? `Continue at chapter ${e.lastChapter + 1}` : 'Open story'),
+        e.status === 'finished' || e.status === 'dropped' ? 'Open fic' : e.lastChapter === 0 ? 'Start reading' : e.unreadChapters > 0 ? `Continue at chapter ${e.lastChapter + 1}` : 'Open fic'),
       e.status !== 'dropped' && (!known || e.unreadChapters > 0) && h('button', { class: 'button', onclick: () => setChapter(e.lastChapter + 1) }, `Mark chapter ${e.lastChapter + 1} read`),
     ),
-    // A story that has been read (or given up on) is the natural moment to say what to suggest next.
+    // A fic that has been read (or given up on) is the natural moment to say what to suggest next.
     known && (e.status === 'finished' || e.status === 'dropped') && h('div', { class: 'actions steer', role: 'group', 'aria-label': 'Steer your suggestions' },
       [['more', 'More like this'], ['less', 'Less like this']].map(([v, label]) =>
         h('button', { class: 'button small', 'aria-pressed': String(e.signal === v), onclick: () => setSignal(e, { signal: e.signal === v ? null : v }) }, label))),
@@ -329,19 +329,19 @@ function storyCard(e) {
       known && h('div', { class: 'field' },
         h('label', { for: `signal-${key}` }, 'Suggestions'),
         h('select', { id: `signal-${key}`, onchange: (ev) => setSignal(e, { signal: ev.target.value || null }) },
-          [['', 'Learn from this story as usual'], ['more', 'More like this'], ['less', 'Less like this'], ['exclude', 'Do not learn from this one']].map(([v, text]) => h('option', { value: v, selected: (e.signal ?? '') === v }, text))),
+          [['', 'Learn from this fic as usual'], ['more', 'More like this'], ['less', 'Less like this'], ['exclude', 'Do not learn from this one']].map(([v, text]) => h('option', { value: v, selected: (e.signal ?? '') === v }, text))),
       ),
       known && (e.signal === 'more' || e.signal === 'less') && h('fieldset', { class: 'aspects' },
         h('legend', {}, `${SIGNAL_TEXT[e.signal]}: all of it, or only its`),
         ASPECTS.map(([id, label]) => h('label', {}, h('input', { type: 'checkbox', checked: e.aspects.includes(id), onchange: (ev) => setSignal(e, { aspects: ev.target.checked ? [...e.aspects, id] : e.aspects.filter((x) => x !== id) }) }), label))),
       known && meta.summary ? h('p', { class: 'summary' }, meta.summary) : null,
       known && (meta.relationships?.length || meta.tags?.length) ? h('div', { class: 'tags' }, [...(meta.relationships ?? []), ...(meta.tags ?? [])].slice(0, 30).map((t) => h('span', { class: 'badge' }, t))) : null,
-      h('div', { class: 'field' }, h('button', { class: 'button danger', onclick: () => confirm('Unhoard this story? It leaves your hoard, and its reading log goes with it.') && act(() => api('DELETE', entryPath(e)), () => { state.entries = state.entries.filter((x) => keyOf(x) !== key); toast('Unhoarded.'); }) }, 'Unhoard')),
+      h('div', { class: 'field' }, h('button', { class: 'button danger', onclick: () => confirm('Unhoard this fic? It leaves your hoard, and its reading log goes with it.') && act(() => api('DELETE', entryPath(e)), () => { state.entries = state.entries.filter((x) => keyOf(x) !== key); toast('Unhoarded.'); }) }, 'Unhoard')),
     ),
   );
 }
 
-/** Tell the recommender something about a story in the library, and keep the card in step. */
+/** Tell the recommender something about a fic in the library, and keep the card in step. */
 function setSignal(e, change) {
   return act(() => api('PUT', signalPath(e.work), change), (f) => {
     Object.assign(e, { signal: f.signal, aspects: f.aspects });
@@ -373,7 +373,7 @@ function listUrl(view, offset) {
 
 /**
  * Fetch one page of a list: from the start when `fresh`, otherwise the next one.
- * Returns the stories it added, or false when a newer request has overtaken this one.
+ * Returns the fics it added, or false when a newer request has overtaken this one.
  */
 async function fetchPage(view, fresh) {
   const l = state.discover[view];
@@ -396,7 +396,7 @@ async function fetchPage(view, fresh) {
 }
 
 /**
- * A story from the catalogue, with why it is suggested when it is. It changes in place.
+ * A fic from the catalogue, with why it is suggested when it is. It changes in place.
  * `on.added`, `on.hidden` and `on.steered` tell the list what the reader did.
  */
 function foundCard(item, on = {}) {
@@ -428,7 +428,7 @@ function foundCard(item, on = {}) {
     on.hidden?.(item);
     toast('You will not be shown this one again.');
   });
-  // One sentence per story on the reader's side: "Shares the pairing X and the tag Y with Z."
+  // One sentence per fic on the reader's side: "Shares the pairing X and the tag Y with Z."
   const why = () => {
     const groups = new Map();
     for (const r of item.reasons ?? []) {
@@ -443,7 +443,7 @@ function foundCard(item, on = {}) {
     });
   };
   // Sites allow any number of fandoms, pairings and tags, some of them very long: a card shows
-  // enough to recognise the story by, and says how many more there are.
+  // enough to recognise the fic by, and says how many more there are.
   const authors = (meta.authors ?? []).map((a) => a.name).slice(0, 2).join(', ') || 'Anonymous';
   const fandoms = meta.fandoms?.length ? meta.fandoms[0] + (meta.fandoms.length > 1 ? ` +${meta.fandoms.length - 1} more` : '') : '';
   const tags = [...(meta.relationships ?? []), ...(meta.tags ?? [])];
@@ -452,13 +452,13 @@ function foundCard(item, on = {}) {
     if (shown.length && shown.join(' · ').length + t.length > 80) break;
     shown.push(t);
   }
-  // Everything known about the story, behind "More": a card is short until asked.
+  // Everything known about the fic, behind "More": a card is short until asked.
   let open = false;
   const fact = (label, values) => (values?.length ? h('p', { class: 'fact' }, h('b', {}, `${label}: `), values.join(' · ')) : null);
   const more = () => h('details', { class: 'about', open, ontoggle: (ev) => { open = ev.target.open; } },
     h('summary', {},
       // The line of tags is the way in: its last words say there is more, and are the thing to press.
-      h('span', { class: 'closed' }, shown.length ? `${shown.join(' · ')} · ` : '', h('span', { class: 'link' }, meta.summary ? 'Summary and more' : !shown.length ? 'More about this story' : tags.length > shown.length ? `+${tags.length - shown.length} more` : 'More')),
+      h('span', { class: 'closed' }, shown.length ? `${shown.join(' · ')} · ` : '', h('span', { class: 'link' }, !shown.length ? 'More about this fic' : tags.length > shown.length ? `+${tags.length - shown.length} more` : 'More')),
       h('span', { class: 'opened link' }, 'Less')),
     meta.summary ? h('p', { class: 'summary' }, meta.summary) : null,
     fact(meta.fandoms?.length > 1 ? 'Fandoms' : 'Fandom', meta.fandoms),
@@ -472,12 +472,12 @@ function foundCard(item, on = {}) {
     fact('First posted', meta.publishedAt && [longDate(meta.publishedAt)]),
     fact('Last updated', f.updatedAt && [longDate(f.updatedAt)]),
     why().length > 1 ? h('p', { class: 'fact' }, h('b', {}, 'Also suggested because: '), why().slice(1).join(' ')) : null,
-    h('p', { class: 'fact' }, meta.summary ? 'The summary is the author\'s own, as posted. ' : 'No summary seen yet. ', h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer' }, `Open the story on ${SITE_NAMES[f.site] ?? f.site}`), '.'),
+    h('p', { class: 'fact' }, meta.summary ? 'The summary is the author\'s own, as posted. ' : 'No summary seen yet. ', h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer' }, `Open the fic on ${SITE_NAMES[f.site] ?? f.site}`), '.'),
   );
   function draw() {
     fill(el,
       h('div', { class: 'head' },
-        h('h3', {}, h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer', title: 'Open the story on its site' }, f.title)),
+        h('h3', {}, h('a', { href: f.url, target: '_blank', rel: 'noopener noreferrer', title: 'Open the fic on its site' }, f.title)),
         f.shelf
           ? h('span', { class: 'badge on-shelf' }, `Hoarded: ${shelfName(f.shelf)}`)
           : h('button', { class: 'button primary small', 'aria-label': `Hoard it: ${f.title}`, onclick: add }, icon(ICONS.add), 'Hoard it'),
@@ -486,6 +486,8 @@ function foundCard(item, on = {}) {
       stateLine(f, true),
       // The strongest reason only: the card says why in a line or two; the rest is under "More".
       item.reasons?.length ? h('p', { class: 'why' }, why()[0]) : null,
+      // The start of the author's summary; the whole of it is inside "More".
+      meta.summary ? h('p', { class: 'teaser' }, meta.summary) : null,
       more(),
       item.reasons && h('div', { class: 'actions steer', role: 'group', 'aria-label': 'Steer your suggestions' },
         h('button', { class: 'button small', 'aria-pressed': String(f.signal === 'more'), onclick: () => steer('more') }, 'More like this'),
@@ -518,29 +520,28 @@ function discoverScreen(view) {
   });
 
   function drawCount() {
-    fill(count, !l.loaded ? '' : view === 'you' ? plural(l.total, 'suggestion') : plural(l.total, 'unhoarded story', 'unhoarded stories'),
+    fill(count, !l.loaded ? '' : view === 'you' ? plural(l.total, 'suggestion') : plural(l.total, 'unhoarded fic', 'unhoarded fics'),
       view === 'you' && l.steered && h('button', { class: 'quiet-button refresh', 'aria-label': 'Refresh suggestions', onclick: reload }, 'Refresh'));
   }
   function drawFoot() {
     fill(foot,
       !l.loaded ? h('p', { class: 'quiet' }, 'Looking…')
         : l.done ? (l.items.length > PAGE ? h('p', { class: 'quiet' }, 'That is all of them.') : null)
-          : state.prefs.keepLoading ? h('p', { class: 'quiet' }, 'Loading more…')
-            : h('button', { class: 'button', onclick: more }, 'Show more'));
+          : h('p', { class: 'quiet' }, 'Loading more…'));
   }
   function drawList() {
     const empty = view === 'you'
       ? (state.entries.length
-          ? `Nothing to suggest yet. Suggestions are chosen from stories this server has seen (${plural(l.catalogue ?? 0, 'story', 'stories')} so far) that share something with your shelves. It learns about more stories as you browse with the browser script.`
-          : 'Hoard a few stories you like first: suggestions are built from your shelves.')
-      : (b.q || b.fandom || b.complete ? 'Nothing unhoarded matches.' : l.inLibrary ? 'Nothing left unhoarded: you have everything this server has seen.' : 'This server has not seen any stories yet.');
+          ? `Nothing to suggest yet. Suggestions are chosen from fics this server has seen (${plural(l.catalogue ?? 0, 'fic', 'fics')} so far) that share something with your shelves. It learns about more fics as you browse with the browser script.`
+          : 'Hoard a few fics you like first: suggestions are built from your shelves.')
+      : (b.q || b.fandom || b.complete ? 'Nothing unhoarded matches.' : l.inLibrary ? 'Nothing left unhoarded: you have everything this server has seen.' : 'This server has not seen any fics yet.');
     fill(list, l.items.length ? l.items.map(card) : l.loaded ? h('p', { class: 'quiet' }, empty) : null);
     drawCount();
     drawFoot();
     if (view === 'browse') {
       fill(aside, b.q ? ['Not here? Search for it on ',
         h('a', { href: `https://archiveofourown.org/works/search?work_search[query]=${encodeURIComponent(b.q)}`, target: '_blank', rel: 'noopener noreferrer' }, 'Archive of Our Own'), ' or ',
-        h('a', { href: `https://www.fanfiction.net/search/?keywords=${encodeURIComponent(b.q)}&type=story`, target: '_blank', rel: 'noopener noreferrer' }, 'FanFiction.Net'), '.'] : null);
+        h('a', { href: `https://www.fanfiction.net/search/?keywords=${encodeURIComponent(b.q)}&type=fic`, target: '_blank', rel: 'noopener noreferrer' }, 'FanFiction.Net'), '.'] : null);
       const narrowed = b.q || b.fandom || b.complete;
       if (narrowed && l.inLibrary) aside.prepend(h('span', {}, `${plural(l.inLibrary, 'match', 'matches')} already hoarded: `,
         h('a', { href: '/hoard', onclick: (ev) => { ev.preventDefault(); state.query = b.q; Object.assign(state.prefs, { shelf: 'all', done: 'all', fandom: '', site: '' }); savePrefs(); go('/hoard'); } }, 'see your hoard'), '. '));
@@ -569,8 +570,6 @@ function discoverScreen(view) {
   /** Add the next page to the end of the list. */
   async function more() {
     if (l.loading || l.done) return;
-    const button = foot.querySelector('button');
-    if (button) button.disabled = true;
     try {
       const added = await fetchPage(view, false);
       if (added === false || !here()) return;
@@ -582,9 +581,9 @@ function discoverScreen(view) {
     drawFoot();
     near();
   }
-  /** With "Keep loading as I scroll" on: fetch the next page when the end of the list comes near. */
+  /** Lists keep loading as the reader scrolls: fetch the next page when the end of the list comes near. */
   function near() {
-    if (state.prefs.keepLoading && here() && l.loaded && !l.loading && !l.done && foot.getBoundingClientRect().top < window.innerHeight + 600) more();
+    if (here() && l.loaded && !l.loading && !l.done && foot.getBoundingClientRect().top < window.innerHeight + 600) more();
   }
   d.near = near;
 
@@ -598,11 +597,11 @@ function discoverScreen(view) {
     fill(steeringBody,
       h('p', { class: 'sub' }, 'Your shelves and private ratings, plus anything you say here. It only affects what you are shown, never anyone else.'),
       h('form', { class: 'inline', onsubmit: (ev) => { ev.preventDefault(); act(() => api('PUT', '/exclusions', { tags: excl.value.split(',').map((t) => t.trim()).filter(Boolean) }), (out) => { d.exclusions = out.tags; l.stale = true; toast('Saved.'); }); } },
-        h('label', { for: 'never-tags' }, 'Never suggest stories with these tags (separate with commas)'), excl, h('button', { class: 'button' }, 'Save')),
+        h('label', { for: 'never-tags' }, 'Never suggest fics with these tags (separate with commas)'), excl, h('button', { class: 'button' }, 'Save')),
       d.signals.length
         ? h('ul', { class: 'plain' }, d.signals.map((f) => h('li', {}, h('span', {}, f.title || f.url, h('div', { class: 'sub' }, [f.signal && SIGNAL_TEXT[f.signal] + (f.aspects.length ? ` (only its ${f.aspects.join(', ')})` : ''), f.hidden && 'Not interested'].filter(Boolean).join(' · '))),
             h('button', { class: 'button', onclick: () => act(() => api('DELETE', signalPath(f)), () => { d.signals = d.signals.filter((x) => x !== f); l.stale = true; const mine = state.entries.find((e) => e.work.site === f.site && e.work.siteWorkId === f.siteWorkId); if (mine) Object.assign(mine, { signal: null, aspects: [] }); toast('Cleared.'); }) }, 'Clear'))))
-        : h('p', { class: 'sub' }, 'You have not said anything yet. Use "More like this", "Less like this" and "Not interested" on suggestions, or under "More" on any story in your hoard.'),
+        : h('p', { class: 'sub' }, 'You have not said anything yet. Use "More like this", "Less like this" and "Not interested" on suggestions, or under "More" on any fic in your hoard.'),
     );
   }
   async function loadSteering() {
@@ -636,7 +635,6 @@ function discoverScreen(view) {
     if (!d.fandomsLoaded) api('GET', '/discover/fandoms').then((r) => { Object.assign(d, { fandoms: r.fandoms, fandomsLoaded: true }); if (here()) drawFandoms(); }).catch(() => {});
   }
 
-  const auto = h('input', { type: 'checkbox', checked: !!state.prefs.keepLoading, onchange: (ev) => { state.prefs.keepLoading = ev.target.checked; savePrefs(); drawFoot(); near(); } });
   fill(box,
     h('div', { class: 'heading' },
       h('h2', {}, 'Discover'),
@@ -645,7 +643,7 @@ function discoverScreen(view) {
     view === 'you'
       ? h('details', { class: 'steering', open: state.open.has('steering'), ontoggle: (ev) => (ev.target.open ? state.open.add('steering') : state.open.delete('steering')) }, summary, steeringBody)
       : controls,
-    h('div', { class: 'heading list-head' }, count, h('label', { class: 'check small' }, auto, 'Keep loading as I scroll')),
+    h('div', { class: 'heading list-head' }, count),
     aside,
     list,
     foot,
@@ -677,16 +675,16 @@ function homeScreen() {
     return h('div', { class: 'empty' },
       h('img', { src: '/icons/icon-192.png', alt: '', width: 96, height: 96 }),
       h('h2', {}, 'Your hoard is empty'),
-      h('p', {}, 'Hoard a story you are reading or want to read. Fic Hoard remembers where you are and tells you when it updates.'),
-      h('button', { class: 'button primary', onclick: openAdd }, 'Hoard your first story'),
-      h('p', { class: 'sub' }, 'On a phone: install this app from your browser menu, then use Share on any story page.'),
+      h('p', {}, 'Hoard a fic you are reading or want to read. Fic Hoard remembers where you are and tells you when it updates.'),
+      h('button', { class: 'button primary', onclick: openAdd }, 'Hoard your first fic'),
+      h('p', { class: 'sub' }, 'On a phone: install this app from your browser menu, then use Share on any fic page.'),
     );
   }
   return [
     h('section', {},
       h('div', { class: 'heading' }, h('h2', {}, 'New since you last looked'),
         updates.length > 1 && h('button', { class: 'button', onclick: () => act(() => api('POST', '/updates/seen', {}).then(load), () => toast('All dismissed.')) }, 'Dismiss all')),
-      updates.length ? updates.map(storyCard) : h('p', { class: 'quiet' }, 'Nothing new. Stories on your shelves appear here when they get new chapters or are finished.'),
+      updates.length ? updates.map(storyCard) : h('p', { class: 'quiet' }, 'Nothing new. Fics on your shelves appear here when they get new chapters or are finished.'),
     ),
     h('section', {},
       h('div', { class: 'heading' }, h('h2', {}, 'Continue reading')),
@@ -714,7 +712,7 @@ function libraryScreen() {
   const list = h('div', {});
   const count = h('p', { class: 'quiet', 'aria-live': 'polite' });
   const summary = h('summary', {});
-  const reset = h('button', { class: 'button', onclick: () => { Object.assign(p, { ...defaultPrefs(), keepLoading: p.keepLoading, shelf: p.shelf, sort: p.sort }); state.query = ''; savePrefs(); render(); } }, 'Clear search and filters');
+  const reset = h('button', { class: 'button', onclick: () => { Object.assign(p, { ...defaultPrefs(), shelf: p.shelf, sort: p.sort }); state.query = ''; savePrefs(); render(); } }, 'Clear search and filters');
   const narrowing = h('div', { class: 'heading' }, count, reset);
   const draw = () => {
     const shown = applyFilters(all, p, state.query);
@@ -723,11 +721,11 @@ function libraryScreen() {
     const narrowed = active > 0 || state.query.trim() !== '';
     narrowing.hidden = !narrowed;
     const onShelf = all.filter((e) => p.shelf === 'all' || e.status === p.shelf).length;
-    count.textContent = narrowed ? `Showing ${shown.length} of ${plural(onShelf, 'story', 'stories')}` : '';
+    count.textContent = narrowed ? `Showing ${shown.length} of ${plural(onShelf, 'fic', 'fics')}` : '';
     fill(list, shown.length
       ? shown.map(storyCard)
-      : h('div', { class: 'empty small' }, h('p', {}, narrowed ? 'No stories match your search and filters.' : p.shelf === 'all' ? 'Your hoard is empty. Every dragon starts with one.' : `Nothing on the ${shelfName(p.shelf)} shelf.`),
-          !narrowed && h('button', { class: 'button primary', onclick: openAdd }, 'Hoard a story')));
+      : h('div', { class: 'empty small' }, h('p', {}, narrowed ? 'No fics match your search and filters.' : p.shelf === 'all' ? 'Your hoard is empty. Every dragon starts with one.' : `Nothing on the ${shelfName(p.shelf)} shelf.`),
+          !narrowed && h('button', { class: 'button primary', onclick: openAdd }, 'Hoard a fic')));
   };
   const set = (key) => (ev) => { p[key] = ev.target.value; savePrefs(); draw(); };
   const select = (key, label, options) => {
@@ -785,11 +783,11 @@ function accountScreen() {
       ),
       h('section', { class: 'card' },
         h('h3', {}, 'Track reading in your browser'),
-        h('p', { class: 'sub' }, 'The Fic Hoard browser script marks chapters read as you finish them, and shows your shelves on Archive of Our Own and FanFiction.Net listings, with a button to add any story.'),
+        h('p', { class: 'sub' }, 'The Fic Hoard browser script marks chapters read as you finish them, and shows your shelves on Archive of Our Own and FanFiction.Net listings, with a button to add any fic.'),
         h('ol', { class: 'steps' },
           h('li', {}, 'Install a userscript manager in your browser, such as Violentmonkey or Tampermonkey.'),
           h('li', {}, h('a', { href: SCRIPT_URL, target: '_blank', rel: 'noopener noreferrer' }, 'Install the Fic Hoard script'), '.'),
-          h('li', {}, 'Create a connection code here, open any story page, choose Connect in the Fic Hoard panel, and paste it.'),
+          h('li', {}, 'Create a connection code here, open any fic page, choose Connect in the Fic Hoard panel, and paste it.'),
         ),
         state.newCode && h('div', { class: 'notice' }, 'Your connection code. It is not shown again.', h('div', { class: 'token' }, state.newCode),
           navigator.clipboard && h('button', { class: 'button', onclick: () => navigator.clipboard.writeText(state.newCode).then(() => { toast('Code copied.'); render(); }) }, 'Copy code')),
@@ -831,7 +829,7 @@ function accountScreen() {
       window.FicHoardApp && h('section', { class: 'card' },
         h('h3', {}, 'This app'),
         h('p', { class: 'sub' }, `Fic Hoard for Android ${window.FicHoardApp.version()}, connected to ${window.FicHoardApp.server()}.`),
-        window.FicHoardApp.session && h('p', { class: 'sub' }, 'Stories open inside the app, on their own site\'s pages, and your place is kept as you read. Your sign-in for a story site stays between you and that site: Fic Hoard never sees it. Fic Hoard is unofficial: it is not connected to Archive of Our Own or FanFiction.Net.'),
+        window.FicHoardApp.session && h('p', { class: 'sub' }, 'Fics open inside the app, on their own site\'s pages, and your place is kept as you read. Your sign-in for a fic site stays between you and that site: Fic Hoard never sees it. Fic Hoard is unofficial: it is not connected to Archive of Our Own or FanFiction.Net.'),
         h('div', { class: 'actions' }, h('button', { class: 'button', onclick: () => confirm('Disconnect this app from this server and choose another? Your account here is not affected.') && window.FicHoardApp.changeServer() }, 'Use a different server')),
       ),
       h('section', { class: 'card' },
@@ -901,19 +899,19 @@ function privacyScreen() {
     h('section', { class: 'card' }, h('h3', {}, 'What is kept'),
       h('ul', { class: 'plain' },
         item('Your account', 'A username and a scrambled form of your password that cannot be turned back into the password. An email address only if you choose to give one. Who invited you, if you joined by invite.'),
-        item('Your hoard', 'For each story on your shelves: its shelf, the chapter you have reached, the dates you added, started and finished it, and your own rating and note.'),
-        item('Your reading log', 'When your position in a story moved, and which app or device reported it.'),
+        item('Your hoard', 'For each fic on your shelves: its shelf, the chapter you have reached, the dates you added, started and finished it, and your own rating and note.'),
+        item('Your reading log', 'When your position in a fic moved, and which app or device reported it.'),
         item('What steers your suggestions', 'Each "more like this", "less like this" and "not interested" you have chosen, and your list of tags never to suggest.'),
         item('Device tokens', 'The names you gave them and when each was last used.'),
       )),
     h('section', { class: 'card' }, h('h3', {}, 'What is never kept'),
       h('ul', { class: 'plain' },
-        item('Story text', 'No chapters and no author notes. Only what describes a story: its title, authors, tags, counts and dates, and the author\'s own summary, with a link back to the site.'),
-        item('Passwords for other sites', 'This server never asks for or sees your sign-in for any story site.'),
+        item('Fic text', 'No chapters and no author notes. Only what describes a fic: its title, authors, tags, counts and dates, and the author\'s own summary, with a link back to the site.'),
+        item('Passwords for other sites', 'This server never asks for or sees your sign-in for any fic site.'),
         item('Tracking', 'No adverts, no analytics, no third-party scripts. Fic Hoard uses your network address briefly to limit sign-in attempts and does not store it. The web server it runs behind may keep its own logs: that is up to whoever runs this server.'),
       )),
     h('section', { class: 'card' }, h('h3', {}, 'Who can see it'),
-      h('p', {}, 'Only you. Your hoard, ratings and notes are private. Nothing is sold or shared. Details about stories themselves (title, tags, chapter counts) go into a catalogue shared by everyone on this server, without any link to who reads them.')),
+      h('p', {}, 'Only you. Your hoard, ratings and notes are private. Nothing is sold or shared. Details about fics themselves (title, tags, chapter counts) go into a catalogue shared by everyone on this server, without any link to who reads them.')),
     h('section', { class: 'card' }, h('h3', {}, 'What the people running this server can see and do'),
       h('p', {}, 'Their screen shows your username, when you joined and were last active, and who invited you. It does not show your hoard, ratings or notes. They can sign you out, suspend your account, or delete it with everything in it.'),
       h('p', {}, 'Whoever runs a server also controls the computer it is on. Use a server run by someone you trust, or run your own.')),
@@ -952,7 +950,7 @@ function authScreen() {
     fill(box,
       h('img', { src: '/icons/icon-192.png', alt: '' }),
       h('h1', {}, 'Fic Hoard'),
-      h('p', {}, 'Keep track of the stories you are reading.'),
+      h('p', {}, 'Keep track of the fics you are reading.'),
       invited && mode === 'up' && h('div', { class: 'notice' }, 'You have been invited. Choose a username and password to start.'),
       state.error && h('div', { class: 'notice err', role: 'alert' }, state.error),
       h('form', { onsubmit: submit }, user, pass, invite, h('button', { class: 'button primary' }, mode === 'in' ? 'Sign in' : 'Create account')),
@@ -965,7 +963,7 @@ function authScreen() {
   return box;
 }
 
-// --- adding a story --------------------------------------------------------------------
+// --- adding a fic --------------------------------------------------------------------
 
 let addDialog = null;
 function openAdd() {
@@ -989,9 +987,9 @@ function openAdd() {
         }
       },
     },
-      h('h2', { id: 'add-title' }, 'Hoard a story'),
-      h('div', { class: 'field column' }, h('label', { for: 'add-link' }, 'Link to the story'), link,
-        h('span', { class: 'sub' }, 'Any page of the story on Archive of Our Own or FanFiction.Net.')),
+      h('h2', { id: 'add-title' }, 'Hoard a fic'),
+      h('div', { class: 'field column' }, h('label', { for: 'add-link' }, 'Link to the fic'), link,
+        h('span', { class: 'sub' }, 'Any page of the fic on Archive of Our Own or FanFiction.Net.')),
       h('div', { class: 'field column' }, h('label', { for: 'add-shelf' }, 'Put it on'), shelf),
       problem,
       h('div', { class: 'actions end' }, h('button', { class: 'button', type: 'button', onclick: close }, 'Cancel'), h('button', { class: 'button primary' }, 'Hoard it')),
@@ -1012,7 +1010,7 @@ function frame(path, content) {
     h('header', { class: 'top' },
       h('a', { class: 'brand', href: '/', onclick: (ev) => { ev.preventDefault(); go('/'); } }, h('img', { src: '/icons/icon-48.png', alt: '' }), h('span', {}, 'Fic Hoard')),
       h('nav', { class: 'main', 'aria-label': 'Main' }, tab('/', 'Home', ICONS.home, news), tab('/discover', 'Discover', ICONS.discover), tab('/hoard', 'Hoard', ICONS.library), tab('/account', 'Account', ICONS.account)),
-      h('button', { class: 'button add', onclick: openAdd }, icon(ICONS.add), h('span', {}, 'Hoard a story')),
+      h('button', { class: 'button add', onclick: openAdd }, icon(ICONS.add), h('span', {}, 'Hoard a fic')),
     ),
     h('main', {},
       state.error && h('div', { class: 'notice err', role: 'alert' }, h('span', {}, state.error), h('button', { class: 'button', onclick: () => { state.error = null; render(); } }, 'Dismiss')),
@@ -1023,7 +1021,7 @@ function frame(path, content) {
 
 /**
  * Inside the Android app, say who is signed in (or that nobody is), so that the app's own
- * reader can keep the reader's place on story pages. Told only when it changes.
+ * reader can keep the reader's place on fic pages. Told only when it changes.
  */
 let toldApp;
 function tellApp() {

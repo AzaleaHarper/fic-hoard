@@ -13,9 +13,9 @@ The check has two halves. Both are required.
     npm run test:ui
 
 It starts a real server with an empty database and drives the web app in a
-real browser, as a reader would: sign-up, adding stories, reading progress,
+real browser, as a reader would: sign-up, adding fics, reading progress,
 updates, suggestions, filters, account, privacy, sign-out, and the browser
-script on sample story pages. Screens are visited at phone
+script on sample fic pages. Screens are visited at phone
 size in light and dark, and at desktop size in light and dark.
 
 On every screen it fails the run if it finds:
@@ -54,7 +54,7 @@ in UX.md.
 
 Its native screens get the same review. On every change the `Android`
 workflow builds the app, runs it in an emulator against a real server, checks
-that a story shared to it reaches the hoard, reads a sample story in the
+that a fic shared to it reaches the hoard, reads a sample fic in the
 reader (hoarding it, reaching the end of a chapter, Undo, and a listing),
 and keeps a screenshot of each screen. Those screenshots are looked at before a release.
 

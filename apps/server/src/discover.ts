@@ -1,8 +1,8 @@
 /**
- * Finding stories: searching the shared catalogue, and suggesting stories a
+ * Finding fics: searching the shared catalogue, and suggesting fics a
  * reader may like. Everything here works from tags, counts and the reader's
  * own shelves and signals. Nothing leaves the reader's account, and nothing a
- * reader says here counts for or against a story for anyone else.
+ * reader says here counts for or against a fic for anyone else.
  */
 import { adapterFor } from '@fic-hoard/core';
 import type { WorkRef } from '@fic-hoard/core';
@@ -16,7 +16,7 @@ export type Signal = (typeof SIGNALS)[number];
 export const ASPECTS = ['pairing', 'tropes', 'fandom', 'author', 'length'] as const;
 export type Aspect = (typeof ASPECTS)[number];
 
-/** A catalogued story as shown outside the library. */
+/** A catalogued fic as shown outside the library. */
 export interface Found {
   site: string;
   siteWorkId: string;
@@ -74,7 +74,7 @@ export function setSignal(db: Db, userId: number, ref: WorkRef, change: { signal
 
 export function clearSignal(db: Db, userId: number, ref: WorkRef): void {
   const work = db.prepare('SELECT id FROM works WHERE site = ? AND site_work_id = ?').get(ref.site, ref.siteWorkId) as { id: number } | undefined;
-  if (!work || db.prepare('DELETE FROM signals WHERE user_id = ? AND work_id = ?').run(userId, work.id).changes === 0) throw notFound('You have said nothing about that story.');
+  if (!work || db.prepare('DELETE FROM signals WHERE user_id = ? AND work_id = ?').run(userId, work.id).changes === 0) throw notFound('You have said nothing about that fic.');
 }
 
 /** Everything the reader has told the recommender, newest first. */
@@ -102,7 +102,7 @@ export interface SearchOptions {
   site?: string;
   complete?: boolean;
   sort?: 'updated' | 'longest' | 'shortest' | 'title';
-  /** Leave out stories already on the reader's shelves (and count them in `inLibrary`). */
+  /** Leave out fics already on the reader's shelves (and count them in `inLibrary`). */
   hideMine?: boolean;
   limit: number;
   offset: number;
@@ -139,7 +139,7 @@ export function searchCatalogue(db: Db, userId: number, o: SearchOptions): { tot
   return { total, inLibrary, works: rows.map((w) => found(db, userId, w)) };
 }
 
-/** Fandoms in the catalogue, most stories first: for the browse filter. */
+/** Fandoms in the catalogue, most fics first: for the browse filter. */
 export function listFandoms(db: Db): { fandom: string; works: number }[] {
   return db.prepare("SELECT tag AS fandom, COUNT(*) AS works FROM work_tags WHERE kind = 'fandom' GROUP BY tag ORDER BY works DESC, tag LIMIT 200").all() as unknown as { fandom: string; works: number }[];
 }
@@ -159,7 +159,7 @@ export interface Reason {
   /** fandom | relationship | tag | author | character | length */
   kind: string;
   tag: string;
-  /** The story on the reader's side that this match comes from. */
+  /** The fic on the reader's side that this match comes from. */
   because: string;
   /** True when it comes from an explicit "more like this". */
   explicit: boolean;
@@ -171,18 +171,18 @@ export interface Recommendation {
 }
 
 /**
- * Suggest catalogued stories the reader does not have, by what they share with
+ * Suggest catalogued fics the reader does not have, by what they share with
  * the reader's shelves.
  *
- * Weight of each story on the reader's side, strongest first:
+ * Weight of each fic on the reader's side, strongest first:
  *   1. what they said: "more like this" +3, "less like this" -3 (optionally only
  *      for the chosen parts); "do not learn from this" leaves it out entirely;
  *   2. their private rating: 5 stars +2 ... 1 star -2;
  *   3. what they did: finished +1, reading or waiting +0.5, to read +0.25, dropped -1.
- * Rare tags count for more than common ones. A story is suggested only when it shares a
+ * Rare tags count for more than common ones. A fic is suggested only when it shares a
  * fandom, pairing or author, or at least two tags, or matches something asked for outright.
- * Stories carrying a tag the reader
- * has excluded, and stories marked "not interested", are never suggested.
+ * Fics carrying a tag the reader
+ * has excluded, and fics marked "not interested", are never suggested.
  */
 export function recommend(db: Db, userId: number, opts: { limit: number; offset?: number; complete?: boolean }): { catalogue: number; total: number; recommendations: Recommendation[] } {
   const sources = db
@@ -204,7 +204,7 @@ export function recommend(db: Db, userId: number, opts: { limit: number; offset?
   };
   const key = (kind: string, tag: string) => `${kind}\n${tag.toLowerCase()}`;
 
-  // The reader's taste: a score per tag, remembering the strongest story behind it.
+  // The reader's taste: a score per tag, remembering the strongest fic behind it.
   const taste = new Map<string, { score: number; because: string; strength: number; explicit: boolean }>();
   for (const s of sources) {
     if (s.signal === 'exclude') continue;
@@ -261,7 +261,7 @@ export function recommend(db: Db, userId: number, opts: { limit: number; offset?
     // A long tag list should not win just by being long.
     score /= Math.sqrt(Math.max(1, features.length));
     if (score <= 0 || !hits.length) continue;
-    // One shared trope is not a reason to suggest a story. It takes a shared fandom, pairing
+    // One shared trope is not a reason to suggest a fic. It takes a shared fandom, pairing
     // or author, or two shared tags, or something the reader asked for outright.
     const strong = hits.some((h) => h.explicit || h.kind === 'fandom' || h.kind === 'relationship' || h.kind === 'author');
     if (!strong && hits.filter((h) => h.kind === 'tag').length < 2) continue;

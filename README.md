@@ -2,23 +2,23 @@
 
 <img src="assets/icon-128.png" alt="Fic Hoard icon: a dragon asleep on a stack of books" width="96">
 
-A reading tracker for fanfiction. It remembers where you are in every story,
-shows when stories you follow get new chapters or are finished, and suggests
+A reading tracker for fanfiction. It remembers where you are in every fic,
+shows when fics you follow get new chapters or are finished, and suggests
 what to read next. It works with Archive of Our Own (AO3) and FanFiction.Net.
 
 Fic Hoard is free and open source, and you can run your own server. It keeps
-a story's details, the author's summary and a link to it, never the story's
+a fic's details, the author's summary and a link to it, never the fic's
 text.
 
 What there is today:
 
-- **A server and web app**: your hoard (every story you keep, on shelves), reading progress, what is new, steerable
+- **A server and web app**: your hoard (every fic you keep, on shelves), reading progress, what is new, steerable
   suggestions, search across everything the server has seen.
-- **A browser script** for the story sites: marks chapters read as you finish
+- **A browser script** for the fic sites: marks chapters read as you finish
   them and shows your shelves on listings.
-- **An Android app**: your server's Fic Hoard in its own window. Stories open
+- **An Android app**: your server's Fic Hoard in its own window. Fics open
   inside it, on their own site's pages, and your place is kept as you read.
-  "Share" from a browser adds a story.
+  "Share" from a browser adds a fic.
 
 Not built yet: the server checking sites for updates by itself, the browser
 extension, importing your history from a site, and reading statistics. See
@@ -29,8 +29,8 @@ Our Own, the Organization for Transformative Works or FanFiction.Net.
 
 ## Words
 
-A reader's collection is their **hoard**. To **hoard** a story is to add it;
-a story is then **hoarded**, and everything else is **unhoarded**. To
+A work of fanfiction is a **fic**. A reader's collection is their **hoard**. To **hoard** a fic is to add it;
+a fic is then **hoarded**, and everything else is **unhoarded**. To
 **unhoard** it is to take it out again. The full list is in
 [docs/UX.md](docs/UX.md#words).
 
@@ -43,11 +43,11 @@ and a single-use invite link will be posted in reply.
 
 It is a hobby server on a home connection, so it may be down at times.
 Download your data now and then, and run your own server if you come to rely
-on it: moving is a matter of exporting from one and adding your stories to
+on it: moving is a matter of exporting from one and adding your fics to
 the other.
 
-If you run a server of your own: sharing between servers (story details, and
-counts of which stories readers finish together, never anyone's hoard) is
+If you run a server of your own: sharing between servers (fic details, and
+counts of which fics readers finish together, never anyone's hoard) is
 planned but not built. This server will be open to it. If you are interested,
 open an issue.
 

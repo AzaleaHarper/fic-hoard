@@ -28,7 +28,7 @@ test('workUrl: canonical URLs, and ids that cannot be real are refused', () => {
   assert.equal(adapterFor('nope'), null);
 });
 
-test('readUrl: the best place to open a story at a chapter', () => {
+test('readUrl: the best place to open a fic at a chapter', () => {
   assert.equal(ffn.readUrl('7', 12), 'https://www.fanfiction.net/s/7/12/');
   assert.equal(ao3.readUrl('42', 1), 'https://archiveofourown.org/works/42');
   assert.equal(ao3.readUrl('42', 8), 'https://archiveofourown.org/works/42/navigate', 'AO3 chapters cannot be addressed by number');
@@ -189,7 +189,7 @@ test('siteOf: any page of a supported site', () => {
   assert.equal(siteOf('nonsense'), null);
 });
 
-test('summaries: the story\'s own, as plain text with its paragraphs', () => {
+test('summaries: the fic\'s own, as plain text with its paragraphs', () => {
   const page = ao3.parseWorkPage(doc('ao3-work.html'), 'https://archiveofourown.org/works/1234567/chapters/333');
   assert.equal(page?.work.summary, 'An invented summary, in two paragraphs.\n\nSecond paragraph,\nwith a line break.', 'the work\'s summary, not the chapter\'s');
   assert.equal(ao3.parseWorkPage(doc('ao3-oneshot.html'), 'https://archiveofourown.org/works/7654321')?.work.summary, undefined, 'no summary is not an empty one');

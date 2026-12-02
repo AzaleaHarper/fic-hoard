@@ -8,11 +8,11 @@ change and every release (see [RELEASING.md](RELEASING.md)).
 
 In order of how often:
 
-1. See what is new in the stories they follow.
+1. See what is new in the fics they follow.
 2. Carry on reading where they left off.
-3. Find a particular story they saved.
-4. Add a story.
-5. Tidy up: move a story between shelves, rate it, note something.
+3. Find a particular fic they saved.
+4. Add a fic.
+5. Tidy up: move a fic between shelves, rate it, note something.
 6. Rarely: connect a device, download or delete their data.
 
 The layout follows that order. Things done often are in front and take one
@@ -22,14 +22,14 @@ tap; things done rarely are one level in, grouped with their own kind.
 
 | Place | Holds | Why there |
 |---|---|---|
-| **Home** | "New since you last looked", then "Continue reading", then a prompt about stories just finished | Tasks 1 and 2: the answer to "what should I read now?" |
-| **Discover** | Two tabs. **For you**: suggestions, each with its reason and the buttons that steer it; what steers your suggestions, folded above the list. **Browse**: search of everything the server knows, with fandom, sort order and "Complete only". Neither shows stories already in the hoard. A card is short; the end of its line of tags ("+7 more", or "More") opens everything known about it. Lists keep loading as the reader scrolls; a tick box at the top of each list turns that into a "Show more" button | Finding something new is its own task, between "what now?" (Home) and "what do I have?" (Hoard). Being offered stories and looking for one are different moods, so each gets its own tab and neither pushes the other down the page. Steering sits with the suggestions it changes. |
-| **Hoard** | Every story the reader keeps. Shelves are a filter (All, Reading, To read, Waiting, Finished, Dropped), with search, filters and sorting | Task 3. A story is found without knowing which shelf it is on. |
-| **Add story** | A button in the header on every screen, opening a small dialog | Task 4 is needed from anywhere, but is not a place to visit. |
-| **A story's card** | Title, state, position; one prominent action (read it); "More" for shelf, chapter, rating, note, remove | Task 5 belongs with the story it changes. |
-| **On the story sites** (browser script) | A small panel in the corner of a story page: whether it is in your hoard, your position, Track / Undo. On listings: your shelf beside each title, or "+ Hoard" | Progress is recorded where reading happens, and stories are added where they are found, without leaving the site. |
-| **In the Android app** | The same screens. The app adds a first-start screen asking for the server, "Add to Fic Hoard" in the phone's share sheet, "This app" on the Account screen, and the **reader**: a story link opens the site's own page inside the app, with one bar under it for what the browser script's panel says (Hoarded / Unhoarded, "Hoard it", the chapter just marked read, Undo), and a way back and "Open in browser" above it | The app is a window onto the reader's server, so nothing has to be learned twice. Most reading happens on a phone, so the place where a story is read is also where its progress is kept. The bar sits under the page, by the thumb, and never covers the text. |
-| **Account** | Sign out (here or everywhere else), the browser script, devices and bridges, invites, your data, privacy, delete account. For the people who run the server: a link to **People** (who has an account; suspend, remove) | Task 6. About the person, not about stories, so it is never mixed in with shelves. |
+| **Home** | "New since you last looked", then "Continue reading", then a prompt about fics just finished | Tasks 1 and 2: the answer to "what should I read now?" |
+| **Discover** | Two tabs. **For you**: suggestions, each with its reason and the buttons that steer it; what steers your suggestions, folded above the list. **Browse**: search of everything the server knows, with fandom, sort order and "Complete only". Neither shows fics already in the hoard. A card is short: two lines of the summary, and the end of its line of tags ("+7 more", or "More") opens everything known about it. Lists keep loading as the reader scrolls | Finding something new is its own task, between "what now?" (Home) and "what do I have?" (Hoard). Being offered fics and looking for one are different moods, so each gets its own tab and neither pushes the other down the page. Steering sits with the suggestions it changes. |
+| **Hoard** | Every fic the reader keeps. Shelves are a filter (All, Reading, To read, Waiting, Finished, Dropped), with search, filters and sorting | Task 3. A fic is found without knowing which shelf it is on. |
+| **Add fic** | A button in the header on every screen, opening a small dialog | Task 4 is needed from anywhere, but is not a place to visit. |
+| **A fic's card** | Title, state, position; one prominent action (read it); "More" for shelf, chapter, rating, note, remove | Task 5 belongs with the fic it changes. |
+| **On the fic sites** (browser script) | A small panel in the corner of a fic page: whether it is in your hoard, your position, Track / Undo. On listings: your shelf beside each title, or "+ Hoard" | Progress is recorded where reading happens, and fics are added where they are found, without leaving the site. |
+| **In the Android app** | The same screens. The app adds a first-start screen asking for the server, "Add to Fic Hoard" in the phone's share sheet, "This app" on the Account screen, and the **reader**: a fic link opens the site's own page inside the app, with one bar under it for what the browser script's panel says (Hoarded / Unhoarded, "Hoard it", the chapter just marked read, Undo), and a way back and "Open in browser" above it | The app is a window onto the reader's server, so nothing has to be learned twice. Most reading happens on a phone, so the place where a fic is read is also where its progress is kept. The bar sits under the page, by the thumb, and never covers the text. |
+| **Account** | Sign out (here or everywhere else), the browser script, devices and bridges, invites, your data, privacy, delete account. For the people who run the server: a link to **People** (who has an account; suspend, remove) | Task 6. About the person, not about fics, so it is never mixed in with shelves. |
 
 Navigation: Home, Discover, Hoard and Account are the only destinations. On a phone
 they sit at the bottom, under the thumb; on a wide screen, in the header.
@@ -43,13 +43,14 @@ documents.
 
 | Word | Means | Seen as |
 |---|---|---|
-| **hoard** (noun) | A reader's own collection: every story they keep, on whatever shelf | "Your hoard", the Hoard tab |
-| **hoard** (verb) | Add a story to your hoard | "Hoard it", "Hoard a story", "+ Hoard" on the story sites |
+| **fic** | A work of fanfiction, whatever its site calls it (a work, a story) | everywhere |
+| **hoard** (noun) | A reader's own collection: every fic they keep, on whatever shelf | "Your hoard", the Hoard tab |
+| **hoard** (verb) | Add a fic to your hoard | "Hoard it", "Hoard a fic", "+ Hoard" on the fic sites |
 | **hoarded** | In your hoard | "Hoarded: To read" |
-| **unhoarded** | Not in your hoard. Discover only ever shows unhoarded stories | "20 unhoarded stories" |
-| **unhoard** | Take a story out of your hoard, with its reading log | "Unhoard", and it asks first |
-| **shelf** | Where a hoarded story sits: To read, Reading, Waiting, Finished, Dropped | the shelf chips |
-| **catalogue** | Every story a server has seen, shared by everyone on it. Details only, never text | Discover |
+| **unhoarded** | Not in your hoard. Discover only ever shows unhoarded fics | "20 unhoarded fics" |
+| **unhoard** | Take a fic out of your hoard, with its reading log | "Unhoard", and it asks first |
+| **shelf** | Where a hoarded fic sits: To read, Reading, Waiting, Finished, Dropped | the shelf chips |
+| **catalogue** | Every fic a server has seen, shared by everyone on it. Details only, never text | Discover |
 | **steer** | Tell suggestions what you want: more like this, less like this, not interested | the buttons on a suggestion |
 | **bridge** | A small program that reports reading from somewhere else, such as an e-reader | Account, "Devices and bridges" |
 
@@ -68,7 +69,7 @@ How the voice is used:
 ## Principles
 
 1. **One prominent action per card**, and it is the thing people came for:
-   open the story where they left off.
+   open the fic where they left off.
 2. **Say it in words.** Every field has a visible label, or always shows a
    value that says what it is ("Any fandom", "Longest first"). Buttons say
    what will happen ("Mark chapter 8 read"), and a symbol never stands
@@ -126,7 +127,7 @@ and answers these, screen by screen:
 - After every refusal: is what was typed still there, and is the way forward clear?
 - After a filter, "Show more" or a button on a card far down a list: is the
   reader still where they were?
-- How many stories fit on one phone screen? Is every line on a card earning
+- How many fics fit on one phone screen? Is every line on a card earning
   its place?
 - Do Back, reload and a shared link do what a person would expect?
 

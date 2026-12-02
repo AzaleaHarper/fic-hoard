@@ -172,7 +172,7 @@ test('people: an account can be erased alone, or with everyone it let in', async
   assert.equal((await s.call('GET', '/v1/account', undefined, ben)).status, 401);
   assert.equal((await s.call('GET', '/v1/account', undefined, dan)).status, 200);
   assert.deepEqual((await s.call('GET', '/v1/invites', undefined, boss)).body.invites.filter((i: { used: boolean }) => !i.used), [], 'unused invites they made are withdrawn');
-  assert.equal((await s.call('PUT', '/v1/library', { work: AO3 }, dan)).body.work.title, 'An Invented Title', 'story details are not personal data and stay');
+  assert.equal((await s.call('PUT', '/v1/library', { work: AO3 }, dan)).body.work.title, 'An Invented Title', 'fic details are not personal data and stay');
 });
 
 test('api tokens: a device token works and can be revoked', async () => {
@@ -309,7 +309,7 @@ test('updates: new chapters and completion are announced once, with unread words
   assert.equal((await s.call('GET', '/v1/updates', undefined, t)).body.updates.length, 0);
 });
 
-test('updates: first details for a story added by link are not announced as new chapters', async () => {
+test('updates: first details for a fic added by link are not announced as new chapters', async () => {
   const s = setup();
   const t = await s.signUp();
   await s.call('PUT', '/v1/library', { work: AO3, status: 'waiting' }, t);
@@ -330,10 +330,10 @@ test('catalogue: a stale cached page does not overwrite newer data; deleted chap
   assert.equal((await s.call('GET', '/v1/library/ao3/1234', undefined, t)).body.work.chaptersPosted, 6);
 });
 
-test('observations: only known fields are kept; the summary is one of them, story text is not', async () => {
+test('observations: only known fields are kept; the summary is one of them, fic text is not', async () => {
   const s = setup();
   const t = await s.signUp();
-  const r = await s.call('POST', '/v1/observations', { works: [{ ...meta(), summary: 'author text', body: 'story text' }] }, t);
+  const r = await s.call('POST', '/v1/observations', { works: [{ ...meta(), summary: 'author text', body: 'fic text' }] }, t);
   assert.deepEqual(r.body, { accepted: 1 });
   await s.call('PUT', '/v1/library', { work: AO3 }, t);
   const stored = (await s.call('GET', '/v1/library/ao3/1234', undefined, t)).body.work.meta;

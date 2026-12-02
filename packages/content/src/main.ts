@@ -1,11 +1,11 @@
 /**
- * The script that runs on story sites. On a story page it reports what the
- * page says about the story and, for stories in the reader's hoard, marks a
+ * The script that runs on fic sites. On a fic page it reports what the
+ * page says about the fic and, for fics in the reader's hoard, marks a
  * chapter read when its end has been on screen. On a listing page it tells the
- * server what is listed and marks which stories the reader already has.
+ * server what is listed and marks which fics the reader already has.
  *
- * It sends what describes a story: titles, tags, counts, dates and the author's
- * summary. Never story text.
+ * It sends what describes a fic: titles, tags, counts, dates and the author's
+ * summary. Never fic text.
  */
 import { siteOf } from '@fic-hoard/core';
 import type { PageRead, SiteAdapter, WorkMeta } from '@fic-hoard/core';
@@ -89,7 +89,7 @@ async function storyPage(server: Server, adapter: SiteAdapter, read: PageRead, d
   const work = read.work;
   await server.call('POST', '/observations', { works: [work] });
   let entry: Entry | undefined = (await server.call('POST', '/library/lookup', { works: [refOf(work)] })).entries[0];
-  // The chapter this page gets the reader to: the one shown, or the last one when the whole story is shown.
+  // The chapter this page gets the reader to: the one shown, or the last one when the whole fic is shown.
   const here = read.entireWork ? (work.chaptersPosted ?? 1) : (read.chapterIndex ?? 1);
 
   const describe = (e: Entry) => `${SHELF[e.status] ?? e.status} · chapter ${e.lastChapter} of ${e.work.chaptersPosted ?? '?'}`;
@@ -101,7 +101,7 @@ async function storyPage(server: Server, adapter: SiteAdapter, read: PageRead, d
     watch();
   };
   const show = () => {
-    if (!entry) return panel.show('Unhoarded: this story is not in your hoard.', [{ label: 'Hoard it', run: track, primary: true }]);
+    if (!entry) return panel.show('Unhoarded: this fic is not in your hoard.', [{ label: 'Hoard it', run: track, primary: true }]);
     panel.show(`Hoarded: ${describe(entry)}`);
   };
 
@@ -189,7 +189,7 @@ async function listingPage(server: Server, adapter: SiteAdapter, listing: WorkMe
     });
     anchor.append(button);
   };
-  const summarise = () => panel.show(`${mine.size} of the ${listing.length} stories on this page are hoarded.`);
+  const summarise = () => panel.show(`${mine.size} of the ${listing.length} fics on this page are hoarded.`);
   for (const { siteWorkId, anchor } of adapter.listingAnchors(doc)) mark(anchor, siteWorkId);
   summarise();
 }

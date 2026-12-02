@@ -72,8 +72,8 @@ export function workRef(v: unknown, name = 'work'): WorkRef {
 }
 
 /**
- * Check and trim what a client says about a story. Anything not listed here is dropped,
- * so story text cannot be smuggled into the catalogue. The author's summary is kept, as
+ * Check and trim what a client says about a fic. Anything not listed here is dropped,
+ * so fic text cannot be smuggled into the catalogue. The author's summary is kept, as
  * plain text of limited length.
  */
 export function workMeta(v: unknown, name = 'meta'): WorkMeta {

@@ -21,16 +21,16 @@ makes are all a bridge needs ([docs/API.md](../../docs/API.md)).
   ever moves forward, so a late sync cannot undo reading done elsewhere.
 - A book you have finished is marked finished.
 - A book on the Kobo that you have not opened is put on your To read shelf.
-- Optionally, the other direction: a story you hoard in the app, that your
+- Optionally, the other direction: a fic you hoard in the app, that your
   calibre library does not have, is handed to a command of yours
   (`FICHOARD_WANTED_CMD`) so it can be fetched for the Kobo.
 
 ## What you need
 
 - calibre-web with Kobo sync working for your user.
-- Each fanfiction book in calibre has a `url` identifier holding the story's
+- Each fanfiction book in calibre has a `url` identifier holding the fic's
   address. The FanFicFare calibre plugin and `fanficfare` both set it.
-- A metadata file per story, as written by `fanficfare --json-meta-file`.
+- A metadata file per fic, as written by `fanficfare --json-meta-file`.
   The bridge needs it to know how many chapters your copy has.
 
 ## Set it up
@@ -68,18 +68,18 @@ To withdraw the bridge's access, remove its token on the Account screen.
 
 To your Fic Hoard server, over the address you give it, and nowhere else:
 
-- which story (site and story number), how far through your copy you are,
+- which fic (site and fic number), how far through your copy you are,
   how many chapters your copy has, when the Kobo last synced it, and the
   word "kobo-bridge";
-- what describes the story, so the server knows it without visiting the
+- what describes the fic, so the server knows it without visiting the
   site: title, authors, fandoms, pairings, characters, tags, warnings,
   rating, language, word and chapter counts, the dates it was posted and
   updated, and the author's summary.
 
-Never sent, and never read by the bridge: the story's text; your Kobo's
+Never sent, and never read by the bridge: the fic's text; your Kobo's
 serial number or name; your calibre-web password; file names or paths; and
 the personal fields FanFicFare can put in its metadata file (whether you
-bookmarked or marked the story on the site, and your bookmark notes).
+bookmarked or marked the fic on the site, and your bookmark notes).
 
 The token is read from the environment or a file and is never printed. The
-log names the stories reported, by their site and number.
+log names the fics reported, by their site and number.

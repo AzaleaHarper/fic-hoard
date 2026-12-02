@@ -9,9 +9,9 @@ e-reader or another tool. There is no second, private interface.
   in, or from `POST /v1/tokens` (a named token for one device or bridge, which
   can be revoked without changing the password).
 - Errors: `{"error": {"code": "...", "message": "..."}}` with a 4xx status.
-- Only what describes a story is accepted: its details and the author's
+- Only what describes a fic is accepted: its details and the author's
   summary (`summary`, plain text, at most 5,000 characters). Unknown fields
-  are dropped, so story text cannot be stored even by mistake. A report
+  are dropped, so fic text cannot be stored even by mistake. A report
   without a summary does not erase one already held.
 
 ## Identifying a work
@@ -74,13 +74,13 @@ The response is the library entry, plus `"moved": true|false`:
             "readUrl": "https://archiveofourown.org/works/1234/navigate", … } }
 ```
 
-`work.readUrl` is where to open the story to carry on: the next unread chapter
+`work.readUrl` is where to open the fic to carry on: the next unread chapter
 where the site can be linked by chapter number, otherwise its chapter list.
 
 
 ## Library
 
-The reader's own stories. The apps call this the reader's hoard.
+The reader's own fics. The apps call this the reader's hoard.
 
 | Request | Does |
 |---|---|
@@ -107,9 +107,9 @@ the history allows it, `newWords` and `unreadWords`.
 
 | Request | Does |
 |---|---|
-| `GET /v1/discover/search?q=&fandom=&site=&complete=1&sort=&hideMine=1&limit=&offset=` | Search the catalogue. `sort`: `updated` (default), `longest`, `shortest`, `title`. Each story carries `shelf` (the reader's, or null). `hideMine=1` leaves out stories the reader already has; `inLibrary` says how many matches they have either way. |
-| `GET /v1/discover/fandoms` | Fandoms in the catalogue with story counts. |
-| `GET /v1/discover/recommendations?limit=&offset=&complete=1` | Suggestions, best first, each with up to three `reasons` (`kind`, `tag`, `because`, `explicit`); `total` (how many there are) and `catalogue` (how many stories there were to choose from). |
+| `GET /v1/discover/search?q=&fandom=&site=&complete=1&sort=&hideMine=1&limit=&offset=` | Search the catalogue. `sort`: `updated` (default), `longest`, `shortest`, `title`. Each fic carries `shelf` (the reader's, or null). `hideMine=1` leaves out fics the reader already has; `inLibrary` says how many matches they have either way. |
+| `GET /v1/discover/fandoms` | Fandoms in the catalogue with fic counts. |
+| `GET /v1/discover/recommendations?limit=&offset=&complete=1` | Suggestions, best first, each with up to three `reasons` (`kind`, `tag`, `because`, `explicit`); `total` (how many there are) and `catalogue` (how many fics there were to choose from). |
 | `PUT /v1/signals/:site/:id` `{signal?, aspects?, hidden?}` | Steer suggestions. `signal`: `more`, `less`, `exclude` (do not learn from it) or `null`. `aspects` narrows more / less to any of `pairing`, `tropes`, `fandom`, `author`, `length`. `hidden: true` = never suggest it. |
 | `GET /v1/signals` · `DELETE /v1/signals/:site/:id` | Everything the reader has said; take one back. |
 | `GET /v1/exclusions` · `PUT /v1/exclusions` `{tags}` | Tags never to suggest. |

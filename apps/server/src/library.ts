@@ -29,7 +29,7 @@ export interface Entry {
     site: string;
     siteWorkId: string;
     url: string;
-    /** Where to open the story to carry on reading: the next unread chapter where the site allows it. */
+    /** Where to open the fic to carry on reading: the next unread chapter where the site allows it. */
     readUrl: string;
     title: string;
     chaptersPosted: number | null;
@@ -53,9 +53,9 @@ export interface Entry {
   newlyComplete: boolean;
   rating: number | null;
   note: string | null;
-  /** What the reader has told the recommender about this story: more | less | exclude, or null. */
+  /** What the reader has told the recommender about this fic: more | less | exclude, or null. */
   signal: string | null;
-  /** Parts of the story a more / less signal is narrowed to; empty = all of it. */
+  /** Parts of the fic a more / less signal is narrowed to; empty = all of it. */
   aspects: string[];
   addedAt: string;
   startedAt: string | null;
@@ -110,7 +110,7 @@ function workById(db: Db, id: number): WorkRow {
 export function getEntry(db: Db, userId: number, ref: WorkRef): Entry {
   const work = db.prepare('SELECT * FROM works WHERE site = ? AND site_work_id = ?').get(ref.site, ref.siteWorkId) as WorkRow | undefined;
   const lib = work && getRow(db, userId, work.id);
-  if (!work || !lib) throw notFound('That story is not in your hoard.');
+  if (!work || !lib) throw notFound('That fic is not in your hoard.');
   return toEntry(db, lib, work);
 }
 
@@ -159,7 +159,7 @@ function applyStatus(db: Db, userId: number, work: WorkRow, status: Status, now:
        finished_at = CASE WHEN ? = 'finished' THEN COALESCE(finished_at, ?) ELSE NULL END
      WHERE user_id = ? AND work_id = ?`,
   ).run(status, status, now, status, now, userId, work.id);
-  // Putting a story on the Finished shelf says "I have read all of it": everything posted counts as read.
+  // Putting a fic on the Finished shelf says "I have read all of it": everything posted counts as read.
   if (status === 'finished' && work.chapters_posted != null) {
     db.prepare('UPDATE library SET last_chapter = MAX(last_chapter, ?), seen_chapters = MAX(seen_chapters, ?), seen_complete = ?, progress_at = COALESCE(progress_at, ?) WHERE user_id = ? AND work_id = ?')
       .run(work.chapters_posted, work.chapters_posted, work.complete, now, userId, work.id);
@@ -248,7 +248,7 @@ export function patchEntry(
   patch: { status?: Status; rating?: number | null; note?: string | null }, now: string,
 ): Entry {
   const work = db.prepare('SELECT * FROM works WHERE site = ? AND site_work_id = ?').get(ref.site, ref.siteWorkId) as WorkRow | undefined;
-  if (!work || !getRow(db, userId, work.id)) throw notFound('That story is not in your hoard.');
+  if (!work || !getRow(db, userId, work.id)) throw notFound('That fic is not in your hoard.');
   if (patch.status) applyStatus(db, userId, work, patch.status, now);
   if (patch.rating !== undefined) db.prepare('UPDATE library SET rating = ? WHERE user_id = ? AND work_id = ?').run(patch.rating, userId, work.id);
   if (patch.note !== undefined) db.prepare('UPDATE library SET note = ? WHERE user_id = ? AND work_id = ?').run(patch.note, userId, work.id);
@@ -257,9 +257,9 @@ export function patchEntry(
 
 export function removeEntry(db: Db, userId: number, ref: WorkRef): void {
   const work = db.prepare('SELECT id FROM works WHERE site = ? AND site_work_id = ?').get(ref.site, ref.siteWorkId) as { id: number } | undefined;
-  if (!work) throw notFound('That story is not in your hoard.');
+  if (!work) throw notFound('That fic is not in your hoard.');
   const r = db.prepare('DELETE FROM library WHERE user_id = ? AND work_id = ?').run(userId, work.id);
-  if (r.changes === 0) throw notFound('That story is not in your hoard.');
+  if (r.changes === 0) throw notFound('That fic is not in your hoard.');
   db.prepare('DELETE FROM reads WHERE user_id = ? AND work_id = ?').run(userId, work.id);
 }
 
