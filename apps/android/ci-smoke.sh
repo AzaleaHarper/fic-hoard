@@ -283,17 +283,23 @@ shot 07-reader-listing
 in_catalogue() { curl -s -H "authorization: Bearer $TOKEN" "$API/discover/search?q=listed" | grep -q '"siteWorkId":"111"'; }
 until_ok 10 in_catalogue || fail "the listing's fics did not reach the catalogue"
 echo "PASS: a listing is counted and its fics reach the catalogue"
+# Either of the page's two "+ Hoard" buttons will do: the web view does not always say where the
+# first one is until it has drawn it, and then the one pressed is the second fic's.
+had=$(hoarded)
+one_more() { [ "$(hoarded)" -gt "$had" ]; }
+other=222
 if tap_text '+ Hoard'; then
-  # One press is not always felt: the web view tells the test where a button is a moment before the
-  # page has drawn it there. Three runs gave three results, so: press, look, and press again if not.
+  # One press is not always felt, for the same reason. So: press, look, and press again if not.
   added=no
   for _ in 1 2 3 4; do
-    if chapter_is ao3/111 0 6; then added=yes; break; fi
-    # Pressed again only while the bar still counts none. Once it counts one the press was felt, and
-    # the first "+ Hoard" left on the page belongs to the other fic.
+    if until_ok 6 one_more; then added=yes; break; fi
+    # Pressed again only while the bar still counts none: once it counts one the press was felt.
     if screen_text | grep -q '0 of the 2 fics on this page'; then tap_text '+ Hoard' || true; fi
   done
-  [ "$added" = yes ] || chapter_is ao3/111 0 6 || fail "+ Hoard on a listing did not add the fic"
+  [ "$added" = yes ] || until_ok 6 one_more || fail "+ Hoard on a listing did not add the fic"
+  [ "$(hoarded)" = "$((had + 1))" ] || fail "+ Hoard on a listing added more than the one fic"
+  chapter_is ao3/111 0 1 || other=111
+  chapter_is "ao3/$([ "$other" = 222 ] && echo 111 || echo 222)" 0 5 || fail "the fic added from the listing was not put down as not started"
   appears '1 of the 2 fics on this page are hoarded' 10 || fail "the bar did not count the fic just hoarded"
   shot 08-reader-listing-hoarded
   echo "PASS: + Hoard on a listing adds the fic"
@@ -305,7 +311,7 @@ fi
 appears 'on which shelf' 10 || fail "hoarding the rest of a page did not ask which shelf"
 shot 08a-which-shelf
 tap_text 'Finished' || fail "the question had no Finished shelf to choose"
-on_finished() { curl -s -H "authorization: Bearer $TOKEN" "$API/library/ao3/222" | grep -q '"status":"finished"'; }
+on_finished() { curl -s -H "authorization: Bearer $TOKEN" "$API/library/ao3/$other" | grep -q '"status":"finished"'; }
 until_ok 15 on_finished || fail "the rest of the listing was not hoarded onto the chosen shelf"
 appears '2 of the 2 fics on this page are hoarded' 10 || fail "the bar did not count the whole page as hoarded"
 # The sample listing has the site's pager under it: with the page done, the bar leads to the next one.
