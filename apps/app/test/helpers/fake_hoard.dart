@@ -26,8 +26,13 @@ class FakeHoard {
   final _hoards = <String, Map<String, Entry>>{};
   var _made = 0;
 
-  /// A client of this server, as a device would hold one.
-  HoardApi client({String? token}) => _FakeApi(this, token);
+  /// A client of this server, as a device would hold one. [server] is the
+  /// address the device believes it is at.
+  HoardApi client({Uri? server, String? token}) =>
+      _FakeApi(this, server ?? _origin, token);
+
+  /// Ends every sign-in, as "sign out everywhere" on another device does.
+  void endSignIns() => _tokens.clear();
 
   /// Makes an account without going through the app, and signs it in.
   String join(String username, {String password = 'correct horse battery'}) {
@@ -46,15 +51,15 @@ class FakeHoard {
 final Uri _origin = Uri.parse('http://fake.hoard');
 
 class _FakeApi implements HoardApi {
-  new(this._at, this.token);
+  new(this._at, this.server, this.token);
 
   final FakeHoard _at;
 
   @override
-  String? token;
+  final Uri server;
 
   @override
-  Uri get server => _origin;
+  String? token;
 
   /// Every answer comes a turn later, as an answer from a server does.
   Future<T> _answer<T>(T Function() answer) async {

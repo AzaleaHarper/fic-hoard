@@ -1,0 +1,207 @@
+import 'package:fic_hoard/core/api/api_failure.dart';
+import 'package:fic_hoard/core/app_store.dart';
+import 'package:fic_hoard/core/session.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/fake_hoard.dart';
+
+const _password = 'correct horse battery';
+
+void main() {
+  late FakeHoard hoard;
+  late MemoryStore store;
+
+  Session session({Uri? home}) => Session(
+    store: store,
+    connect: (address) => hoard.client(server: address),
+    home: home,
+  );
+
+  setUp(() {
+    hoard = FakeHoard();
+    store = MemoryStore();
+  });
+
+  group('the address a reader types', () {
+    const cases = {
+      'hoard.example': 'https://hoard.example',
+      '  hoard.example  ': 'https://hoard.example',
+      'https://hoard.example/': 'https://hoard.example',
+      'HTTPS://Hoard.Example/hoard?x=1': 'https://hoard.example',
+      'http://192.168.0.15:8880': 'http://192.168.0.15:8880',
+      'hoard.example:8443/': 'https://hoard.example:8443',
+    };
+    for (final MapEntry(key: typed, value: used) in cases.entries) {
+      test('"$typed" is $used', () {
+        expect('${serverAddress(typed)}', used);
+      });
+    }
+
+    for (final typed in ['', '   ', 'https://', 'http:///nowhere']) {
+      test('"$typed" is no address', () {
+        expect(serverAddress(typed), isNull);
+      });
+    }
+  });
+
+  test('a first start asks for a server', () async {
+    final s = session();
+    expect(s.stage, SessionStage.starting);
+
+    await s.start();
+
+    expect(s.stage, SessionStage.needsServer);
+    expect(s.busy, isFalse);
+  });
+
+  test('a server is taken only if a Fic Hoard server answers there', () async {
+    final s = session();
+    await s.start();
+
+    await expectLater(s.chooseServer('  '), throwsFormatException);
+    hoard.unreachable = true;
+    await expectLater(
+      s.chooseServer('hoard.example'),
+      throwsA(isA<Unreachable>()),
+    );
+    expect(s.stage, SessionStage.needsServer);
+    expect(await store.read(StoreKey.server), isNull);
+
+    hoard.unreachable = false;
+    await s.chooseServer('hoard.example');
+
+    expect(s.stage, SessionStage.signedOut);
+    expect('${s.api!.server}', 'https://hoard.example');
+    expect(await store.read(StoreKey.server), 'https://hoard.example');
+  });
+
+  test('a sign-in is kept, and found again at the next start', () async {
+    hoard.join('reader');
+    final first = session();
+    await first.start();
+    await first.chooseServer('hoard.example');
+
+    await first.signIn(username: 'reader', password: _password);
+
+    expect(first.stage, SessionStage.signedIn);
+    expect(first.account!.username, 'reader');
+    expect(await store.read(StoreKey.token), isNotNull);
+
+    final second = session();
+    await second.start();
+
+    expect(second.stage, SessionStage.signedIn);
+    expect(second.account!.username, 'reader');
+  });
+
+  test('a refused sign-in changes nothing and says why', () async {
+    hoard.join('reader');
+    final s = session();
+    await s.start();
+    await s.chooseServer('hoard.example');
+
+    await expectLater(
+      s.signIn(username: 'reader', password: 'not the password'),
+      throwsA(isA<ApiError>().having((e) => e.code, 'code', 'bad_credentials')),
+    );
+
+    expect(s.stage, SessionStage.signedOut);
+    expect(s.busy, isFalse);
+    expect(await store.read(StoreKey.token), isNull);
+  });
+
+  test('a new account is signed in at once', () async {
+    final s = session();
+    await s.start();
+    await s.chooseServer('hoard.example');
+
+    await s.createAccount(username: 'newcomer', password: _password);
+
+    expect(s.stage, SessionStage.signedIn);
+    expect(s.account!.username, 'newcomer');
+  });
+
+  test('a sign-in ended elsewhere is forgotten here', () async {
+    final token = hoard.join('reader');
+    await store.write(StoreKey.server, 'https://hoard.example');
+    await store.write(StoreKey.token, token);
+    hoard.endSignIns();
+
+    final s = session();
+    await s.start();
+
+    expect(s.stage, SessionStage.signedOut);
+    expect(await store.read(StoreKey.token), isNull);
+  });
+
+  test('a server that does not answer is not a sign-out', () async {
+    final token = hoard.join('reader');
+    await store.write(StoreKey.server, 'https://hoard.example');
+    await store.write(StoreKey.token, token);
+    hoard.unreachable = true;
+
+    final s = session();
+    await s.start();
+
+    expect(s.stage, SessionStage.unreachable);
+    expect(await store.read(StoreKey.token), token);
+
+    hoard.unreachable = false;
+    await s.retry();
+
+    expect(s.stage, SessionStage.signedIn);
+  });
+
+  test(
+    'signing out forgets the sign-in, even with no server to tell',
+    () async {
+      final token = hoard.join('reader');
+      await store.write(StoreKey.server, 'https://hoard.example');
+      await store.write(StoreKey.token, token);
+      final s = session();
+      await s.start();
+      hoard.unreachable = true;
+
+      await s.signOut();
+
+      expect(s.stage, SessionStage.signedOut);
+      expect(await store.read(StoreKey.token), isNull);
+      expect(await store.read(StoreKey.server), 'https://hoard.example');
+    },
+  );
+
+  test('another server can be chosen: the first is forgotten', () async {
+    final s = session();
+    await s.start();
+    await s.chooseServer('hoard.example');
+
+    await s.forgetServer();
+
+    expect(s.stage, SessionStage.needsServer);
+    expect(await store.read(StoreKey.server), isNull);
+  });
+
+  test('in a browser the server is the one the page came from', () async {
+    final s = session(home: Uri.parse('https://hoard.example'));
+
+    await s.start();
+
+    expect(s.choosesServer, isFalse);
+    expect(s.stage, SessionStage.signedOut);
+    expect('${s.api!.server}', 'https://hoard.example');
+  });
+
+  test('busy is true exactly while a question is unanswered', () async {
+    final s = session();
+    final seen = <bool>[];
+    s.addListener(() => seen.add(s.busy));
+
+    final asking = s.start();
+    expect(s.busy, isTrue);
+    await asking;
+
+    expect(s.busy, isFalse);
+    expect(seen.first, isTrue);
+    expect(seen.last, isFalse);
+  });
+}

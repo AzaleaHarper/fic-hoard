@@ -100,11 +100,191 @@ abstract class AppLocalizations {
   /// **'Fic Hoard'**
   String get appName;
 
-  /// One line under the name on the first screen.
+  /// One line under the name on the first screens.
   ///
   /// In en, this message translates to:
-  /// **'Keep track of the fanfiction you read.'**
+  /// **'Keep track of the fics you are reading.'**
   String get startTagline;
+
+  /// No description provided for @serverIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the address of your Fic Hoard server. It is the address you open Fic Hoard at in a browser.'**
+  String get serverIntro;
+
+  /// No description provided for @serverLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Server address'**
+  String get serverLabel;
+
+  /// No description provided for @serverConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get serverConnect;
+
+  /// No description provided for @serverEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the address first.'**
+  String get serverEmpty;
+
+  /// No description provided for @serverNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'No Fic Hoard server answered at that address. Check it and try again.'**
+  String get serverNoAnswer;
+
+  /// No description provided for @authUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get authUsername;
+
+  /// No description provided for @authPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get authPassword;
+
+  /// No description provided for @authNewPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password (10 or more characters)'**
+  String get authNewPassword;
+
+  /// No description provided for @authInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite code'**
+  String get authInvite;
+
+  /// No description provided for @authSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get authSignIn;
+
+  /// No description provided for @authCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get authCreate;
+
+  /// No description provided for @authToCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'New here? Create an account'**
+  String get authToCreate;
+
+  /// No description provided for @authToSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Have an account? Sign in'**
+  String get authToSignIn;
+
+  /// No description provided for @authInvited.
+  ///
+  /// In en, this message translates to:
+  /// **'You have been invited. Choose a username and password to start.'**
+  String get authInvited;
+
+  /// No description provided for @authInviteOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This server is invite-only for now.'**
+  String get authInviteOnly;
+
+  /// No description provided for @authClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'This server is not taking new accounts. To get one, ask the person who runs it.'**
+  String get authClosed;
+
+  /// No description provided for @authOtherServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Use another server'**
+  String get authOtherServer;
+
+  /// No description provided for @authServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected to {server}.'**
+  String authServer(String server);
+
+  /// No description provided for @authFillIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill in every box first.'**
+  String get authFillIn;
+
+  /// No description provided for @unreachableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fic Hoard could not reach your server'**
+  String get unreachableTitle;
+
+  /// No description provided for @unreachableText.
+  ///
+  /// In en, this message translates to:
+  /// **'{server} did not answer. Nothing is lost: try again in a moment.'**
+  String unreachableText(String server);
+
+  /// No description provided for @unreachableRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get unreachableRetry;
+
+  /// No description provided for @problemUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not answer. Check your connection and try again.'**
+  String get problemUnreachable;
+
+  /// No description provided for @tabHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get tabHome;
+
+  /// No description provided for @tabDiscover.
+  ///
+  /// In en, this message translates to:
+  /// **'Discover'**
+  String get tabDiscover;
+
+  /// No description provided for @tabHoard.
+  ///
+  /// In en, this message translates to:
+  /// **'Hoard'**
+  String get tabHoard;
+
+  /// No description provided for @tabAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get tabAccount;
+
+  /// No description provided for @accountSignedInAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in as {username}.'**
+  String accountSignedInAs(String username);
+
+  /// No description provided for @accountSignOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get accountSignOut;
+
+  /// No description provided for @comingSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'This screen is being rebuilt.'**
+  String get comingSoon;
 }
 
 class _AppLocalizationsDelegate

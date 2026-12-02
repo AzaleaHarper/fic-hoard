@@ -1,7 +1,62 @@
 {
   "@@locale": "en",
   "appName": "Fic Hoard",
-  "@appName": { "description": "The name of the app. Not translated." },
-  "startTagline": "Keep track of the fanfiction you read.",
-  "@startTagline": { "description": "One line under the name on the first screen." }
+  "@appName": {
+    "description": "The name of the app. Not translated."
+  },
+  "startTagline": "Keep track of the fics you are reading.",
+  "@startTagline": {
+    "description": "One line under the name on the first screens."
+  },
+  "serverIntro": "Enter the address of your Fic Hoard server. It is the address you open Fic Hoard at in a browser.",
+  "serverLabel": "Server address",
+  "serverConnect": "Connect",
+  "serverEmpty": "Enter the address first.",
+  "serverNoAnswer": "No Fic Hoard server answered at that address. Check it and try again.",
+  "authUsername": "Username",
+  "authPassword": "Password",
+  "authNewPassword": "Password (10 or more characters)",
+  "authInvite": "Invite code",
+  "authSignIn": "Sign in",
+  "authCreate": "Create account",
+  "authToCreate": "New here? Create an account",
+  "authToSignIn": "Have an account? Sign in",
+  "authInvited": "You have been invited. Choose a username and password to start.",
+  "authInviteOnly": "This server is invite-only for now.",
+  "authClosed": "This server is not taking new accounts. To get one, ask the person who runs it.",
+  "authOtherServer": "Use another server",
+  "authServer": "Connected to {server}.",
+  "@authServer": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "authFillIn": "Fill in every box first.",
+  "unreachableTitle": "Fic Hoard could not reach your server",
+  "unreachableText": "{server} did not answer. Nothing is lost: try again in a moment.",
+  "@unreachableText": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "unreachableRetry": "Try again",
+  "problemUnreachable": "The server did not answer. Check your connection and try again.",
+  "tabHome": "Home",
+  "tabDiscover": "Discover",
+  "tabHoard": "Hoard",
+  "tabAccount": "Account",
+  "accountSignedInAs": "Signed in as {username}.",
+  "@accountSignedInAs": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "accountSignOut": "Sign out",
+  "comingSoon": "This screen is being rebuilt."
 }

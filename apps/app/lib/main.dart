@@ -1,4 +1,9 @@
+import 'dart:async';
+
 import 'package:fic_hoard/app.dart';
+import 'package:fic_hoard/core/api/api_client.dart';
+import 'package:fic_hoard/core/app_store.dart';
+import 'package:fic_hoard/core/session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
@@ -12,5 +17,12 @@ void main() {
   // that cannot see the picture.
   usePathUrlStrategy();
   if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
-  runApp(const FicHoardApp());
+  final session = Session(
+    store: DeviceStore(),
+    connect: (server) => ApiClient(server: server),
+    // In a browser the app is a page of its server: that server, always.
+    home: kIsWeb ? Uri.parse(Uri.base.origin) : null,
+  );
+  unawaited(session.start());
+  runApp(FicHoardApp(session: session));
 }

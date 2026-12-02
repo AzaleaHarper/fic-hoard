@@ -1,0 +1,102 @@
+import 'package:fic_hoard/core/theme.dart';
+import 'package:fic_hoard/generated/app_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The frame of every screen shown before the reader is in: the app's name,
+/// a line about it, and whatever the screen is for, in one narrow column.
+class FrontPage extends StatelessWidget {
+  const new({required this.children, super.key});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(22),
+                      // Decoration: the name under it says what this is.
+                      child: Image.asset(
+                        'assets/icon.png',
+                        width: 96,
+                        height: 96,
+                        excludeFromSemantics: true,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      words.appName,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineMedium,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    words.startTagline,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: HoardColors.of(context).muted,
+                    ),
+                  ),
+                  ...children,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A sentence about something that went wrong, said beside what it is
+/// about and announced to a screen reader when it appears.
+class Problem extends StatelessWidget {
+  const new(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      liveRegion: true,
+      child: Text(
+        text,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: theme.colorScheme.error,
+        ),
+      ),
+    );
+  }
+}
+
+/// A quieter line: an explanation, not a heading and not a problem.
+class Quiet extends StatelessWidget {
+  const new(this.text, {this.center = false, super.key});
+
+  final String text;
+  final bool center;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    textAlign: center ? TextAlign.center : null,
+    style: Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(color: HoardColors.of(context).muted),
+  );
+}

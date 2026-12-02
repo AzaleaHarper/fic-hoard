@@ -17,7 +17,7 @@ fix_check() {
   echo "$out"
   return 1
 }
-run "format" dart format --output=none --set-exit-if-changed lib test integration_test
+run "format" dart format --output=none --set-exit-if-changed lib test
 run "dart fix" fix_check
 run "analyze" flutter analyze --fatal-infos
 run "test" flutter test

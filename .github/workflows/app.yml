@@ -58,6 +58,14 @@ jobs:
           git diff --exit-code -- lib
       - name: Format, dart fix, analyze, test
         run: bash tool/check.sh
+      # A picture of every screen (light and dark, phone and wide), for a person to look through.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: screens
+          path: apps/app/build/screens
+          if-no-files-found: error
+          retention-days: 14
 
   build:
     name: build (web, Android)

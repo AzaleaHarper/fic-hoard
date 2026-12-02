@@ -54,7 +54,7 @@ class HoardColors extends ThemeExtension<HoardColors> {
     brand: Color(0xFF2A1F45),
     onBrand: Color(0xFFFFFFFF),
     chosen: Color(0xFFF1ECFF),
-    onChosen: Color(0xFF2A1F45),
+    onChosen: Color(0xFF171226),
   );
 
   /// The colours for wherever [context] is.
