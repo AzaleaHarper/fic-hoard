@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:fic_hoard/core/discover.dart';
 import 'package:fic_hoard/core/hoard.dart';
+import 'package:fic_hoard/core/my_account.dart';
 import 'package:fic_hoard/core/session.dart';
 import 'package:fic_hoard/core/theme.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
@@ -21,7 +22,7 @@ const _wide = 720.0;
 const _barKey = Key('places');
 
 /// The widest a column of reading gets.
-const _column = 760.0;
+const placeColumn = 760.0;
 
 /// What is around every screen of a reader who is signed in: the app's name,
 /// the way to hoard a fic, and the four places. It holds the reader's
@@ -38,6 +39,7 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   late final Hoard _hoard;
   late final Discover _discover;
+  late final MyAccount _mine;
   final _folds = Folds();
 
   @override
@@ -58,11 +60,13 @@ class _AppShellState extends State<AppShell> {
       hoard: _hoard,
       onSignedOut: session.signedOutElsewhere,
     );
+    _mine = MyAccount(api: session.api!, session: session);
     unawaited(_hoard.load());
   }
 
   @override
   void dispose() {
+    _mine.dispose();
     _discover.dispose();
     _hoard.dispose();
     super.dispose();
@@ -89,6 +93,7 @@ class _AppShellState extends State<AppShell> {
       providers: [
         ChangeNotifierProvider<Hoard>.value(value: _hoard),
         ChangeNotifierProvider<Discover>.value(value: _discover),
+        ChangeNotifierProvider<MyAccount>.value(value: _mine),
         Provider<Folds>.value(value: _folds),
       ],
       child: Builder(
@@ -376,7 +381,7 @@ class PlaceBody extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) => ListView.builder(
       padding: EdgeInsets.symmetric(
-        horizontal: math.max(16, (box.maxWidth - _column) / 2),
+        horizontal: math.max(16, (box.maxWidth - placeColumn) / 2),
         vertical: 18,
       ),
       itemCount: children.length,
@@ -436,30 +441,6 @@ class HoardNotReady extends StatelessWidget {
             child: Text(words.unreachableRetry),
           ),
         ),
-      ],
-    );
-  }
-}
-
-/// A place whose screen has not been built in this app yet.
-class ComingPage extends StatelessWidget {
-  const new({required this.title, this.children = const [], super.key});
-
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final words = AppLocalizations.of(context);
-    return PlaceBody(
-      children: [
-        Semantics(
-          header: true,
-          child: Text(title, style: Theme.of(context).textTheme.headlineSmall),
-        ),
-        const SizedBox(height: 8),
-        Text(words.comingSoon),
-        ...children,
       ],
     );
   }

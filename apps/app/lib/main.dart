@@ -4,6 +4,7 @@ import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/core/api/api_client.dart';
 import 'package:fic_hoard/core/app_store.dart';
 import 'package:fic_hoard/core/pick_file.dart';
+import 'package:fic_hoard/core/save_file.dart';
 import 'package:fic_hoard/core/session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -33,6 +34,7 @@ void main() {
       openLink: (address) =>
           launchUrl(address, mode: LaunchMode.externalApplication),
       pickFile: pickListFile,
+      saveFile: saveFileHere(),
     ),
   );
 }

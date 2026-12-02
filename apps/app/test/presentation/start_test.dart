@@ -348,7 +348,7 @@ void main() {
               'Hoard a few fics you like first: suggestions are built from '
               'your shelves.',
           'Hoard': 'Your hoard',
-          'Account': 'Signed in as reader.',
+          'Account': 'Signed in as reader',
         };
         for (final place in placeNames.reversed) {
           await tester.tap(placeCalled(place));
@@ -369,7 +369,7 @@ void main() {
         location: '/account',
       );
 
-      expect(find.text('Signed in as reader.'), findsOneWidget);
+      expect(find.text('Signed in as reader'), findsOneWidget);
     });
 
     testWidgets('signing out goes back to the sign-in screen, on the same '

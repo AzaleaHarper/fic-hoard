@@ -6,11 +6,11 @@ import 'package:fic_hoard/core/hoard.dart';
 import 'package:fic_hoard/core/importing.dart';
 import 'package:fic_hoard/core/pick_file.dart';
 import 'package:fic_hoard/core/session.dart';
-import 'package:fic_hoard/core/theme.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/section.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
 import 'package:go_router/go_router.dart';
@@ -172,7 +172,7 @@ class _ImportPageState extends State<ImportPage> {
         const SizedBox(height: 8),
         Text(words.importIntro),
         const SizedBox(height: 12),
-        _Section(
+        Section(
           title: words.importListTitle,
           children: [
             Quiet(words.importListHelp),
@@ -216,7 +216,7 @@ class _ImportPageState extends State<ImportPage> {
               ),
             ],
             if (checked != null)
-              _Notice(
+              Notice(
                 children: _found(
                   words,
                   checked.found,
@@ -227,7 +227,7 @@ class _ImportPageState extends State<ImportPage> {
                 ),
               ),
             if (done != null)
-              _Notice(
+              Notice(
                 children: [
                   Text(
                     done.shelf == null
@@ -251,7 +251,7 @@ class _ImportPageState extends State<ImportPage> {
               ),
           ],
         ),
-        _Section(
+        Section(
           title: words.importAo3Title,
           children: [
             Quiet(words.importAo3Help),
@@ -358,73 +358,5 @@ class _ImportPageState extends State<ImportPage> {
         child: Text(words.importBring(fresh)),
       ),
     ];
-  }
-}
-
-/// One way of importing, with its name.
-class _Section extends StatelessWidget {
-  const new({required this.title, required this.children});
-
-  final String title;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                title,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-            const SizedBox(height: 6),
-            ...children,
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-/// What came of something the reader asked for: read out when it appears.
-class _Notice extends StatelessWidget {
-  const new({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Semantics(
-        container: true,
-        liveRegion: true,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            border: Border.all(color: HoardColors.of(context).edge),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: SizedBox(
-              width: double.infinity,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: children,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }

@@ -106,15 +106,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tabAccount => 'Account';
 
   @override
-  String accountSignedInAs(String username) {
-    return 'Signed in as $username.';
-  }
-
-  @override
   String get accountSignOut => 'Sign out';
-
-  @override
-  String get comingSoon => 'This screen is being rebuilt.';
 
   @override
   String didNotWork(String message) {
@@ -1485,4 +1477,672 @@ class AppLocalizationsEn extends AppLocalizations {
   String foundOpenOn(String site) {
     return 'Open the fic on $site';
   }
+
+  @override
+  String get looking => 'Looking…';
+
+  @override
+  String get accountHereOnly => 'Signed in here only.';
+
+  @override
+  String get accountSignOutElsewhere => 'Sign out everywhere else';
+
+  @override
+  String get runningTitle => 'Running this server';
+
+  @override
+  String get runningHelp =>
+      'See who has an account, suspend or delete accounts, and withdraw access someone has given.';
+
+  @override
+  String get runningManage => 'Manage people';
+
+  @override
+  String get scriptTitle => 'Track reading in your browser';
+
+  @override
+  String get scriptHelp =>
+      'The Fic Hoard browser script marks chapters read as you finish them, and shows your shelves on Archive of Our Own and FanFiction.Net listings, with a button to add any fic.';
+
+  @override
+  String get scriptStep1 =>
+      '1. Install a userscript manager in your browser, such as Violentmonkey or Tampermonkey. In Chrome it also needs your permission to run scripts: on Chrome\'s Extensions page, open the manager\'s Details and turn on \"Allow User Scripts\".';
+
+  @override
+  String get scriptStep2 => '2. Install the Fic Hoard script in that browser.';
+
+  @override
+  String get scriptInstall => 'Install the Fic Hoard script';
+
+  @override
+  String get scriptStep3 =>
+      '3. Create a connection code here, open any fic page, choose Connect in the Fic Hoard panel, and paste it.';
+
+  @override
+  String get codeShown => 'Your connection code. It is not shown again.';
+
+  @override
+  String get codeCopy => 'Copy code';
+
+  @override
+  String get codeCopied => 'Code copied.';
+
+  @override
+  String get codeCreate => 'Create connection code';
+
+  @override
+  String get codeCreateAnother => 'Create another code';
+
+  @override
+  String get copyFailed => 'Could not copy. Select it and copy it by hand.';
+
+  @override
+  String get tokensTitle => 'Devices and bridges';
+
+  @override
+  String get tokensHelp =>
+      'A device token is a long password made for one device or program, such as an e-reader bridge, so that it can report your reading. It works in your hoard only: it cannot change your account. Each can be removed without affecting the others.';
+
+  @override
+  String get tokenCopy => 'Copy token';
+
+  @override
+  String get tokenCopied => 'Token copied.';
+
+  @override
+  String get tokenName => 'Name for a new token';
+
+  @override
+  String get tokenNameHint => 'Kobo bridge';
+
+  @override
+  String get tokenNameEmpty => 'Give the token a name first.';
+
+  @override
+  String get tokenCreate => 'Create token';
+
+  @override
+  String get tokenNeverUsed => 'Never used';
+
+  @override
+  String get tokenRemove => 'Remove token';
+
+  @override
+  String get tokenRemoved => 'Token removed.';
+
+  @override
+  String get invitesTitle => 'Invite people';
+
+  @override
+  String get invitesByInvite =>
+      'This server takes new accounts by invite only. Each invite works once.';
+
+  @override
+  String get invitesOpen =>
+      'Invites are only needed while sign-up is by invite. Right now anyone can make an account here.';
+
+  @override
+  String get invitesClosed =>
+      'Invites are only needed while sign-up is by invite. Right now this server takes no new accounts.';
+
+  @override
+  String get invitesAnswer =>
+      'You answer for the people you invite: if you are removed for misuse, they can be too.';
+
+  @override
+  String get inviteShown => 'Send this link. It is not shown again.';
+
+  @override
+  String get inviteCopy => 'Copy link';
+
+  @override
+  String get inviteCopied => 'Link copied.';
+
+  @override
+  String get inviteNote => 'Who is it for? (optional)';
+
+  @override
+  String get inviteNoteHint => 'A friend';
+
+  @override
+  String get inviteNoteHelp =>
+      'A reminder for you. The people who run this server can see it too.';
+
+  @override
+  String get inviteCreate => 'Create invite';
+
+  @override
+  String get inviteNoNote => 'No note';
+
+  @override
+  String get inviteUsed => 'Used';
+
+  @override
+  String get inviteUnused => 'Not used yet';
+
+  @override
+  String get inviteWithdraw => 'Withdraw invite';
+
+  @override
+  String get inviteWithdrawAsk =>
+      'Withdraw this invite? A link already sent stops working.';
+
+  @override
+  String get inviteWithdrawn => 'Invite withdrawn.';
+
+  @override
+  String get passwordTitle => 'Change password';
+
+  @override
+  String get passwordCurrent => 'Current password';
+
+  @override
+  String get passwordNew => 'New password';
+
+  @override
+  String get passwordNewHelp => '10 or more characters.';
+
+  @override
+  String get passwordNote =>
+      'Every other browser or app signed in to your account is signed out. Device tokens keep working.';
+
+  @override
+  String get passwordChange => 'Change password';
+
+  @override
+  String get passwordBothNeeded => 'Enter your current password and a new one.';
+
+  @override
+  String get passwordTooShort => 'A password needs 10 or more characters.';
+
+  @override
+  String get dataTitle => 'Your data';
+
+  @override
+  String get dataHelp => 'Everything this server holds about you, as one file.';
+
+  @override
+  String get dataHelpNoSave =>
+      'Everything this server holds about you, as one file. To download it, open your server in a browser: this app cannot save files.';
+
+  @override
+  String get dataDownload => 'Download my data';
+
+  @override
+  String get dataSaved => 'Saved.';
+
+  @override
+  String get privacyRead => 'Read the privacy page';
+
+  @override
+  String get thisAppTitle => 'This app';
+
+  @override
+  String get thisAppChange => 'Use another server';
+
+  @override
+  String get thisAppChangeAsk =>
+      'Disconnect this app from this server and choose another? Your account here is not affected.';
+
+  @override
+  String get thisAppChangeYes => 'Disconnect';
+
+  @override
+  String get deleteTitle => 'Delete account';
+
+  @override
+  String get deleteHelp =>
+      'Removes your account, hoard and reading log from this server. This cannot be undone.';
+
+  @override
+  String get deleteAdmin =>
+      'Your account helps run this server, so it cannot be deleted here: take it off the server\'s admin list first.';
+
+  @override
+  String get deleteMine => 'Delete my account';
+
+  @override
+  String get deleteAsk => 'Delete your account?';
+
+  @override
+  String get deleteAskHelp =>
+      'Your account, hoard and reading log are removed from this server. This cannot be undone.';
+
+  @override
+  String get deletePassword => 'Your password';
+
+  @override
+  String get deletePasswordEmpty => 'Enter your password first.';
+
+  @override
+  String get deleted => 'Your account has been deleted.';
+
+  @override
+  String get peopleTitle => 'People on this server';
+
+  @override
+  String get personYou => 'You';
+
+  @override
+  String get personRuns => 'Runs this server';
+
+  @override
+  String get personSuspended => 'Suspended';
+
+  @override
+  String get personNotActive => 'not active yet';
+
+  @override
+  String get privacyTitle => 'Privacy';
+
+  @override
+  String get privacyIntro =>
+      'This page describes what this Fic Hoard server keeps about you. It keeps as little as the features need.';
+
+  @override
+  String get privacyKept => 'What is kept';
+
+  @override
+  String get privacyKeptAccount => 'Your account';
+
+  @override
+  String get privacyKeptAccountText =>
+      'A username and a scrambled form of your password that cannot be turned back into the password. An email address only if you choose to give one. Who invited you, if you joined by invite.';
+
+  @override
+  String get privacyKeptInvites => 'Invites you make';
+
+  @override
+  String get privacyKeptInvitesText =>
+      'When you made each one, the reminder you wrote on it if any, and who used it.';
+
+  @override
+  String get privacyKeptHoard => 'Your hoard';
+
+  @override
+  String get privacyKeptHoardText =>
+      'For each fic on your shelves: its shelf, the chapter you have reached, the dates you added, started and finished it, and your own rating and note.';
+
+  @override
+  String get privacyKeptLog => 'Your reading log';
+
+  @override
+  String get privacyKeptLogText =>
+      'When your position in a fic moved, and which app or device reported it.';
+
+  @override
+  String get privacyKeptSteering => 'What steers your suggestions';
+
+  @override
+  String get privacyKeptSteeringText =>
+      'Each \"more like this\", \"less like this\" and \"not interested\" you have chosen, and your list of tags never to suggest.';
+
+  @override
+  String get privacyKeptTokens => 'Device tokens';
+
+  @override
+  String get privacyKeptTokensText =>
+      'The names you gave them and when each was last used.';
+
+  @override
+  String get privacyNever => 'What is never kept';
+
+  @override
+  String get privacyNeverText => 'Fic text';
+
+  @override
+  String get privacyNeverTextText =>
+      'No chapters and no author notes. Only what describes a fic: its title, authors, tags, counts and dates, and the author\'s own summary, with a link back to the site.';
+
+  @override
+  String get privacyNeverPasswords => 'Passwords for other sites';
+
+  @override
+  String get privacyNeverPasswordsText =>
+      'This server never asks for or sees your sign-in for any fic site.';
+
+  @override
+  String get privacyNeverTracking => 'Tracking';
+
+  @override
+  String get privacyNeverTrackingText =>
+      'No adverts, no analytics, no third-party scripts. Fic Hoard uses your network address briefly to limit sign-in attempts and does not store it. The web server it runs behind may keep its own logs: that is up to whoever runs this server.';
+
+  @override
+  String get privacyWho => 'Who can see it';
+
+  @override
+  String get privacyWhoText =>
+      'Only you. Your hoard, ratings and notes are private. Nothing is sold or shared. Details about fics themselves (title, tags, chapter counts) go into a catalogue shared by everyone on this server, without any link to who reads them.';
+
+  @override
+  String get privacyRunners =>
+      'What the people running this server can see and do';
+
+  @override
+  String get privacyRunnersText =>
+      'Their screen shows your username, when you joined and were last active, who invited you, and the invites you have made with the reminders you wrote on them. It does not show your hoard, ratings or notes. They can sign you out, suspend your account, or delete it with everything in it.';
+
+  @override
+  String get privacyRunnersTrust =>
+      'Whoever runs a server also controls the computer it is on. Use a server run by someone you trust, or run your own.';
+
+  @override
+  String get privacyControls => 'Your controls';
+
+  @override
+  String get privacyControlsText =>
+      'On the Account screen you can change your password, sign out everywhere else, download everything held about you, and delete your account, which removes your hoard and reading log from this server.';
+
+  @override
+  String get privacyContact => 'Contact';
+
+  @override
+  String get privacyContactOpen => 'Open the contact address';
+
+  @override
+  String get privacyFoot =>
+      'Fic Hoard is free, open-source software. Each server is run independently.';
+
+  @override
+  String accountSignedIn(String username) {
+    return 'Signed in as $username';
+  }
+
+  @override
+  String accountElsewhere(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Also signed in on $countString other browsers or apps',
+      one: 'Also signed in on 1 other browser or app',
+    );
+    return '$_temp0. A sign-in nobody uses for 90 days ends by itself.';
+  }
+
+  @override
+  String accountSignedOutElsewhere(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Signed out of $countString other browsers or apps.',
+      one: 'Signed out of 1 other browser or app.',
+      zero: 'You are not signed in anywhere else.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String accountNotLoaded(String why) {
+    return 'Could not load your account: $why';
+  }
+
+  @override
+  String tokenShown(String name) {
+    return 'Copy the token for \"$name\" now. It is not shown again.';
+  }
+
+  @override
+  String tokenLastUsed(String day) {
+    return 'Last used $day';
+  }
+
+  @override
+  String tokenRemoveFor(String name) {
+    return 'Remove the token $name';
+  }
+
+  @override
+  String tokenRemoveAsk(String name) {
+    return 'Remove the token \"$name\"? The device using it will stop syncing.';
+  }
+
+  @override
+  String invitesLeft(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'You can make $countString more invites.',
+      one: 'You can make 1 more invite.',
+      zero: 'You have used all your invites. Withdrawing one nobody has used gives it back.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String inviteCodeAlone(String code) {
+    return 'Or the code by itself: $code';
+  }
+
+  @override
+  String inviteUsedBy(String name) {
+    return 'Used by $name';
+  }
+
+  @override
+  String inviteMade(String day) {
+    return 'made $day';
+  }
+
+  @override
+  String inviteBy(String name) {
+    return 'by $name';
+  }
+
+  @override
+  String inviteWithdrawFor(String note) {
+    return 'Withdraw the invite: $note';
+  }
+
+  @override
+  String passwordChanged(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Password changed. Signed out of $countString other browsers or apps.',
+      one: 'Password changed. Signed out of 1 other browser or app.',
+      zero: 'Password changed.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String thisAppConnected(String server) {
+    return 'Connected to $server.';
+  }
+
+  @override
+  String peopleCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString accounts',
+      one: '1 account',
+    );
+    return '$_temp0. You see account facts only: never anyone\'s hoard, ratings or notes.';
+  }
+
+  @override
+  String peopleNotLoaded(String why) {
+    return 'Could not load the list: $why';
+  }
+
+  @override
+  String personJoined(String day) {
+    return 'Joined $day';
+  }
+
+  @override
+  String personLastActive(String day) {
+    return 'last active $day';
+  }
+
+  @override
+  String personInvitedBy(String name) {
+    return 'invited by $name';
+  }
+
+  @override
+  String personInvited(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'has invited $countString people',
+      one: 'has invited 1 person',
+    );
+    return '$_temp0, directly or through them';
+  }
+
+  @override
+  String personManage(String name) {
+    return 'Manage $name';
+  }
+
+  @override
+  String personSignOut(String name) {
+    return 'Sign $name out everywhere';
+  }
+
+  @override
+  String personSignOutAsk(String name) {
+    return 'Sign $name out of every browser and device? They can sign in again with their password.';
+  }
+
+  @override
+  String personSignOutYes(String name) {
+    return 'Sign $name out';
+  }
+
+  @override
+  String personSignedOut(String name, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Signed $name out of $countString places.',
+      one: 'Signed $name out of 1 place.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String personSuspend(String name) {
+    return 'Suspend $name';
+  }
+
+  @override
+  String personSuspendAsk(String name) {
+    return 'Suspend $name? They are signed out everywhere and cannot sign in until you lift it. Invites they have not handed out are withdrawn. Nothing else of theirs is deleted.';
+  }
+
+  @override
+  String personSuspendedSaid(String name) {
+    return '$name is suspended.';
+  }
+
+  @override
+  String personLift(String name) {
+    return 'Lift $name\'s suspension';
+  }
+
+  @override
+  String personLifted(String name) {
+    return '$name can sign in again.';
+  }
+
+  @override
+  String personDelete(String name) {
+    return 'Delete $name\'s account';
+  }
+
+  @override
+  String personDeleteAsk(String name) {
+    return 'Delete $name\'s account? Their hoard, reading log and unused invites are erased. This cannot be undone.';
+  }
+
+  @override
+  String personDeleted(String name) {
+    return '$name has been deleted.';
+  }
+
+  @override
+  String personDeleteAll(String name, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString people',
+      one: '1 person',
+    );
+    return 'Delete $name and the $_temp0 they invited';
+  }
+
+  @override
+  String personDeleteAllAsk(String name, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString people',
+      one: '1 person',
+    );
+    return 'Delete $name AND the $_temp0 they invited (directly or through others)? All of their data is erased. This cannot be undone.';
+  }
+
+  @override
+  String personDeletedAll(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Deleted $countString accounts.',
+      one: 'Deleted 1 account.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String privacyContactText(String contact) {
+    return 'The person running this server can be reached at: $contact';
+  }
+
+  @override
+  String get privacyBackToSignIn => 'Go back to sign in';
 }

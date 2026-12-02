@@ -246,6 +246,136 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
     await _discover(tester, at: '/discover/browse');
     await searchCatalogue(tester, 'zeppelin');
   },
+  'account, a connection code made': (tester) async {
+    await _account(tester);
+    await press(tester, 'Create connection code');
+    await reveal(tester, find.text('Copy code'));
+  },
+  'account, a device token made': (tester) async {
+    await _account(
+      tester,
+      first: (api) async {
+        final bridge = await api.createToken('Kobo bridge');
+        await _hoard.client(token: bridge.token).library();
+      },
+    );
+    await typeInto(tester, 'Name for a new token', 'Reading tablet');
+    await press(tester, 'Create token');
+    await reveal(tester, listedCalled('Reading tablet'));
+  },
+  'account, asked before removing a token': (tester) async {
+    await _account(tester, first: (api) => api.createToken('Kobo bridge'));
+    await press(tester, 'Remove token');
+  },
+  'account, invites': (tester) async {
+    await _account(
+      tester,
+      first: (api) async {
+        final invite = await api.createInvite(note: 'Wren');
+        await _hoard.client().createAccount(
+          username: 'wren',
+          password: 'correct horse battery',
+          invite: invite.code,
+        );
+      },
+    );
+    await typeInto(tester, 'Who is it for? (optional)', 'Ash');
+    await press(tester, 'Create invite');
+    await reveal(tester, listedCalled('Wren'));
+  },
+  'account, the password and the data': (tester) async {
+    await _account(tester, inBrowser: true);
+    await reveal(tester, find.text('Read the privacy page'));
+  },
+  'account, a password too short': (tester) async {
+    await _account(tester);
+    await typeInto(tester, 'Current password', 'correct horse battery');
+    await typeInto(tester, 'New password', 'short');
+    await pressOn(
+      tester,
+      find.widgetWithText(OutlinedButton, 'Change password'),
+    );
+  },
+  'account, the ways out': (tester) async {
+    await _account(tester);
+    await reveal(tester, find.text('Delete my account'));
+  },
+  'account, asked before another server': (tester) async {
+    await _account(tester);
+    await press(tester, 'Use another server');
+  },
+  'account, asked before deleting': (tester) async {
+    await _account(tester);
+    await press(tester, 'Delete my account');
+  },
+  'account, deleting refused': (tester) async {
+    await _account(tester);
+    await press(tester, 'Delete my account');
+    await typeInto(tester, 'Your password', 'not the password');
+    await pressOn(
+      tester,
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Delete my account'),
+      ),
+    );
+  },
+  'account, of someone who runs the server': (tester) async {
+    await _account(tester, username: 'keeper');
+  },
+  'account, of someone who runs the server, the ways out': (tester) async {
+    await _account(tester, username: 'keeper');
+    await reveal(tester, find.text('Delete account'));
+  },
+  'account, signed in elsewhere too': (tester) async {
+    await _account(
+      tester,
+      first: (_) async {
+        for (var times = 0; times < 2; times++) {
+          await _hoard.client().signIn(
+            username: 'reader',
+            password: 'correct horse battery',
+          );
+        }
+      },
+    );
+  },
+  'account, that could not be loaded': (tester) async {
+    final hoard = FakeHoard();
+    await pumpApp(
+      tester,
+      hoard: hoard,
+      store: signedInPhone(hoard),
+      location: '/account',
+      whenStarted: () => hoard.unreachable = true,
+    );
+  },
+  'people': _people,
+  'people, what can be done to one': (tester) async {
+    await _people(tester);
+    await press(tester, 'Manage wren');
+  },
+  'people, asked before deleting with everyone let in': (tester) async {
+    await _people(tester);
+    await press(tester, 'Manage wren');
+    await press(tester, 'Delete wren and the 2 people they invited');
+  },
+  'people, refused': (tester) async {
+    await _account(tester, at: '/account/people');
+  },
+  'privacy': (tester) => _account(tester, at: '/account/privacy'),
+  'privacy, who to ask': (tester) async {
+    await _account(tester, at: '/account/privacy');
+    await reveal(tester, find.text('Open the contact address'));
+  },
+  'privacy, before signing in': (tester) async {
+    await pumpApp(
+      tester,
+      hoard: FakeHoard(contact: 'mailto:keeper@hoard.example'),
+      store: phoneWithServer(),
+    );
+    await press(tester, 'Read the privacy page');
+  },
   'a hoard that could not be fetched': (tester) async {
     final hoard = FakeHoard();
     await pumpApp(
@@ -273,4 +403,69 @@ Future<void> _discover(
     api.close();
   }
   await pumpApp(tester, hoard: hoard, store: phone, location: at);
+}
+
+// The server of the scenario being shown: for what a scenario does as
+// someone else, before the app is opened.
+late FakeHoard _hoard;
+
+/// Account, on a server that takes people by invite and is run by
+/// "keeper". [first] is what [username] did before opening the app.
+Future<void> _account(
+  WidgetTester tester, {
+  String username = 'reader',
+  String at = '/account',
+  bool inBrowser = false,
+  Future<void> Function(HoardApi api)? first,
+}) async {
+  final hoard = _hoard = FakeHoard(
+    admins: {'keeper'},
+    invitesPerUser: 2,
+    signup: Signup.invite,
+    contact: 'mailto:keeper@hoard.example',
+  );
+  final phone = signedInPhone(hoard, username: username);
+  if (first != null) {
+    final api = hoard.client(token: await phone.read(StoreKey.token));
+    await first(api);
+    api.close();
+  }
+  await pumpApp(
+    tester,
+    hoard: hoard,
+    store: phone,
+    location: at,
+    inBrowser: inBrowser,
+    saveFile: inBrowser ? ({required name, required text}) async => true : null,
+  );
+}
+
+/// The people on a server, for whoever runs it: some let in by others,
+/// one suspended.
+Future<void> _people(WidgetTester tester) async {
+  final hoard = FakeHoard(
+    admins: {'keeper'},
+    invitesPerUser: 2,
+    signup: Signup.invite,
+  );
+  final phone = signedInPhone(hoard, username: 'keeper');
+  final keeper = hoard.client(token: await phone.read(StoreKey.token));
+  var host = keeper;
+  for (final name in ['wren', 'ash', 'birch']) {
+    final invite = await host.createInvite();
+    host = hoard.client(
+      token: (await hoard.client().createAccount(
+        username: name,
+        password: 'correct horse battery',
+        invite: invite.code,
+      )).token,
+    );
+  }
+  await keeper.suspend('birch', suspended: true);
+  await pumpApp(
+    tester,
+    hoard: hoard,
+    store: phone,
+    location: '/account/people',
+  );
 }

@@ -1,11 +1,15 @@
 import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/core/app_store.dart';
 import 'package:fic_hoard/core/pick_file.dart';
+import 'package:fic_hoard/core/save_file.dart';
 import 'package:fic_hoard/core/session.dart';
 import 'package:fic_hoard/presentation/discover/discover_page.dart';
 import 'package:fic_hoard/presentation/discover/found_card.dart';
 import 'package:fic_hoard/presentation/hoard/fic_card.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
+import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/section.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -86,6 +90,7 @@ Future<Session> pumpApp(
   bool started = true,
   void Function()? whenStarted,
   PickFile? pickFile,
+  SaveFile? saveFile,
 }) async {
   final server = hoard ?? FakeHoard();
   final session = Session(
@@ -110,6 +115,8 @@ Future<Session> pumpApp(
       openLink: (address) async => opened.add('$address'),
       // A reader who chooses no file, unless the test says which.
       pickFile: pickFile ?? () async => null,
+      // A phone, which has nowhere to save a file, unless the test says.
+      saveFile: saveFile,
     ),
   );
   await tester.pumpAndSettle();
@@ -283,4 +290,73 @@ Future<void> searchCatalogue(WidgetTester tester, String text) async {
   await typeInto(tester, 'Search the catalogue', text);
   await tester.pump(searchPause);
   await tester.pumpAndSettle();
+}
+
+/// The part of a screen named [title].
+Finder sectionCalled(String title) =>
+    find.ancestor(of: find.text(title), matching: find.byType(Section));
+
+/// What says [text] in the part of a screen named [title].
+Finder inSection(String title, String text) =>
+    find.descendant(of: sectionCalled(title), matching: find.text(text));
+
+/// The things listed in the part of a screen named [title], top to
+/// bottom: what each is called, and what is said about it.
+List<(String, String)> listed(WidgetTester tester, String title) => [
+  for (final row in tester.widgetList<Column>(
+    find.descendant(
+      of: sectionCalled(title),
+      matching: find.byKey(const Key('listed')),
+    ),
+  ))
+    ((row.children[0] as Text).data!, (row.children[1] as Quiet).text),
+];
+
+/// The thing called [name] in a list.
+Finder listedCalled(String name) =>
+    find.descendant(of: find.byType(Listed), matching: find.text(name));
+
+/// What says [text] beside the thing called [name] in a list.
+Finder besideListed(String name, String text) => find.descendant(
+  of: find.ancestor(of: find.text(name), matching: find.byType(Listed)),
+  matching: find.text(text),
+);
+
+/// Expects [what] to be nowhere on the screen, top to bottom: a screen
+/// builds only what is near the part showing, so all of it is looked
+/// through.
+Future<void> expectNowhere(WidgetTester tester, Finder what) async {
+  final screen = find.byType(Scrollable).first;
+  final position = tester.state<ScrollableState>(screen).position;
+  Future<void> scroll(double by) async {
+    await tester.drag(screen, Offset(0, -by));
+    await tester.pumpAndSettle();
+  }
+
+  while (position.pixels > 0) {
+    await scroll(-300);
+  }
+  expect(what, findsNothing);
+  while (position.pixels < position.maxScrollExtent) {
+    await scroll(300);
+    expect(what, findsNothing);
+  }
+}
+
+/// Stands in for the device's clipboard: everything the app copies from
+/// now on, oldest first. With [refuses], copying fails as it does where a
+/// browser will not allow it.
+List<String> useClipboard(WidgetTester tester, {bool refuses = false}) {
+  final copied = <String>[];
+  final messenger = tester.binding.defaultBinaryMessenger
+    ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method != 'Clipboard.setData') return null;
+      if (refuses) throw PlatformException(code: 'refused');
+      copied.add((call.arguments as Map)['text'] as String);
+      return null;
+    });
+  addTearDown(
+    () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+  );
+  return copied;
 }

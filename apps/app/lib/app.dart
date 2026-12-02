@@ -1,10 +1,13 @@
 import 'package:fic_hoard/core/discover.dart';
 import 'package:fic_hoard/core/pick_file.dart';
+import 'package:fic_hoard/core/save_file.dart';
 import 'package:fic_hoard/core/session.dart';
 import 'package:fic_hoard/core/theme.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/account/account_page.dart';
 import 'package:fic_hoard/presentation/account/import_page.dart';
+import 'package:fic_hoard/presentation/account/people_page.dart';
+import 'package:fic_hoard/presentation/account/privacy_page.dart';
 import 'package:fic_hoard/presentation/discover/discover_page.dart';
 import 'package:fic_hoard/presentation/hoard/hoard_page.dart';
 import 'package:fic_hoard/presentation/home/home_page.dart';
@@ -26,6 +29,10 @@ abstract final class Front {
   static const server = '/server';
   static const signIn = '/sign-in';
   static const unreachable = '/unreachable';
+
+  /// The privacy page, for someone not signed in. Signed in, it is a part
+  /// of Account.
+  static const privacy = '/privacy';
 
   static const Set<String> all = {start, server, signIn, unreachable};
 
@@ -51,11 +58,18 @@ GoRouter buildRouter(Session session, {String initialLocation = '/'}) {
       final here = state.uri.path;
       final front = Front.forStage(session.stage);
       if (front == null) {
-        // The address Import had before it was a part of Account.
+        // The addresses these had before they were parts of Account.
         if (here == '/import') return importPath;
+        if (here == '/people') return peoplePath;
+        if (here == Front.privacy) return privacyPath;
         return Front.all.contains(here) ? '/' : null;
       }
       if (here == front) return null;
+      // Someone deciding whether to make an account can read what is kept
+      // about them first.
+      if (here == Front.privacy && session.stage == SessionStage.signedOut) {
+        return null;
+      }
       // An invite link (/?invite=CODE) keeps its code on the way to the
       // sign-in screen.
       final invite = state.uri.queryParameters['invite'];
@@ -76,6 +90,7 @@ GoRouter buildRouter(Session session, {String initialLocation = '/'}) {
         path: Front.unreachable,
         builder: (_, _) => const UnreachablePage(),
       ),
+      GoRoute(path: Front.privacy, builder: (_, _) => const FrontPrivacyPage()),
       StatefulShellRoute.indexedStack(
         builder: (_, _, place) => AppShell(place: place),
         branches: [
@@ -97,6 +112,8 @@ GoRouter buildRouter(Session session, {String initialLocation = '/'}) {
             (_) => const AccountPage(),
             within: [
               GoRoute(path: 'import', builder: (_, _) => const ImportPage()),
+              GoRoute(path: 'people', builder: (_, _) => const PeoplePage()),
+              GoRoute(path: 'privacy', builder: (_, _) => const PrivacyPage()),
             ],
           ),
         ],
@@ -121,6 +138,8 @@ StatefulShellBranch _place(
 
 /// Where a reading list kept somewhere else is brought in.
 const importPath = '/account/import';
+const peoplePath = '/account/people';
+const privacyPath = '/account/privacy';
 
 /// Fic Hoard: the same app on Android, on iOS and in a browser.
 class FicHoardApp extends StatefulWidget {
@@ -128,6 +147,7 @@ class FicHoardApp extends StatefulWidget {
     required this.session,
     required this.openLink,
     required this.pickFile,
+    this.saveFile,
     this.now = DateTime.now,
     this.initialLocation = '/',
     super.key,
@@ -141,6 +161,10 @@ class FicHoardApp extends StatefulWidget {
 
   /// Lets the reader choose a file of theirs.
   final PickFile pickFile;
+
+  /// Saves a file where the reader will find it. Null on a device where
+  /// the app cannot.
+  final SaveFile? saveFile;
 
   /// The moment it is.
   final Now now;
@@ -172,6 +196,7 @@ class _FicHoardAppState extends State<FicHoardApp> {
         ChangeNotifierProvider<Session>.value(value: widget.session),
         Provider<OpenLink>.value(value: widget.openLink),
         Provider<PickFile>.value(value: widget.pickFile),
+        Provider<SaveFile?>.value(value: widget.saveFile),
         Provider<Now>.value(value: widget.now),
       ],
       child: MaterialApp.router(

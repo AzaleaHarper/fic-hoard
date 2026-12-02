@@ -1,0 +1,208 @@
+// The privacy page: what a server keeps and never keeps, readable from
+// Account and, before there is an account, from the sign-in screen.
+
+import 'package:fic_hoard/core/app_store.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../helpers/fake_hoard.dart';
+import '../helpers/pump_app.dart';
+
+const _headings = [
+  'Privacy',
+  'What is kept',
+  'What is never kept',
+  'Who can see it',
+  'What the people running this server can see and do',
+  'Your controls',
+];
+
+void main() {
+  setUp(() => useDevice('phone'));
+
+  Future<void> open(WidgetTester tester, {String? contact}) {
+    final hoard = FakeHoard(contact: contact);
+    return pumpApp(
+      tester,
+      hoard: hoard,
+      store: signedInPhone(hoard),
+      location: '/account/privacy',
+    );
+  }
+
+  group('for someone signed in', () {
+    testWidgets('says each thing under a heading a screen reader can jump '
+        'to', (tester) async {
+      await open(tester);
+      final handle = tester.ensureSemantics();
+
+      for (final heading in _headings) {
+        await reveal(tester, find.text(heading));
+        expect(
+          tester.getSemantics(find.text(heading)),
+          isSemantics(isHeader: true),
+          reason: heading,
+        );
+      }
+      expectOpenPlace(tester, 'Account');
+      handle.dispose();
+    });
+
+    testWidgets('says that fic text is never kept, and that nothing is '
+        'tracked', (tester) async {
+      await open(tester);
+
+      await expectShown(
+        tester,
+        'No chapters and no author notes. Only what describes a fic: its '
+        "title, authors, tags, counts and dates, and the author's own "
+        'summary, with a link back to the site.',
+      );
+      await reveal(tester, find.textContaining('No adverts, no analytics'));
+    });
+
+    testWidgets('ends by saying what Fic Hoard is', (tester) async {
+      await open(tester);
+
+      await expectShown(
+        tester,
+        'Fic Hoard is free, open-source software. Each server is run '
+        'independently.',
+      );
+    });
+
+    testWidgets('leads back to Account', (tester) async {
+      await open(tester);
+
+      await press(tester, 'Go back to Account');
+
+      expect(find.text('Signed in as reader'), findsOneWidget);
+    });
+
+    testWidgets('the address it had in the old app opens it', (tester) async {
+      final hoard = FakeHoard();
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: signedInPhone(hoard),
+        location: '/privacy',
+      );
+
+      expect(find.text('What is kept'), findsOneWidget);
+      expect(find.text('Go back to Account'), findsOneWidget);
+    });
+  });
+
+  group('who to ask', () {
+    testWidgets('is not said by a server that gives nobody', (tester) async {
+      await open(tester);
+
+      await expectNowhere(tester, find.text('Contact'));
+    });
+
+    testWidgets('given as an email address is said plainly, and opens the '
+        "reader's mail", (tester) async {
+      await open(tester, contact: 'mailto:keeper@hoard.example');
+
+      await expectShown(
+        tester,
+        'The person running this server can be reached at: '
+        'keeper@hoard.example',
+      );
+      await press(tester, 'Open the contact address');
+
+      expect(opened, ['mailto:keeper@hoard.example']);
+    });
+
+    testWidgets('given as a page opens it', (tester) async {
+      await open(tester, contact: 'https://hoard.example/about');
+
+      await expectShown(
+        tester,
+        'The person running this server can be reached at: '
+        'https://hoard.example/about',
+      );
+      await press(tester, 'Open the contact address');
+
+      expect(opened, ['https://hoard.example/about']);
+    });
+
+    testWidgets('given in words is said, with nothing to open', (tester) async {
+      await open(tester, contact: 'Ask in the reading group');
+
+      await expectShown(
+        tester,
+        'The person running this server can be reached at: Ask in the '
+        'reading group',
+      );
+      expect(find.text('Open the contact address'), findsNothing);
+    });
+
+    testWidgets('given as an address the app will not open is only said', (
+      tester,
+    ) async {
+      await open(tester, contact: 'javascript:alert(1)');
+
+      await reveal(tester, find.textContaining('can be reached at'));
+      expect(find.text('Open the contact address'), findsNothing);
+    });
+  });
+
+  group('for someone not signed in', () {
+    late FakeHoard hoard;
+    late MemoryStore phone;
+
+    setUp(() {
+      hoard = FakeHoard(contact: 'mailto:keeper@hoard.example');
+      phone = phoneWithServer();
+    });
+
+    testWidgets('is a press away from the sign-in screen, and leads back to '
+        'it with what was typed still there', (tester) async {
+      await pumpApp(tester, hoard: hoard, store: phone);
+      await typeInto(tester, 'Username', 'wren');
+
+      await press(tester, 'Read the privacy page');
+
+      expect(find.text('What is kept'), findsOneWidget);
+      await expectShown(
+        tester,
+        'The person running this server can be reached at: '
+        'keeper@hoard.example',
+      );
+
+      await press(tester, 'Go back to sign in');
+
+      expect(find.text('What is kept'), findsNothing);
+      expect(
+        tester
+            .widget<TextField>(find.widgetWithText(TextField, 'Username'))
+            .controller!
+            .text,
+        'wren',
+      );
+    });
+
+    testWidgets('opened by its own address, leads to the sign-in screen', (
+      tester,
+    ) async {
+      await pumpApp(tester, hoard: hoard, store: phone, location: '/privacy');
+
+      expect(find.text('What is kept'), findsOneWidget);
+
+      await press(tester, 'Go back to sign in');
+
+      expect(find.text('What is kept'), findsNothing);
+      expect(find.text('Sign in'), findsOneWidget);
+    });
+
+    testWidgets('a device with no server yet is asked for one first', (
+      tester,
+    ) async {
+      await pumpApp(tester, hoard: hoard, location: '/privacy');
+
+      expect(find.text('What is kept'), findsNothing);
+      expect(find.text('Server address'), findsOneWidget);
+    });
+  });
+}

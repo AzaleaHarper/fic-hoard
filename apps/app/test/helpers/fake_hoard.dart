@@ -23,7 +23,8 @@ class FakeHoard {
     DateTime? now,
   }) : now = now ?? DateTime.utc(2026, 6, 15, 12);
 
-  final Signup signup;
+  /// How this server lets people in. Whoever runs one can change it.
+  Signup signup;
   final String? contact;
 
   /// The usernames (in small letters) of the people who run this server.

@@ -1,4 +1,5 @@
 import 'package:fic_hoard/core/api/api_failure.dart';
+import 'package:fic_hoard/core/api/models.dart';
 import 'package:fic_hoard/core/app_store.dart';
 import 'package:fic_hoard/core/session.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -203,5 +204,61 @@ void main() {
     expect(s.busy, isFalse);
     expect(seen.first, isTrue);
     expect(seen.last, isFalse);
+  });
+
+  group('what the account may do', () {
+    late Session s;
+
+    setUp(() async {
+      hoard = FakeHoard(invitesPerUser: 2, signup: Signup.invite);
+      store = MemoryStore({
+        StoreKey.server: 'https://hoard.example',
+        StoreKey.token: hoard.join('reader'),
+      });
+      s = session();
+      await s.start();
+    });
+
+    test('is asked for again, and whoever is watching is told', () async {
+      expect(s.account!.invitesLeft, 2);
+      await s.api!.createInvite();
+      var told = 0;
+      s.addListener(() => told++);
+
+      await s.refreshAccount();
+
+      expect(s.account!.invitesLeft, 1);
+      expect(told, 1);
+    });
+
+    test('stays as it was known when the server does not answer', () async {
+      await s.api!.createInvite();
+      hoard.unreachable = true;
+
+      await s.refreshAccount();
+
+      expect(s.stage, SessionStage.signedIn);
+      expect(s.account!.invitesLeft, 2);
+    });
+
+    test('is nothing once the sign-in has been ended elsewhere', () async {
+      hoard.endSignIns();
+
+      await s.refreshAccount();
+
+      expect(s.stage, SessionStage.signedOut);
+      expect(s.account, isNull);
+      expect(await store.read(StoreKey.token), isNull);
+    });
+
+    test('an account that has been deleted leaves nothing of it here, and '
+        'keeps the server', () async {
+      await s.accountGone();
+
+      expect(s.stage, SessionStage.signedOut);
+      expect(s.account, isNull);
+      expect(await store.read(StoreKey.token), isNull);
+      expect(await store.read(StoreKey.server), 'https://hoard.example');
+    });
   });
 }

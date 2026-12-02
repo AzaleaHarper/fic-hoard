@@ -58,7 +58,8 @@ void main() {
 
       await press(tester, 'Go back to Account');
 
-      expect(find.text('Signed in as reader.'), findsOneWidget);
+      // Account is where it was left: its top is a scroll away.
+      await expectShown(tester, 'Signed in as reader');
     });
 
     testWidgets('is offered to a reader whose hoard is empty', (tester) async {

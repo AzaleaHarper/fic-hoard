@@ -49,16 +49,7 @@
   "tabDiscover": "Discover",
   "tabHoard": "Hoard",
   "tabAccount": "Account",
-  "accountSignedInAs": "Signed in as {username}.",
-  "@accountSignedInAs": {
-    "placeholders": {
-      "username": {
-        "type": "String"
-      }
-    }
-  },
   "accountSignOut": "Sign out",
-  "comingSoon": "This screen is being rebuilt.",
   "didNotWork": "That did not work: {message}",
   "@didNotWork": {
     "placeholders": {
@@ -949,5 +940,448 @@
         "type": "String"
       }
     }
-  }
+  },
+  "looking": "Looking…",
+  "accountHereOnly": "Signed in here only.",
+  "accountSignOutElsewhere": "Sign out everywhere else",
+  "runningTitle": "Running this server",
+  "runningHelp": "See who has an account, suspend or delete accounts, and withdraw access someone has given.",
+  "runningManage": "Manage people",
+  "scriptTitle": "Track reading in your browser",
+  "scriptHelp": "The Fic Hoard browser script marks chapters read as you finish them, and shows your shelves on Archive of Our Own and FanFiction.Net listings, with a button to add any fic.",
+  "scriptStep1": "1. Install a userscript manager in your browser, such as Violentmonkey or Tampermonkey. In Chrome it also needs your permission to run scripts: on Chrome's Extensions page, open the manager's Details and turn on \"Allow User Scripts\".",
+  "scriptStep2": "2. Install the Fic Hoard script in that browser.",
+  "scriptInstall": "Install the Fic Hoard script",
+  "scriptStep3": "3. Create a connection code here, open any fic page, choose Connect in the Fic Hoard panel, and paste it.",
+  "codeShown": "Your connection code. It is not shown again.",
+  "codeCopy": "Copy code",
+  "codeCopied": "Code copied.",
+  "codeCreate": "Create connection code",
+  "codeCreateAnother": "Create another code",
+  "copyFailed": "Could not copy. Select it and copy it by hand.",
+  "tokensTitle": "Devices and bridges",
+  "tokensHelp": "A device token is a long password made for one device or program, such as an e-reader bridge, so that it can report your reading. It works in your hoard only: it cannot change your account. Each can be removed without affecting the others.",
+  "tokenCopy": "Copy token",
+  "tokenCopied": "Token copied.",
+  "tokenName": "Name for a new token",
+  "tokenNameHint": "Kobo bridge",
+  "tokenNameEmpty": "Give the token a name first.",
+  "tokenCreate": "Create token",
+  "tokenNeverUsed": "Never used",
+  "tokenRemove": "Remove token",
+  "tokenRemoved": "Token removed.",
+  "invitesTitle": "Invite people",
+  "invitesByInvite": "This server takes new accounts by invite only. Each invite works once.",
+  "invitesOpen": "Invites are only needed while sign-up is by invite. Right now anyone can make an account here.",
+  "invitesClosed": "Invites are only needed while sign-up is by invite. Right now this server takes no new accounts.",
+  "invitesAnswer": "You answer for the people you invite: if you are removed for misuse, they can be too.",
+  "inviteShown": "Send this link. It is not shown again.",
+  "inviteCopy": "Copy link",
+  "inviteCopied": "Link copied.",
+  "inviteNote": "Who is it for? (optional)",
+  "inviteNoteHint": "A friend",
+  "inviteNoteHelp": "A reminder for you. The people who run this server can see it too.",
+  "inviteCreate": "Create invite",
+  "inviteNoNote": "No note",
+  "inviteUsed": "Used",
+  "inviteUnused": "Not used yet",
+  "inviteWithdraw": "Withdraw invite",
+  "inviteWithdrawAsk": "Withdraw this invite? A link already sent stops working.",
+  "inviteWithdrawn": "Invite withdrawn.",
+  "passwordTitle": "Change password",
+  "passwordCurrent": "Current password",
+  "passwordNew": "New password",
+  "passwordNewHelp": "10 or more characters.",
+  "passwordNote": "Every other browser or app signed in to your account is signed out. Device tokens keep working.",
+  "passwordChange": "Change password",
+  "passwordBothNeeded": "Enter your current password and a new one.",
+  "passwordTooShort": "A password needs 10 or more characters.",
+  "dataTitle": "Your data",
+  "dataHelp": "Everything this server holds about you, as one file.",
+  "dataHelpNoSave": "Everything this server holds about you, as one file. To download it, open your server in a browser: this app cannot save files.",
+  "dataDownload": "Download my data",
+  "dataSaved": "Saved.",
+  "privacyRead": "Read the privacy page",
+  "thisAppTitle": "This app",
+  "thisAppChange": "Use another server",
+  "thisAppChangeAsk": "Disconnect this app from this server and choose another? Your account here is not affected.",
+  "thisAppChangeYes": "Disconnect",
+  "deleteTitle": "Delete account",
+  "deleteHelp": "Removes your account, hoard and reading log from this server. This cannot be undone.",
+  "deleteAdmin": "Your account helps run this server, so it cannot be deleted here: take it off the server's admin list first.",
+  "deleteMine": "Delete my account",
+  "deleteAsk": "Delete your account?",
+  "deleteAskHelp": "Your account, hoard and reading log are removed from this server. This cannot be undone.",
+  "deletePassword": "Your password",
+  "deletePasswordEmpty": "Enter your password first.",
+  "deleted": "Your account has been deleted.",
+  "peopleTitle": "People on this server",
+  "personYou": "You",
+  "personRuns": "Runs this server",
+  "personSuspended": "Suspended",
+  "personNotActive": "not active yet",
+  "privacyTitle": "Privacy",
+  "privacyIntro": "This page describes what this Fic Hoard server keeps about you. It keeps as little as the features need.",
+  "privacyKept": "What is kept",
+  "privacyKeptAccount": "Your account",
+  "privacyKeptAccountText": "A username and a scrambled form of your password that cannot be turned back into the password. An email address only if you choose to give one. Who invited you, if you joined by invite.",
+  "privacyKeptInvites": "Invites you make",
+  "privacyKeptInvitesText": "When you made each one, the reminder you wrote on it if any, and who used it.",
+  "privacyKeptHoard": "Your hoard",
+  "privacyKeptHoardText": "For each fic on your shelves: its shelf, the chapter you have reached, the dates you added, started and finished it, and your own rating and note.",
+  "privacyKeptLog": "Your reading log",
+  "privacyKeptLogText": "When your position in a fic moved, and which app or device reported it.",
+  "privacyKeptSteering": "What steers your suggestions",
+  "privacyKeptSteeringText": "Each \"more like this\", \"less like this\" and \"not interested\" you have chosen, and your list of tags never to suggest.",
+  "privacyKeptTokens": "Device tokens",
+  "privacyKeptTokensText": "The names you gave them and when each was last used.",
+  "privacyNever": "What is never kept",
+  "privacyNeverText": "Fic text",
+  "privacyNeverTextText": "No chapters and no author notes. Only what describes a fic: its title, authors, tags, counts and dates, and the author's own summary, with a link back to the site.",
+  "privacyNeverPasswords": "Passwords for other sites",
+  "privacyNeverPasswordsText": "This server never asks for or sees your sign-in for any fic site.",
+  "privacyNeverTracking": "Tracking",
+  "privacyNeverTrackingText": "No adverts, no analytics, no third-party scripts. Fic Hoard uses your network address briefly to limit sign-in attempts and does not store it. The web server it runs behind may keep its own logs: that is up to whoever runs this server.",
+  "privacyWho": "Who can see it",
+  "privacyWhoText": "Only you. Your hoard, ratings and notes are private. Nothing is sold or shared. Details about fics themselves (title, tags, chapter counts) go into a catalogue shared by everyone on this server, without any link to who reads them.",
+  "privacyRunners": "What the people running this server can see and do",
+  "privacyRunnersText": "Their screen shows your username, when you joined and were last active, who invited you, and the invites you have made with the reminders you wrote on them. It does not show your hoard, ratings or notes. They can sign you out, suspend your account, or delete it with everything in it.",
+  "privacyRunnersTrust": "Whoever runs a server also controls the computer it is on. Use a server run by someone you trust, or run your own.",
+  "privacyControls": "Your controls",
+  "privacyControlsText": "On the Account screen you can change your password, sign out everywhere else, download everything held about you, and delete your account, which removes your hoard and reading log from this server.",
+  "privacyContact": "Contact",
+  "privacyContactOpen": "Open the contact address",
+  "privacyFoot": "Fic Hoard is free, open-source software. Each server is run independently.",
+  "accountSignedIn": "Signed in as {username}",
+  "@accountSignedIn": {
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "accountElsewhere": "{count, plural, =1{Also signed in on 1 other browser or app} other{Also signed in on {count} other browsers or apps}}. A sign-in nobody uses for 90 days ends by itself.",
+  "@accountElsewhere": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "accountSignedOutElsewhere": "{count, plural, =0{You are not signed in anywhere else.} =1{Signed out of 1 other browser or app.} other{Signed out of {count} other browsers or apps.}}",
+  "@accountSignedOutElsewhere": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "accountNotLoaded": "Could not load your account: {why}",
+  "@accountNotLoaded": {
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "tokenShown": "Copy the token for \"{name}\" now. It is not shown again.",
+  "@tokenShown": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tokenLastUsed": "Last used {day}",
+  "@tokenLastUsed": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "tokenRemoveFor": "Remove the token {name}",
+  "@tokenRemoveFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tokenRemoveAsk": "Remove the token \"{name}\"? The device using it will stop syncing.",
+  "@tokenRemoveAsk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "invitesLeft": "{count, plural, =0{You have used all your invites. Withdrawing one nobody has used gives it back.} =1{You can make 1 more invite.} other{You can make {count} more invites.}}",
+  "@invitesLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "inviteCodeAlone": "Or the code by itself: {code}",
+  "@inviteCodeAlone": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteUsedBy": "Used by {name}",
+  "@inviteUsedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteMade": "made {day}",
+  "@inviteMade": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteBy": "by {name}",
+  "@inviteBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteWithdrawFor": "Withdraw the invite: {note}",
+  "@inviteWithdrawFor": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "passwordChanged": "{count, plural, =0{Password changed.} =1{Password changed. Signed out of 1 other browser or app.} other{Password changed. Signed out of {count} other browsers or apps.}}",
+  "@passwordChanged": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "thisAppConnected": "Connected to {server}.",
+  "@thisAppConnected": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "peopleCount": "{count, plural, =1{1 account} other{{count} accounts}}. You see account facts only: never anyone's hoard, ratings or notes.",
+  "@peopleCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "peopleNotLoaded": "Could not load the list: {why}",
+  "@peopleNotLoaded": {
+    "placeholders": {
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "personJoined": "Joined {day}",
+  "@personJoined": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "personLastActive": "last active {day}",
+  "@personLastActive": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "personInvitedBy": "invited by {name}",
+  "@personInvitedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "personInvited": "{count, plural, =1{has invited 1 person} other{has invited {count} people}}, directly or through them",
+  "@personInvited": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "personManage": "Manage {name}",
+  "@personManage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "personSignOut": "Sign {name} out everywhere",
+  "@personSignOut": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "personSignOutAsk": "Sign {name} out of every browser and device? They can sign in again with their password.",
+  "@personSignOutAsk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "personSignOutYes": "Sign {name} out",
+  "@personSignOutYes": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "personSignedOut": "{count, plural, =1{Signed {name} out of 1 place.} other{Signed {name} out of {count} places.}}",
+  "@personSignedOut": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "personSuspend": "Suspend {name}",
+  "@personSuspend": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "personSuspendAsk": "Suspend {name}? They are signed out everywhere and cannot sign in until you lift it. Invites they have not handed out are withdrawn. Nothing else of theirs is deleted.",
+  "@personSuspendAsk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "personSuspendedSaid": "{name} is suspended.",
+  "@personSuspendedSaid": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "personLift": "Lift {name}'s suspension",
+  "@personLift": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "personLifted": "{name} can sign in again.",
+  "@personLifted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "personDelete": "Delete {name}'s account",
+  "@personDelete": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "personDeleteAsk": "Delete {name}'s account? Their hoard, reading log and unused invites are erased. This cannot be undone.",
+  "@personDeleteAsk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "personDeleted": "{name} has been deleted.",
+  "@personDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "personDeleteAll": "Delete {name} and the {count, plural, =1{1 person} other{{count} people}} they invited",
+  "@personDeleteAll": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "personDeleteAllAsk": "Delete {name} AND the {count, plural, =1{1 person} other{{count} people}} they invited (directly or through others)? All of their data is erased. This cannot be undone.",
+  "@personDeleteAllAsk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "personDeletedAll": "{count, plural, =1{Deleted 1 account.} other{Deleted {count} accounts.}}",
+  "@personDeletedAll": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "privacyContactText": "The person running this server can be reached at: {contact}",
+  "@privacyContactText": {
+    "placeholders": {
+      "contact": {
+        "type": "String"
+      }
+    }
+  },
+  "privacyBackToSignIn": "Go back to sign in"
 }

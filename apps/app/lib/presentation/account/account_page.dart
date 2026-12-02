@@ -1,39 +1,547 @@
+import 'dart:async';
+
 import 'package:fic_hoard/app.dart';
+import 'package:fic_hoard/core/api/models.dart';
+import 'package:fic_hoard/core/my_account.dart';
+import 'package:fic_hoard/core/save_file.dart';
 import 'package:fic_hoard/core/session.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
+import 'package:fic_hoard/presentation/account/delete_dialog.dart';
+import 'package:fic_hoard/presentation/shared/attempt.dart';
+import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/section.dart';
+import 'package:fic_hoard/presentation/shared/visits.dart';
+import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// The reader's own account.
-class AccountPage extends StatelessWidget {
+/// Where the browser script is installed from: the newest release.
+final Uri scriptAddress = Uri.parse(
+  'https://github.com/AzaleaHarper/fic-hoard/releases/latest/download/'
+  'fic-hoard.user.js',
+);
+
+/// The name the reader's data is saved under.
+const exportName = 'fic-hoard-export.json';
+
+/// The reader's own account: where they are signed in, what else can act
+/// as them, who they have invited, and the ways out.
+class AccountPage extends StatefulWidget {
   const new({super.key});
+
+  @override
+  State<AccountPage> createState() => _AccountPageState();
+}
+
+class _AccountPageState extends State<AccountPage> with Visits {
+  late final MyAccount _mine = context.read<MyAccount>();
+  final _tokenName = TextEditingController();
+  final _inviteNote = TextEditingController();
+  final _current = TextEditingController();
+  final _next = TextEditingController();
+
+  @override
+  String get path => '/account';
+
+  // Asked at every visit: a token is used, an invite is taken up, another
+  // device signs in, all while the reader is elsewhere.
+  @override
+  void visited() => unawaited(_mine.load());
+
+  @override
+  void dispose() {
+    _tokenName.dispose();
+    _inviteNote.dispose();
+    _current.dispose();
+    _next.dispose();
+    super.dispose();
+  }
+
+  Future<void> _copy(String text, String said) async {
+    final words = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      say(messenger, said);
+    } on PlatformException {
+      say(messenger, words.copyFailed, bad: true);
+    }
+  }
+
+  Future<void> _createToken() async {
+    final words = AppLocalizations.of(context);
+    final name = _tokenName.text.trim();
+    if (name.isEmpty) {
+      say(ScaffoldMessenger.of(context), words.tokenNameEmpty, bad: true);
+      return;
+    }
+    await attempt(context, () async {
+      await _mine.createToken(name);
+      _tokenName.clear();
+      return true;
+    });
+  }
+
+  Future<void> _changePassword() async {
+    final words = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    if (_current.text.isEmpty || _next.text.isEmpty) {
+      say(messenger, words.passwordBothNeeded, bad: true);
+      return;
+    }
+    if (_next.text.trim().length < 10) {
+      say(messenger, words.passwordTooShort, bad: true);
+      return;
+    }
+    await attempt(context, () async {
+      final ended = await _mine.changePassword(
+        current: _current.text,
+        password: _next.text,
+      );
+      _current.clear();
+      _next.clear();
+      say(messenger, words.passwordChanged(ended));
+      return true;
+    });
+  }
+
+  Future<void> _download(SaveFile save) async {
+    final words = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    await attempt(context, () async {
+      final saved = await save(name: exportName, text: await _mine.export());
+      if (saved) say(messenger, words.dataSaved);
+      return saved;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final words = AppLocalizations.of(context);
+    final theme = Theme.of(context);
     final session = context.watch<Session>();
-    return ComingPage(
-      title: words.tabAccount,
+    final mine = context.watch<MyAccount>();
+    final account = session.account;
+    final access = mine.access;
+    final invites = mine.invites ?? const <Invite>[];
+    final heading = Semantics(
+      header: true,
+      child: Text(words.tabAccount, style: theme.textTheme.headlineSmall),
+    );
+
+    // Nothing is known yet: the screen says so, or why, and keeps the way
+    // out in reach.
+    if (account == null || access == null) {
+      final problem = mine.problem;
+      return PlaceBody(
+        children: [
+          heading,
+          const SizedBox(height: 12),
+          if (problem == null)
+            Quiet(words.looking)
+          else ...[
+            Problem(words.accountNotLoaded(failureText(words, problem))),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton(
+                  onPressed: mine.loading ? null : mine.load,
+                  child: Text(words.unreachableRetry),
+                ),
+                OutlinedButton(
+                  onPressed: session.busy ? null : session.signOut,
+                  child: Text(words.accountSignOut),
+                ),
+              ],
+            ),
+          ],
+        ],
+      );
+    }
+
+    final admin = account.admin;
+    final left = account.invitesLeft;
+    final mayInvite = admin || (left ?? 0) > 0;
+    final newCode = mine.newCode;
+    final newToken = mine.newToken;
+    final newInvite = mine.newInvite;
+    final save = context.read<SaveFile?>();
+    final signup = session.health?.signup;
+
+    return PlaceBody(
       children: [
-        const SizedBox(height: 16),
-        Text(words.accountSignedInAs(session.account?.username ?? '')),
-        const SizedBox(height: 16),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: OutlinedButton(
-            onPressed: () => context.go(importPath),
-            child: Text(words.accountImport),
-          ),
+        heading,
+        const SizedBox(height: 12),
+        Section(
+          title: words.accountSignedIn(account.username),
+          children: [
+            Quiet(
+              mine.elsewhere > 0
+                  ? words.accountElsewhere(mine.elsewhere)
+                  : words.accountHereOnly,
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton(
+                  onPressed: session.busy ? null : session.signOut,
+                  child: Text(words.accountSignOut),
+                ),
+                // Offered when there is somewhere else: with nowhere to
+                // sign out of, it could only answer "nothing to do".
+                if (mine.elsewhere > 0)
+                  OutlinedButton(
+                    onPressed: () => attempt(context, () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final ended = await mine.signOutElsewhere();
+                      say(messenger, words.accountSignedOutElsewhere(ended));
+                      return true;
+                    }),
+                    child: Text(words.accountSignOutElsewhere),
+                  ),
+              ],
+            ),
+          ],
         ),
-        const SizedBox(height: 8),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: OutlinedButton(
-            onPressed: session.busy ? null : session.signOut,
-            child: Text(words.accountSignOut),
+        if (admin)
+          Section(
+            title: words.runningTitle,
+            children: [
+              Quiet(words.runningHelp),
+              const SizedBox(height: 10),
+              OutlinedButton(
+                onPressed: () => context.go(peoplePath),
+                child: Text(words.runningManage),
+              ),
+            ],
           ),
+        Section(
+          title: words.scriptTitle,
+          children: [
+            Quiet(words.scriptHelp),
+            const SizedBox(height: 10),
+            Text(words.scriptStep1),
+            const SizedBox(height: 8),
+            Text(words.scriptStep2),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: () => context.read<OpenLink>()(scriptAddress),
+                icon: const Icon(Icons.open_in_new, size: 18),
+                label: Text(words.scriptInstall),
+              ),
+            ),
+            Text(words.scriptStep3),
+            if (newCode != null)
+              Notice(
+                children: [
+                  Text(words.codeShown),
+                  Secret(newCode),
+                  FilledButton(
+                    onPressed: () => _copy(newCode, words.codeCopied),
+                    child: Text(words.codeCopy),
+                  ),
+                ],
+              ),
+            const SizedBox(height: 10),
+            if (newCode == null)
+              FilledButton(
+                onPressed: () => attempt(context, () async {
+                  await mine.createCode();
+                  return true;
+                }),
+                child: Text(words.codeCreate),
+              )
+            else
+              OutlinedButton(
+                onPressed: () => attempt(context, () async {
+                  await mine.createCode();
+                  return true;
+                }),
+                child: Text(words.codeCreateAnother),
+              ),
+          ],
+        ),
+        Section(
+          title: words.tokensTitle,
+          children: [
+            Quiet(words.tokensHelp),
+            if (newToken != null)
+              Notice(
+                children: [
+                  Text(words.tokenShown(newToken.name)),
+                  Secret(newToken.token),
+                  FilledButton(
+                    onPressed: () => _copy(newToken.token, words.tokenCopied),
+                    child: Text(words.tokenCopy),
+                  ),
+                ],
+              ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _tokenName,
+              maxLength: 100,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _createToken(),
+              decoration: InputDecoration(
+                labelText: words.tokenName,
+                hintText: words.tokenNameHint,
+                counterText: '',
+              ),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: _createToken,
+              child: Text(words.tokenCreate),
+            ),
+            for (final token in access.tokens)
+              Listed(
+                title: token.name,
+                about: token.lastUsedAt == null
+                    ? words.tokenNeverUsed
+                    : words.tokenLastUsed(longDate(context, token.lastUsedAt!)),
+                action: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: theme.colorScheme.error,
+                    side: BorderSide(color: theme.colorScheme.error),
+                  ),
+                  onPressed: () async {
+                    final sure = await confirm(
+                      context,
+                      question: words.tokenRemoveAsk(token.name),
+                      yes: words.tokenRemove,
+                    );
+                    if (!sure || !context.mounted) return;
+                    await attempt(context, () async {
+                      await mine.removeToken(token);
+                      return true;
+                    }, done: words.tokenRemoved);
+                  },
+                  child: Text(
+                    words.tokenRemove,
+                    semanticsLabel: words.tokenRemoveFor(token.name),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        // Shown to who may invite, and to who has invited: someone with
+        // no allowance and no invites has nothing to see here.
+        if (mayInvite || invites.isNotEmpty || newInvite != null)
+          Section(
+            title: words.invitesTitle,
+            children: [
+              Quiet(
+                [
+                  switch (signup) {
+                    Signup.open => words.invitesOpen,
+                    Signup.closed => words.invitesClosed,
+                    _ => words.invitesByInvite,
+                  },
+                  if (left != null) words.invitesLeft(left),
+                  words.invitesAnswer,
+                ].join(' '),
+              ),
+              if (newInvite != null)
+                Notice(
+                  children: [
+                    Text(words.inviteShown),
+                    Secret('${mine.inviteLink(newInvite)}'),
+                    Quiet(words.inviteCodeAlone(newInvite.code)),
+                    const SizedBox(height: 8),
+                    FilledButton(
+                      onPressed: () => _copy(
+                        '${mine.inviteLink(newInvite)}',
+                        words.inviteCopied,
+                      ),
+                      child: Text(words.inviteCopy),
+                    ),
+                  ],
+                ),
+              if (mayInvite) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _inviteNote,
+                  maxLength: 100,
+                  textInputAction: TextInputAction.done,
+                  decoration: InputDecoration(
+                    labelText: words.inviteNote,
+                    hintText: words.inviteNoteHint,
+                    helperText: words.inviteNoteHelp,
+                    helperMaxLines: 3,
+                    counterText: '',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                FilledButton(
+                  onPressed: () => attempt(context, () async {
+                    await mine.createInvite(_inviteNote.text);
+                    _inviteNote.clear();
+                    return true;
+                  }),
+                  child: Text(words.inviteCreate),
+                ),
+              ],
+              for (final invite in invites)
+                Listed(
+                  title: invite.note ?? words.inviteNoNote,
+                  about: [
+                    if (!invite.used)
+                      words.inviteUnused
+                    else if (invite.usedBy != null)
+                      words.inviteUsedBy(invite.usedBy!)
+                    else
+                      words.inviteUsed,
+                    words.inviteMade(longDate(context, invite.createdAt)),
+                    // Whoever runs the server sees everyone's: whose it is.
+                    if (admin &&
+                        invite.by != null &&
+                        invite.by != account.username)
+                      words.inviteBy(invite.by!),
+                  ].join(' · '),
+                  action: invite.used
+                      ? null
+                      : OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: theme.colorScheme.error,
+                            side: BorderSide(color: theme.colorScheme.error),
+                          ),
+                          onPressed: () async {
+                            final sure = await confirm(
+                              context,
+                              question: words.inviteWithdrawAsk,
+                              yes: words.inviteWithdraw,
+                            );
+                            if (!sure || !context.mounted) return;
+                            await attempt(context, () async {
+                              await mine.withdrawInvite(invite);
+                              return true;
+                            }, done: words.inviteWithdrawn);
+                          },
+                          child: Text(
+                            words.inviteWithdraw,
+                            semanticsLabel: words.inviteWithdrawFor(
+                              invite.note ?? words.inviteNoNote,
+                            ),
+                          ),
+                        ),
+                ),
+            ],
+          ),
+        Section(
+          title: words.passwordTitle,
+          children: [
+            AutofillGroup(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _current,
+                    obscureText: true,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    autofillHints: const [AutofillHints.password],
+                    textInputAction: TextInputAction.next,
+                    decoration: InputDecoration(
+                      labelText: words.passwordCurrent,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _next,
+                    obscureText: true,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    autofillHints: const [AutofillHints.newPassword],
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _changePassword(),
+                    decoration: InputDecoration(
+                      labelText: words.passwordNew,
+                      helperText: words.passwordNewHelp,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Quiet(words.passwordNote),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: _changePassword,
+              child: Text(words.passwordChange),
+            ),
+          ],
+        ),
+        Section(
+          title: words.dataTitle,
+          children: [
+            Quiet(save == null ? words.dataHelpNoSave : words.dataHelp),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton(
+                  onPressed: () => context.go(importPath),
+                  child: Text(words.accountImport),
+                ),
+                if (save != null)
+                  OutlinedButton(
+                    onPressed: () => _download(save),
+                    child: Text(words.dataDownload),
+                  ),
+                OutlinedButton(
+                  onPressed: () => context.go(privacyPath),
+                  child: Text(words.privacyRead),
+                ),
+              ],
+            ),
+          ],
+        ),
+        // On a device that chose its server: which, and the way to another.
+        if (session.choosesServer)
+          Section(
+            title: words.thisAppTitle,
+            children: [
+              Quiet(words.thisAppConnected('${session.api?.server.origin}')),
+              const SizedBox(height: 10),
+              OutlinedButton(
+                onPressed: () async {
+                  final sure = await confirm(
+                    context,
+                    question: words.thisAppChangeAsk,
+                    yes: words.thisAppChangeYes,
+                  );
+                  if (sure) await session.forgetServer();
+                },
+                child: Text(words.thisAppChange),
+              ),
+            ],
+          ),
+        Section(
+          title: words.deleteTitle,
+          children: [
+            Quiet(admin ? words.deleteAdmin : words.deleteHelp),
+            if (!admin) ...[
+              const SizedBox(height: 10),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: theme.colorScheme.error,
+                  side: BorderSide(color: theme.colorScheme.error),
+                ),
+                onPressed: () => showDeleteDialog(context),
+                child: Text(words.deleteMine),
+              ),
+            ],
+          ],
         ),
       ],
     );

@@ -163,6 +163,22 @@ class Session extends ChangeNotifier {
   /// because the sign-in is no longer good.
   Future<void> signedOutElsewhere() => _ask(_forget);
 
+  /// What the Account screen calls when the reader has deleted their
+  /// account: nothing of it stays on this device.
+  Future<void> accountGone() => _ask(_forget);
+
+  /// Asks again who the sign-in is for: what an account may do (how many
+  /// invites it has left) changes as it is used. A server that does not
+  /// answer changes nothing.
+  Future<void> refreshAccount() async {
+    try {
+      _account = await _api!.account();
+      notifyListeners();
+    } on ApiFailure catch (e) {
+      if (e is ApiError && e.signedOut) await signedOutElsewhere();
+    }
+  }
+
   Future<void> _take(SignedIn signedIn) async {
     _api!.token = signedIn.token;
     await _store.write(StoreKey.token, signedIn.token);

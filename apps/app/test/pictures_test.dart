@@ -28,6 +28,10 @@ void main() {
       roboto.addFont(font('Roboto-$weight.ttf'));
     }
     await roboto.load();
+    // A code shown once is set in the device's fixed-width letters, which
+    // a test has none of: here it is drawn in the letters there are, so
+    // that the picture shows where it sits and how it wraps.
+    await (FontLoader('monospace')..addFont(font('Roboto-Regular.ttf'))).load();
     await (FontLoader(
       'MaterialIcons',
     )..addFont(font('MaterialIcons-Regular.otf'))).load();

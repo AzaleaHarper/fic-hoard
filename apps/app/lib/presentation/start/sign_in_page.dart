@@ -1,8 +1,12 @@
+import 'dart:async';
+
+import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/core/api/api_failure.dart';
 import 'package:fic_hoard/core/api/models.dart';
 import 'package:fic_hoard/core/session.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -154,6 +158,12 @@ class _SignInPageState extends State<SignInPage> {
             }),
             child: Text(creating ? words.authToSignIn : words.authToCreate),
           ),
+        // Over this screen, not in place of it: what was typed is here to
+        // come back to.
+        TextButton(
+          onPressed: () => unawaited(context.push(Front.privacy)),
+          child: Text(words.privacyRead),
+        ),
         if (session.choosesServer) ...[
           const SizedBox(height: 12),
           Quiet(words.authServer('${session.api?.server ?? ''}'), center: true),

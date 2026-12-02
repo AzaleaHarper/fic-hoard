@@ -268,23 +268,11 @@ abstract class AppLocalizations {
   /// **'Account'**
   String get tabAccount;
 
-  /// No description provided for @accountSignedInAs.
-  ///
-  /// In en, this message translates to:
-  /// **'Signed in as {username}.'**
-  String accountSignedInAs(String username);
-
   /// No description provided for @accountSignOut.
   ///
   /// In en, this message translates to:
   /// **'Sign out'**
   String get accountSignOut;
-
-  /// No description provided for @comingSoon.
-  ///
-  /// In en, this message translates to:
-  /// **'This screen is being rebuilt.'**
-  String get comingSoon;
 
   /// No description provided for @didNotWork.
   ///
@@ -1911,6 +1899,912 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open the fic on {site}'**
   String foundOpenOn(String site);
+
+  /// No description provided for @looking.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking…'**
+  String get looking;
+
+  /// No description provided for @accountHereOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in here only.'**
+  String get accountHereOnly;
+
+  /// No description provided for @accountSignOutElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out everywhere else'**
+  String get accountSignOutElsewhere;
+
+  /// No description provided for @runningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Running this server'**
+  String get runningTitle;
+
+  /// No description provided for @runningHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'See who has an account, suspend or delete accounts, and withdraw access someone has given.'**
+  String get runningHelp;
+
+  /// No description provided for @runningManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage people'**
+  String get runningManage;
+
+  /// No description provided for @scriptTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Track reading in your browser'**
+  String get scriptTitle;
+
+  /// No description provided for @scriptHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The Fic Hoard browser script marks chapters read as you finish them, and shows your shelves on Archive of Our Own and FanFiction.Net listings, with a button to add any fic.'**
+  String get scriptHelp;
+
+  /// No description provided for @scriptStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Install a userscript manager in your browser, such as Violentmonkey or Tampermonkey. In Chrome it also needs your permission to run scripts: on Chrome\'s Extensions page, open the manager\'s Details and turn on \"Allow User Scripts\".'**
+  String get scriptStep1;
+
+  /// No description provided for @scriptStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'2. Install the Fic Hoard script in that browser.'**
+  String get scriptStep2;
+
+  /// No description provided for @scriptInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Install the Fic Hoard script'**
+  String get scriptInstall;
+
+  /// No description provided for @scriptStep3.
+  ///
+  /// In en, this message translates to:
+  /// **'3. Create a connection code here, open any fic page, choose Connect in the Fic Hoard panel, and paste it.'**
+  String get scriptStep3;
+
+  /// No description provided for @codeShown.
+  ///
+  /// In en, this message translates to:
+  /// **'Your connection code. It is not shown again.'**
+  String get codeShown;
+
+  /// No description provided for @codeCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy code'**
+  String get codeCopy;
+
+  /// No description provided for @codeCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Code copied.'**
+  String get codeCopied;
+
+  /// No description provided for @codeCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create connection code'**
+  String get codeCreate;
+
+  /// No description provided for @codeCreateAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Create another code'**
+  String get codeCreateAnother;
+
+  /// No description provided for @copyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not copy. Select it and copy it by hand.'**
+  String get copyFailed;
+
+  /// No description provided for @tokensTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices and bridges'**
+  String get tokensTitle;
+
+  /// No description provided for @tokensHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'A device token is a long password made for one device or program, such as an e-reader bridge, so that it can report your reading. It works in your hoard only: it cannot change your account. Each can be removed without affecting the others.'**
+  String get tokensHelp;
+
+  /// No description provided for @tokenCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy token'**
+  String get tokenCopy;
+
+  /// No description provided for @tokenCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Token copied.'**
+  String get tokenCopied;
+
+  /// No description provided for @tokenName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name for a new token'**
+  String get tokenName;
+
+  /// No description provided for @tokenNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Kobo bridge'**
+  String get tokenNameHint;
+
+  /// No description provided for @tokenNameEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Give the token a name first.'**
+  String get tokenNameEmpty;
+
+  /// No description provided for @tokenCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create token'**
+  String get tokenCreate;
+
+  /// No description provided for @tokenNeverUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Never used'**
+  String get tokenNeverUsed;
+
+  /// No description provided for @tokenRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove token'**
+  String get tokenRemove;
+
+  /// No description provided for @tokenRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Token removed.'**
+  String get tokenRemoved;
+
+  /// No description provided for @invitesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite people'**
+  String get invitesTitle;
+
+  /// No description provided for @invitesByInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'This server takes new accounts by invite only. Each invite works once.'**
+  String get invitesByInvite;
+
+  /// No description provided for @invitesOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Invites are only needed while sign-up is by invite. Right now anyone can make an account here.'**
+  String get invitesOpen;
+
+  /// No description provided for @invitesClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Invites are only needed while sign-up is by invite. Right now this server takes no new accounts.'**
+  String get invitesClosed;
+
+  /// No description provided for @invitesAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'You answer for the people you invite: if you are removed for misuse, they can be too.'**
+  String get invitesAnswer;
+
+  /// No description provided for @inviteShown.
+  ///
+  /// In en, this message translates to:
+  /// **'Send this link. It is not shown again.'**
+  String get inviteShown;
+
+  /// No description provided for @inviteCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get inviteCopy;
+
+  /// No description provided for @inviteCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied.'**
+  String get inviteCopied;
+
+  /// No description provided for @inviteNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Who is it for? (optional)'**
+  String get inviteNote;
+
+  /// No description provided for @inviteNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A friend'**
+  String get inviteNoteHint;
+
+  /// No description provided for @inviteNoteHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'A reminder for you. The people who run this server can see it too.'**
+  String get inviteNoteHelp;
+
+  /// No description provided for @inviteCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create invite'**
+  String get inviteCreate;
+
+  /// No description provided for @inviteNoNote.
+  ///
+  /// In en, this message translates to:
+  /// **'No note'**
+  String get inviteNoNote;
+
+  /// No description provided for @inviteUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Used'**
+  String get inviteUsed;
+
+  /// No description provided for @inviteUnused.
+  ///
+  /// In en, this message translates to:
+  /// **'Not used yet'**
+  String get inviteUnused;
+
+  /// No description provided for @inviteWithdraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw invite'**
+  String get inviteWithdraw;
+
+  /// No description provided for @inviteWithdrawAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw this invite? A link already sent stops working.'**
+  String get inviteWithdrawAsk;
+
+  /// No description provided for @inviteWithdrawn.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite withdrawn.'**
+  String get inviteWithdrawn;
+
+  /// No description provided for @passwordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change password'**
+  String get passwordTitle;
+
+  /// No description provided for @passwordCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current password'**
+  String get passwordCurrent;
+
+  /// No description provided for @passwordNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get passwordNew;
+
+  /// No description provided for @passwordNewHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'10 or more characters.'**
+  String get passwordNewHelp;
+
+  /// No description provided for @passwordNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Every other browser or app signed in to your account is signed out. Device tokens keep working.'**
+  String get passwordNote;
+
+  /// No description provided for @passwordChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change password'**
+  String get passwordChange;
+
+  /// No description provided for @passwordBothNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your current password and a new one.'**
+  String get passwordBothNeeded;
+
+  /// No description provided for @passwordTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'A password needs 10 or more characters.'**
+  String get passwordTooShort;
+
+  /// No description provided for @dataTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your data'**
+  String get dataTitle;
+
+  /// No description provided for @dataHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything this server holds about you, as one file.'**
+  String get dataHelp;
+
+  /// No description provided for @dataHelpNoSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything this server holds about you, as one file. To download it, open your server in a browser: this app cannot save files.'**
+  String get dataHelpNoSave;
+
+  /// No description provided for @dataDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download my data'**
+  String get dataDownload;
+
+  /// No description provided for @dataSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved.'**
+  String get dataSaved;
+
+  /// No description provided for @privacyRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the privacy page'**
+  String get privacyRead;
+
+  /// No description provided for @thisAppTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This app'**
+  String get thisAppTitle;
+
+  /// No description provided for @thisAppChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Use another server'**
+  String get thisAppChange;
+
+  /// No description provided for @thisAppChangeAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect this app from this server and choose another? Your account here is not affected.'**
+  String get thisAppChangeAsk;
+
+  /// No description provided for @thisAppChangeYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get thisAppChangeYes;
+
+  /// No description provided for @deleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get deleteTitle;
+
+  /// No description provided for @deleteHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Removes your account, hoard and reading log from this server. This cannot be undone.'**
+  String get deleteHelp;
+
+  /// No description provided for @deleteAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account helps run this server, so it cannot be deleted here: take it off the server\'s admin list first.'**
+  String get deleteAdmin;
+
+  /// No description provided for @deleteMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete my account'**
+  String get deleteMine;
+
+  /// No description provided for @deleteAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete your account?'**
+  String get deleteAsk;
+
+  /// No description provided for @deleteAskHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account, hoard and reading log are removed from this server. This cannot be undone.'**
+  String get deleteAskHelp;
+
+  /// No description provided for @deletePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Your password'**
+  String get deletePassword;
+
+  /// No description provided for @deletePasswordEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your password first.'**
+  String get deletePasswordEmpty;
+
+  /// No description provided for @deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account has been deleted.'**
+  String get deleted;
+
+  /// No description provided for @peopleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'People on this server'**
+  String get peopleTitle;
+
+  /// No description provided for @personYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get personYou;
+
+  /// No description provided for @personRuns.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs this server'**
+  String get personRuns;
+
+  /// No description provided for @personSuspended.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspended'**
+  String get personSuspended;
+
+  /// No description provided for @personNotActive.
+  ///
+  /// In en, this message translates to:
+  /// **'not active yet'**
+  String get personNotActive;
+
+  /// No description provided for @privacyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get privacyTitle;
+
+  /// No description provided for @privacyIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'This page describes what this Fic Hoard server keeps about you. It keeps as little as the features need.'**
+  String get privacyIntro;
+
+  /// No description provided for @privacyKept.
+  ///
+  /// In en, this message translates to:
+  /// **'What is kept'**
+  String get privacyKept;
+
+  /// No description provided for @privacyKeptAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account'**
+  String get privacyKeptAccount;
+
+  /// No description provided for @privacyKeptAccountText.
+  ///
+  /// In en, this message translates to:
+  /// **'A username and a scrambled form of your password that cannot be turned back into the password. An email address only if you choose to give one. Who invited you, if you joined by invite.'**
+  String get privacyKeptAccountText;
+
+  /// No description provided for @privacyKeptInvites.
+  ///
+  /// In en, this message translates to:
+  /// **'Invites you make'**
+  String get privacyKeptInvites;
+
+  /// No description provided for @privacyKeptInvitesText.
+  ///
+  /// In en, this message translates to:
+  /// **'When you made each one, the reminder you wrote on it if any, and who used it.'**
+  String get privacyKeptInvitesText;
+
+  /// No description provided for @privacyKeptHoard.
+  ///
+  /// In en, this message translates to:
+  /// **'Your hoard'**
+  String get privacyKeptHoard;
+
+  /// No description provided for @privacyKeptHoardText.
+  ///
+  /// In en, this message translates to:
+  /// **'For each fic on your shelves: its shelf, the chapter you have reached, the dates you added, started and finished it, and your own rating and note.'**
+  String get privacyKeptHoardText;
+
+  /// No description provided for @privacyKeptLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Your reading log'**
+  String get privacyKeptLog;
+
+  /// No description provided for @privacyKeptLogText.
+  ///
+  /// In en, this message translates to:
+  /// **'When your position in a fic moved, and which app or device reported it.'**
+  String get privacyKeptLogText;
+
+  /// No description provided for @privacyKeptSteering.
+  ///
+  /// In en, this message translates to:
+  /// **'What steers your suggestions'**
+  String get privacyKeptSteering;
+
+  /// No description provided for @privacyKeptSteeringText.
+  ///
+  /// In en, this message translates to:
+  /// **'Each \"more like this\", \"less like this\" and \"not interested\" you have chosen, and your list of tags never to suggest.'**
+  String get privacyKeptSteeringText;
+
+  /// No description provided for @privacyKeptTokens.
+  ///
+  /// In en, this message translates to:
+  /// **'Device tokens'**
+  String get privacyKeptTokens;
+
+  /// No description provided for @privacyKeptTokensText.
+  ///
+  /// In en, this message translates to:
+  /// **'The names you gave them and when each was last used.'**
+  String get privacyKeptTokensText;
+
+  /// No description provided for @privacyNever.
+  ///
+  /// In en, this message translates to:
+  /// **'What is never kept'**
+  String get privacyNever;
+
+  /// No description provided for @privacyNeverText.
+  ///
+  /// In en, this message translates to:
+  /// **'Fic text'**
+  String get privacyNeverText;
+
+  /// No description provided for @privacyNeverTextText.
+  ///
+  /// In en, this message translates to:
+  /// **'No chapters and no author notes. Only what describes a fic: its title, authors, tags, counts and dates, and the author\'s own summary, with a link back to the site.'**
+  String get privacyNeverTextText;
+
+  /// No description provided for @privacyNeverPasswords.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords for other sites'**
+  String get privacyNeverPasswords;
+
+  /// No description provided for @privacyNeverPasswordsText.
+  ///
+  /// In en, this message translates to:
+  /// **'This server never asks for or sees your sign-in for any fic site.'**
+  String get privacyNeverPasswordsText;
+
+  /// No description provided for @privacyNeverTracking.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracking'**
+  String get privacyNeverTracking;
+
+  /// No description provided for @privacyNeverTrackingText.
+  ///
+  /// In en, this message translates to:
+  /// **'No adverts, no analytics, no third-party scripts. Fic Hoard uses your network address briefly to limit sign-in attempts and does not store it. The web server it runs behind may keep its own logs: that is up to whoever runs this server.'**
+  String get privacyNeverTrackingText;
+
+  /// No description provided for @privacyWho.
+  ///
+  /// In en, this message translates to:
+  /// **'Who can see it'**
+  String get privacyWho;
+
+  /// No description provided for @privacyWhoText.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you. Your hoard, ratings and notes are private. Nothing is sold or shared. Details about fics themselves (title, tags, chapter counts) go into a catalogue shared by everyone on this server, without any link to who reads them.'**
+  String get privacyWhoText;
+
+  /// No description provided for @privacyRunners.
+  ///
+  /// In en, this message translates to:
+  /// **'What the people running this server can see and do'**
+  String get privacyRunners;
+
+  /// No description provided for @privacyRunnersText.
+  ///
+  /// In en, this message translates to:
+  /// **'Their screen shows your username, when you joined and were last active, who invited you, and the invites you have made with the reminders you wrote on them. It does not show your hoard, ratings or notes. They can sign you out, suspend your account, or delete it with everything in it.'**
+  String get privacyRunnersText;
+
+  /// No description provided for @privacyRunnersTrust.
+  ///
+  /// In en, this message translates to:
+  /// **'Whoever runs a server also controls the computer it is on. Use a server run by someone you trust, or run your own.'**
+  String get privacyRunnersTrust;
+
+  /// No description provided for @privacyControls.
+  ///
+  /// In en, this message translates to:
+  /// **'Your controls'**
+  String get privacyControls;
+
+  /// No description provided for @privacyControlsText.
+  ///
+  /// In en, this message translates to:
+  /// **'On the Account screen you can change your password, sign out everywhere else, download everything held about you, and delete your account, which removes your hoard and reading log from this server.'**
+  String get privacyControlsText;
+
+  /// No description provided for @privacyContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact'**
+  String get privacyContact;
+
+  /// No description provided for @privacyContactOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the contact address'**
+  String get privacyContactOpen;
+
+  /// No description provided for @privacyFoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Fic Hoard is free, open-source software. Each server is run independently.'**
+  String get privacyFoot;
+
+  /// No description provided for @accountSignedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in as {username}'**
+  String accountSignedIn(String username);
+
+  /// No description provided for @accountElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Also signed in on 1 other browser or app} other{Also signed in on {count} other browsers or apps}}. A sign-in nobody uses for 90 days ends by itself.'**
+  String accountElsewhere(int count);
+
+  /// No description provided for @accountSignedOutElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{You are not signed in anywhere else.} =1{Signed out of 1 other browser or app.} other{Signed out of {count} other browsers or apps.}}'**
+  String accountSignedOutElsewhere(int count);
+
+  /// No description provided for @accountNotLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load your account: {why}'**
+  String accountNotLoaded(String why);
+
+  /// No description provided for @tokenShown.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the token for \"{name}\" now. It is not shown again.'**
+  String tokenShown(String name);
+
+  /// No description provided for @tokenLastUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Last used {day}'**
+  String tokenLastUsed(String day);
+
+  /// No description provided for @tokenRemoveFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the token {name}'**
+  String tokenRemoveFor(String name);
+
+  /// No description provided for @tokenRemoveAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the token \"{name}\"? The device using it will stop syncing.'**
+  String tokenRemoveAsk(String name);
+
+  /// No description provided for @invitesLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{You have used all your invites. Withdrawing one nobody has used gives it back.} =1{You can make 1 more invite.} other{You can make {count} more invites.}}'**
+  String invitesLeft(int count);
+
+  /// No description provided for @inviteCodeAlone.
+  ///
+  /// In en, this message translates to:
+  /// **'Or the code by itself: {code}'**
+  String inviteCodeAlone(String code);
+
+  /// No description provided for @inviteUsedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Used by {name}'**
+  String inviteUsedBy(String name);
+
+  /// No description provided for @inviteMade.
+  ///
+  /// In en, this message translates to:
+  /// **'made {day}'**
+  String inviteMade(String day);
+
+  /// No description provided for @inviteBy.
+  ///
+  /// In en, this message translates to:
+  /// **'by {name}'**
+  String inviteBy(String name);
+
+  /// No description provided for @inviteWithdrawFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw the invite: {note}'**
+  String inviteWithdrawFor(String note);
+
+  /// No description provided for @passwordChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Password changed.} =1{Password changed. Signed out of 1 other browser or app.} other{Password changed. Signed out of {count} other browsers or apps.}}'**
+  String passwordChanged(int count);
+
+  /// No description provided for @thisAppConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected to {server}.'**
+  String thisAppConnected(String server);
+
+  /// No description provided for @peopleCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 account} other{{count} accounts}}. You see account facts only: never anyone\'s hoard, ratings or notes.'**
+  String peopleCount(int count);
+
+  /// No description provided for @peopleNotLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the list: {why}'**
+  String peopleNotLoaded(String why);
+
+  /// No description provided for @personJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'Joined {day}'**
+  String personJoined(String day);
+
+  /// No description provided for @personLastActive.
+  ///
+  /// In en, this message translates to:
+  /// **'last active {day}'**
+  String personLastActive(String day);
+
+  /// No description provided for @personInvitedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'invited by {name}'**
+  String personInvitedBy(String name);
+
+  /// No description provided for @personInvited.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{has invited 1 person} other{has invited {count} people}}, directly or through them'**
+  String personInvited(int count);
+
+  /// No description provided for @personManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage {name}'**
+  String personManage(String name);
+
+  /// No description provided for @personSignOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign {name} out everywhere'**
+  String personSignOut(String name);
+
+  /// No description provided for @personSignOutAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign {name} out of every browser and device? They can sign in again with their password.'**
+  String personSignOutAsk(String name);
+
+  /// No description provided for @personSignOutYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign {name} out'**
+  String personSignOutYes(String name);
+
+  /// No description provided for @personSignedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Signed {name} out of 1 place.} other{Signed {name} out of {count} places.}}'**
+  String personSignedOut(String name, int count);
+
+  /// No description provided for @personSuspend.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspend {name}'**
+  String personSuspend(String name);
+
+  /// No description provided for @personSuspendAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspend {name}? They are signed out everywhere and cannot sign in until you lift it. Invites they have not handed out are withdrawn. Nothing else of theirs is deleted.'**
+  String personSuspendAsk(String name);
+
+  /// No description provided for @personSuspendedSaid.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is suspended.'**
+  String personSuspendedSaid(String name);
+
+  /// No description provided for @personLift.
+  ///
+  /// In en, this message translates to:
+  /// **'Lift {name}\'s suspension'**
+  String personLift(String name);
+
+  /// No description provided for @personLifted.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can sign in again.'**
+  String personLifted(String name);
+
+  /// No description provided for @personDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}\'s account'**
+  String personDelete(String name);
+
+  /// No description provided for @personDeleteAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}\'s account? Their hoard, reading log and unused invites are erased. This cannot be undone.'**
+  String personDeleteAsk(String name);
+
+  /// No description provided for @personDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has been deleted.'**
+  String personDeleted(String name);
+
+  /// No description provided for @personDeleteAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name} and the {count, plural, =1{1 person} other{{count} people}} they invited'**
+  String personDeleteAll(String name, int count);
+
+  /// No description provided for @personDeleteAllAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name} AND the {count, plural, =1{1 person} other{{count} people}} they invited (directly or through others)? All of their data is erased. This cannot be undone.'**
+  String personDeleteAllAsk(String name, int count);
+
+  /// No description provided for @personDeletedAll.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Deleted 1 account.} other{Deleted {count} accounts.}}'**
+  String personDeletedAll(int count);
+
+  /// No description provided for @privacyContactText.
+  ///
+  /// In en, this message translates to:
+  /// **'The person running this server can be reached at: {contact}'**
+  String privacyContactText(String contact);
+
+  /// No description provided for @privacyBackToSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back to sign in'**
+  String get privacyBackToSignIn;
 }
 
 class _AppLocalizationsDelegate
