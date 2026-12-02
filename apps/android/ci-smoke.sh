@@ -36,7 +36,7 @@ fail() { echo "FAIL: $1"; t="$(screen_text)"; echo "on screen: ${t:0:300} ... ${
 tap_text() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
   local bounds
-  bounds=$(adb shell cat /sdcard/ui.xml | tr '>' '>\n' | grep -F "text=\"$1\"" | grep -o -E 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 | grep -o -E '[0-9]+' | tr '\n' ' ') || true
+  bounds=$(adb shell cat /sdcard/ui.xml | sed 's/>/>\n/g' | grep -F "text=\"$1\"" | grep -o -E 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 | grep -o -E '[0-9]+' | tr '\n' ' ') || true
   [ -n "$bounds" ] || return 1
   # shellcheck disable=SC2086
   set -- $bounds
