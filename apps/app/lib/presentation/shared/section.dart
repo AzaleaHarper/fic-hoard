@@ -20,6 +20,7 @@ class Section extends StatelessWidget {
           children: [
             Semantics(
               header: true,
+              headingLevel: 3,
               child: Text(
                 title,
                 style: Theme.of(context).textTheme.titleMedium,
@@ -101,19 +102,61 @@ class Listed extends StatelessWidget {
   );
 }
 
-/// Something secret shown once (a code, a token, a link): it can be
-/// selected, and never runs off the screen.
-class Secret extends StatelessWidget {
+/// Something secret shown once (a code, a token, a link), in a box of its
+/// own. One press on it selects all of it, ready to copy; it never runs
+/// off the screen.
+class Secret extends StatefulWidget {
   const new(this.text, {super.key});
 
   final String text;
 
   @override
+  State<Secret> createState() => _SecretState();
+}
+
+class _SecretState extends State<Secret> {
+  late final _shown = TextEditingController(text: widget.text);
+
+  @override
+  void didUpdateWidget(Secret old) {
+    super.didUpdateWidget(old);
+    if (old.text != widget.text) _shown.text = widget.text;
+  }
+
+  @override
+  void dispose() {
+    _shown.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
-    child: SelectableText(
-      text,
+    child: TextField(
+      controller: _shown,
+      // Shown, not typed into: no keyboard comes up for it.
+      readOnly: true,
+      maxLines: null,
+      onTap: () => _shown.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _shown.text.length,
+      ),
       style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
+      decoration: InputDecoration(
+        isDense: true,
+        filled: true,
+        fillColor: Theme.of(context).scaffoldBackgroundColor,
+        contentPadding: const EdgeInsets.all(10),
+        border: _plain,
+        enabledBorder: _plain,
+      ),
     ),
+  );
+
+  // (No line round it while it is only shown: the keyboard's place in it
+  // is still drawn, as round any box.)
+  static const _plain = OutlineInputBorder(
+    borderRadius: BorderRadius.all(Radius.circular(8)),
+    borderSide: BorderSide.none,
   );
 }

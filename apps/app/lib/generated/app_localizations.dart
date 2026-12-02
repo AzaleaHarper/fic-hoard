@@ -892,6 +892,12 @@ abstract class AppLocalizations {
   /// **'Tags'**
   String get tagsLabel;
 
+  /// No description provided for @tagsShown.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags:'**
+  String get tagsShown;
+
   /// No description provided for @tagsMore.
   ///
   /// In en, this message translates to:
@@ -1174,6 +1180,12 @@ abstract class AppLocalizations {
   /// **'Links to fics'**
   String get importLinks;
 
+  /// No description provided for @importLinksFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Links to fics (from {name})'**
+  String importLinksFrom(String name);
+
   /// No description provided for @importLinksHint.
   ///
   /// In en, this message translates to:
@@ -1390,6 +1402,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 fic} other{{count} fics}} imported onto {shelf}.'**
   String importDoneOnto(int count, String shelf);
 
+  /// No description provided for @stateLastUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Last updated {date}'**
+  String stateLastUpdated(String date);
+
   /// No description provided for @stateUpdatedBrief.
   ///
   /// In en, this message translates to:
@@ -1534,11 +1552,29 @@ abstract class AppLocalizations {
   /// **'Title, author, fandom, pairing or tag'**
   String get browseSearchHint;
 
+  /// No description provided for @hideMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide this message'**
+  String get hideMessage;
+
+  /// No description provided for @navMain.
+  ///
+  /// In en, this message translates to:
+  /// **'Main'**
+  String get navMain;
+
   /// No description provided for @browseTips.
   ///
   /// In en, this message translates to:
-  /// **'Search tips'**
+  /// **'Show search tips'**
   String get browseTips;
+
+  /// No description provided for @browseTipsHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide search tips'**
+  String get browseTipsHide;
 
   /// No description provided for @browseTipsIntro.
   ///

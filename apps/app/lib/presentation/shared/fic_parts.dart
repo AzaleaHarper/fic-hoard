@@ -1,5 +1,6 @@
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
+import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,23 +23,27 @@ class FicTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = AppLocalizations.of(context);
-    return Tooltip(
-      message: words.cardOpenOnSite,
-      child: Semantics(
-        header: true,
-        link: true,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(6),
-          onTap: () => context.read<OpenLink>()(Uri.parse(url)),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              widthFactor: 1,
-              child: Text(
-                title,
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
+    return OutsideLink(
+      Uri.parse(url),
+      builder: (context, open) => Tooltip(
+        message: words.cardOpenOnSite,
+        child: Semantics(
+          header: true,
+          headingLevel: 3,
+          link: true,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(6),
+            onTap: open,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                widthFactor: 1,
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
               ),
             ),
           ),
@@ -90,19 +95,29 @@ class StateLine extends StatelessWidget {
               words.stateUpdated(ago(words, days), longDate(context, updated)),
             if (stale) words.stateAbandoned,
           ];
+    final line = Text(
+      parts.join(' · '),
+      style: theme.textTheme.bodyMedium?.copyWith(
+        fontWeight: FontWeight.w600,
+        color: complete
+            ? theme.colorScheme.primary
+            : stale
+            ? theme.colorScheme.error
+            : colors.warn,
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.only(top: 4),
-      child: Text(
-        parts.join(' · '),
-        style: theme.textTheme.bodyMedium?.copyWith(
-          fontWeight: FontWeight.w600,
-          color: complete
-              ? theme.colorScheme.primary
-              : stale
-              ? theme.colorScheme.error
-              : colors.warn,
-        ),
-      ),
+      // The day itself, for a pointer resting on the line (or a long
+      // press): the short line only says how long ago. A screen reader is
+      // read the line, not this as well.
+      child: updated == null
+          ? line
+          : Tooltip(
+              message: words.stateLastUpdated(longDate(context, updated)),
+              excludeFromSemantics: true,
+              child: line,
+            ),
     );
   }
 }

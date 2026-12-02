@@ -3,6 +3,7 @@
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/work/work.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -42,6 +43,73 @@ void main() {
       expect((await held(hoard, phone, _new)).status, Shelf.toRead);
     });
   }
+
+  for (final device in devices.keys) {
+    testWidgets('a press beside it does not close it, or lose what was '
+        'typed ($device)', (tester) async {
+      await open(tester, device: device);
+      await typeInto(tester, 'Link to the fic', _link);
+
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<TextField>(
+              find.widgetWithText(TextField, 'Link to the fic'),
+            )
+            .controller!
+            .text,
+        _link,
+      );
+    });
+  }
+
+  testWidgets('Esc closes it, as its Cancel does', (tester) async {
+    await open(tester, device: 'wide');
+    expect(find.text('Link to the fic'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Link to the fic'), findsNothing);
+  });
+
+  testWidgets('so does a phone’s Back', (tester) async {
+    await open(tester);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Link to the fic'), findsNothing);
+    expectOpenPlace(tester, 'Hoard');
+  });
+
+  testWidgets('a question asked before something is lost is not answered '
+      'by a press beside it, and Esc says no', (tester) async {
+    await open(tester, device: 'wide');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await pressOn(
+      tester,
+      onCard(
+        'The Long Way Round',
+        'Manage: shelf, chapter, rating, note, unhoard',
+      ),
+    );
+    await pressOn(tester, onCard('The Long Way Round', 'Unhoard'));
+    expect(find.text('Cancel'), findsOneWidget);
+
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
+    expect(find.text('Cancel'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cancel'), findsNothing);
+    expect(find.text('The Long Way Round'), findsOneWidget);
+  });
 
   testWidgets('the shelf can be chosen while hoarding', (tester) async {
     await open(tester);

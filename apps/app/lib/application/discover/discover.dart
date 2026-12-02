@@ -40,6 +40,11 @@ class FoundList {
   /// True while a page is on its way.
   bool loading = false;
 
+  /// True while the list is being fetched from its start again (another
+  /// search, another order) and what it holds is still what was fetched
+  /// before.
+  bool again = false;
+
   /// True when the server has no more of it.
   bool done = false;
 
@@ -192,6 +197,7 @@ class Discover extends ChangeNotifier {
     final from = fresh ? 0 : list._fetched;
     list
       ..loading = true
+      ..again = fresh && list.loaded
       ..failed = null;
     _changed();
     try {
@@ -240,7 +246,9 @@ class Discover extends ChangeNotifier {
         ..stale = false;
     } finally {
       if (turn == list._turn) {
-        list.loading = false;
+        list
+          ..loading = false
+          ..again = false;
         _changed();
       }
     }

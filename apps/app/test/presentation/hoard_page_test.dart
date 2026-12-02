@@ -326,6 +326,44 @@ void main() {
       expect((await server(paperBoats)).note, isNull);
     });
 
+    testWidgets('a note half typed is still there after the list has been '
+        'scrolled far from its card and back', (tester) async {
+      // A hoard long enough that the card is let go of when it is far off.
+      final api = hoard.client(token: await phone.read(StoreKey.token));
+      await api.observe([
+        for (var i = 0; i < 12; i++) fic(id: '77$i', title: 'Filler $i'),
+      ]);
+      api.close();
+      await manage(tester, 'Paper Boats');
+      final note = find.descendant(
+        of: cardOf('Paper Boats'),
+        matching: find.widgetWithText(TextField, 'Your note'),
+      );
+      await reveal(tester, note);
+      await tester.enterText(note, 'Reread in wi');
+      await tester.pump();
+
+      final screen = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      final was = screen.pixels;
+      screen.jumpTo(
+        was < screen.maxScrollExtent / 2 ? screen.maxScrollExtent : 0,
+      );
+      await tester.pumpAndSettle();
+      expect(cardOf('Paper Boats'), findsNothing);
+      screen.jumpTo(was);
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<TextField>(note).controller!.text, 'Reread in wi');
+      // Not saved by being kept: the server has what it had.
+      expect((await server(paperBoats)).note, isNull);
+
+      // Once saved, the card shows what is saved, as any card does.
+      await pressOn(tester, onCard('Paper Boats', 'Save note'));
+      expect((await server(paperBoats)).note, 'Reread in wi');
+    });
+
     testWidgets('what it teaches Discover is chosen, and narrowed', (
       tester,
     ) async {
@@ -371,6 +409,11 @@ void main() {
 
       expect(find.text('A case that will not stay closed.'), findsOneWidget);
       expect(find.text('Sherlock Holmes/John Watson'), findsOneWidget);
+      // Said to be tags, in words on the screen; a screen reader is told
+      // once, by the group they are in.
+      expect(find.text('Tags:'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('Tags:')), findsNothing);
+      expect(find.bySemanticsLabel(RegExp(r'^Tags\n')), findsOneWidget);
     });
 
     testWidgets('it is unhoarded only when asked twice', (tester) async {

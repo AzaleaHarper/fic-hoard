@@ -7,11 +7,14 @@ import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/discover/discover.dart';
 import 'package:fic_hoard/application/hoard/hoard.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
+import 'package:fic_hoard/presentation/account/import_page.dart';
 import 'package:fic_hoard/presentation/hoard/add_dialog.dart';
 import 'package:fic_hoard/presentation/reader/reader_device.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
+import 'package:flutter/semantics.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -52,7 +55,41 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   late final Hoard _hoard;
   late final Discover _discover;
   late final MyAccount _mine;
+  late final People _people;
   final _folds = Folds();
+  final _importing = ImportDraft();
+  final _drafts = Drafts();
+
+  // The places the reader came through to the one that is open, oldest
+  // first: where the phone's Back goes, one at a time, before it leaves
+  // the app.
+  final _before = <int>[];
+  var _goingBack = false;
+
+  // Told when the reader presses the place that is open, or the app's
+  // name while at Home: the screen goes back to its top.
+  final _toTop = _Asked();
+
+  @override
+  void didUpdateWidget(AppShell old) {
+    super.didUpdateWidget(old);
+    final from = old.place.currentIndex;
+    if (from == widget.place.currentIndex) return;
+    if (_goingBack) {
+      _goingBack = false;
+    } else {
+      _before.add(from);
+      // (Far more than anyone steps back through.)
+      if (_before.length > 50) _before.removeAt(0);
+    }
+  }
+
+  void _back() {
+    if (_before.isEmpty) return;
+    _goingBack = true;
+    // As it was left, not at its first screen.
+    widget.place.goBranch(_before.removeLast());
+  }
 
   @override
   void initState() {
@@ -80,6 +117,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       onSignedOut: session.signedOutElsewhere,
     );
     _mine = MyAccount(account: server, server: server.server, session: session);
+    _people = People(people: server, session: session);
     unawaited(_hoard.load());
     WidgetsBinding.instance.addObserver(this);
     _read = context.read<ReaderClosed>()..addListener(_afterReading);
@@ -112,16 +150,26 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _read.removeListener(_afterReading);
     _mine.dispose();
+    _people.dispose();
     _discover.dispose();
     _hoard.dispose();
+    _toTop.dispose();
     super.dispose();
   }
 
-  // Pressing the place that is open goes back to its first screen.
-  void _open(int index) => widget.place.goBranch(
-    index,
-    initialLocation: index == widget.place.currentIndex,
-  );
+  // Pressing the place that is open goes back to its first screen, and to
+  // the top of it.
+  void _open(int index) {
+    final again = index == widget.place.currentIndex;
+    widget.place.goBranch(index, initialLocation: again);
+    if (again) _toTop.ask();
+  }
+
+  // The app's name is the way Home; at Home, the way to its top.
+  void _home() {
+    if (widget.at == '/') _toTop.ask();
+    context.go('/');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -139,7 +187,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         ChangeNotifierProvider<Hoard>.value(value: _hoard),
         ChangeNotifierProvider<Discover>.value(value: _discover),
         ChangeNotifierProvider<MyAccount>.value(value: _mine),
+        ChangeNotifierProvider<People>.value(value: _people),
         Provider<Folds>.value(value: _folds),
+        Provider<ImportDraft>.value(value: _importing),
+        Provider<Drafts>.value(value: _drafts),
       ],
       child: Builder(
         builder: (context) {
@@ -168,14 +219,24 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       open: open,
                       news: news,
                       onOpen: _open,
-                      onHome: () => context.go('/'),
+                      onHome: _home,
                     ),
                     Expanded(
-                      // On a page, what is written can be selected and
-                      // copied: a title to search for, a writer's name.
-                      child: context.read<Session>().choosesServer
-                          ? widget.place
-                          : SelectionArea(child: widget.place),
+                      // What is written can be selected and copied: a
+                      // title to search for, a writer's name.
+                      child: _Around(
+                        mayGoBack: _before.isNotEmpty,
+                        back: _back,
+                        toTop: _toTop,
+                        // The screen itself, as a screen reader's "main":
+                        // the one landmark to jump to past the places.
+                        child: Semantics(
+                          role: SemanticsRole.main,
+                          container: true,
+                          explicitChildNodes: true,
+                          child: SelectionArea(child: widget.place),
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -240,22 +301,34 @@ class _BottomBar extends StatelessWidget {
           ),
         ),
       ),
-      child: NavigationBar(
-        selectedIndex: open,
-        onDestinationSelected: onOpen,
-        destinations: [
-          for (final (index, (name, icon)) in places.indexed)
-            NavigationDestination(
-              icon: index == 0 && news > 0
-                  ? _NewsDot(news: news, words: words, child: Icon(icon))
-                  : Icon(icon),
-              label: name,
-            ),
-        ],
+      child: Semantics(
+        role: SemanticsRole.navigation,
+        container: true,
+        explicitChildNodes: true,
+        label: words.navMain,
+        child: NavigationBar(
+          selectedIndex: open,
+          onDestinationSelected: onOpen,
+          destinations: [
+            for (final (index, (name, icon)) in places.indexed)
+              PlaceLink(
+                _addresses[index],
+                child: NavigationDestination(
+                  icon: index == 0 && news > 0
+                      ? _NewsDot(news: news, words: words, child: Icon(icon))
+                      : Icon(icon),
+                  label: name,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
 }
+
+// Where each place is, in the order they are shown.
+const _addresses = ['/', '/discover', '/hoard', '/account'];
 
 /// The count of fics with something new, on the corner of Home.
 class _NewsDot extends StatelessWidget {
@@ -308,28 +381,31 @@ class _TopBar extends StatelessWidget {
         fontWeight: FontWeight.w700,
       ),
     );
-    final home = Tooltip(
-      message: words.goHome,
-      child: InkWell(
-        onTap: onHome,
-        borderRadius: BorderRadius.circular(8),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.asset(
-                  'assets/icon.png',
-                  width: 34,
-                  height: 34,
-                  excludeFromSemantics: true,
+    final home = PlaceLink(
+      '/',
+      child: Tooltip(
+        message: words.goHome,
+        child: InkWell(
+          onTap: onHome,
+          borderRadius: BorderRadius.circular(8),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.asset(
+                    'assets/icon.png',
+                    width: 34,
+                    height: 34,
+                    excludeFromSemantics: true,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Flexible(child: name),
-            ],
+                const SizedBox(width: 10),
+                Flexible(child: name),
+              ],
+            ),
           ),
         ),
       ),
@@ -349,22 +425,31 @@ class _TopBar extends StatelessWidget {
             else ...[
               home,
               const SizedBox(width: 12),
-              Row(
-                key: _barKey,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final (index, (name, icon)) in places.indexed)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 4),
-                      child: _TopTab(
-                        name: name,
-                        icon: icon,
-                        open: index == open,
-                        news: index == 0 ? news : 0,
-                        onOpen: () => onOpen(index),
+              Semantics(
+                role: SemanticsRole.navigation,
+                container: true,
+                explicitChildNodes: true,
+                label: words.navMain,
+                child: Row(
+                  key: _barKey,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final (index, (name, icon)) in places.indexed)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4),
+                        child: PlaceLink(
+                          _addresses[index],
+                          child: _TopTab(
+                            name: name,
+                            icon: icon,
+                            open: index == open,
+                            news: index == 0 ? news : 0,
+                            onOpen: () => onOpen(index),
+                          ),
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
               const Spacer(),
             ],
@@ -458,23 +543,115 @@ class Folds {
       open ? _open.add(fold) : _open.remove(fold);
 }
 
+/// What the reader has typed and not yet saved, by what it is about. A
+/// long list draws only the cards near the part showing, and a card that
+/// is drawn again starts again: what was half typed into it is kept here
+/// meanwhile, for as long as the reader is signed in.
+class Drafts {
+  final _typed = <String, String>{};
+
+  String? of(String about) => _typed[about];
+
+  /// Keeps [typed], or forgets it when it is null: saved, or as it was.
+  void keep(String about, String? typed) =>
+      typed == null ? _typed.remove(about) : _typed[about] = typed;
+}
+
+/// Something asked for by a press, which has no more to say than that it
+/// was asked.
+class _Asked extends ChangeNotifier {
+  void ask() => notifyListeners();
+}
+
+/// What the shell gives the screens inside it: whether the phone's Back
+/// has a place to go back to, and when to go back to the top.
+class _Around extends InheritedWidget {
+  const new({
+    required this.mayGoBack,
+    required this.back,
+    required this.toTop,
+    required super.child,
+  });
+
+  final bool mayGoBack;
+  final VoidCallback back;
+  final Listenable toTop;
+
+  @override
+  bool updateShouldNotify(_Around old) => mayGoBack != old.mayGoBack;
+}
+
+/// The first screen of a place. The phone's Back, with nothing more to
+/// close on it, goes to the place the reader was in before, and from
+/// there to the one before that: the way they came. Only from the place
+/// they started in does it leave the app.
+class PlaceRoot extends StatelessWidget {
+  const new({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final around = context.dependOnInheritedWidgetOfExactType<_Around>();
+    return PopScope<void>(
+      canPop: !(around?.mayGoBack ?? false),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) around?.back();
+      },
+      child: child,
+    );
+  }
+}
+
 /// What a place shows: one column that scrolls, no wider than is good to
 /// read, in the middle of a wide window. Only what is near the screen is
 /// built: a hoard can be hundreds of fics.
-class PlaceBody extends StatelessWidget {
+class PlaceBody extends StatefulWidget {
   const new({required this.children, super.key});
 
   final List<Widget> children;
 
   @override
+  State<PlaceBody> createState() => _PlaceBodyState();
+}
+
+class _PlaceBodyState extends State<PlaceBody> {
+  final _scroll = ScrollController();
+  Listenable? _toTop;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final toTop = context.getInheritedWidgetOfExactType<_Around>()?.toTop;
+    if (toTop == _toTop) return;
+    _toTop?.removeListener(_top);
+    _toTop = toTop?..addListener(_top);
+  }
+
+  // Asked of every place at once; only the one that is showing moves.
+  void _top() {
+    if (!mounted || !TickerMode.valuesOf(context).enabled) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  @override
+  void dispose() {
+    _toTop?.removeListener(_top);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) => ListView.builder(
+      controller: _scroll,
       padding: EdgeInsets.symmetric(
         horizontal: math.max(16, (box.maxWidth - placeColumn) / 2),
         vertical: 18,
       ),
-      itemCount: children.length,
-      itemBuilder: (context, index) => children[index],
+      itemCount: widget.children.length,
+      itemBuilder: (context, index) => widget.children[index],
     ),
   );
 }
@@ -498,6 +675,7 @@ class SectionHeading extends StatelessWidget {
       children: [
         Semantics(
           header: true,
+          headingLevel: 2,
           child: Text(text, style: Theme.of(context).textTheme.titleLarge),
         ),
         ?action,

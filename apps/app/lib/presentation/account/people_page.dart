@@ -25,22 +25,15 @@ class PeoplePage extends StatefulWidget {
 }
 
 class _PeoplePageState extends State<PeoplePage> with Visits {
-  late final People _people = People(
-    people: context.read<Session>().api!,
-    session: context.read<Session>(),
-  );
+  // Kept while the reader is signed in: coming back shows the list as it
+  // was at once, while it is asked for again.
+  late final People _people = context.read<People>();
 
   @override
   String get path => '/account/people';
 
   @override
   void visited() => unawaited(_people.load());
-
-  @override
-  void dispose() {
-    _people.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -63,6 +56,7 @@ class _PeoplePageState extends State<PeoplePage> with Visits {
           ),
           Semantics(
             header: true,
+            headingLevel: 2,
             child: Text(
               words.peopleTitle,
               style: theme.textTheme.headlineSmall,
@@ -151,6 +145,7 @@ class _PersonCard extends StatelessWidget {
                   children: [
                     Semantics(
                       header: true,
+                      headingLevel: 3,
                       child: Text(
                         name,
                         style: theme.textTheme.titleMedium?.copyWith(

@@ -8,8 +8,12 @@ import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
+import 'package:fic_hoard/presentation/hoard/fic_card.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
+import 'package:fic_hoard/presentation/shell/app_shell.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -375,16 +379,451 @@ void main() {
       expect(copied, ['Your']);
     });
 
-    testWidgets('in the app is left to the buttons, as in any app', (
-      tester,
-    ) async {
+    testWidgets('in the app too, with a mouse', (tester) async {
       useDevice('wide');
       final copied = useClipboard(tester);
       await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
 
       await selectWord(tester, 'Your hoard');
 
-      expect(copied, isEmpty);
+      expect(copied, ['Your']);
+    });
+
+    testWidgets('on a phone, by a long press on a word, which the phone '
+        'then offers to copy', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      useDevice('phone');
+      final copied = useClipboard(tester);
+      await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+
+      await tester.longPressAt(
+        tester.getTopLeft(find.text('Your hoard')) + const Offset(12, 8),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Copy'));
+      await tester.pumpAndSettle();
+
+      expect(copied, ['Your']);
+      debugDefaultTargetPlatformOverride = null;
+    });
+  });
+
+  group('the phone’s Back', () {
+    /// What the app tells the phone when Back has nowhere to go in it.
+    List<String> useLeaving(WidgetTester tester) {
+      final left = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger
+        ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'SystemNavigator.pop') left.add(call.method);
+          return null;
+        });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      return left;
+    }
+
+    Future<void> back(WidgetTester tester) async {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('goes back through the places the way the reader came, '
+        'each as it was left, and only then leaves the app', (tester) async {
+      useDevice('phone');
+      final left = useLeaving(tester);
+      await pumpApp(tester, hoard: hoard, store: phone);
+      await pressOn(tester, placeCalled('Hoard'));
+      await pressOn(tester, placeCalled('Account'));
+      await press(tester, 'Import fics');
+      expect(find.text('From a list or a file'), findsOneWidget);
+      await pressOn(tester, placeCalled('Discover'));
+
+      await back(tester);
+      expectOpenPlace(tester, 'Account');
+      // As it was left: on the screen inside it.
+      expect(find.text('From a list or a file'), findsOneWidget);
+
+      // Back closes that screen first, as anywhere.
+      await back(tester);
+      expectOpenPlace(tester, 'Account');
+      expect(find.text('From a list or a file'), findsNothing);
+      expect(find.text('Import fics'), findsOneWidget);
+
+      await back(tester);
+      expectOpenPlace(tester, 'Hoard');
+
+      await back(tester);
+      expectOpenPlace(tester, 'Home');
+      expect(left, isEmpty);
+
+      await back(tester);
+      expect(left, ['SystemNavigator.pop']);
+    });
+
+    testWidgets('leaves the app at once from the place it opened in', (
+      tester,
+    ) async {
+      useDevice('phone');
+      final left = useLeaving(tester);
+      await pumpApp(tester, hoard: hoard, store: phone);
+
+      await back(tester);
+
+      expect(left, ['SystemNavigator.pop']);
+    });
+
+    testWidgets('pressing the open place again is not a step to go back '
+        'through', (tester) async {
+      useDevice('phone');
+      final left = useLeaving(tester);
+      await pumpApp(tester, hoard: hoard, store: phone);
+      await pressOn(tester, placeCalled('Hoard'));
+      await pressOn(tester, placeCalled('Hoard'));
+
+      await back(tester);
+      expectOpenPlace(tester, 'Home');
+
+      await back(tester);
+      expect(left, ['SystemNavigator.pop']);
+    });
+
+    testWidgets('a place gone back to and left again is a step once '
+        'more', (tester) async {
+      useDevice('phone');
+      await pumpApp(tester, hoard: hoard, store: phone);
+      await pressOn(tester, placeCalled('Hoard'));
+      await back(tester);
+      expectOpenPlace(tester, 'Home');
+
+      await pressOn(tester, placeCalled('Account'));
+      await back(tester);
+
+      expectOpenPlace(tester, 'Home');
+    });
+  });
+
+  group('for a screen reader', () {
+    Finder landmark(SemanticsRole role, {String? label}) =>
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              widget.properties.role == role &&
+              (label == null || widget.properties.label == label),
+        );
+
+    for (final device in devices.keys) {
+      testWidgets('the places are a navigation called Main, and the screen '
+          'is the main part of the page ($device)', (tester) async {
+        useDevice(device);
+        await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+
+        expect(landmark(SemanticsRole.main), findsOneWidget);
+        expect(
+          landmark(SemanticsRole.navigation, label: 'Main'),
+          findsOneWidget,
+        );
+        // The places are in it, and the screen's own things are not.
+        expect(
+          find.descendant(
+            of: landmark(SemanticsRole.navigation, label: 'Main'),
+            matching: placeCalled('Discover'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: landmark(SemanticsRole.main),
+            matching: find.text('Your hoard'),
+          ),
+          findsOneWidget,
+        );
+      });
+    }
+
+    testWidgets('Discover’s two lists are a navigation of their own, by '
+        'name', (tester) async {
+      useDevice('phone');
+      await pumpApp(tester, hoard: hoard, store: phone, location: '/discover');
+
+      expect(
+        landmark(SemanticsRole.navigation, label: "Discover's lists"),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a screen’s name is a heading of the second level, and '
+        'what is on it of the third', (tester) async {
+      useDevice('phone');
+      await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+
+      int level(String text) => tester
+          .widget<Semantics>(
+            find
+                .ancestor(
+                  of: find.text(text),
+                  matching: find.byWidgetPredicate(
+                    (widget) =>
+                        widget is Semantics &&
+                        (widget.properties.header ?? false),
+                  ),
+                )
+                .first,
+          )
+          .properties
+          .headingLevel!;
+
+      expect(level('Your hoard'), 2);
+      await reveal(tester, find.text('The Long Way Round'));
+      expect(level('The Long Way Round'), 3);
+      await pressOn(tester, placeCalled('Account'));
+      expect(level('Account'), 2);
+      expect(level('Signed in as reader'), 3);
+    });
+  });
+
+  group('in a browser, a link is a link like any other', () {
+    final made = <(String, {bool outside})>[];
+    final followed = <String>[];
+    Widget real(
+      Uri address, {
+      required bool outside,
+      required Widget Function(BuildContext, VoidCallback?) builder,
+    }) {
+      made.add(('$address', outside: outside));
+      return Builder(
+        builder: (context) => builder(context, () => followed.add('$address')),
+      );
+    }
+
+    setUp(() {
+      made.clear();
+      followed.clear();
+    });
+
+    for (final device in devices.keys) {
+      testWidgets('each place is one, and pressing it still goes there in '
+          'the app ($device)', (tester) async {
+        useDevice(device);
+        await pumpApp(
+          tester,
+          hoard: hoard,
+          store: phone,
+          location: '/hoard',
+          realLinks: real,
+        );
+
+        expect(
+          made,
+          containsAll([
+            for (final place in ['/discover', '/hoard', '/account'])
+              (place, outside: false),
+          ]),
+        );
+        await pressOn(tester, placeCalled('Discover'));
+        expectOpenPlace(tester, 'Discover');
+        // (Nothing was handed to the browser: the app went there itself.)
+        expect(followed, isEmpty);
+        expect(
+          made,
+          containsAll([
+            ('/discover', outside: false),
+            ('/discover/browse', outside: false),
+          ]),
+        );
+      });
+    }
+
+    testWidgets('the app’s name is one, to Home', (tester) async {
+      useDevice('wide');
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phone,
+        location: '/hoard',
+        realLinks: real,
+      );
+
+      expect(made, contains(('/', outside: false)));
+    });
+
+    testWidgets('a fic is one, to its site: pressing it is left to the '
+        'browser, and the app opens nothing itself', (tester) async {
+      useDevice('phone');
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phone,
+        location: '/hoard',
+        realLinks: real,
+      );
+      const site = 'https://archiveofourown.org/works/1234567';
+      expect(made, contains((site, outside: true)));
+
+      await pressOn(tester, find.text('The Long Way Round'));
+
+      expect(followed, [site]);
+      expect(opened, isEmpty);
+    });
+
+    testWidgets('the screens of Account are, and what is outside it', (
+      tester,
+    ) async {
+      useDevice('phone');
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phone,
+        location: '/account',
+        realLinks: real,
+      );
+      await reveal(tester, find.text('Read the privacy page'));
+
+      expect(
+        made,
+        containsAll([
+          ('/account/import', outside: false),
+          ('/account/privacy', outside: false),
+        ]),
+      );
+      await press(tester, 'Read the privacy page');
+      expect(find.text('Go back to Account'), findsOneWidget);
+      expect(followed, isEmpty);
+    });
+
+    testWidgets('anywhere else nothing is wrapped, and the app opens a '
+        'fic itself', (tester) async {
+      useDevice('phone');
+      await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+
+      await pressOn(tester, find.text('The Long Way Round'));
+
+      expect(made, isEmpty);
+      expect(opened, ['https://archiveofourown.org/works/1234567']);
+    });
+  });
+
+  group('a reader who has asked their device for less motion', () {
+    Future<void> openImport(WidgetTester tester, {required bool still}) async {
+      useDevice('phone');
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(disableAnimations: still);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await pumpApp(tester, hoard: hoard, store: phone, location: '/account');
+      await reveal(tester, find.text('Import fics'));
+      await tester.tap(find.text('Import fics'));
+      // The press is taken, and one more picture is drawn: no more.
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('has the next screen at once, not sliding in', (tester) async {
+      await openImport(tester, still: true);
+
+      expect(find.text('From a list or a file'), findsOneWidget);
+      expect(find.text('Read the privacy page'), findsNothing);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('anyone else sees it arrive', (tester) async {
+      await openImport(tester, still: false);
+
+      // Both are there while one gives way to the other.
+      expect(find.text('From a list or a file'), findsOneWidget);
+      expect(find.text('Read the privacy page'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('Read the privacy page'), findsNothing);
+    });
+
+    testWidgets('has what unfolds simply open', (tester) async {
+      useDevice('phone');
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+
+      final manage = onCard(
+        'The Long Way Round',
+        'Manage: shelf, chapter, rating, note, unhoard',
+      );
+      await reveal(tester, manage);
+      await tester.tap(manage);
+      await tester.pump();
+      await tester.pump();
+
+      // As tall already as it will be: nothing is still opening.
+      final card = find.ancestor(of: manage, matching: find.byType(FicCard));
+      final atOnce = tester.getSize(card).height;
+      expect(onCard('The Long Way Round', 'Unhoard'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(card).height, atOnce);
+    });
+  });
+
+  group('the top of a screen', () {
+    double scrolled(WidgetTester tester) => tester
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byType(PlaceBody).hitTestable(),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position
+        .pixels;
+
+    Future<void> scrollDown(WidgetTester tester) async {
+      await tester.drag(
+        find.byType(PlaceBody).hitTestable(),
+        const Offset(0, -400),
+      );
+      await tester.pumpAndSettle();
+      expect(scrolled(tester), greaterThan(0));
+    }
+
+    for (final device in ['phone', 'wide']) {
+      testWidgets('is where pressing the open place goes ($device)', (
+        tester,
+      ) async {
+        useDevice(device);
+        await pumpApp(tester, hoard: hoard, store: phone, location: '/account');
+        await scrollDown(tester);
+
+        await pressOn(tester, placeCalled('Account'));
+
+        expect(scrolled(tester), 0);
+      });
+    }
+
+    testWidgets('is where the app’s name goes, at Home', (tester) async {
+      useDevice('phone');
+      await pumpApp(tester, hoard: hoard, store: phone);
+      await scrollDown(tester);
+
+      await tester.tap(find.byTooltip('Go to Home'));
+      await tester.pumpAndSettle();
+
+      expect(scrolled(tester), 0);
+    });
+
+    testWidgets('each place is otherwise where the reader left it', (
+      tester,
+    ) async {
+      useDevice('phone');
+      await pumpApp(tester, hoard: hoard, store: phone, location: '/account');
+      await scrollDown(tester);
+      final left = scrolled(tester);
+
+      await pressOn(tester, placeCalled('Home'));
+      await pressOn(tester, placeCalled('Account'));
+
+      expect(scrolled(tester), left);
     });
   });
 

@@ -251,3 +251,63 @@ test('writing in any script is drawn with fonts from this server', async ({ page
   expect(warned.filter((text) => /font/i.test(text))).toEqual([]);
   expect(seen.complaints).toEqual([]);
 });
+
+test('a link is a link like any other: the browser can open it in another tab', async ({ page, hoard, context }) => {
+  await page.goto(`${hoard.origin}/account`);
+  await signIn(page);
+  await showWhole(page);
+  await expect(button(page, 'Download my data')).toBeVisible();
+
+  // Each place, and the screens under this one, have an address the browser knows of.
+  for (const place of ['/discover', '/hoard', '/account', '/account/import', '/account/privacy']) {
+    await expect(page.locator(`a[href="${place}"]`).first(), place).toBeAttached();
+  }
+  // What leaves the app opens in a tab of its own, and tells where it is going nothing of here.
+  const outside = page.locator('a[target="_blank"][href^="https://"]').first();
+  await expect(outside).toBeAttached();
+  await expect(outside).toHaveAttribute('rel', /noopener/);
+  await expect(outside).toHaveAttribute('rel', /noreferrer/);
+
+  // A middle click is the browser's own "open in a new tab": the privacy page opens there, signed
+  // in, and this tab stays where it is.
+  const [tab] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: 'Read the privacy page', exact: true }).click({ button: 'middle' })]);
+  await expect(tab).toHaveURL(`${hoard.origin}/account/privacy`);
+  await expect(tab).toHaveTitle('Privacy · Fic Hoard');
+  await expect(page).toHaveURL(`${hoard.origin}/account`);
+});
+
+test('a screen reader is given the page in parts: the places, the screen itself, and headings in their order', async ({ page, hoard }) => {
+  await hoard.api('PUT', '/library', { work: { url: fic } });
+  await page.goto(`${hoard.origin}/hoard`);
+  await signIn(page);
+
+  await expect(page.getByRole('heading', { level: 2, name: 'Your hoard', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toBeAttached();
+  await expect(page.getByRole('main')).toHaveCount(1);
+  // A fic is a heading under the screen's own, and inside the main part of the page.
+  await expect(page.getByRole('main').getByRole('heading', { level: 3 }).first()).toBeAttached();
+  // The places are in the navigation, not in the main part.
+  const places = page.getByRole('navigation', { name: 'Main', exact: true });
+  await expect(places.getByRole('tab', { name: 'Discover', exact: true }).or(places.getByRole('link', { name: 'Discover', exact: true })).first()).toBeAttached();
+  await expect(page.getByRole('main').getByRole('tab', { name: 'Discover', exact: true }).or(page.getByRole('main').getByRole('link', { name: 'Discover', exact: true }))).toHaveCount(0);
+
+  await place(page, 'Discover').click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Discover', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation')).toHaveCount(2);
+});
+
+test('"Read the licences" shows what the app is made with and the licence of each typeface it carries', async ({ page, hoard, seen }) => {
+  await page.goto(`${hoard.origin}/account`);
+  await signIn(page);
+  await showWhole(page);
+
+  const notices = page.waitForResponse((response) => new URL(response.url()).pathname === '/assets/NOTICES');
+  await button(page, 'Read the licences').click();
+
+  // The list itself, from this server: not a screen of the app sent in its place.
+  expect((await notices).headers()['content-type']).toBe('text/plain; charset=utf-8');
+  await expect(said(page, 'flutter')).toBeVisible();
+  // A typeface of the reader is in it, by the licence file that travels with it.
+  await expect(said(page, 'Atkinson Hyperlegible Next')).toBeVisible();
+  expect(seen.complaints).toEqual([]);
+});

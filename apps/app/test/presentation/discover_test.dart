@@ -156,6 +156,30 @@ void main() {
         onFound('Barricade Days', 'In progress · updated 3 weeks ago'),
         findsOneWidget,
       );
+      // The day itself is there for a pointer resting on the line.
+      expect(
+        tester
+            .widget<Tooltip>(
+              find.ancestor(
+                of: onFound(
+                  'Barricade Days',
+                  'In progress · updated 3 weeks ago',
+                ),
+                matching: find.byType(Tooltip),
+              ),
+            )
+            .message,
+        'Last updated May 20, 2026',
+      );
+      // The beginning of its summary: two lines of it, no more.
+      expect(
+        tester
+            .widget<Text>(
+              find.text('Five days in June, and the people who did not sleep.'),
+            )
+            .maxLines,
+        2,
+      );
       expect(
         onFound(
           'Barricade Days',
@@ -739,10 +763,6 @@ void main() {
     Future<void> browse(WidgetTester tester, {String device = 'phone'}) =>
         open(tester, device: device, at: '/discover/browse');
 
-    /// Unfolds the filters and the order.
-    Future<void> filters(WidgetTester tester) =>
-        pressOn(tester, find.textContaining('Filter and sort'));
-
     for (final device in devices.keys) {
       testWidgets('shows every fic the reader does not have, newest update '
           'first ($device)', (tester) async {
@@ -881,22 +901,59 @@ void main() {
       tester,
     ) async {
       await browse(tester);
-      await filters(tester);
 
       await choose(tester, 'Fandom', 'Avatar: The Last Airbender (2)');
 
       expect(await foundTitles(tester), ['Kites Over Ba Sing Se']);
       await expectShown(tester, '1 unhoarded fic');
-      await expectShown(tester, 'Filter and sort (1 on)');
 
       await choose(tester, 'Fandom', 'Any fandom');
 
       await expectShown(tester, '4 unhoarded fics');
     });
 
+    testWidgets('the fandom, the order and "Complete only" are there '
+        'without unfolding anything', (tester) async {
+      await browse(tester);
+
+      await expectShown(tester, 'Complete only');
+      expect(find.text('Fandom'), findsOneWidget);
+      expect(find.text('Sort by'), findsOneWidget);
+      expect(find.textContaining('Filter and sort'), findsNothing);
+    });
+
+    testWidgets('what is shown goes pale while another search is on its '
+        'way, and comes back with its answer', (tester) async {
+      Iterable<double> shown() => tester
+          .widgetList<Opacity>(
+            find.ancestor(
+              of: find.byType(FoundCard),
+              matching: find.byType(Opacity),
+            ),
+          )
+          .map((pale) => pale.opacity);
+      await browse(tester);
+      expect(shown(), everyElement(1));
+      final answer = hoard.holding = Completer<void>();
+
+      await press(tester, 'Complete only');
+
+      expect(shown(), isNotEmpty);
+      expect(shown(), everyElement(0.5));
+
+      hoard.holding = null;
+      answer.complete();
+      await tester.pumpAndSettle();
+
+      expect(shown(), everyElement(1));
+      expect(await foundTitles(tester), [
+        'A Study in Rain',
+        'Kites Over Ba Sing Se',
+      ]);
+    });
+
     testWidgets('narrows to complete fics', (tester) async {
       await browse(tester);
-      await filters(tester);
 
       await press(tester, 'Complete only');
 
@@ -912,7 +969,6 @@ void main() {
 
     testWidgets('puts the list in the order chosen', (tester) async {
       await browse(tester);
-      await filters(tester);
 
       for (final MapEntry(key: order, value: first) in {
         'Longest first': 'A Study in Rain',
@@ -928,7 +984,10 @@ void main() {
     testWidgets('the search tips unfold', (tester) async {
       await browse(tester);
 
-      await press(tester, 'Search tips');
+      expect(find.text('Hide search tips'), findsNothing);
+      await press(tester, 'Show search tips');
+      expect(find.text('Show search tips'), findsNothing);
+      expect(find.text('Hide search tips'), findsOneWidget);
 
       expect(
         find.textContaining('pairing:hermione/draco  a pairing, in either'),

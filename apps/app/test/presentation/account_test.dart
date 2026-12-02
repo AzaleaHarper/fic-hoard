@@ -263,14 +263,24 @@ void main() {
       await press(tester, 'Create connection code');
 
       await expectShown(tester, 'Your connection code. It is not shown again.');
-      final code = tester
-          .widget<SelectableText>(
-            find.descendant(
-              of: sectionCalled(_script),
-              matching: find.byType(SelectableText),
-            ),
-          )
-          .data!;
+      final box = find.descendant(
+        of: sectionCalled(_script),
+        matching: find.byType(Secret),
+      );
+      final code = tester.widget<Secret>(box).text;
+      expect(find.text(code), findsOneWidget);
+      // One press on it selects all of it, ready to copy; no keyboard
+      // comes up for it.
+      TextField field() => tester.widget<TextField>(
+        find.descendant(of: box, matching: find.byType(TextField)),
+      );
+      expect(field().readOnly, isTrue);
+      expect(field().controller!.selection.isCollapsed, isTrue);
+      await pressOn(tester, box);
+      expect(
+        field().controller!.selection,
+        TextSelection(baseOffset: 0, extentOffset: code.length),
+      );
       // What the script reads out of it: this server, and a token that
       // opens the hoard.
       final read = jsonDecode(
@@ -303,15 +313,56 @@ void main() {
       expect(listed(tester, _tokens), hasLength(2));
     });
 
-    testWidgets('a code is still shown after a look at the hoard', (
-      tester,
-    ) async {
+    testWidgets('a code is not shown again after a look at another screen: '
+        'it said it would not be', (tester) async {
       await open(tester);
       await press(tester, 'Create connection code');
+      await expectShown(tester, 'Your connection code. It is not shown again.');
 
       await comeBack(tester);
 
+      await expectNowhere(
+        tester,
+        find.text('Your connection code. It is not shown again.'),
+      );
+    });
+
+    testWidgets('a code is still there when the reader comes back from '
+        'pasting it into another app', (tester) async {
+      await open(tester);
+      await press(tester, 'Create connection code');
+
+      [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ].forEach(tester.binding.handleAppLifecycleStateChanged);
+      await tester.pumpAndSettle();
+
       await expectShown(tester, 'Your connection code. It is not shown again.');
+    });
+
+    testWidgets('a token and an invite link shown once go the same way', (
+      tester,
+    ) async {
+      await open(tester);
+      await typeInto(tester, 'Name for a new token', 'Kobo bridge');
+      await press(tester, 'Create token');
+      await expectShown(
+        tester,
+        'Copy the token for "Kobo bridge" now. It is not shown again.',
+      );
+
+      await press(tester, 'Read the privacy page');
+      await press(tester, 'Go back to Account');
+
+      await expectNowhere(
+        tester,
+        find.textContaining('It is not shown again.'),
+      );
     });
 
     testWidgets('where copying is not allowed, the reader is told to copy it '
@@ -492,13 +543,13 @@ void main() {
 
         await expectShown(tester, 'Send this link. It is not shown again.');
         final link = tester
-            .widget<SelectableText>(
+            .widget<Secret>(
               find.descendant(
                 of: sectionCalled(_invites),
-                matching: find.byType(SelectableText),
+                matching: find.byType(Secret),
               ),
             )
-            .data!;
+            .text;
         expect(link, startsWith('$phoneServer/?invite='));
         final code = Uri.parse(link).queryParameters['invite']!;
         expect(find.text('Or the code by itself: $code'), findsOneWidget);

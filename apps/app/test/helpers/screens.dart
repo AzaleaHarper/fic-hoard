@@ -343,11 +343,10 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
   },
   'discover, the search tips': (tester) async {
     await _discover(tester, at: '/discover/browse');
-    await press(tester, 'Search tips');
+    await press(tester, 'Show search tips');
   },
   'discover, a fandom to choose': (tester) async {
     await _discover(tester, at: '/discover/browse');
-    await press(tester, 'Filter and sort');
     await pressOn(
       tester,
       find.descendant(

@@ -420,6 +420,7 @@
     }
   },
   "tagsLabel": "Tags",
+  "tagsShown": "Tags:",
   "tagsMore": "+{count} more on its site",
   "@tagsMore": {
     "placeholders": {
@@ -527,6 +528,14 @@
   "importListTitle": "From a list or a file",
   "importListHelp": "Paste anything with links to fics in it: a list, rows from a spreadsheet, a page of bookmarks. Or choose a file: bookmarks exported from a browser, a spreadsheet saved as CSV, another tracker's backup, or a Fic Hoard export. Fic Hoard picks the fic links out of it here, on this device. Only those links are sent to your server.",
   "importLinks": "Links to fics",
+  "importLinksFrom": "Links to fics (from {name})",
+  "@importLinksFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "importLinksHint": "https://archiveofourown.org/works/…",
   "importChooseFile": "Choose a file",
   "importFileTooLarge": "That file is too large to look through here (over 30 MB).",
@@ -645,6 +654,14 @@
       }
     }
   },
+  "stateLastUpdated": "Last updated {date}",
+  "@stateLastUpdated": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "stateUpdatedBrief": "updated {ago}",
   "@stateUpdatedBrief": {
     "placeholders": {
@@ -676,7 +693,10 @@
   "browseNothingSeen": "This server has not seen any fics yet.",
   "browseSearch": "Search the catalogue",
   "browseSearchHint": "Title, author, fandom, pairing or tag",
-  "browseTips": "Search tips",
+  "hideMessage": "Hide this message",
+  "navMain": "Main",
+  "browseTips": "Show search tips",
+  "browseTipsHide": "Hide search tips",
   "browseTipsIntro": "Words are looked for in titles, tags, authors and summaries, on every site at once. A fandom, character or pairing is found however its site writes it. To aim a word:",
   "tipPairing": "a pairing, in either order",
   "tipCharacter": "a character; quotes keep words together",

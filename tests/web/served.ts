@@ -101,5 +101,5 @@ export async function showWhole(page: Page): Promise<void> {
 
 /** One of the app's places in its navigation: a bar of tabs at the bottom of a phone, links along the top of a wide window. */
 export function place(page: Page, name: string): Locator {
-  return page.getByRole('tab', { name, exact: true }).or(page.getByRole('button', { name, exact: true })).first();
+  return page.getByRole('tab', { name, exact: true }).or(page.getByRole('link', { name, exact: true })).first();
 }

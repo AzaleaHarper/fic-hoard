@@ -11,6 +11,11 @@ mixin Visits<T extends StatefulWidget> on State<T> {
   /// The reader has come to this screen: now, or again.
   void visited();
 
+  /// The reader has gone from this screen to another of the app's.
+  void left() {}
+
+  bool _here = false;
+
   late final GoRouterDelegate _route = GoRouter.of(context).routerDelegate;
 
   /// True when this screen is the one the reader is looking at.
@@ -30,6 +35,12 @@ mixin Visits<T extends StatefulWidget> on State<T> {
   }
 
   void _check() {
-    if (current) visited();
+    final here = current;
+    if (here) {
+      visited();
+    } else if (_here) {
+      left();
+    }
+    _here = here;
   }
 }

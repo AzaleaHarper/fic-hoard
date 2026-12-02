@@ -19,8 +19,8 @@ Future<void> showAddDialog(BuildContext context) {
   final hoard = context.read<Hoard>();
   final messenger = ScaffoldMessenger.of(context);
   final router = GoRouter.of(context);
-  return showDialog<void>(
-    context: context,
+  return showAsked<void>(
+    context,
     builder: (_) => _AddDialog(
       hoard: hoard,
       messenger: messenger,

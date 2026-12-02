@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
-import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/section.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
 import 'package:go_router/go_router.dart';
@@ -102,6 +102,7 @@ class PrivacyText extends StatelessWidget {
       children: [
         Semantics(
           header: true,
+          headingLevel: 2,
           child: Text(words.privacyTitle, style: theme.textTheme.headlineSmall),
         ),
         const SizedBox(height: 8),
@@ -154,10 +155,13 @@ class PrivacyText extends StatelessWidget {
               if (opens)
                 Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(
-                    onPressed: () => context.read<OpenLink>()(address),
-                    icon: const Icon(Icons.open_in_new, size: 18),
-                    label: Text(words.privacyContactOpen),
+                  child: OutsideLink(
+                    address,
+                    builder: (context, open) => TextButton.icon(
+                      onPressed: open,
+                      icon: const Icon(Icons.open_in_new, size: 18),
+                      label: Text(words.privacyContactOpen),
+                    ),
                   ),
                 ),
             ],

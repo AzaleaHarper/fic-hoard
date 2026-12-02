@@ -134,6 +134,68 @@ void main() {
       expect(await library(), before);
     });
 
+    testWidgets('what went wrong stays until it is hidden (the reader was '
+        'in another app when it happened), and looks like something that '
+        'went wrong', (tester) async {
+      const nothing = 'There was no fic link in what was shared.';
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phone,
+        location: _share({'title': 'A Study in Rain', 'text': 'so good'}),
+      );
+      expect(find.text(nothing), findsOneWidget);
+      expect(
+        tester.widget<SnackBar>(find.byType(SnackBar)).backgroundColor,
+        const Color(0xFF7A1A14),
+      );
+
+      await tester.pump(const Duration(minutes: 5));
+      await tester.pumpAndSettle();
+      expect(find.text(nothing), findsOneWidget);
+
+      await press(tester, 'Hide this message');
+
+      expect(find.text(nothing), findsNothing);
+    });
+
+    testWidgets('what went well is said in the app’s own colour, and goes '
+        'by itself', (tester) async {
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phone,
+        location: _share({'url': _link}),
+      );
+      expect(find.text('Hoarded: To read.'), findsOneWidget);
+      expect(find.text('Hide this message'), findsNothing);
+      expect(
+        tester.widget<SnackBar>(find.byType(SnackBar)).backgroundColor,
+        const Color(0xFF2A1F45),
+      );
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Hoarded: To read.'), findsNothing);
+    });
+
+    testWidgets('what was said goes when the reader goes elsewhere: it '
+        'belongs to the screen it was earned on', (tester) async {
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phone,
+        location: _share({'url': _link}),
+      );
+      expect(find.text('Hoarded: To read.'), findsOneWidget);
+
+      // (Well inside the four seconds it would stay for by itself.)
+      await pressOn(tester, placeCalled('Home'));
+
+      expect(find.text('Hoarded: To read.'), findsNothing);
+    });
+
     testWidgets("that is not a fic says so in the app's own words", (
       tester,
     ) async {

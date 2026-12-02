@@ -4,6 +4,7 @@ import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/fic_parts.dart';
+import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
@@ -350,10 +351,13 @@ class _DetailsState extends State<_Details> {
         ),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(
-            onPressed: () => context.read<OpenLink>()(Uri.parse(work.url)),
-            icon: const Icon(Icons.open_in_new, size: 18),
-            label: Text(words.foundOpenOn(siteName(words, work.site))),
+          child: OutsideLink(
+            Uri.parse(work.url),
+            builder: (context, open) => TextButton.icon(
+              onPressed: open,
+              icon: const Icon(Icons.open_in_new, size: 18),
+              label: Text(words.foundOpenOn(siteName(words, work.site))),
+            ),
           ),
         ),
       ],
@@ -364,7 +368,7 @@ class _DetailsState extends State<_Details> {
         if (summary != null && !_open)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(summary, maxLines: 3, overflow: TextOverflow.ellipsis),
+            child: Text(summary, maxLines: 2, overflow: TextOverflow.ellipsis),
           ),
         if (shown.isNotEmpty && !_open)
           Padding(

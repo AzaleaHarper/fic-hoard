@@ -1,6 +1,8 @@
 // The people on a server, for whoever runs it: account facts only, and
 // what can be done about an account.
 
+import 'dart:async';
+
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/hoard_api.dart';
 import 'package:fic_hoard/domain/account/account.dart';
@@ -70,6 +72,32 @@ void main() {
   ];
 
   group('the list', () {
+    testWidgets('is there at once when the reader comes back to it, as it '
+        'was, while it is asked for again', (tester) async {
+      await letIn('wren', by: 'keeper');
+      await open(tester);
+      expect(find.text('wren'), findsOneWidget);
+      await press(tester, 'Go back to Account');
+      await letIn('robin', by: 'keeper');
+      final answer = hoard.holding = Completer<void>();
+
+      await reveal(tester, find.text('Manage people'));
+      await tester.tap(find.text('Manage people'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      // Not "Looking…": the list as it was.
+      expect(find.text('Looking…'), findsNothing);
+      expect(find.text('wren'), findsOneWidget);
+      expect(find.text('robin'), findsNothing);
+
+      hoard.holding = null;
+      answer.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text('robin'), findsOneWidget);
+    });
+
     testWidgets('of one says so', (tester) async {
       await open(tester);
 

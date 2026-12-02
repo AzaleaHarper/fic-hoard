@@ -46,6 +46,7 @@ class FrontPage extends StatelessWidget {
                   const SizedBox(height: 10),
                   Semantics(
                     header: true,
+                    headingLevel: 1,
                     child: Text(
                       words.appName,
                       textAlign: TextAlign.center,

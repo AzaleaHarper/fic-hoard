@@ -8,6 +8,7 @@ import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:fic_hoard/presentation/shared/fic_parts.dart';
+import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
@@ -85,17 +86,19 @@ class FicCard extends StatelessWidget {
                   children: [
                     // What a reader does with a fic is read it: that is
                     // the one prominent thing to press.
-                    FilledButton(
-                      onPressed: () =>
-                          context.read<OpenLink>()(Uri.parse(work.readUrl)),
-                      child: Text(
-                        over
-                            ? words.cardOpen
-                            : e.lastChapter == 0 && stopped == null
-                            ? words.cardStart
-                            : e.unreadChapters > 0
-                            ? words.cardContinue(e.lastChapter + 1)
-                            : words.cardOpen,
+                    OutsideLink(
+                      Uri.parse(work.readUrl),
+                      builder: (context, open) => FilledButton(
+                        onPressed: open,
+                        child: Text(
+                          over
+                              ? words.cardOpen
+                              : e.lastChapter == 0 && stopped == null
+                              ? words.cardStart
+                              : e.unreadChapters > 0
+                              ? words.cardContinue(e.lastChapter + 1)
+                              : words.cardOpen,
+                        ),
                       ),
                     ),
                     if (e.status != Shelf.dropped &&
@@ -475,6 +478,7 @@ class _Manage extends StatelessWidget {
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
+                  ExcludeSemantics(child: Text(words.tagsShown, style: label)),
                   for (final tag in tags.take(30)) Pill(tag),
                   if (tags.length > 30)
                     Text(words.tagsMore(tags.length - 30), style: muted),
@@ -520,7 +524,13 @@ class _Note extends StatefulWidget {
 }
 
 class _NoteState extends State<_Note> {
-  late final _text = TextEditingController(text: widget.entry.note ?? '');
+  // What was typed and not saved comes back when the card does (it is
+  // drawn again after scrolling far from it).
+  late final Drafts _drafts = context.read<Drafts>();
+  late final String _about = 'note ${widget.entry.key}';
+  late final _text = TextEditingController(
+    text: _drafts.of(_about) ?? widget.entry.note ?? '',
+  );
 
   @override
   void dispose() {
@@ -536,6 +546,10 @@ class _NoteState extends State<_Note> {
       children: [
         TextField(
           controller: _text,
+          onChanged: (typed) => _drafts.keep(
+            _about,
+            typed == (widget.entry.note ?? '') ? null : typed,
+          ),
           minLines: 2,
           maxLines: 6,
           decoration: InputDecoration(
@@ -551,14 +565,17 @@ class _NoteState extends State<_Note> {
         OutlinedButton(
           onPressed: () async {
             final note = _text.text.trim();
+            final hoard = context.read<Hoard>();
+            var saved = false;
             await attempt(
               context,
-              () => context.read<Hoard>().annotate(
+              () async => saved = await hoard.annotate(
                 widget.entry,
                 note.isEmpty ? null : note,
               ),
               done: words.noteSaved,
             );
+            if (saved) _drafts.keep(_about, null);
           },
           child: Text(words.noteSave),
         ),

@@ -47,6 +47,18 @@ void main() {
     pickFile: pickFile,
   );
 
+  /// What is in the box for the list.
+  String typed(WidgetTester tester) => tester
+      .widget<TextField>(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is TextField &&
+              (widget.decoration?.labelText ?? '').startsWith('Links to fics'),
+        ),
+      )
+      .controller!
+      .text;
+
   Future<List<Entry>> library() async =>
       await hoard.client(token: await phone.read(StoreKey.token)).library();
 
@@ -216,6 +228,66 @@ void main() {
     });
   });
 
+  group('an import under way', () {
+    testWidgets('is still there after a look at another screen: what was '
+        'pasted, what the check found, the shelf chosen', (tester) async {
+      await open(tester);
+      await typeInto(tester, 'Links to fics', _list);
+      await press(tester, 'Check the list');
+      final found = tester
+          .widgetList<Text>(find.textContaining('to import.'))
+          .single
+          .data!;
+      await choose(tester, 'Put them on', 'Reading');
+
+      await press(tester, 'Go back to Account');
+      await pressOn(tester, placeCalled('Hoard'));
+      await pressOn(tester, placeCalled('Account'));
+      await press(tester, 'Import fics');
+
+      expect(typed(tester), _list);
+      expect(find.text(found), findsOneWidget);
+      expect(find.text('Reading'), findsOneWidget);
+    });
+
+    testWidgets('once brought in, what was imported is still said after a '
+        'look at another screen, and the box is empty', (tester) async {
+      await open(tester);
+      await typeInto(tester, 'Links to fics', _list);
+      await press(tester, 'Check the list');
+      await pressOn(tester, find.textContaining(RegExp(r'^Import \d+ fics?$')));
+      final said = tester
+          .widgetList<Text>(find.textContaining('imported onto'))
+          .single
+          .data!;
+
+      await press(tester, 'Go back to Account');
+      await press(tester, 'Import fics');
+
+      expect(find.text(said), findsOneWidget);
+      expect(typed(tester), isEmpty);
+    });
+
+    testWidgets('is nobody else’s: whoever signs in next finds the screen '
+        'empty', (tester) async {
+      hoard.join('wren');
+      await open(tester);
+      await typeInto(tester, 'Links to fics', _list);
+      await press(tester, 'Check the list');
+      await press(tester, 'Go back to Account');
+
+      await press(tester, 'Sign out');
+      await typeInto(tester, 'Username', 'wren');
+      await typeInto(tester, 'Password', 'correct horse battery');
+      await press(tester, 'Sign in');
+      await pressOn(tester, placeCalled('Account'));
+      await press(tester, 'Import fics');
+
+      expect(typed(tester), isEmpty);
+      expect(find.textContaining('to import.'), findsNothing);
+    });
+  });
+
   group('a list with nothing to bring in', () {
     testWidgets('says so when nothing was typed', (tester) async {
       await open(tester);
@@ -303,14 +375,55 @@ void main() {
 
       await press(tester, 'Choose a file');
 
-      expect(find.text('Looked through bookmarks.html.'), findsOneWidget);
+      // What was read from it is in the box, to be seen and corrected.
+      expect(typed(tester), contains('archiveofourown.org/works/4242'));
+      expect(find.text('Links to fics (from bookmarks.html)'), findsOneWidget);
       expect(find.text('1 fic to import.'), findsOneWidget);
 
       await press(tester, 'Import 1 fic');
 
       expect(find.text('1 fic imported onto To read.'), findsOneWidget);
-      expect(find.text('Looked through bookmarks.html.'), findsNothing);
+      expect(find.textContaining('bookmarks.html'), findsNothing);
+      expect(typed(tester), isEmpty);
       expect(await held(hoard, phone, _first), isNotNull);
+    });
+
+    testWidgets('with more in it than a box can hold is looked through as '
+        'it is, and said to have been', (tester) async {
+      final long = '${'x' * 200000}\nhttps://archiveofourown.org/works/4242';
+      await open(
+        tester,
+        pickFile: () async => (name: 'everything.txt', text: long),
+      );
+
+      await press(tester, 'Choose a file');
+
+      expect(typed(tester), isEmpty);
+      expect(find.text('Looked through everything.txt.'), findsOneWidget);
+      expect(find.text('1 fic to import.'), findsOneWidget);
+    });
+
+    testWidgets('can be corrected in the box, and what is checked then is '
+        'what the box says', (tester) async {
+      await open(
+        tester,
+        pickFile: () async =>
+            (name: 'list.txt', text: 'https://archiveofourown.org/works/4242'),
+      );
+      await press(tester, 'Choose a file');
+      expect(find.text('1 fic to import.'), findsOneWidget);
+
+      await typeInto(
+        tester,
+        'Links to fics (from list.txt)',
+        'https://archiveofourown.org/works/4242 '
+            'https://archiveofourown.org/works/4343',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Links to fics'), findsOneWidget);
+      await press(tester, 'Check the list');
+
+      expect(find.text('2 fics to import.'), findsOneWidget);
     });
 
     testWidgets('gives way to what is typed after it', (tester) async {
@@ -321,9 +434,13 @@ void main() {
       );
       await press(tester, 'Choose a file');
 
-      await typeInto(tester, 'Links to fics', 'just some words');
+      await typeInto(
+        tester,
+        'Links to fics (from list.txt)',
+        'just some words',
+      );
       await tester.pumpAndSettle();
-      expect(find.text('Looked through list.txt.'), findsNothing);
+      expect(find.textContaining('list.txt'), findsNothing);
       await press(tester, 'Check the list');
 
       expect(find.text('No links found in that.'), findsOneWidget);

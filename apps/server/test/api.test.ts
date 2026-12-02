@@ -561,8 +561,11 @@ test('web app: one built by Flutter is served whole, with the policy its engine 
   put('canvaskit/canvaskit.js.symbols', 'names');
   put('flutter.js.map', '{}');
   put('.last_build_id', 'abc');
-  put('assets/NOTICES', 'licences');
   put('assets/run.sh', 'echo');
+  put('assets/LICENSE', 'no such file is asked for');
+  // What the app's "Licences" screen reads: the list of what it is made with, and each typeface's own.
+  put('assets/NOTICES', 'licences\n'.repeat(300));
+  put('assets/assets/fonts/reader/literata/OFL.txt', 'SIL Open Font License');
   const web = loadWeb(dir, new URL('../../../assets', import.meta.url).pathname);
   const app = createApp({ db: openDb(':memory:'), web });
   const get = (path: string) => app.handle(new Request(`http://test${path}`));
@@ -575,6 +578,8 @@ test('web app: one built by Flutter is served whole, with the policy its engine 
     '/assets/shaders/ink_sparkle.frag': 'application/octet-stream',
     '/canvaskit/chromium/canvaskit.wasm': 'application/wasm',
     '/icons/icon-192.png': 'image/png',
+    '/assets/NOTICES': 'text/plain; charset=utf-8',
+    '/assets/assets/fonts/reader/literata/OFL.txt': 'text/plain; charset=utf-8',
   };
   for (const [path, type] of Object.entries(types)) {
     const res = await get(path);
@@ -583,7 +588,9 @@ test('web app: one built by Flutter is served whole, with the policy its engine 
   }
   assert.deepEqual([...Buffer.from(await (await get('/canvaskit/chromium/canvaskit.wasm')).arrayBuffer())], [0, 97, 115, 109], 'byte for byte');
   for (const path of ['/canvaskit/canvaskit.js.symbols', '/flutter.js.map', '/.last_build_id', '/assets/run.sh']) assert.equal((await get(path)).status, 404, path);
-  assert.match(await (await get('/assets/NOTICES')).text(), /flutter_bootstrap/, 'no file of that name: a screen');
+  assert.match(await (await get('/assets/LICENSE')).text(), /flutter_bootstrap/, 'no file of that name: a screen');
+  assert.equal(await (await get('/assets/NOTICES')).text(), 'licences\n'.repeat(300), 'the licences themselves, not a screen of the app');
+  assert.equal((await app.handle(new Request('http://test/assets/NOTICES', { headers: { 'accept-encoding': 'br' } }))).headers.get('content-encoding'), 'br', 'sent compressed: it is long');
 
   // Every screen is the one page; its files are named from the top, whatever the screen's address.
   for (const path of ['/', '/hoard', '/account/privacy', '/share?url=x']) assert.match(await (await get(path)).text(), /flutter_bootstrap\.js/, path);

@@ -11,6 +11,7 @@ import 'package:fic_hoard/presentation/shared/about_app.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/section.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
@@ -19,6 +20,22 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// Brings a reading list kept somewhere else into the hoard.
+/// An import under way: what was pasted or chosen, what the check found,
+/// what was brought in. Kept above the screen (by the shell, from signing
+/// in to signing out), so that a look at the hoard or at Account on the
+/// way does not lose a list.
+class ImportDraft {
+  /// The most text a file's worth is put in the box for (about a hundred
+  /// pages): more than that is looked through without being shown.
+  static const fits = 200000;
+
+  String text = '';
+  PickedFile? file;
+  ({FoundWorks found, ImportCheck check})? checked;
+  ({int added, Shelf? shelf})? done;
+  Shelf shelf = Shelf.toRead;
+}
+
 class ImportPage extends StatefulWidget {
   const new({super.key});
 
@@ -30,18 +47,29 @@ class _ImportPageState extends State<ImportPage> {
   final _text = TextEditingController();
   final _ao3 = TextEditingController();
 
-  // A file chosen is looked through as it is: it is not put in the box,
-  // which is for what a reader can read and correct.
-  PickedFile? _file;
+  // What is being imported outlives a look at another screen: it is kept
+  // above this one, for as long as the reader is signed in.
+  late final ImportDraft _draft = context.read<ImportDraft>();
 
-  ({FoundWorks found, ImportCheck check})? _checked;
-  ({int added, Shelf? shelf})? _done;
-  Shelf _shelf = Shelf.toRead;
+  PickedFile? get _file => _draft.file;
+  set _file(PickedFile? to) => _draft.file = to;
+
+  ({FoundWorks found, ImportCheck check})? get _checked => _draft.checked;
+  set _checked(({FoundWorks found, ImportCheck check})? to) =>
+      _draft.checked = to;
+
+  ({int added, Shelf? shelf})? get _done => _draft.done;
+  set _done(({int added, Shelf? shelf})? to) => _draft.done = to;
+
+  Shelf get _shelf => _draft.shelf;
+  set _shelf(Shelf to) => _draft.shelf = to;
+
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
+    _text.text = _draft.text;
     unawaited(_recall());
   }
 
@@ -57,7 +85,8 @@ class _ImportPageState extends State<ImportPage> {
     if (mounted && name != null) setState(() => _ao3.text = name);
   }
 
-  void _edited(String _) {
+  void _edited(String typed) {
+    _draft.text = typed;
     if (_file == null && _checked == null && _done == null) return;
     setState(() {
       _file = null;
@@ -103,9 +132,14 @@ class _ImportPageState extends State<ImportPage> {
       return;
     }
     if (file == null || !mounted) return;
+    final chosen = file;
     setState(() {
-      _text.clear();
-      _file = file;
+      // What was read from it goes in the box, where the reader can see
+      // and correct it: unless it is more than a box can hold, when it is
+      // looked through as it is.
+      _text.text = chosen.text.length <= ImportDraft.fits ? chosen.text : '';
+      _draft.text = _text.text;
+      _file = chosen;
       _checked = null;
     });
     await _check();
@@ -125,6 +159,7 @@ class _ImportPageState extends State<ImportPage> {
           _checked = null;
           _file = null;
           _text.clear();
+          _draft.text = '';
         });
       }
       return true;
@@ -151,7 +186,6 @@ class _ImportPageState extends State<ImportPage> {
     final checked = _checked;
     final done = _done;
     final name = _ao3.text.trim();
-    final open = context.read<OpenLink>();
     Uri list(String rest) => Uri.parse(
       'https://archiveofourown.org/users/${Uri.encodeComponent(name)}/$rest',
     );
@@ -168,6 +202,7 @@ class _ImportPageState extends State<ImportPage> {
         ),
         Semantics(
           header: true,
+          headingLevel: 2,
           child: Text(words.importTitle, style: theme.textTheme.headlineSmall),
         ),
         const SizedBox(height: 8),
@@ -187,7 +222,9 @@ class _ImportPageState extends State<ImportPage> {
               enableSuggestions: false,
               keyboardType: TextInputType.multiline,
               decoration: InputDecoration(
-                labelText: words.importLinks,
+                labelText: file == null || _text.text.isEmpty
+                    ? words.importLinks
+                    : words.importLinksFrom(file.name),
                 hintText: words.importLinksHint,
                 alignLabelWithHint: true,
               ),
@@ -203,7 +240,8 @@ class _ImportPageState extends State<ImportPage> {
                   icon: const Icon(Icons.upload_file),
                   label: Text(words.importChooseFile),
                 ),
-                if (file != null) Quiet(words.importFromFile(file.name)),
+                if (file != null && _text.text.isEmpty)
+                  Quiet(words.importFromFile(file.name)),
               ],
             ),
             if (checked == null) ...[
@@ -297,10 +335,13 @@ class _ImportPageState extends State<ImportPage> {
               ]) ...[
                 Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: OutlinedButton.icon(
-                    onPressed: () => open(list(rest)),
-                    icon: const Icon(Icons.open_in_new),
-                    label: Text(label),
+                  child: OutsideLink(
+                    list(rest),
+                    builder: (context, open) => OutlinedButton.icon(
+                      onPressed: open,
+                      icon: const Icon(Icons.open_in_new),
+                      label: Text(label),
+                    ),
                   ),
                 ),
                 Padding(

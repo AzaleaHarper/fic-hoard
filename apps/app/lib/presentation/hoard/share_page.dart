@@ -53,8 +53,10 @@ class _SharePageState extends State<SharePage> {
     // To the hoard first, in place of this address: going back, or loading
     // the page again, does not share the link a second time.
     context.go('/hoard');
+    // What goes wrong here stays until it is hidden: the reader was in
+    // another app when it happened.
     if (link == null) {
-      say(messenger, words.shareNothing, bad: true);
+      say(messenger, words.shareNothing, bad: true, hide: words.hideMessage);
       return;
     }
     // Whether the fic is new to the hoard is only known once the hoard is.
@@ -81,6 +83,7 @@ class _SharePageState extends State<SharePage> {
             ? words.addNotAFic
             : words.didNotWork(failureText(words, failure)),
         bad: true,
+        hide: words.hideMessage,
       );
     }
   }

@@ -12,6 +12,7 @@ import 'package:fic_hoard/presentation/reader/reader_device.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/section.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -100,6 +101,7 @@ Future<Session> pumpApp(
   ReaderDevice? reader,
   String? version,
   OpenLink? openLink,
+  RealLink? realLinks,
 }) async {
   final server = hoard ?? FakeHoard();
   final session = Session(
@@ -122,6 +124,7 @@ Future<Session> pumpApp(
       initialLocation: location,
       now: () => server.now,
       openLink: openLink ?? (address) async => opened.add('$address'),
+      links: realLinks,
       version: version,
       // A reader who chooses no file, unless the test says which.
       pickFile: pickFile ?? () async => null,
@@ -148,6 +151,23 @@ Future<void> typeInto(WidgetTester tester, String label, String text) async {
 Future<void> press(WidgetTester tester, String text) =>
     pressOn(tester, find.text(text));
 
+/// Moves the screen at [position] down by [by] (up, when it is less than
+/// nothing). True when it moved at all: a loop that looks through a screen
+/// stops when this is false, so that looking always ends.
+///
+/// The screen is moved directly, not by a drag: a drag that lands on a box
+/// of text scrolls the box, and the screen stays where it is.
+Future<bool> _scroll(
+  WidgetTester tester,
+  ScrollPosition position,
+  double by,
+) async {
+  final before = position.pixels;
+  position.jumpTo((before + by).clamp(0, position.maxScrollExtent).toDouble());
+  await tester.pumpAndSettle();
+  return position.pixels != before;
+}
+
 /// Presses [target], scrolling to it first if it is further up or down
 /// the screen, and waits for all that follows.
 Future<void> pressOn(WidgetTester tester, Finder target) async {
@@ -171,17 +191,12 @@ Future<void> reveal(WidgetTester tester, Finder target) async {
   if (target.evaluate().isEmpty) {
     final screen = find.byType(Scrollable).first;
     final position = tester.state<ScrollableState>(screen).position;
-    Future<void> scroll(double by) async {
-      await tester.drag(screen, Offset(0, -by));
-      await tester.pumpAndSettle();
-    }
-
     while (target.evaluate().isEmpty && position.pixels > 0) {
-      await scroll(-300);
+      if (!await _scroll(tester, position, -300)) break;
     }
     while (target.evaluate().isEmpty &&
         position.pixels < position.maxScrollExtent) {
-      await scroll(300);
+      if (!await _scroll(tester, position, 300)) break;
     }
   }
   final context = tester.element(target);
@@ -279,8 +294,7 @@ Future<List<String>> _readDown<T extends Widget>(
   final screen = find.byType(Scrollable).first;
   final position = tester.state<ScrollableState>(screen).position;
   while (position.pixels > 0) {
-    await tester.drag(screen, const Offset(0, 300));
-    await tester.pumpAndSettle();
+    if (!await _scroll(tester, position, -300)) break;
   }
   final titles = <String>[];
   void read() {
@@ -291,8 +305,7 @@ Future<List<String>> _readDown<T extends Widget>(
 
   read();
   while (position.pixels < position.maxScrollExtent) {
-    await tester.drag(screen, const Offset(0, -300));
-    await tester.pumpAndSettle();
+    if (!await _scroll(tester, position, 300)) break;
     read();
   }
   return titles;
@@ -342,17 +355,12 @@ Finder besideListed(String name, String text) => find.descendant(
 Future<void> expectNowhere(WidgetTester tester, Finder what) async {
   final screen = find.byType(Scrollable).first;
   final position = tester.state<ScrollableState>(screen).position;
-  Future<void> scroll(double by) async {
-    await tester.drag(screen, Offset(0, -by));
-    await tester.pumpAndSettle();
-  }
-
   while (position.pixels > 0) {
-    await scroll(-300);
+    if (!await _scroll(tester, position, -300)) break;
   }
   expect(what, findsNothing);
   while (position.pixels < position.maxScrollExtent) {
-    await scroll(300);
+    if (!await _scroll(tester, position, 300)) break;
     expect(what, findsNothing);
   }
 }

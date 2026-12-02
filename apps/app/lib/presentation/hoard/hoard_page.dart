@@ -66,6 +66,7 @@ class _HoardPageState extends State<HoardPage> {
       children: [
         Semantics(
           header: true,
+          headingLevel: 2,
           child: Text(words.hoardTitle, style: theme.textTheme.headlineSmall),
         ),
         const SizedBox(height: 10),

@@ -11,8 +11,8 @@ import 'package:provider/provider.dart';
 Future<void> showDeleteDialog(BuildContext context) {
   final mine = context.read<MyAccount>();
   final messenger = ScaffoldMessenger.of(context);
-  return showDialog<void>(
-    context: context,
+  return showAsked<void>(
+    context,
     builder: (_) => _DeleteDialog(mine: mine, messenger: messenger),
   );
 }

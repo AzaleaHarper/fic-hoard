@@ -20,6 +20,7 @@ import 'package:fic_hoard/presentation/reader/reader_fonts.dart';
 import 'package:fic_hoard/presentation/reader/reader_page.dart';
 import 'package:fic_hoard/presentation/shared/about_app.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
+import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/system_bars.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
@@ -231,7 +232,8 @@ StatefulShellBranch _place(
   routes: [
     GoRoute(
       path: path,
-      builder: (context, _) => screen(AppLocalizations.of(context)),
+      builder: (context, _) =>
+          PlaceRoot(child: screen(AppLocalizations.of(context))),
       routes: within,
     ),
     ...beside,
@@ -266,6 +268,7 @@ class FicHoardApp extends StatefulWidget {
     required this.session,
     required this.openLink,
     required this.pickFile,
+    this.links,
     this.saveFile,
     this.sharedLinks,
     this.openedLinks,
@@ -284,6 +287,9 @@ class FicHoardApp extends StatefulWidget {
 
   /// Opens a fic on its site.
   final OpenLink openLink;
+
+  /// Makes links real ones, where there are such things: in a browser.
+  final RealLink? links;
 
   /// Lets the reader choose a file of theirs.
   final PickFile pickFile;
@@ -358,6 +364,9 @@ class _FicHoardAppState extends State<FicHoardApp> {
     ReaderFonts.license();
     widget.sharedLinks?.listen(_takeShared);
     unawaited(_takeShared());
+    // A confirmation belongs to the screen it was earned on: it goes when
+    // the reader goes elsewhere.
+    _router.routeInformationProvider.addListener(_went);
     // A link to a fic's page opened with the app, to start it or while it
     // is open, is read in it.
     widget.openedLinks?.listen(_takeOpened);
@@ -381,8 +390,11 @@ class _FicHoardAppState extends State<FicHoardApp> {
     );
   }
 
+  void _went() => _messenger.currentState?.clearSnackBars();
+
   @override
   void dispose() {
+    _router.routeInformationProvider.removeListener(_went);
     _read.dispose();
     _bars.dispose();
     _router.dispose();
@@ -395,6 +407,7 @@ class _FicHoardAppState extends State<FicHoardApp> {
       providers: [
         ChangeNotifierProvider<Session>.value(value: widget.session),
         Provider<OpenLink>.value(value: _open),
+        Provider<RealLink?>.value(value: widget.links),
         ChangeNotifierProvider<ReaderClosed>.value(value: _read),
         ChangeNotifierProvider<BarsGround>.value(value: _bars),
         if (widget.reader case final reader?)
@@ -419,7 +432,8 @@ class _FicHoardAppState extends State<FicHoardApp> {
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
         routerConfig: _router,
-        builder: (context, child) => SystemBars(child: child!),
+        builder: (context, child) =>
+            SystemBars(child: StillWhenAsked(child: child!)),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: const [
           AppLocalizations.delegate,

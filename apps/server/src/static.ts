@@ -29,9 +29,16 @@ const TYPES: Record<string, string> = {
   '.woff2': 'font/woff2',
   '.bin': 'application/octet-stream',
   '.frag': 'application/octet-stream',
+  // The licences of what the app is made with and of the typefaces it carries: its "Licences"
+  // screen reads them from here.
+  '.txt': 'text/plain; charset=utf-8',
+};
+/** Files served that have no ending to tell their kind by: the app's list of licences. */
+const NAMED: Record<string, string> = {
+  NOTICES: 'text/plain; charset=utf-8',
 };
 /** Kinds that shrink when compressed (pictures and web fonts are compressed already). */
-const SHRINKS = new Set(['.html', '.js', '.mjs', '.css', '.json', '.webmanifest', '.wasm', '.svg', '.otf', '.ttf', '.bin', '.frag']);
+const SHRINKS = new Set(['.html', '.js', '.mjs', '.css', '.json', '.webmanifest', '.wasm', '.svg', '.otf', '.ttf', '.bin', '.frag', '.txt']);
 
 /**
  * Read the web app into memory once. Requests are answered from this fixed
@@ -47,11 +54,11 @@ export function loadWeb(webDir: string, iconDir: string): WebFiles {
         continue;
       }
       const kind = extname(entry.name);
-      const type = TYPES[kind];
+      const type = TYPES[kind] ?? (kind === '' ? NAMED[entry.name] : undefined);
       if (!type || !entry.isFile()) continue;
       const body = readFileSync(join(dir, entry.name));
       const file: WebFile = { body, type, tag: `"${createHash('sha256').update(body).digest('base64url').slice(0, 22)}"` };
-      if (SHRINKS.has(kind) && body.length > 1024) {
+      if ((SHRINKS.has(kind) || kind === '') && body.length > 1024) {
         const packed = brotliCompressSync(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 5, [constants.BROTLI_PARAM_SIZE_HINT]: body.length } });
         if (packed.length < body.length * 0.9) file.packed = packed;
       }

@@ -674,6 +674,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tagsLabel => 'Tags';
 
   @override
+  String get tagsShown => 'Tags:';
+
+  @override
   String tagsMore(int count) {
     final intl.NumberFormat countNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);
@@ -869,6 +872,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importLinks => 'Links to fics';
+
+  @override
+  String importLinksFrom(String name) {
+    return 'Links to fics (from $name)';
+  }
 
   @override
   String get importLinksHint => 'https://archiveofourown.org/works/…';
@@ -1094,6 +1102,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String stateLastUpdated(String date) {
+    return 'Last updated $date';
+  }
+
+  @override
   String stateUpdatedBrief(String ago) {
     return 'updated $ago';
   }
@@ -1172,7 +1185,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseSearchHint => 'Title, author, fandom, pairing or tag';
 
   @override
-  String get browseTips => 'Search tips';
+  String get hideMessage => 'Hide this message';
+
+  @override
+  String get navMain => 'Main';
+
+  @override
+  String get browseTips => 'Show search tips';
+
+  @override
+  String get browseTipsHide => 'Hide search tips';
 
   @override
   String get browseTipsIntro =>

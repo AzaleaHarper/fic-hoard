@@ -18,7 +18,8 @@ String connectionCode(Uri server, String token) {
 /// The reader's own account: what can act as them (sign-ins, device
 /// tokens), the invites they have made, and what they can do about each.
 /// Kept while they are signed in, so that a code shown once is still on
-/// the screen when they come back from copying it somewhere.
+/// the screen when they come back from pasting it into another app: it
+/// goes when they go to another screen of this one ([putAway]).
 class MyAccount extends ChangeNotifier {
   new({required this._account, required this._server, required this._session});
 
@@ -56,6 +57,16 @@ class MyAccount extends ChangeNotifier {
   /// An invite just made. Its code cannot be asked for again.
   NewInvite? get newInvite => _newInvite;
   NewInvite? _newInvite;
+
+  /// Takes what was shown once off the screen for good: the reader has
+  /// gone elsewhere in the app, and was told it would not be shown again.
+  void putAway() {
+    if (_newCode == null && _newToken == null && _newInvite == null) return;
+    _newCode = null;
+    _newToken = null;
+    _newInvite = null;
+    if (!_disposed) notifyListeners();
+  }
 
   /// How many other places are signed in to this account.
   int get elsewhere =>

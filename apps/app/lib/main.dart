@@ -14,6 +14,7 @@ import 'package:fic_hoard/infrastructure/device_store.dart';
 import 'package:fic_hoard/infrastructure/pick_file.dart';
 import 'package:fic_hoard/infrastructure/reader/web_site_view_none.dart'
     if (dart.library.io) 'package:fic_hoard/infrastructure/reader/web_site_view.dart';
+import 'package:fic_hoard/infrastructure/real_links.dart';
 import 'package:fic_hoard/infrastructure/save_file.dart';
 import 'package:fic_hoard/presentation/reader/reader_device.dart';
 import 'package:flutter/foundation.dart';
@@ -77,6 +78,8 @@ Future<void> main() async {
       // A fic opens on its own site: in the reader on a phone, and in a
       // tab of the browser where the app is a page itself.
       openLink: outside,
+      // In a browser every link is a link like any other on the web.
+      links: kIsWeb ? realLink : null,
       version: version,
       reader: site == null
           ? null

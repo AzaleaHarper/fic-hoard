@@ -7,6 +7,7 @@ import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/section.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -174,9 +175,12 @@ class _SignInPageState extends State<SignInPage> {
           ),
         // Over this screen, not in place of it: what was typed is here to
         // come back to.
-        TextButton(
-          onPressed: () => unawaited(context.push(Front.privacy)),
-          child: Text(words.privacyRead),
+        PlaceLink(
+          Front.privacy,
+          child: TextButton(
+            onPressed: () => unawaited(context.push(Front.privacy)),
+            child: Text(words.privacyRead),
+          ),
         ),
         if (session.choosesServer) ...[
           const SizedBox(height: 12),

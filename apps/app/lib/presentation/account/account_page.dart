@@ -10,6 +10,7 @@ import 'package:fic_hoard/presentation/account/delete_dialog.dart';
 import 'package:fic_hoard/presentation/shared/about_app.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/section.dart';
 import 'package:fic_hoard/presentation/shared/visits.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
@@ -51,6 +52,11 @@ class _AccountPageState extends State<AccountPage> with Visits {
   // device signs in, all while the reader is elsewhere.
   @override
   void visited() => unawaited(_mine.load());
+
+  // A code shown once was said not to be shown again: it is not there
+  // when the reader comes back from another screen.
+  @override
+  void left() => _mine.putAway();
 
   @override
   void dispose() {
@@ -143,6 +149,7 @@ class _AccountPageState extends State<AccountPage> with Visits {
     });
     final heading = Semantics(
       header: true,
+      headingLevel: 2,
       child: Text(words.tabAccount, style: theme.textTheme.headlineSmall),
     );
 
@@ -231,9 +238,12 @@ class _AccountPageState extends State<AccountPage> with Visits {
             children: [
               Quiet(words.runningHelp),
               const SizedBox(height: 10),
-              OutlinedButton(
-                onPressed: () => context.go(peoplePath),
-                child: Text(words.runningManage),
+              PlaceLink(
+                peoplePath,
+                child: OutlinedButton(
+                  onPressed: () => context.go(peoplePath),
+                  child: Text(words.runningManage),
+                ),
               ),
             ],
           ),
@@ -247,10 +257,13 @@ class _AccountPageState extends State<AccountPage> with Visits {
             Text(words.scriptStep2),
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                onPressed: () => context.read<OpenLink>()(scriptAddress),
-                icon: const Icon(Icons.open_in_new, size: 18),
-                label: Text(words.scriptInstall),
+              child: OutsideLink(
+                scriptAddress,
+                builder: (context, open) => TextButton.icon(
+                  onPressed: open,
+                  icon: const Icon(Icons.open_in_new, size: 18),
+                  label: Text(words.scriptInstall),
+                ),
               ),
             ),
             Text(words.scriptStep3),
@@ -497,18 +510,24 @@ class _AccountPageState extends State<AccountPage> with Visits {
               spacing: 8,
               runSpacing: 8,
               children: [
-                OutlinedButton(
-                  onPressed: () => context.go(importPath),
-                  child: Text(words.accountImport),
+                PlaceLink(
+                  importPath,
+                  child: OutlinedButton(
+                    onPressed: () => context.go(importPath),
+                    child: Text(words.accountImport),
+                  ),
                 ),
                 if (save != null)
                   OutlinedButton(
                     onPressed: () => _download(save),
                     child: Text(words.dataDownload),
                   ),
-                OutlinedButton(
-                  onPressed: () => context.go(privacyPath),
-                  child: Text(words.privacyRead),
+                PlaceLink(
+                  privacyPath,
+                  child: OutlinedButton(
+                    onPressed: () => context.go(privacyPath),
+                    child: Text(words.privacyRead),
+                  ),
                 ),
                 // What the app is made with, and the typefaces it carries.
                 OutlinedButton(

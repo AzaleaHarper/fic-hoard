@@ -8,6 +8,7 @@ import 'package:fic_hoard/presentation/hoard/fic_card.dart';
 import 'package:fic_hoard/presentation/shared/about_app.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
 import 'package:go_router/go_router.dart';
@@ -58,12 +59,15 @@ class HomePage extends StatelessWidget {
           ),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: TextButton(
-              onPressed: () async {
-                await hoard.show(hoard.view.onShelf(Shelf.toRead));
-                if (context.mounted) context.go('/hoard');
-              },
-              child: Text(words.homePickToRead),
+            child: PlaceLink(
+              '/hoard',
+              child: TextButton(
+                onPressed: () async {
+                  await hoard.show(hoard.view.onShelf(Shelf.toRead));
+                  if (context.mounted) context.go('/hoard');
+                },
+                child: Text(words.homePickToRead),
+              ),
             ),
           ),
         ] else
@@ -114,6 +118,7 @@ class _Empty extends StatelessWidget {
         const SizedBox(height: 14),
         Semantics(
           header: true,
+          headingLevel: 2,
           child: Text(
             words.homeEmptyTitle,
             textAlign: TextAlign.center,
@@ -136,9 +141,12 @@ class _Empty extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Center(
-          child: TextButton(
-            onPressed: () => context.go(importPath),
-            child: Text(words.importAList),
+          child: PlaceLink(
+            importPath,
+            child: TextButton(
+              onPressed: () => context.go(importPath),
+              child: Text(words.importAList),
+            ),
           ),
         ),
         // The quickest way to hoard: sharing a fic's page to the app. On

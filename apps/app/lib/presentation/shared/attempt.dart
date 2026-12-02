@@ -1,5 +1,6 @@
 import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Opens an address outside the app: a fic on its site.
@@ -28,14 +29,41 @@ String failureText(AppLocalizations words, ApiFailure failure) =>
 
 /// A short confirmation that goes away by itself. It is outside the screens:
 /// showing one never redraws what the reader is looking at or typing into.
-void say(ScaffoldMessengerState messenger, String text, {bool bad = false}) {
+///
+/// [bad] is something that went wrong: it looks it (dark red, where a
+/// confirmation is the app's own purple), and stays longer. With [hide]
+/// (the words for "Hide this message") it stays until the reader hides
+/// it: for what they could not have been watching for.
+void say(
+  ScaffoldMessengerState messenger,
+  String text, {
+  bool bad = false,
+  String? hide,
+}) {
+  const light = Color(0xFFFFFFFF);
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(text),
+        content: Text(text, style: const TextStyle(color: light)),
         behavior: SnackBarBehavior.floating,
+        backgroundColor: bad
+            ? const Color(0xFF7A1A14)
+            : const Color(0xFF2A1F45),
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(Radius.circular(12)),
+          side: BorderSide(
+            color: bad ? const Color(0xFFFFB4AB) : const Color(0x33FFFFFF),
+          ),
+        ),
         duration: Duration(seconds: bad ? 7 : 4),
+        action: hide == null
+            ? null
+            : SnackBarAction(
+                label: hide,
+                textColor: light,
+                onPressed: messenger.hideCurrentSnackBar,
+              ),
       ),
     );
 }
@@ -60,6 +88,25 @@ Future<void> attempt(
   }
 }
 
+/// Shows a dialog that asks the reader something. Only its own buttons
+/// close it (and Esc, and a phone's Back): a press that lands beside it
+/// does not lose what was typed into it.
+Future<T?> showAsked<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+}) => showDialog<T>(
+  context: context,
+  barrierDismissible: false,
+  builder: (context) => CallbackShortcuts(
+    bindings: {
+      const SingleActivator(LogicalKeyboardKey.escape): () =>
+          Navigator.of(context).maybePop(),
+    },
+    // (Somewhere inside it for the keyboard to be, from the start.)
+    child: Focus(autofocus: true, skipTraversal: true, child: builder(context)),
+  ),
+);
+
 /// Asks before something that cannot be taken back, or that does more than
 /// its button says. True when the reader went on.
 Future<bool> confirm(
@@ -68,8 +115,8 @@ Future<bool> confirm(
   required String yes,
 }) async {
   final words = AppLocalizations.of(context);
-  final answer = await showDialog<bool>(
-    context: context,
+  final answer = await showAsked<bool>(
+    context,
     builder: (context) => AlertDialog(
       content: Text(question),
       actions: [

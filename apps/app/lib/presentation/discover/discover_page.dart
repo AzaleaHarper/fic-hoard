@@ -9,9 +9,11 @@ import 'package:fic_hoard/presentation/discover/found_card.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/tab_chip.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
+import 'package:flutter/semantics.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -135,13 +137,16 @@ class _DiscoverPageState extends State<DiscoverPage> {
           children: [
             Semantics(
               header: true,
+              headingLevel: 2,
               child: Text(
                 words.tabDiscover,
                 style: theme.textTheme.headlineSmall,
               ),
             ),
             Semantics(
+              role: SemanticsRole.navigation,
               container: true,
+              explicitChildNodes: true,
               label: words.discoverViews,
               child: Wrap(
                 spacing: 8,
@@ -150,10 +155,13 @@ class _DiscoverPageState extends State<DiscoverPage> {
                     (DiscoverView.forYou, words.discoverForYou),
                     (DiscoverView.browse, words.discoverBrowse),
                   ])
-                    TabChip(
-                      name: name,
-                      chosen: other == view,
-                      onChosen: () => context.go(other.path),
+                    PlaceLink(
+                      other.path,
+                      child: TabChip(
+                        name: name,
+                        chosen: other == view,
+                        onChosen: () => context.go(other.path),
+                      ),
                     ),
                 ],
               ),
@@ -200,13 +208,16 @@ class _DiscoverPageState extends State<DiscoverPage> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(words.browseHave(list.inLibrary), style: muted),
-                TextButton(
-                  onPressed: () async {
-                    hoard.search(query.q);
-                    await hoard.show(hoard.view.unfiltered.onShelf(null));
-                    if (context.mounted) context.go('/hoard');
-                  },
-                  child: Text(words.browseSeeHoard),
+                PlaceLink(
+                  '/hoard',
+                  child: TextButton(
+                    onPressed: () async {
+                      hoard.search(query.q);
+                      await hoard.show(hoard.view.unfiltered.onShelf(null));
+                      if (context.mounted) context.go('/hoard');
+                    },
+                    child: Text(words.browseSeeHoard),
+                  ),
                 ),
               ],
             ),
@@ -231,9 +242,12 @@ class _DiscoverPageState extends State<DiscoverPage> {
                     }),
                   ),
                 ])
-                  TextButton(
-                    onPressed: () => context.read<OpenLink>()(address),
-                    child: Text(words.browseSearchOn(site)),
+                  OutsideLink(
+                    address,
+                    builder: (context, open) => TextButton(
+                      onPressed: open,
+                      child: Text(words.browseSearchOn(site)),
+                    ),
                   ),
               ],
             ),
@@ -245,10 +259,12 @@ class _DiscoverPageState extends State<DiscoverPage> {
           )
         else
           for (final item in list.items)
-            FoundCard(
-              item,
-              view: view,
+            // Paler while another search or order is on its way: what
+            // is shown is still the answer to the last one.
+            Opacity(
               key: ValueKey('${view.name} ${item.work.key}'),
+              opacity: list.again ? 0.5 : 1,
+              child: FoundCard(item, view: view),
             ),
         _Foot(view),
       ],
@@ -395,8 +411,12 @@ class _DiscoverPageState extends State<DiscoverPage> {
       ),
       ExpansionTile(
         initiallyExpanded: folds.isOpen('tips'),
-        onExpansionChanged: (open) => folds.set('tips', open),
-        title: Text(words.browseTips, style: muted),
+        // (Drawn again: what it is called says which way it goes.)
+        onExpansionChanged: (open) => setState(() => folds.set('tips', open)),
+        title: Text(
+          folds.isOpen('tips') ? words.browseTipsHide : words.browseTips,
+          style: muted,
+        ),
         tilePadding: EdgeInsets.zero,
         childrenPadding: const EdgeInsets.only(bottom: 8),
         shape: const Border(),
@@ -433,55 +453,38 @@ class _DiscoverPageState extends State<DiscoverPage> {
             ),
         ],
       ),
-      // Folded, as in the hoard: on a phone the list is what the screen
-      // is for.
-      ExpansionTile(
-        initiallyExpanded: folds.isOpen('browse filters'),
-        onExpansionChanged: (open) => folds.set('browse filters', open),
-        title: Text(
-          words.hoardFilter(
-            (fandom == null ? 0 : 1) + (query.complete ? 1 : 0),
-          ),
-          style: muted,
-        ),
-        tilePadding: EdgeInsets.zero,
-        childrenPadding: const EdgeInsets.only(bottom: 8),
-        shape: const Border(),
-        collapsedShape: const Border(),
-        expandedCrossAxisAlignment: CrossAxisAlignment.start,
-        expandedAlignment: Alignment.topLeft,
-        children: [
-          Choice<String?>(
-            label: words.filterFandom,
-            value: fandom,
-            options: [
-              (null, words.browseAnyFandom),
-              if (fandom != null && !known) (fandom, fandom),
-              for (final each in discover.fandoms)
-                (each.key, words.browseFandomCount(each.fandom, each.works)),
-            ],
-            onChanged: (to) => _ask(query.copyWith(fandom: to)),
-          ),
-          const SizedBox(height: 8),
-          Choice<BrowseOrder>(
-            label: words.filterSort,
-            value: query.sort,
-            options: [
-              (BrowseOrder.updated, words.sortNewest),
-              (BrowseOrder.longest, words.browseLongest),
-              (BrowseOrder.shortest, words.browseShortest),
-              (BrowseOrder.title, words.browseTitle),
-            ],
-            onChanged: (to) => _ask(query.copyWith(sort: to)),
-          ),
-          CheckboxListTile(
-            value: query.complete,
-            title: Text(words.completionComplete),
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            onChanged: (on) => _ask(query.copyWith(complete: on ?? false)),
-          ),
+      // Always there, under what is searched for: which fandom, what
+      // order, and whether only what is finished.
+      const SizedBox(height: 8),
+      Choice<String?>(
+        label: words.filterFandom,
+        value: fandom,
+        options: [
+          (null, words.browseAnyFandom),
+          if (fandom != null && !known) (fandom, fandom),
+          for (final each in discover.fandoms)
+            (each.key, words.browseFandomCount(each.fandom, each.works)),
         ],
+        onChanged: (to) => _ask(query.copyWith(fandom: to)),
+      ),
+      const SizedBox(height: 8),
+      Choice<BrowseOrder>(
+        label: words.filterSort,
+        value: query.sort,
+        options: [
+          (BrowseOrder.updated, words.sortNewest),
+          (BrowseOrder.longest, words.browseLongest),
+          (BrowseOrder.shortest, words.browseShortest),
+          (BrowseOrder.title, words.browseTitle),
+        ],
+        onChanged: (to) => _ask(query.copyWith(sort: to)),
+      ),
+      CheckboxListTile(
+        value: query.complete,
+        title: Text(words.completionComplete),
+        contentPadding: EdgeInsets.zero,
+        controlAffinity: ListTileControlAffinity.leading,
+        onChanged: (on) => _ask(query.copyWith(complete: on ?? false)),
       ),
     ];
   }
