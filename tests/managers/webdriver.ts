@@ -94,6 +94,21 @@ export class Driver {
     return found[0]?.[ELEMENT] ?? null;
   }
 
+  /** The first element an XPath finds, or null. (For a manager's own pages, where a test may not run script.) */
+  async findXpath(xpath: string): Promise<string | null> {
+    const found = (await this.cmd('POST', '/elements', { using: 'xpath', value: xpath })) as Record<string, string>[];
+    return found[0]?.[ELEMENT] ?? null;
+  }
+
+  /** The words a reader sees in the first element matching the selector ('' when there is none). */
+  async text(selector: string): Promise<string> {
+    const el = await this.find(selector);
+    return el ? await this.cmd('GET', `/element/${el}/text`) : '';
+  }
+
+  /** A real press on an element found earlier. */
+  press(element: string): Promise<void> { return this.cmd('POST', `/element/${element}/click`); }
+
   /** A real press on the first element matching the selector. */
   async click(selector: string): Promise<void> {
     const el = await this.find(selector);

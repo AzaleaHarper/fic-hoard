@@ -77,6 +77,7 @@ const scriptUrl = `http://127.0.0.1:${(downloads.address() as AddressInfo).port}
 
 const [proxyHost, proxyPort] = sites.proxy.split(':') as [string, string];
 let driver: Driver;
+let loaded = '';
 if (browser === 'firefox') {
   driver = await Driver.start('geckodriver', 4444, {
     acceptInsecureCerts: true,
@@ -105,7 +106,7 @@ if (browser === 'firefox') {
         '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', '--no-first-run', '--disable-background-networking', '--disable-component-update', '--disable-sync'],
     },
   });
-  const loaded = await driver.bidi('webExtension.install', { extensionData: { type: 'path', path: manager } }).then((r) => `loaded as ${r.extension}`, (e) => String(e.message));
+  loaded = await driver.bidi('webExtension.install', { extensionData: { type: 'path', path: manager } }).then((r) => `loaded as ${r.extension}`, (e) => String(e.message));
   check('the manager can be loaded into Chrome', loaded.startsWith('loaded as '), loaded);
   // Chrome runs userscripts only for an extension the reader has allowed to ("Allow User Scripts").
   await driver.goto('chrome://extensions/');
@@ -115,7 +116,8 @@ if (browser === 'firefox') {
       const m = all.find((e) => /violentmonkey/i.test(e.name));
       if (!m) return done('no manager among: ' + all.map((e) => e.name).join(', '));
       await chrome.developerPrivate.updateExtensionConfiguration({ extensionId: m.id, userScriptsAccess: true });
-      done('ok');
+      const now = await chrome.developerPrivate.getExtensionInfo(m.id);
+      done(now.userScriptsAccess?.isActive ? 'ok' : 'still not allowed: ' + JSON.stringify(now.userScriptsAccess));
     }).catch((e) => done(String(e)));`);
   check('the manager is loaded and allowed to run userscripts', allowed === 'ok', allowed);
 }
@@ -149,23 +151,43 @@ try {
   }, 30_000).catch(async (e) => check("opening the script's address brings up the manager's install page", false, `${e.message}; tabs: ${(await describeTabs()).join(' | ')}`));
   if (confirm) {
     await driver.toTab(confirm);
-    await driver.waitFor('the script to be read by the manager', () => driver.js<boolean>(`return /Fic Hoard/.test(document.body.innerText)`));
+    // The manager's own page: looked at and pressed as a reader does, with no script of the test's run in it
+    // (Firefox does not let a test run script in an extension's page).
+    await driver.waitFor('the script to be read by the manager', async () => /Fic Hoard/.test(await driver.text('body')));
     await shot('01-manager-install-page');
-    const text = await driver.js<string>('return document.body.innerText');
+    const text = await driver.text('body');
     check("the manager's install page names the script and the sites it runs on", /Fic Hoard/.test(text) && /archiveofourown\.org/.test(text), text.slice(0, 400));
-    const pressed = await driver.waitFor('the install button', () => driver.clickPicked(`return [...document.querySelectorAll('button')].find((b) => !b.disabled && /^(confirm install|install)/i.test(b.textContent.trim())) ?? null`)).catch(() => false);
-    check('the script can be installed from that page', pressed, await driver.js<string>(`return [...document.querySelectorAll('button')].map((b) => b.textContent.trim()).join(' | ')`));
-    await driver.waitFor('the manager to say it is installed', () => driver.js<boolean>(`return /installed/i.test(document.body.innerText)`), 15_000).catch(() => {});
+    const button = await driver.waitFor('the install button', () => driver.findXpath(`//button[not(@disabled) and starts-with(normalize-space(.), 'Install')]`)).catch(() => null);
+    if (button) await driver.press(button);
+    const installed = await driver.waitFor('the manager to say it is installed', async () => /installed/i.test(await driver.text('body')), 15_000).catch(() => false);
     await shot('02-installed');
+    check('the script can be installed from that page', button && installed, (await driver.text('body')).slice(0, 300));
     // Some managers close their install page themselves.
     if ((await driver.tabs()).includes(confirm) && (await driver.tabs()).length > 1) await driver.closeTab().catch(() => {});
   }
   const left = await driver.tabs();
   await driver.toTab(left.includes(first) ? first : left[0]!);
 
+  if (browser === 'chrome') {
+    // What the manager itself holds, asked on one of its own pages.
+    await driver.goto(`chrome-extension://${loaded.replace('loaded as ', '')}/options/index.html`).catch(() => {});
+    console.log('  manager state:', await driver.jsAsync<string>(`
+      const done = arguments[arguments.length - 1];
+      (async () => {
+        if (!chrome.userScripts) return 'no chrome.userScripts';
+        const worlds = await chrome.userScripts.getScripts();
+        return 'registered with the browser: ' + worlds.length + ' ' + JSON.stringify(worlds.map((w) => [w.id, w.matches, w.world, w.runAt]));
+      })().then(done, (e) => done('asking failed: ' + e));`).catch((e) => String(e.message)));
+  }
+
   // --- 2. a listing, not connected yet: the panel offers to connect -------------------------------
   await driver.goto(`${AO3}/tags/Example/works`);
-  const there = await driver.waitFor('the script to draw its panel', () => driver.js<boolean>(`return !!document.querySelector('#fichoard-panel')`), 20_000).catch(() => false);
+  let there = await driver.waitFor('the script to draw its panel', () => driver.js<boolean>(`return !!document.querySelector('#fichoard-panel')`), 8_000).catch(() => false);
+  if (!there) {
+    console.log('  no panel on the first visit: loading the page once more');
+    await driver.goto(`${AO3}/tags/Example/works`);
+    there = await driver.waitFor('the script to draw its panel', () => driver.js<boolean>(`return !!document.querySelector('#fichoard-panel')`), 8_000).catch(() => false);
+  }
   await shot('03-listing-not-connected');
   check('the script runs on a fic site inside the manager', there, { url: await driver.url(), title: await driver.js('return document.title'), seen: sites.seen, refused: sites.refused });
   check('the page cannot look inside the panel', await driver.js<boolean>(`return document.querySelector('#fichoard-panel')?.shadowRoot === null`));
