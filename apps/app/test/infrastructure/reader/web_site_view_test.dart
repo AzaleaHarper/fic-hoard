@@ -10,7 +10,9 @@ library;
 import 'dart:convert';
 
 import 'package:fic_hoard/application/reader/site_view.dart';
+import 'package:fic_hoard/domain/reader/chapter.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
+import 'package:fic_hoard/infrastructure/reader/stand_ins.dart';
 import 'package:fic_hoard/infrastructure/reader/web_site_view.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -270,6 +272,131 @@ void main() {
     expect(let, isTrue);
     expect(events.said, isEmpty);
     expect(web().history, ['$_chapter']);
+  });
+
+  group("in the app's own tests on a device, a site's pages come from "
+      'a stand-in', () {
+    const pages = 'http://10.0.2.2:8788';
+    late WebSiteView standing;
+
+    setUp(() {
+      standing = WebSiteView(
+        script: _script,
+        standIns: StandIns.from(
+          'archiveofourown.org=$pages, www.fanfiction.net=http://10.0.2.2:8789/',
+        ),
+      )..events = events;
+    });
+
+    test('the page is fetched from it, and everybody is told the '
+        "site's own address", () async {
+      await standing.open(_chapter);
+
+      expect(web().history, ['$pages${_chapter.path}']);
+      expect(await standing.address(), _chapter);
+    });
+
+    test('the page script reads the page as the site’s, and what it '
+        'answers names the site', () async {
+      await standing.open(_chapter);
+      web().answers = (_) => jsonEncode({
+        'site': 'ao3',
+        'title': 'A Study in Rain',
+        'authors': ['someone'],
+        'here': 3,
+        'of': 12,
+        'parts': [
+          {
+            'title': 'Three',
+            'html': '<p>See <a href="$pages/works/9">nine</a>.</p>',
+          },
+        ],
+        'prev': null,
+        'next': '$pages/works/1234567/chapters/445',
+      });
+
+      final chapter = await standing.chapter();
+
+      expect(
+        web().ran.last,
+        contains('FicHoardPage.chapter(${jsonEncode('$_chapter')})'),
+      );
+      expect(
+        '${chapter!.next}',
+        'https://archiveofourown.org/works/1234567/chapters/445',
+      );
+      expect(
+        outline(chapter.parts.single.text),
+        contains('-> https://archiveofourown.org/works/9'),
+      );
+
+      web().answers = (_) => _story;
+      expect(await standing.look(), isA<StoryPage>());
+      expect(
+        web().ran.last,
+        contains('FicHoardPage.read(${jsonEncode('$_chapter')})'),
+      );
+    });
+
+    test('a page goes on to another of its stand-in as to another of the '
+        'site; a link to the site itself is taken to the stand-in; '
+        'anywhere else is still stopped, and said', () async {
+      await standing.open(_chapter);
+      events.said.clear();
+
+      expect(await web().go('$pages${_search.path}'), isTrue);
+      await pumpEventQueue();
+      expect(
+        await standing.address(),
+        Uri.parse('https://${_search.host}${_search.path}'),
+      );
+
+      expect(await web().go('https://archiveofourown.org/works/77'), isFalse);
+      await pumpEventQueue();
+      expect(web().history.last, '$pages/works/77');
+
+      expect(await web().go('http://10.0.2.2:9999/works/1'), isFalse);
+      expect(await web().go('https://example.org/prize'), isFalse);
+      await pumpEventQueue();
+      expect(events.said.where((said) => said.startsWith('outside')), [
+        'outside http://10.0.2.2:9999/works/1',
+        'outside https://example.org/prize',
+      ]);
+    });
+
+    test('putting another page in its place puts the stand-in’s', () async {
+      await standing.open(_chapter);
+
+      await standing.replace(
+        Uri.parse('https://www.fanfiction.net/s/808/2/Some-Title'),
+      );
+
+      expect(
+        web().ran.last,
+        contains('location.replace("http://10.0.2.2:8789/s/808/2/Some-Title")'),
+      );
+    });
+
+    test('what is written of the stand-ins is read with care: nothing '
+        'usable is none at all', () {
+      for (final written in ['', ' ', 'archiveofourown.org', '=x', 'a=b']) {
+        expect(StandIns.from(written), isNull, reason: '"$written"');
+      }
+      final one = StandIns.from('Archiveofourown.org=http://10.0.2.2:8788')!;
+      final real = Uri.parse('https://archiveofourown.org/works/1?view=full#c');
+
+      expect('${one.shown(real)}', 'http://10.0.2.2:8788/works/1?view=full#c');
+      expect(one.real(one.shown(real)), real);
+      expect(
+        one.shown(Uri.parse('https://example.org/x')),
+        Uri.parse('https://example.org/x'),
+      );
+      // (As JSON may write its slashes.)
+      expect(
+        one.realIn(r'{"next":"http:\/\/10.0.2.2:8788\/works\/2"}'),
+        r'{"next":"https:\/\/archiveofourown.org\/works\/2"}',
+      );
+    });
   });
 
   group('what a page says it is', () {

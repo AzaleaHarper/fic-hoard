@@ -1,0 +1,95 @@
+// Invented pages standing in for the fic sites, for the app's tests on a device. The app's
+// reader shows a site's own page in a web view and reads it; no test may ask a real site for
+// anything. So a test build of the app is told to fetch each site's pages from here instead
+// (apps/app/lib/infrastructure/reader/stand_ins.dart), and is otherwise the app as it is.
+//
+// The pages are the hand-written ones the page script's own tests read
+// (packages/core/test/fixtures): a site's markup, with every title, name and word invented.
+import { readFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { fileURLToPath } from 'node:url';
+
+const fixtures = fileURLToPath(new URL('../../packages/core/test/fixtures', import.meta.url));
+const fixture = (name: string): string => readFileSync(`${fixtures}/${name}`, 'utf8');
+
+/** How many paragraphs the sample chapter has: enough that its end is some screens down. */
+export const paragraphs = 40;
+
+/** The sample chapter's text (the fixture has one word): invented, and long enough to read through. */
+const chapterText = Array.from(
+  { length: paragraphs },
+  (_, at) => `<p>Invented paragraph ${at + 1} of a sample chapter, long enough to wrap across a few lines of a phone screen, so that the end of the chapter is well below the first screen.</p>`,
+).join('');
+
+type Route = [RegExp, () => string];
+
+const ao3: Route[] = [
+  // A chapter list opened for one chapter ("Continue at chapter 3").
+  [/^\/works\/\d+\/navigate$/, () => fixture('ao3-navigate.html')],
+  [/^\/works\/\d+(\/chapters\/\d+)?\/?$/, () => fixture('ao3-work.html').replace('<p>placeholder</p>', chapterText)],
+  [/^\/tags\/[^/]+\/works$/, () => fixture('ao3-listing.html')],
+];
+
+const ffn: Route[] = [
+  [/^\/s\/\d+(\/\d+(\/[^/]*)?)?\/?$/, () => fixture('ffn-work.html')],
+  [/^\/[^/]+\/[^/]+\/?$/, () => fixture('ffn-listing.html')],
+];
+
+export interface Sites {
+  /** Where each site's stand-in listens on this machine, by the site's host. */
+  origins: Record<string, string>;
+  /** What the app is built with (`--dart-define=STAND_INS=…`), for a device that reaches this machine at `host`. */
+  standIns(host?: string): string;
+  /** Every page asked for so far, as `host path`. */
+  asked: string[];
+  close(): Promise<void>;
+}
+
+export interface SitesOptions {
+  /** The address to listen at: this machine only unless said (an emulator needs 0.0.0.0). */
+  host?: string;
+  /** The first of the ports to listen at, one a site; any free ones when left out. */
+  port?: number;
+}
+
+export async function startSites({ host = '127.0.0.1', port = 0 }: SitesOptions = {}): Promise<Sites> {
+  const asked: string[] = [];
+  const serve = (name: string, routes: Route[], at: number): Promise<Server> =>
+    new Promise((started, failed) => {
+      const server = createServer((request, answer) => {
+        const path = new URL(request.url ?? '/', 'http://site').pathname;
+        asked.push(`${name} ${path}`);
+        const page = routes.find(([pattern]) => pattern.test(path))?.[1];
+        if (!page || (request.method !== 'GET' && request.method !== 'HEAD')) {
+          answer.writeHead(404, { 'content-type': 'text/html; charset=utf-8' }).end('<!doctype html><title>Not here</title><p>No such invented page.</p>');
+          return;
+        }
+        answer.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(request.method === 'HEAD' ? undefined : page());
+      });
+      server.once('error', failed).listen(at, host, () => started(server));
+    });
+  const sites: [string, Route[]][] = [
+    ['archiveofourown.org', ao3],
+    ['www.fanfiction.net', ffn],
+    ['m.fanfiction.net', ffn],
+  ];
+  const servers: [string, Server][] = [];
+  for (const [index, [name, routes]] of sites.entries()) servers.push([name, await serve(name, routes, port === 0 ? 0 : port + index)]);
+  const portOf = (server: Server) => (server.address() as AddressInfo).port;
+  const here = host === '0.0.0.0' ? '127.0.0.1' : host;
+  return {
+    origins: Object.fromEntries(servers.map(([name, server]) => [name, `http://${here}:${portOf(server)}`])),
+    standIns: (device = here) => servers.map(([name, server]) => `${name}=http://${device}:${portOf(server)}`).join(','),
+    asked,
+    close: async () => {
+      await Promise.all(
+        servers.map(([, server]) => {
+          const closed = new Promise((done) => server.close(done));
+          server.closeAllConnections();
+          return closed;
+        }),
+      );
+    },
+  };
+}

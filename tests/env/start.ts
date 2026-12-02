@@ -5,8 +5,11 @@
 //   npm run env -- --port 8799     a port to remember
 //   npm run env -- --lan           also reachable from the network (a phone, an emulator at 10.0.2.2)
 //   npm run env -- --empty         no fics: the account of someone who has just arrived
+//   npm run env -- --sites 8790    also invented pages standing in for the fic sites, at that port and
+//                                  the two after it, for a test build of the app on a device (sites.ts)
 import { isBuilt, reader, readWeb, startHoard } from './hoard.ts';
-import { seed } from './seed.ts';
+import { seed, seedSample } from './seed.ts';
+import { startSites } from './sites.ts';
 
 const args = process.argv.slice(2);
 const after = (flag: string) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
@@ -15,10 +18,16 @@ if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('--port
 
 const hoard = await startHoard({ port, host: args.includes('--lan') ? '0.0.0.0' : '127.0.0.1', web: isBuilt() ? readWeb() : undefined });
 if (!args.includes('--empty')) await seed(hoard);
+const sitesPort = Number(after('--sites') ?? 0);
+if (!Number.isInteger(sitesPort) || sitesPort < 0 || sitesPort > 65533) throw new Error('--sites needs a port number');
+const sites = args.includes('--sites') ? await startSites({ host: args.includes('--lan') ? '0.0.0.0' : '127.0.0.1', port: sitesPort }) : undefined;
+// The fic those pages are of is in the hoard, part read: the way to them is the app's own.
+if (sites) await seedSample(hoard);
 
 console.log(`Fic Hoard test environment at ${hoard.origin}${args.includes('--lan') ? ' (and at this machine’s address on the network)' : ''}`);
 console.log(`  sign in as "${reader.username}", password "${reader.password}"`);
 console.log(isBuilt() ? '  serving the app built for the browser (apps/app/build/web)' : '  API only: build the app for the browser to have its pages too (flutter build web --no-web-resources-cdn in apps/app)');
+if (sites) console.log(`  invented fic pages for a test build of the app (10.0.2.2 is this machine, from an emulator):\n    --dart-define=STAND_INS=${sites.standIns(args.includes('--lan') ? '10.0.2.2' : undefined)}`);
 console.log('  everything here is invented and kept in memory. Ctrl-C ends it.');
 
-for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => void hoard.close().then(() => process.exit(0)));
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => void Promise.all([hoard.close(), sites?.close()]).then(() => process.exit(0)));

@@ -8,6 +8,7 @@ import 'package:fic_hoard/domain/reader/story_site.dart';
 import 'package:fic_hoard/infrastructure/reader/chapter_reader.dart';
 import 'package:fic_hoard/infrastructure/reader/site_guard.dart';
 import 'package:fic_hoard/infrastructure/reader/site_page_reader.dart';
+import 'package:fic_hoard/infrastructure/reader/stand_ins.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -22,7 +23,11 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 /// which is put into each page once it has loaded; what it answers is read
 /// as something a stranger wrote (see `sitePageFrom`, `chapterFrom`).
 class WebSiteView implements SiteView {
-  new({required this._script, this._androidView = androidViewOf}) {
+  new({
+    required this._script,
+    this._androidView = androidViewOf,
+    this._standIns,
+  }) {
     _setUp = _prepare();
   }
 
@@ -32,6 +37,10 @@ class WebSiteView implements SiteView {
 
   final String _script;
   final int? Function(WebViewController web) _androidView;
+
+  /// In the app's own tests on a device: where the sites' pages come
+  /// from in place of the sites.
+  final StandIns? _standIns;
   final _web = WebViewController();
   SiteGuard? _guard;
   late final Future<void> _setUp;
@@ -79,7 +88,13 @@ class WebSiteView implements SiteView {
 
   NavigationDecision _decide(NavigationRequest request) {
     if (!request.isMainFrame) return NavigationDecision.navigate;
-    final to = Uri.tryParse(request.url);
+    final asked = Uri.tryParse(request.url);
+    if (asked != null && (_standIns?.standsInFor(asked) ?? false)) {
+      // A test's page leads to the site itself: to its stand-in.
+      unawaited(_web.loadRequest(_standIns!.shown(asked)));
+      return NavigationDecision.prevent;
+    }
+    final to = asked == null ? null : _standIns?.real(asked) ?? asked;
     if (to != null && isStorySite(to)) return NavigationDecision.navigate;
     if (to != null) {
       events?.wentOutside(to, pressed: _guard?.pressed(request.url));
@@ -99,29 +114,34 @@ class WebSiteView implements SiteView {
   @override
   Future<Uri?> address() async {
     final at = await _web.currentUrl();
-    return at == null ? null : Uri.tryParse(at);
+    final address = at == null ? null : Uri.tryParse(at);
+    return address == null ? null : _standIns?.real(address) ?? address;
   }
+
+  /// What the page script is told to read the page as: nothing (it is
+  /// where it is), or in a test the address its stand-in is standing for.
+  String _as(Uri at) => _standIns == null ? 'null' : jsonEncode('$at');
 
   @override
   Future<SitePage?> look() async {
     final at = await _storyAddress();
     if (at == null) return null;
     final answer = await _ask(
-      "typeof FicHoardPage==='undefined'?'':FicHoardPage.read(null)",
+      "typeof FicHoardPage==='undefined'?'':FicHoardPage.read(${_as(at)})",
     );
     // An answer is about the page that gave it: not about one gone to
     // while it was given.
     if (answer == null || await address() != at) return null;
-    return sitePageFrom(answer, address: at);
+    return sitePageFrom(_standIns?.realIn(answer) ?? answer, address: at);
   }
 
   @override
   Future<Chapter?> chapter() async {
     final at = await _storyAddress();
     if (at == null) return null;
-    final answer = await _ask('FicHoardPage.chapter(null)');
+    final answer = await _ask('FicHoardPage.chapter(${_as(at)})');
     if (answer == null || await address() != at) return null;
-    return chapterFrom(answer, address: at);
+    return chapterFrom(_standIns?.realIn(answer) ?? answer, address: at);
   }
 
   Future<Uri?> _storyAddress() async {
@@ -173,13 +193,14 @@ class WebSiteView implements SiteView {
   Future<void> open(Uri address) async {
     if (!isStorySite(address)) return;
     await _setUp;
-    await _web.loadRequest(address);
+    await _web.loadRequest(_standIns?.shown(address) ?? address);
   }
 
   @override
   Future<void> replace(Uri address) async {
     if (!isStorySite(address)) return;
-    await _do('location.replace(${jsonEncode('$address')})');
+    final to = _standIns?.shown(address) ?? address;
+    await _do('location.replace(${jsonEncode('$to')})');
   }
 
   @override
@@ -203,6 +224,7 @@ int? androidViewOf(WebViewController web) {
 /// there is no web view to make one of (a desktop).
 Future<({SiteView view, Widget window}) Function()?> siteWindowHere({
   AssetBundle? from,
+  StandIns? standIns,
 }) async {
   if (defaultTargetPlatform != TargetPlatform.android &&
       defaultTargetPlatform != TargetPlatform.iOS) {
@@ -210,7 +232,7 @@ Future<({SiteView view, Widget window}) Function()?> siteWindowHere({
   }
   final script = await (from ?? rootBundle).loadString('assets/reader-page.js');
   return () {
-    final view = WebSiteView(script: script);
+    final view = WebSiteView(script: script, standIns: standIns);
     return (view: view, window: view.window);
   };
 }

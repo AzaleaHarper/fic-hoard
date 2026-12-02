@@ -15,6 +15,7 @@ import 'package:fic_hoard/infrastructure/device_store.dart';
 import 'package:fic_hoard/infrastructure/old_shell_stub.dart'
     if (dart.library.js_interop) 'package:fic_hoard/infrastructure/old_shell_web.dart';
 import 'package:fic_hoard/infrastructure/pick_file.dart';
+import 'package:fic_hoard/infrastructure/reader/stand_ins.dart';
 import 'package:fic_hoard/infrastructure/reader/web_site_view_none.dart'
     if (dart.library.io) 'package:fic_hoard/infrastructure/reader/web_site_view.dart';
 import 'package:fic_hoard/infrastructure/real_links.dart';
@@ -76,7 +77,14 @@ Future<void> main() async {
       version = null;
     }
   }
-  final site = await siteWindowHere();
+  // The app's own tests on a device show it invented pages in place of
+  // the fic sites' (`--dart-define=STAND_INS=…`). The app people install
+  // is built without that: there, a fic site is the fic site.
+  final site = await siteWindowHere(
+    standIns: kReleaseMode
+        ? null
+        : StandIns.from(const String.fromEnvironment('STAND_INS')),
+  );
   final links = openedLinksHere();
   runApp(
     FicHoardApp(
