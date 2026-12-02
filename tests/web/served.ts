@@ -1,24 +1,9 @@
-import type { Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import { fileURLToPath } from 'node:url';
 import { expect, test as base, type Locator, type Page } from '@playwright/test';
-import { createApp } from '../../apps/server/src/app.ts';
-import { openDb } from '../../apps/server/src/db.ts';
-import { listen } from '../../apps/server/src/serve.ts';
-import { loadWeb, type WebFiles } from '../../apps/server/src/static.ts';
+import type { WebFiles } from '../../apps/server/src/static.ts';
+import { type Hoard, reader, readWeb, startHoard } from '../env/hoard.ts';
 
-export const webDir = fileURLToPath(new URL('../../apps/app/build/web', import.meta.url));
-const iconDir = fileURLToPath(new URL('../../assets', import.meta.url));
-
-export const password = 'correct horse battery';
-
-/** A Fic Hoard server of the test's own, empty but for one account, serving the built web app. */
-export interface Hoard {
-  /** Where it listens, e.g. http://127.0.0.1:41873. */
-  origin: string;
-  /** Asks its API as the account "reader". */
-  api(method: string, path: string, body?: unknown): Promise<any>;
-}
+export type { Hoard };
+export const password = reader.password;
 
 /** Everything the page did that a test may want to hold it to. */
 export interface Seen {
@@ -32,29 +17,16 @@ export const test = base.extend<{ hoard: Hoard; seen: Seen }, { web: WebFiles }>
   // Read (and compressed) once for all the tests of a worker: the files are the same for each.
   web: [
     async ({}, use) => {
-      await use(loadWeb(webDir, iconDir));
+      await use(readWeb());
     },
     { scope: 'worker' },
   ],
 
+  // The test environment (tests/env), one for each test: nothing a test did is there for the next.
   hoard: async ({ web }, use) => {
-    const server: Server = await listen(createApp({ db: openDb(':memory:'), signup: 'open', web, contact: 'mailto:keeper@example.org' }), 0, '127.0.0.1');
-    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    const ask = async (method: string, path: string, body?: unknown, token?: string) => {
-      const answer = await fetch(`${origin}/v1${path}`, {
-        method,
-        headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      });
-      if (!answer.ok) throw new Error(`${method} ${path}: ${answer.status} ${await answer.text()}`);
-      return answer.status === 204 ? null : answer.json();
-    };
-    const { token } = await ask('POST', '/accounts', { username: 'reader', password });
-    await use({ origin, api: (method, path, body) => ask(method, path, body, token) });
-    // The browser keeps its connections open for the next request: they are closed, not waited for.
-    const closed = new Promise((done) => server.close(done));
-    server.closeAllConnections();
-    await closed;
+    const hoard = await startHoard({ web });
+    await use(hoard);
+    await hoard.close();
   },
 
   seen: async ({ page }, use) => {
@@ -113,7 +85,7 @@ export async function typeInto(page: Page, label: string, text: string): Promise
 
 /** Signs in on the sign-in screen that is showing. */
 export async function signIn(page: Page): Promise<void> {
-  await typeInto(page, 'Username', 'reader');
+  await typeInto(page, 'Username', reader.username);
   await typeInto(page, 'Password', password);
   await button(page, 'Sign in').click();
 }

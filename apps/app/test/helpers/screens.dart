@@ -72,6 +72,27 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
       location: '/share?text=so+good',
     );
   },
+  for (final place in ['/', '/hoard', '/discover', '/discover/browse'])
+    'the place at $place, fics shaped like real ones': (tester) async {
+      final hoard = FakeHoard();
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: await realShapedPhone(hoard),
+        location: place,
+      );
+    },
+  'the hoard, a fic shaped like a real one opened under Manage':
+      (tester) async {
+        final hoard = FakeHoard();
+        await pumpApp(
+          tester,
+          hoard: hoard,
+          store: await realShapedPhone(hoard),
+          location: '/hoard',
+        );
+        await pressOn(tester, find.textContaining('Manage: shelf').first);
+      },
   'home with a hoard': (tester) async {
     final hoard = FakeHoard();
     await pumpApp(tester, hoard: hoard, store: await stockedPhone(hoard));

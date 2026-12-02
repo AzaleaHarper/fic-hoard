@@ -3,10 +3,33 @@
 What is checked automatically, where, and what is still checked by hand.
 A flow that is in neither list is not claimed to work.
 
+## Where tests run
+
+Every test runs in a test environment that is started for it and is gone
+afterwards. No test, on GitHub or on anyone's machine, is pointed at a
+server that people use, and no test signs in to a real account.
+
+- **The server** is the real one, started by the test with its database in
+  memory: it begins empty, and nothing of one test (or one run) is there for
+  the next. `tests/env/hoard.ts` is that environment for the browser tests
+  of the app; the other suites start the same server the same way.
+- **The fic sites** are sample pages kept in this repository, never the real
+  sites (see below for the one check that does read them).
+- **GitHub runs exactly these commands.** A workflow has no environment of
+  its own: what passes there is what passes here.
+- **A look by hand uses it too.** `npm run env` starts the environment with
+  an invented hoard of fics shaped like real ones (long fandom names, forty
+  tags, titles in other scripts) and says where it is and how to sign in;
+  `npm run env -- --lan` makes it reachable from a phone or an emulator.
+  Ctrl-C ends it, and nothing remains.
+
 ## What runs on every push
 
 | Suite | Command | Where | What it drives |
 |---|---|---|---|
+| App | `bash apps/app/tool/check.sh` | Flutter | The app (one codebase for Android and the browser): its state against the real server, every screen against a stand-in for it, each screen through the accessibility guidelines at phone and wide size, light and dark. A picture of every screen is kept. |
+| App in a browser | `npm run test:web` | Chromium (Playwright) | The app as built for the browser, served by the real server under its real content policy: nothing is fetched from anywhere else, sign-in survives a reload, addresses inside the app, a shared link, "Download my data". |
+| Test environment | `npm run test:env` | Node | That an environment starts empty, shares nothing with another, and is gone when closed. |
 | Unit and API | `npm test` | Node | The server through its HTTP API with a real database in memory; the site adapters and the reader-view sanitiser on sample pages. |
 | Types | `npm run typecheck` | Node | Every TypeScript package. |
 | Bridge | `python3 -m unittest discover -s examples/kobo-bridge` | Python | The example Kobo bridge: a whole run against sample calibre and calibre-web databases (what is reported for each book, and that nothing about the reader leaves), what it hands over, how often, and what it refuses. |

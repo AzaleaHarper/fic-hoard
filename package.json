@@ -12,7 +12,9 @@
     "server": "node apps/server/src/main.ts",
     "test:ui": "node packages/content/build.mjs && node tests/ui/run.ts",
     "build": "node packages/content/build.mjs",
-    "test:web": "playwright test -c tests/web"
+    "test:web": "playwright test -c tests/web",
+    "env": "node tests/env/start.ts",
+    "test:env": "node --test \"tests/env/*.test.ts\""
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

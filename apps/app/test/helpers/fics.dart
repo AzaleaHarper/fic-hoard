@@ -200,3 +200,143 @@ final Map<String, dynamic> elsewhere = fic(
 /// both reads and dropped, and is not; one shares nothing.
 void stockCatalogue(FakeHoard hoard) =>
     [studyInRain, barricadeDays, kites, elsewhere].forEach(hoard.observe);
+
+const _manyTags = [
+  'Alternate Universe - Coffee Shops & Cafés',
+  'Slow Burn',
+  'Enemies to Friends to Lovers',
+  'Hurt/Comfort',
+  'Found Family',
+  'Angst with a Happy Ending',
+  'Canon-Typical Violence',
+  'Post-Canon Fix-It',
+  'Mutual Pining',
+  'Idiots in Love',
+  'Everyone Lives/Nobody Dies',
+  'Minor Original Character(s)',
+  'Not Beta Read We Die Like Men',
+  'Tags Will Be Updated As The Story Goes On',
+  'Time Travel Fix-It',
+  'POV Alternating',
+  'Epistolary',
+  'Fluff and Humor',
+  'Emotional Hurt/Comfort',
+  'Developing Relationship',
+  'Getting Together',
+  'Domestic Fluff',
+  'The author regrets nothing',
+  'i wrote this instead of sleeping',
+  'Crack Treated Seriously',
+  'Slice of Life',
+];
+
+/// Invented fics shaped like the ones readers really have (the same as the
+/// test environment's, `tests/env/seed.ts`): sample fics are tidy, and a
+/// screen that holds "The Long Way Round" breaks on a fandom with three
+/// names, a pseudonym as long as a sentence, a title of one letter, or a
+/// writer who has not said how long the fic will be.
+final Map<String, dynamic> heroHome = {
+  ...fic(
+    id: '31001',
+    title: 'if you give a hero a home (he will want a family to go with it)',
+    authors: [
+      'a_very_long_pseudonym_with_underscores (orphan_account_backup)',
+      'cowriter',
+    ],
+    fandoms: [
+      'Boku no Hero Academia | My Hero Academia (Anime & Manga)',
+      'Marvel Cinematic Universe',
+    ],
+    relationships: [
+      'Aizawa Shouta | Eraserhead/Yamada Hizashi | Present Mic',
+      'Midoriya Izuku & Aizawa Shouta | Eraserhead',
+      'Class 1-A & Midoriya Izuku',
+    ],
+    tags: _manyTags,
+    summary:
+        'Izuku is four when the doctor says he will never have a quirk, and '
+        'fourteen when he stops believing that this is the worst thing that '
+        'could have happened to him.\n\nOr: the one where nobody is okay for '
+        'about three hundred thousand words, and then, slowly, with a great '
+        'deal of tea and several cats, they are.',
+    chapters: 112,
+    planned: null,
+    words: 487213,
+    updatedAt: '2026-06-12',
+  ),
+  'characters': ['Aizawa Shouta | Eraserhead', 'Midoriya Izuku'],
+  'rating': 'Teen And Up Audiences',
+  'warnings': ['Creator Chose Not To Use Archive Warnings'],
+  'language': 'English',
+};
+
+/// A title that does not end, in three fandoms, waiting for years.
+final Map<String, dynamic> lighthouse = fic(
+  id: '31005',
+  title:
+      'The Lighthouse Keeper’s Daughter, or: Seven Winters at the Edge of '
+      'the World — A Study in Salt & Silence',
+  authors: ['tidewrack'],
+  fandoms: [
+    'Sherlock Holmes - Arthur Conan Doyle',
+    'Sherlock (TV)',
+    'Elementary (TV)',
+  ],
+  tags: ['Alternate Universe - Lighthouse', 'Period-Typical Homophobia'],
+  chapters: 19,
+  planned: 24,
+  words: 198450,
+  updatedAt: '2023-11-02',
+);
+
+/// As little as a fic can have: one letter, nobody's, of nothing.
+final Map<String, dynamic> barest = fic(
+  id: '31004',
+  title: 'x',
+  authors: [],
+  fandoms: [],
+  relationships: [],
+  tags: [],
+  summary: null,
+  chapters: 1,
+  planned: 1,
+  complete: true,
+  words: 100,
+);
+
+/// In nobody's hoard: more of everything than a suggestion has room for.
+final Map<String, dynamic> treatise = {
+  ...fic(
+    id: '32005',
+    title:
+        'An Unreasonably Thorough Treatise on the Care and Feeding of One '
+        '(1) Reluctant Dark Lord, with Appendices',
+    authors: ['a_very_long_pseudonym_with_underscores (orphan_account_backup)'],
+    fandoms: [
+      'Boku no Hero Academia | My Hero Academia (Anime & Manga)',
+      'Sherlock Holmes - Arthur Conan Doyle',
+    ],
+    relationships: ['Aizawa Shouta | Eraserhead/Yamada Hizashi | Present Mic'],
+    tags: _manyTags,
+    chapters: 64,
+    planned: 80,
+    words: 302117,
+  ),
+  'rating': 'Explicit',
+  'warnings': ['Graphic Depictions Of Violence', 'Major Character Death'],
+};
+
+/// A phone signed in as a reader whose hoard is of fics shaped like real
+/// ones, on a server that has seen one more.
+Future<MemoryStore> realShapedPhone(FakeHoard hoard) async {
+  final token = hoard.join('reader');
+  final api = hoard.client(token: token);
+  await api.observe([heroHome, lighthouse, barest]);
+  await api.progress(idOf(heroHome), chapter: 37);
+  await api.progress(idOf(lighthouse), chapter: 19);
+  await api.move(idOf(lighthouse), Shelf.waiting);
+  await api.hoard(idOf(barest));
+  api.close();
+  hoard.observe(treatise);
+  return MemoryStore({StoreKey.server: phoneServer, StoreKey.token: token});
+}
