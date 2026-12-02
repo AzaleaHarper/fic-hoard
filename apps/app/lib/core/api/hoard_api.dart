@@ -71,6 +71,35 @@ abstract interface class HoardApi {
   /// Narrows "more" or "less" to parts of the fic; empty: all of it.
   Future<Steering> steerBy(WorkId work, List<String> aspects);
 
+  /// Says "not interested": the fic is never suggested again.
+  Future<Found> hide(WorkId work);
+
+  /// Everything the reader has said to steer suggestions, newest first.
+  Future<List<Found>> signals();
+
+  /// Takes back all that was said about [work].
+  Future<void> clearSignal(WorkId work);
+
+  /// The tags the reader never wants suggested.
+  Future<List<String>> exclusions();
+
+  /// Replaces them with [tags]; answers what is now kept.
+  Future<List<String>> exclude(List<String> tags);
+
+  /// Fics the reader does not have that share something with their
+  /// shelves and with what they have said, best first.
+  Future<Suggestions> suggestions({int limit = 20, int offset = 0});
+
+  /// Fics of the catalogue the reader does not have that match [query].
+  Future<SearchPage> search(
+    BrowseQuery query, {
+    int limit = 20,
+    int offset = 0,
+  });
+
+  /// The fandoms of the catalogue, most fics first.
+  Future<List<Fandom>> fandoms();
+
   /// Reports what a reader app can see of fics on a page that is open: how
   /// the catalogue learns titles and new chapters. Each is the `WorkMeta`
   /// shape of `packages/core`.

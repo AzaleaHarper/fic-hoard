@@ -153,13 +153,78 @@ class ApiClient implements HoardApi {
       _steer(work, {'aspects': aspects});
 
   Future<Steering> _steer(WorkId work, Map<String, Object?> change) async =>
-      Steering.fromJson(
+      Steering.fromJson(await _object('PUT', _signalPath(work), body: change));
+
+  static String _signalPath(WorkId work) =>
+      '/signals/${work.site}/${Uri.encodeComponent(work.siteWorkId)}';
+
+  @override
+  Future<Found> hide(WorkId work) async => Found.fromJson(
+    await _object('PUT', _signalPath(work), body: {'hidden': true}),
+  );
+
+  @override
+  Future<List<Found>> signals() async => [
+    for (final found
+        in (await _object('GET', '/signals'))['signals'] as List<dynamic>)
+      Found.fromJson(found as Map<String, dynamic>),
+  ];
+
+  @override
+  Future<void> clearSignal(WorkId work) => _send('DELETE', _signalPath(work));
+
+  @override
+  Future<List<String>> exclusions() async =>
+      _tags(await _object('GET', '/exclusions'));
+
+  @override
+  Future<List<String>> exclude(List<String> tags) async =>
+      _tags(await _object('PUT', '/exclusions', body: {'tags': tags}));
+
+  static List<String> _tags(Map<String, dynamic> answer) => [
+    for (final tag in answer['tags'] as List<dynamic>) tag as String,
+  ];
+
+  @override
+  Future<Suggestions> suggestions({int limit = 20, int offset = 0}) async =>
+      Suggestions.fromJson(
         await _object(
-          'PUT',
-          '/signals/${work.site}/${Uri.encodeComponent(work.siteWorkId)}',
-          body: change,
+          'GET',
+          '/discover/recommendations',
+          query: {'limit': '$limit', 'offset': '$offset'},
         ),
       );
+
+  @override
+  Future<SearchPage> search(
+    BrowseQuery query, {
+    int limit = 20,
+    int offset = 0,
+  }) async => SearchPage.fromJson(
+    await _object(
+      'GET',
+      '/discover/search',
+      query: {
+        'limit': '$limit',
+        'offset': '$offset',
+        'sort': query.sort.name,
+        if (query.q.trim().isNotEmpty) 'q': query.q.trim(),
+        'fandom': ?query.fandom,
+        if (query.complete) 'complete': '1',
+        // What is in the hoard is counted, not listed: Browse is for
+        // finding what the reader does not have.
+        'hideMine': '1',
+      },
+    ),
+  );
+
+  @override
+  Future<List<Fandom>> fandoms() async => [
+    for (final fandom
+        in (await _object('GET', '/discover/fandoms'))['fandoms']
+            as List<dynamic>)
+      Fandom.fromJson(fandom as Map<String, dynamic>),
+  ];
 
   @override
   Future<void> observe(List<Map<String, dynamic>> works) =>

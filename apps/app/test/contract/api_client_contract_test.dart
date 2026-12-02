@@ -275,6 +275,361 @@ void _contract(HoardApi Function() connect) {
     });
   });
 
+  group('the catalogue', () {
+    // Two fics of one fandom and pairing, and two that share nothing with
+    // them or with each other.
+    final longWay = fic();
+    final rain = fic(
+      id: '2',
+      title: 'A Study in Rain',
+      authors: ['otherwriter'],
+      tags: ['Slow Burn', 'Hurt/Comfort'],
+      summary: 'It rains in Baker Street.',
+      chapters: 20,
+      planned: 20,
+      complete: true,
+      words: 90000,
+      updatedAt: '2026-04-01',
+    );
+    final boats = fic(
+      site: 'ffn',
+      id: '3',
+      title: 'Paper Boats',
+      authors: ['driftwood'],
+      fandoms: ['Avatar: The Last Airbender'],
+      relationships: [],
+      tags: ['Found Family'],
+      summary: null,
+      words: 3000,
+      updatedAt: '2026-02-01',
+    );
+    final rooms = fic(
+      id: '4',
+      title: 'Three Rooms',
+      authors: ['inkwell'],
+      fandoms: ['Les Misérables - Victor Hugo'],
+      relationships: [],
+      tags: ['Character Study'],
+      summary: null,
+      words: 12000,
+      updatedAt: '2026-01-01',
+    );
+
+    List<String> titles(Iterable<Found> works) => [
+      for (final work in works) work.title,
+    ];
+    Future<List<String>> found(BrowseQuery query) async =>
+        titles((await api.search(query)).works);
+    Future<List<String>> suggested() async => [
+      for (final one in (await api.suggestions()).recommendations)
+        one.work.title,
+    ];
+
+    setUp(() async {
+      await join('reader');
+      await api.observe([longWay, rain, boats, rooms]);
+    });
+
+    test('is searched by words in titles, tags, writers and summaries: every '
+        'word has to be there', () async {
+      expect(await found(const BrowseQuery(q: 'rain')), ['A Study in Rain']);
+      expect(await found(const BrowseQuery(q: 'BAKER street')), [
+        'A Study in Rain',
+      ]);
+      expect(await found(const BrowseQuery(q: 'driftwood')), ['Paper Boats']);
+      expect(await found(const BrowseQuery(q: 'slow burn')), [
+        'A Study in Rain',
+        'The Long Way Round',
+      ]);
+      expect(await found(const BrowseQuery(q: 'slow -comfort')), [
+        'The Long Way Round',
+      ]);
+      expect(await found(const BrowseQuery(q: 'slow boats')), isEmpty);
+    });
+
+    test('describes each fic it finds', () async {
+      final page = await api.search(const BrowseQuery(q: 'rain'));
+
+      expect(page.total, 1);
+      expect(page.inLibrary, 0);
+      final work = page.works.single;
+      expect(work.id, idOf(rain));
+      expect(work.url, 'https://archiveofourown.org/works/2');
+      expect(work.complete, isTrue);
+      expect(work.chaptersPosted, 20);
+      expect(work.chaptersPlanned, 20);
+      expect(work.words, 90000);
+      expect(work.updatedAt, '2026-04-01');
+      expect(work.details.authors, ['otherwriter']);
+      expect(work.details.summary, 'It rains in Baker Street.');
+      expect(work.shelf, isNull);
+      expect(work.signal, isNull);
+      expect(work.hidden, isFalse);
+    });
+
+    test(
+      'comes newest update first unless another order is asked for',
+      () async {
+        expect(await found(const BrowseQuery()), [
+          'A Study in Rain',
+          'The Long Way Round',
+          'Paper Boats',
+          'Three Rooms',
+        ]);
+        expect(await found(const BrowseQuery(sort: BrowseOrder.longest)), [
+          'A Study in Rain',
+          'The Long Way Round',
+          'Three Rooms',
+          'Paper Boats',
+        ]);
+        expect(
+          (await found(const BrowseQuery(sort: BrowseOrder.shortest))).first,
+          'Paper Boats',
+        );
+        expect(await found(const BrowseQuery(sort: BrowseOrder.title)), [
+          'A Study in Rain',
+          'Paper Boats',
+          'The Long Way Round',
+          'Three Rooms',
+        ]);
+      },
+    );
+
+    test('is narrowed to one fandom, and to what is complete', () async {
+      final fandoms = await api.fandoms();
+      expect(fandoms.first.fandom, 'Sherlock Holmes - Arthur Conan Doyle');
+      expect(fandoms.first.works, 2);
+      expect(fandoms, hasLength(3));
+
+      final sherlock = BrowseQuery(fandom: fandoms.first.key);
+      expect(await found(sherlock), ['A Study in Rain', 'The Long Way Round']);
+      expect(await found(sherlock.copyWith(complete: true)), [
+        'A Study in Rain',
+      ]);
+      expect(await found(sherlock.copyWith(q: 'boats')), isEmpty);
+    });
+
+    test(
+      'leaves out what is in the hoard, and says how many that is',
+      () async {
+        await api.hoard(idOf(longWay));
+
+        final page = await api.search(const BrowseQuery(q: 'slow'));
+
+        expect(titles(page.works), ['A Study in Rain']);
+        expect(page.total, 1);
+        expect(page.inLibrary, 1);
+      },
+    );
+
+    test('comes a page at a time', () async {
+      final first = await api.search(const BrowseQuery(), limit: 3);
+      final rest = await api.search(const BrowseQuery(), limit: 3, offset: 3);
+      final past = await api.search(const BrowseQuery(), limit: 3, offset: 4);
+
+      expect(first.total, 4);
+      expect(titles(first.works), hasLength(3));
+      expect(titles(rest.works), ['Three Rooms']);
+      expect(rest.total, 4);
+      expect(past.works, isEmpty);
+    });
+
+    test('a fic nobody has opened is not in it', () async {
+      await api.hoard(const WorkRef.url('https://archiveofourown.org/works/9'));
+      await api.unhoard(const WorkId(site: 'ao3', siteWorkId: '9'));
+
+      expect((await api.search(const BrowseQuery())).total, 4);
+      expect((await api.suggestions()).catalogue, 4);
+    });
+
+    test(
+      'suggests nothing to a reader who has hoarded and said nothing',
+      () async {
+        final none = await api.suggestions();
+
+        expect(none.total, 0);
+        expect(none.recommendations, isEmpty);
+        expect(none.catalogue, 4);
+      },
+    );
+
+    test('suggests what shares a fandom or a pairing with the hoard, and '
+        'says what it shares, strongest first', () async {
+      await api.hoard(idOf(longWay));
+
+      final answer = await api.suggestions();
+
+      expect(answer.total, 1);
+      final one = answer.recommendations.single;
+      expect(one.work.title, 'A Study in Rain');
+      expect(one.work.shelf, isNull);
+      expect(
+        [for (final reason in one.reasons) (reason.kind, reason.tag)],
+        [
+          ('relationship', 'Sherlock Holmes/John Watson'),
+          ('fandom', 'Sherlock Holmes - Arthur Conan Doyle'),
+          ('tag', 'Slow Burn'),
+        ],
+      );
+      for (final reason in one.reasons) {
+        expect(reason.because, 'The Long Way Round');
+        expect(reason.explicit, isFalse);
+      }
+    });
+
+    test('does not suggest a fic for one shared tag', () async {
+      await api.observe([
+        fic(
+          id: '5',
+          title: 'Elsewhere',
+          authors: ['someone'],
+          fandoms: ['Another Fandom'],
+          relationships: [],
+          tags: ['Found Family'],
+        ),
+      ]);
+      await api.hoard(idOf(boats));
+
+      expect(await suggested(), isEmpty);
+    });
+
+    test('takes "more like this" on a fic outside the hoard as something '
+        'asked for outright', () async {
+      await api.observe([
+        fic(
+          id: '6',
+          title: 'Barricade Days',
+          authors: ['someone'],
+          fandoms: ['Les Misérables - Victor Hugo'],
+          relationships: [],
+          tags: [],
+        ),
+      ]);
+
+      expect((await api.steer(idOf(rooms), Steer.more)).signal, Steer.more);
+
+      final answer = await api.suggestions();
+      // Not the fic itself: something has been said about it.
+      expect(
+        [for (final one in answer.recommendations) one.work.title],
+        ['Barricade Days'],
+      );
+      final reason = answer.recommendations.single.reasons.single;
+      expect(reason.kind, 'fandom');
+      expect(reason.because, 'Three Rooms');
+      expect(reason.explicit, isTrue);
+    });
+
+    test('counts "less like this", a low rating and a dropped fic against '
+        'what they share', () async {
+      await api.hoard(idOf(longWay));
+      expect(await suggested(), ['A Study in Rain']);
+
+      await api.steer(idOf(longWay), Steer.less);
+      expect(await suggested(), isEmpty);
+
+      await api.steer(idOf(longWay), Steer.exclude);
+      expect(await suggested(), isEmpty, reason: 'it is not learned from');
+
+      await api.steer(idOf(longWay), null);
+      expect(await suggested(), ['A Study in Rain']);
+
+      await api.rate(idOf(longWay), 1);
+      expect(await suggested(), isEmpty);
+      await api.rate(idOf(longWay), null);
+
+      await api.move(idOf(longWay), Shelf.dropped);
+      expect(await suggested(), isEmpty);
+    });
+
+    test('never suggests a fic the reader is not interested in', () async {
+      await api.hoard(idOf(longWay));
+
+      final hidden = await api.hide(idOf(rain));
+      expect(hidden.hidden, isTrue);
+      expect(hidden.signal, isNull);
+      expect(await suggested(), isEmpty);
+
+      await api.clearSignal(idOf(rain));
+      expect(await suggested(), ['A Study in Rain']);
+    });
+
+    test('never suggests a fic with a tag the reader excluded, however the '
+        'tag is capitalised', () async {
+      await api.hoard(idOf(longWay));
+      expect(await api.exclusions(), isEmpty);
+
+      // Kept once each whatever the capitals, in the order of the alphabet.
+      expect(await api.exclude(['hurt/comfort', 'Zombies', 'Hurt/Comfort']), [
+        'hurt/comfort',
+        'Zombies',
+      ]);
+      expect(await api.exclusions(), ['hurt/comfort', 'Zombies']);
+      expect(await suggested(), isEmpty);
+
+      expect(await api.exclude([]), isEmpty);
+      expect(await suggested(), ['A Study in Rain']);
+    });
+
+    test('keeps what the reader has said, about hoarded fics and others, '
+        'until it is taken back', () async {
+      await api.hoard(idOf(longWay));
+      await api.steer(idOf(longWay), Steer.more);
+      await api.steerBy(idOf(longWay), ['pairing']);
+      await api.hide(idOf(boats));
+
+      final said = await api.signals();
+      expect(
+        titles(said),
+        unorderedEquals(['The Long Way Round', 'Paper Boats']),
+      );
+      final more = said.firstWhere((found) => found.title != 'Paper Boats');
+      expect(more.signal, Steer.more);
+      expect(more.aspects, ['pairing']);
+      expect(more.shelf, Shelf.toRead);
+      expect(more.hidden, isFalse);
+      final hidden = said.firstWhere((found) => found.title == 'Paper Boats');
+      expect(hidden.hidden, isTrue);
+      expect(hidden.shelf, isNull);
+
+      // Unhoarding a fic does not take back what was said about it.
+      await api.unhoard(idOf(longWay));
+      expect(await api.signals(), hasLength(2));
+
+      await api.clearSignal(idOf(longWay));
+      await api.clearSignal(idOf(boats));
+      expect(await api.signals(), isEmpty);
+      await expectLater(
+        api.clearSignal(idOf(boats)),
+        throwsA(isA<ApiError>().having((e) => e.status, 'status', 404)),
+      );
+    });
+
+    test('suggestions come a page at a time, best first', () async {
+      await api.observe([
+        for (var i = 10; i < 15; i++)
+          fic(id: '$i', title: 'Case $i', authors: ['writer $i'], tags: []),
+      ]);
+      await api.hoard(idOf(longWay));
+
+      final all = await api.suggestions();
+      final first = await api.suggestions(limit: 4);
+      final rest = await api.suggestions(limit: 4, offset: 4);
+
+      expect(all.total, 6);
+      expect(first.total, 6);
+      expect(first.recommendations, hasLength(4));
+      expect(rest.recommendations, hasLength(2));
+      expect(
+        {
+          for (final one in [...first.recommendations, ...rest.recommendations])
+            one.work.title,
+        },
+        {for (final one in all.recommendations) one.work.title},
+      );
+    });
+  });
+
   test('a taken name and a short password are refused', () async {
     await join('reader');
 

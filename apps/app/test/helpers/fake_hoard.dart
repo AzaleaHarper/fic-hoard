@@ -8,7 +8,8 @@ import 'package:fic_hoard/core/api/models.dart';
 /// own, every answer ready as soon as it is asked for.
 ///
 /// Screens are tested against this. It follows the rules of the real server
-/// (`apps/server/src/library.ts`) and is kept honest by `test/contract`,
+/// (`apps/server/src/library.ts`, `discover.ts`) and is kept honest by
+/// `test/contract`,
 /// which puts the same questions to this and to the real server and expects
 /// the same answers: what is not asked there is not promised here.
 class FakeHoard {
@@ -31,7 +32,10 @@ class FakeHoard {
   final _tokens = <String, String>{};
   final _hoards = <String, Map<String, _Held>>{};
   final _catalogue = <String, _Known>{};
+  final _said = <String, Map<String, _Said>>{};
+  final _never = <String, List<String>>{};
   var _made = 0;
+  var _sayings = 0;
 
   /// A client of this server, as a device would hold one. [server] is the
   /// address the device believes it is at.
@@ -117,11 +121,31 @@ class _Held {
   bool seenComplete;
   int? rating;
   String? note;
-  Steer? signal;
-  List<String> aspects = const [];
   String? startedAt;
   String? finishedAt;
   String? progressAt;
+}
+
+/// What one reader has said about one fic to steer what is suggested.
+class _Said {
+  new({required this.signal, required this.aspects, required this.hidden});
+
+  final Steer? signal;
+  final List<String> aspects;
+  final bool hidden;
+
+  /// Later sayings have higher numbers.
+  int order = 0;
+}
+
+/// What a reader's shelves and sayings make of one tag.
+class _Taste {
+  new(this.because);
+
+  double score = 0;
+  String because;
+  double strength = 0;
+  bool explicit = false;
 }
 
 class _FakeApi implements HoardApi {
@@ -338,22 +362,410 @@ class _FakeApi implements HoardApi {
     }
   });
 
+  Map<String, _Said> get _sayings => _at._said.putIfAbsent(_reader, () => {});
+
+  /// Changes what the reader has said about a fic, hoarded or not. Each
+  /// of [signal] (when [signalGiven]), [aspects] and [hidden] is left as it
+  /// was unless given.
+  _Said? _say(
+    WorkId work, {
+    bool signalGiven = false,
+    Steer? signal,
+    List<String>? aspects,
+    bool? hidden,
+  }) {
+    final key = _key(_resolve(work));
+    final before = _sayings[key];
+    final next = signalGiven ? signal : before?.signal;
+    // Narrowing only means something for "more" and "less".
+    final narrowed = next == Steer.more || next == Steer.less
+        ? (aspects ?? before?.aspects ?? const <String>[])
+        : const <String>[];
+    final hide = hidden ?? before?.hidden ?? false;
+    if (next == null && !hide) {
+      _sayings.remove(key);
+      return null;
+    }
+    return _sayings[key] = _Said(signal: next, aspects: narrowed, hidden: hide)
+      ..order = ++_at._sayings;
+  }
+
   @override
   Future<Steering> steer(WorkId work, Steer? signal) => _answer(() {
-    final held = _held(work)..signal = signal;
-    // Narrowing only means something for "more" and "less".
-    if (signal != Steer.more && signal != Steer.less) held.aspects = const [];
-    return Steering(signal: held.signal, aspects: held.aspects);
+    final said = _say(work, signalGiven: true, signal: signal);
+    return Steering(signal: said?.signal, aspects: said?.aspects ?? const []);
   });
 
   @override
   Future<Steering> steerBy(WorkId work, List<String> aspects) => _answer(() {
-    final held = _held(work);
-    if (held.signal == Steer.more || held.signal == Steer.less) {
-      held.aspects = aspects.toSet().toList();
-    }
-    return Steering(signal: held.signal, aspects: held.aspects);
+    final said = _say(work, aspects: aspects.toSet().toList());
+    return Steering(signal: said?.signal, aspects: said?.aspects ?? const []);
   });
+
+  @override
+  Future<Found> hide(WorkId work) => _answer(() {
+    _say(work, hidden: true);
+    return _found(_key(work));
+  });
+
+  @override
+  Future<List<Found>> signals() => _answer(() {
+    final newestFirst = _sayings.entries.toList()
+      ..sort((a, b) => b.value.order.compareTo(a.value.order));
+    return [for (final said in newestFirst) _found(said.key)];
+  });
+
+  @override
+  Future<void> clearSignal(WorkId work) => _answer(() {
+    if (_sayings.remove(_key(work)) == null) {
+      throw const ApiError(
+        status: 404,
+        code: 'not_found',
+        message: 'You have said nothing about that fic.',
+      );
+    }
+  });
+
+  @override
+  Future<List<String>> exclusions() => _answer(() {
+    _reader;
+    return [...?_at._never[_reader]];
+  });
+
+  @override
+  Future<List<String>> exclude(List<String> tags) => _answer(() {
+    if (tags.length > 500) {
+      throw const ApiError(
+        status: 400,
+        code: 'invalid',
+        message: '"tags" must be a list of at most 500 tags.',
+      );
+    }
+    // Kept once each, whatever the capitals; in the order of the alphabet.
+    final kept = <String, String>{};
+    for (final tag in tags) {
+      kept.putIfAbsent(tag.toLowerCase(), () => tag);
+    }
+    final sorted = kept.keys.toList()..sort();
+    return [
+      ..._at._never[_reader] = [for (final key in sorted) kept[key]!],
+    ];
+  });
+
+  /// The fics anyone can be shown: those whose page somebody has opened.
+  Iterable<String> get _seen => _at._catalogue.entries
+      .where((known) => known.value.observedAt != null)
+      .where((known) => '${known.value.meta['title'] ?? ''}'.isNotEmpty)
+      .map((known) => known.key);
+
+  /// A fic's tags as (kind, what its site wrote, the key it is compared
+  /// by): the same fandom or tag counts as shared however it is spelled.
+  List<(String, String, String)> _tags(String key) {
+    final details = Details(_at._catalogue[key]?.meta ?? const {});
+    return [
+      for (final tag in details.fandoms) ('fandom', tag, _fandomKey(tag)),
+      for (final tag in details.relationships)
+        ('relationship', tag, _fold(tag)),
+      for (final tag in details.characters) ('character', tag, _fold(tag)),
+      for (final tag in details.tags) ('tag', tag, _fold(tag)),
+      for (final tag in details.authors) ('author', tag, _fold(tag)),
+    ];
+  }
+
+  /// A fic's tags, and how long it is as one more thing to share.
+  List<(String, String, String)> _features(String key) {
+    final words = _at._catalogue[key]?.meta['words'];
+    final length = words is! int
+        ? null
+        : words < 5000
+        ? 'short'
+        : words < 30000
+        ? 'medium'
+        : words < 100000
+        ? 'long'
+        : 'very long';
+    return [..._tags(key), if (length != null) ('length', length, length)];
+  }
+
+  /// The server's rules for suggestions (`recommend` in `discover.ts`).
+  /// Each fic on the reader's side weighs: what they said (more +3, less
+  /// -3, "do not learn" nothing), else their rating (5 stars +2 … 1 star
+  /// -2), else its shelf. Rare tags count for more. A fic is suggested only
+  /// when it shares a fandom, pairing or author, or two tags, or something
+  /// asked for outright; never when hidden, steered, hoarded, or carrying
+  /// a tag the reader excluded.
+  @override
+  Future<Suggestions> suggestions({int limit = 20, int offset = 0}) =>
+      _answer(() {
+        final hoard = _hoard;
+        final said = _sayings;
+        final taste = <String, _Taste>{};
+        final sources = {
+          ...hoard.keys,
+          for (final MapEntry(:key, :value) in said.entries)
+            if (value.signal != null) key,
+        };
+        for (final key in sources) {
+          final signal = said[key]?.signal;
+          if (signal == Steer.exclude) continue;
+          final held = hoard[key];
+          final rating = held?.rating;
+          final explicit = signal == Steer.more || signal == Steer.less;
+          final weight = signal == Steer.more
+              ? 3.0
+              : signal == Steer.less
+              ? -3.0
+              : rating != null
+              ? rating - 3.0
+              : switch (held?.status) {
+                  Shelf.finished => 1.0,
+                  Shelf.reading || Shelf.waiting => 0.5,
+                  Shelf.toRead => 0.25,
+                  Shelf.dropped => -1.0,
+                  null => 0.0,
+                };
+          if (weight == 0) continue;
+          final aspects = said[key]?.aspects ?? const <String>[];
+          final only = explicit && aspects.isNotEmpty
+              ? {for (final aspect in aspects) _aspectKinds[aspect]}
+              : null;
+          final title = '${_at._catalogue[key]?.meta['title'] ?? ''}';
+          for (final (kind, _, norm) in _features(key)) {
+            if (only != null && !only.contains(kind)) continue;
+            final tag = taste.putIfAbsent('$kind\n$norm', () => _Taste(title))
+              ..score += weight * (_kindWeight[kind] ?? 0.3);
+            if (weight > tag.strength) {
+              tag
+                ..because = title
+                ..strength = weight
+                ..explicit = explicit;
+            }
+          }
+        }
+
+        final seen = _seen.toList();
+        if (taste.isEmpty) {
+          return Suggestions(
+            catalogue: seen.length,
+            total: 0,
+            recommendations: const [],
+          );
+        }
+        // How many fics carry each tag: a rare one shared says more.
+        final carried = <String, int>{};
+        for (final key in seen) {
+          for (final tag in {
+            for (final (kind, _, norm) in _tags(key)) '$kind\n$norm',
+          }) {
+            carried[tag] = (carried[tag] ?? 0) + 1;
+          }
+        }
+        double rarity(String tag) =>
+            math.log(1 + seen.length / (carried[tag] ?? 1));
+
+        final never = {...?_at._never[_reader]?.map(_fold)};
+        final scored = <({String key, double score, List<Reason> reasons})>[];
+        for (final key in seen) {
+          if (hoard.containsKey(key) || said.containsKey(key)) continue;
+          final features = _features(key);
+          if (features.any(
+            (f) => never.contains(_fold(f.$2)) || never.contains(f.$3),
+          )) {
+            continue;
+          }
+          var score = 0.0;
+          final hits = <({double part, Reason reason})>[];
+          for (final (kind, tag, norm) in features) {
+            final mine = taste['$kind\n$norm'];
+            if (mine == null) continue;
+            final part =
+                mine.score * (kind == 'length' ? 1 : rarity('$kind\n$norm'));
+            score += part;
+            if (part > 0 && kind != 'length') {
+              hits.add((
+                part: part,
+                reason: Reason(
+                  kind: kind,
+                  tag: tag,
+                  because: mine.because,
+                  explicit: mine.explicit,
+                ),
+              ));
+            }
+          }
+          // A long tag list should not win just by being long.
+          score /= math.sqrt(math.max(1, features.length));
+          if (score <= 0 || hits.isEmpty) continue;
+          final strong = hits.any(
+            (hit) =>
+                hit.reason.explicit ||
+                const {
+                  'fandom',
+                  'relationship',
+                  'author',
+                }.contains(hit.reason.kind),
+          );
+          final tags = hits.where((hit) => hit.reason.kind == 'tag').length;
+          if (!strong && tags < 2) continue;
+          hits.sort((a, b) => b.part.compareTo(a.part));
+          scored.add((
+            key: key,
+            score: score,
+            reasons: [for (final hit in hits.take(3)) hit.reason],
+          ));
+        }
+        scored.sort((a, b) => b.score.compareTo(a.score));
+        return Suggestions(
+          catalogue: seen.length,
+          total: scored.length,
+          recommendations: [
+            for (final found in scored.skip(offset).take(limit.clamp(1, 50)))
+              Suggestion(work: _found(found.key), reasons: found.reasons),
+          ],
+        );
+      });
+
+  /// A search by plain words (each somewhere in the title, a tag or the
+  /// summary; a leading "-" means without), fandom and completeness. Words
+  /// aimed at a kind of tag (`pairing:a/b`, `words>50k`) are the real
+  /// server's own, and its tests': here they are plain words.
+  @override
+  Future<SearchPage> search(
+    BrowseQuery query, {
+    int limit = 20,
+    int offset = 0,
+  }) => _answer(() {
+    final hoard = _hoard;
+    final words = query.q.toLowerCase().split(RegExp(r'\s+'))
+      ..removeWhere((word) => word.isEmpty || word == '-');
+    final fandom = query.fandom;
+    final catalogue = _at._catalogue;
+    final order = catalogue.keys.toList();
+    bool matches(String key) {
+      final meta = catalogue[key]!.meta;
+      final tags = _tags(key);
+      final text = [
+        '${meta['title']}',
+        '${meta['summary'] ?? ''}',
+        for (final (_, tag, norm) in tags) ...[tag, norm],
+      ].join('\n').toLowerCase();
+      return words.every(
+            (word) => word.startsWith('-')
+                ? !text.contains(word.substring(1))
+                : text.contains(word),
+          ) &&
+          (fandom == null ||
+              tags.any(
+                (tag) => tag.$1 == 'fandom' && tag.$3 == _fandomKey(fandom),
+              )) &&
+          (!query.complete || catalogue[key]!.complete);
+    }
+
+    // What is not known (a length, a date) comes last either way; fics
+    // that tie come newest to the catalogue first.
+    int byKnown<T extends Comparable<T>>(T? a, T? b, {bool down = false}) =>
+        a == null || b == null
+        ? (a == null ? 1 : 0) - (b == null ? 1 : 0)
+        : down
+        ? b.compareTo(a)
+        : a.compareTo(b);
+    T? of<T>(String key, String field) => catalogue[key]!.meta[field] as T?;
+    final matching = _seen.where(matches).toList()
+      ..sort((a, b) {
+        final first = switch (query.sort) {
+          BrowseOrder.updated => byKnown(
+            of<String>(a, 'updatedAt'),
+            of<String>(b, 'updatedAt'),
+            down: true,
+          ),
+          BrowseOrder.longest => byKnown(
+            of<int>(a, 'words'),
+            of<int>(b, 'words'),
+            down: true,
+          ),
+          BrowseOrder.shortest => byKnown(
+            of<int>(a, 'words'),
+            of<int>(b, 'words'),
+          ),
+          BrowseOrder.title =>
+            '${of<String>(a, 'title')}'.toLowerCase().compareTo(
+              '${of<String>(b, 'title')}'.toLowerCase(),
+            ),
+        };
+        return first != 0 ? first : order.indexOf(b) - order.indexOf(a);
+      });
+    final shown = matching.where((key) => !hoard.containsKey(key)).toList();
+    return SearchPage(
+      total: shown.length,
+      inLibrary: matching.length - shown.length,
+      works: [
+        for (final key in shown.skip(offset).take(limit.clamp(1, 50)))
+          _found(key),
+      ],
+    );
+  });
+
+  @override
+  Future<List<Fandom>> fandoms() => _answer(() {
+    _reader;
+    // One entry per fandom, however many names the sites have for it,
+    // under the name most of its fics use.
+    final names = <String, Map<String, int>>{};
+    final works = <String, int>{};
+    for (final key in _seen) {
+      final mine = <String>{};
+      for (final (kind, tag, norm) in _tags(key)) {
+        if (kind != 'fandom' || norm.isEmpty) continue;
+        final counts = names.putIfAbsent(norm, () => {});
+        counts[tag] = (counts[tag] ?? 0) + 1;
+        mine.add(norm);
+      }
+      for (final norm in mine) {
+        works[norm] = (works[norm] ?? 0) + 1;
+      }
+    }
+    String most(Map<String, int> counts) =>
+        (counts.entries.toList()..sort((a, b) {
+              if (a.value != b.value) return b.value - a.value;
+              if (a.key.length != b.key.length) {
+                return a.key.length - b.key.length;
+              }
+              return a.key.compareTo(b.key);
+            }))
+            .first
+            .key;
+    return [
+      for (final MapEntry(key: norm, value: counts) in names.entries)
+        Fandom(key: norm, fandom: most(counts), works: works[norm]!),
+    ]..sort(
+      (a, b) =>
+          a.works != b.works ? b.works - a.works : a.fandom.compareTo(b.fandom),
+    );
+  });
+
+  /// A fic of the catalogue as it is shown outside the hoard.
+  Found _found(String key) {
+    final [site, id] = key.split(':');
+    final known = _at._catalogue[key];
+    final meta = known?.meta ?? const <String, dynamic>{};
+    final said = _sayings[key];
+    return Found(
+      site: site,
+      siteWorkId: id,
+      url: _readUrl(site, id, 1),
+      title: meta['title'] as String? ?? '',
+      complete: known?.complete ?? false,
+      chaptersPosted: known?.posted,
+      chaptersPlanned: meta['chaptersPlanned'] as int?,
+      words: meta['words'] as int?,
+      updatedAt: meta['updatedAt'] as String?,
+      meta: meta,
+      shelf: _hoard[key]?.status,
+      signal: said?.signal,
+      aspects: said?.aspects ?? const [],
+      hidden: said?.hidden ?? false,
+    );
+  }
 
   @override
   Future<void> observe(List<Map<String, dynamic>> works) => _answer(() {
@@ -526,8 +938,8 @@ class _FakeApi implements HoardApi {
       newlyComplete: (known?.complete ?? false) && !held.seenComplete,
       rating: held.rating,
       note: held.note,
-      signal: held.signal,
-      aspects: held.aspects,
+      signal: _sayings[key]?.signal,
+      aspects: _sayings[key]?.aspects ?? const [],
       addedAt: held.addedAt,
       startedAt: held.startedAt,
       finishedAt: held.finishedAt,
@@ -537,6 +949,44 @@ class _FakeApi implements HoardApi {
 }
 
 String _key(WorkId work) => '${work.site}:${work.siteWorkId}';
+
+/// How much each kind of tag says about taste.
+const _kindWeight = {
+  'relationship': 1.2,
+  'fandom': 1.0,
+  'author': 0.8,
+  'tag': 0.6,
+  'length': 0.3,
+  'character': 0.3,
+};
+
+/// The kind of tag each part of a fic that can be chosen stands for.
+const _aspectKinds = {
+  'pairing': 'relationship',
+  'tropes': 'tag',
+  'fandom': 'fandom',
+  'author': 'author',
+  'length': 'length',
+};
+
+/// A name without its capitals and punctuation: what names are compared
+/// by. (The real server also takes accents off and knows more about how
+/// sites write people's names: `packages/core/src/names.ts`.)
+String _fold(String name) => name
+    .toLowerCase()
+    .replaceAll('&', ' and ')
+    .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ')
+    .trim();
+
+/// "Sherlock Holmes - Arthur Conan Doyle" and "Sherlock Holmes (TV)" are
+/// the fandom "sherlock holmes".
+String _fandomKey(String name) {
+  var fandom = name.replaceAll(RegExp(r'\([^)]*\)'), ' ');
+  final dash = fandom.lastIndexOf(' - ');
+  if (dash > 0) fandom = fandom.substring(0, dash);
+  final key = _fold(fandom).split(' ').where((word) => word != 'the').join(' ');
+  return key.isEmpty ? _fold(name) : key;
+}
 
 String _workUrl(String site, String id) => site == 'ao3'
     ? 'https://archiveofourown.org/works/$id'
