@@ -269,7 +269,9 @@ if tap_text '+ Hoard'; then
   added=no
   for _ in 1 2 3 4; do
     if chapter_is ao3/111 0 6; then added=yes; break; fi
-    tap_text '+ Hoard' || true
+    # Pressed again only while the bar still counts none. Once it counts one the press was felt, and
+    # the first "+ Hoard" left on the page belongs to the other fic.
+    if screen_text | grep -q '0 of the 2 fics on this page'; then tap_text '+ Hoard' || true; fi
   done
   [ "$added" = yes ] || chapter_is ao3/111 0 6 || fail "+ Hoard on a listing did not add the fic"
   appears '1 of the 2 fics on this page are hoarded' 10 || fail "the bar did not count the fic just hoarded"
