@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:fic_hoard/application/reader/chapter_screen.dart';
 import 'package:fic_hoard/domain/reader/chapter.dart';
@@ -6,6 +7,7 @@ import 'package:fic_hoard/domain/reader/text_look.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/reader/reader_fonts.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Where a picture in a chapter comes from. (A test gives its own.)
@@ -245,7 +247,7 @@ class _ChapterViewState extends State<ChapterView> {
                   slivers: [
                     SliverToBoxAdapter(
                       child: column([
-                        SizedBox(height: 1.3 * set.em),
+                        SizedBox(height: _Head.above * set.em),
                         Semantics(
                           header: true,
                           child: Text(
@@ -253,12 +255,12 @@ class _ChapterViewState extends State<ChapterView> {
                             style: set.body.copyWith(
                               fontSize: 1.45 * set.em,
                               height: 1.25,
-                              fontWeight: set.bolder,
+                              fontWeight: _Setting.weighing(_Setting.heading),
                             ),
                           ),
                         ),
-                        SizedBox(height: 0.25 * set.em),
-                        if (chapter.authors.isNotEmpty)
+                        if (chapter.authors.isNotEmpty) ...[
+                          SizedBox(height: _Head.belowTitle * set.em),
                           Text(
                             words.readerBy(chapter.authors.join(', ')),
                             style: set.body.copyWith(
@@ -266,7 +268,7 @@ class _ChapterViewState extends State<ChapterView> {
                               color: set.quiet,
                             ),
                           ),
-                        SizedBox(height: 1.2 * set.em),
+                        ],
                       ]),
                     ),
                     if (chapter.whole)
@@ -274,18 +276,38 @@ class _ChapterViewState extends State<ChapterView> {
                       // out at once: each is laid out as it comes near.
                       SliverList.builder(
                         itemCount: chapter.parts.length,
-                        itemBuilder: (context, at) =>
-                            column([_Part(chapter.parts[at], set)]),
+                        itemBuilder: (context, at) => column([
+                          _Part(
+                            chapter.parts[at],
+                            set,
+                            above: at == 0
+                                ? _Head.below(chapter)
+                                : _Part.room(chapter.parts[at - 1]).$2,
+                          ),
+                        ]),
                       )
                     else
                       SliverToBoxAdapter(
-                        child: column([_Part(chapter.parts.single, set)]),
+                        child: column([
+                          _Part(
+                            chapter.parts.single,
+                            set,
+                            above: _Head.below(chapter),
+                          ),
+                        ]),
                       ),
                     SliverToBoxAdapter(
                       child: KeyedSubtree(
                         key: widget.place._foot,
                         child: column([
-                          SizedBox(height: 2.5 * set.em),
+                          SizedBox(
+                            height:
+                                math.max(
+                                  2.5,
+                                  _Part.room(chapter.parts.last).$2,
+                                ) *
+                                set.em,
+                          ),
                           if (widget.onNext != null)
                             Padding(
                               padding: const EdgeInsets.symmetric(vertical: 6),
@@ -354,6 +376,7 @@ class _Setting {
        quiet = Color(0xFF000000 | colours.quiet),
        rule = Color(0xFF000000 | colours.rule),
        link = Color(0xFF000000 | colours.link),
+       beside = false,
        _scale = 1;
 
   new _aside(_Setting of)
@@ -365,11 +388,15 @@ class _Setting {
       quiet = of.quiet,
       rule = of.rule,
       link = of.link,
+      beside = true,
       _scale = 0.92;
 
   /// This, for what is beside the text and not of it (a writer's note):
   /// a little smaller and quieter.
   late final aside = _Setting._aside(this);
+
+  /// True for what is beside the text.
+  final bool beside;
 
   final double _scale;
 
@@ -385,11 +412,14 @@ class _Setting {
   /// The height of the letters: what every other measure is against.
   double get em => look.size * _scale;
 
-  FontWeight get weight => FontWeight.values[look.weight ~/ 100 - 1];
+  /// Letters as heavy as [heavy] says, 100 to 900.
+  static FontWeight weighing(int heavy) =>
+      FontWeight.values[(heavy ~/ 100 - 1).clamp(0, 8)];
 
-  /// Bold, against the weight the text is in.
-  FontWeight get bolder =>
-      look.weight >= 700 ? FontWeight.w900 : FontWeight.w700;
+  FontWeight get weight => weighing(look.weight);
+
+  /// What a title or a heading is set in: bold, however heavy the text.
+  static const heading = 700;
 
   late final body = TextStyle(
     fontFamily: look.font.family,
@@ -402,79 +432,176 @@ class _Setting {
     color: ink,
     decoration: TextDecoration.none,
   );
+}
 
-  late final code = TextStyle(fontFamily: ReaderFonts.code.family);
+/// The room round the head of a chapter (the fic's title, and who it is
+/// by), in heights of a letter of the text.
+abstract final class _Head {
+  static const double above = 1.3 * 1.45;
+  static const double belowTitle = 0.25 * 1.45;
+
+  /// What the head asks for below itself.
+  static double below(Chapter chapter) =>
+      chapter.authors.isEmpty ? belowTitle : 1.2 * 0.95;
 }
 
 class _Part extends StatelessWidget {
-  const new(this.part, this.set);
+  const new(this.part, this.set, {required this.above});
 
   final ChapterPart part;
   final _Setting set;
 
+  /// The room what is over this part asks for below itself, in heights
+  /// of a letter. (As between blocks: the larger of the two is left, not
+  /// both. See [_room].)
+  final double above;
+
+  /// The room a part's title asks for.
+  static const (double, double) _title = (2 * 1.15, 1.15);
+
+  /// The room what a writer says beside a part asks for.
+  static const _note = (1.0, 1.0);
+
+  static List<(double, double)> _rooms(ChapterPart part) => [
+    if (part.title != null) _title,
+    for (final _ in part.before) _note,
+    if (part.text.isNotEmpty)
+      (_room(part.text.first, 0).$1, _room(part.text.last, 0).$2),
+    for (final _ in part.after) _note,
+  ];
+
+  /// The room [part] asks for above its first thing and below its last.
+  static (double, double) room(ChapterPart part) {
+    final rooms = _rooms(part);
+    return rooms.isEmpty ? (0, 0) : (rooms.first.$1, rooms.last.$2);
+  }
+
   @override
   Widget build(BuildContext context) {
     final title = part.title;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (title != null) ...[
-          SizedBox(height: 0.8 * set.em),
-          Semantics(
-            header: true,
-            child: Text(
-              title,
-              style: set.body.copyWith(
-                fontSize: 1.15 * set.em,
-                height: 1.3,
-                fontWeight: set.bolder,
-              ),
+    final things = [
+      if (title != null)
+        Semantics(
+          header: true,
+          child: Text(
+            title,
+            style: set.body.copyWith(
+              fontSize: 1.15 * set.em,
+              height: 1.3,
+              fontWeight: _Setting.weighing(_Setting.heading),
             ),
           ),
-          SizedBox(height: set.em),
-        ],
-        for (final note in part.before) _NoteBox(note, set),
-        _Blocks(part.text, set),
-        for (final note in part.after) _NoteBox(note, set),
-        SizedBox(height: set.em),
-      ],
+        ),
+      for (final note in part.before) _NoteBox(note, set),
+      if (part.text.isNotEmpty) _Blocks(part.text, set),
+      for (final note in part.after) _NoteBox(note, set),
+    ];
+    final rooms = _rooms(part);
+    final children = <Widget>[];
+    var over = above;
+    for (final (at, thing) in things.indexed) {
+      final room = math.max(over, rooms[at].$1);
+      if (room > 0) children.add(SizedBox(height: room * set.em));
+      children.add(thing);
+      over = rooms[at].$2;
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
     );
   }
 }
 
-/// Blocks one under another, a line's height between them.
+/// The room a block asks for above and below itself, in heights of a
+/// letter: what a page gives each kind of thing. Between two blocks there
+/// is the larger of what the one asks for below and the other above, not
+/// both; and a block that only holds others (a quotation, a list) asks
+/// for at least what its first and last ask for.
+(double, double) _room(Block block, int listsDeep) {
+  (double, double) around(double own, List<Block> inside, [int? deep]) =>
+      inside.isEmpty
+      ? (own, own)
+      : (
+          math.max(own, _room(inside.first, deep ?? listsDeep).$1),
+          math.max(own, _room(inside.last, deep ?? listsDeep).$2),
+        );
+  return switch (block) {
+    // A paragraph, a line's height before the next. Words that were not
+    // written as one (a line of a letter, of a poem) follow on at once.
+    Paragraph(:final loose) || Picture(:final loose) => (0, loose ? 0 : 1),
+    Elsewhere() => (0, 1),
+    Heading() => (1.6, 0.8),
+    Rule() => (2, 2),
+    Verbatim() || Fold() => (1, 1),
+    Grid() => (0, 0),
+    Quote(:final text) => around(1, text),
+    Inset(:final text) => around(0, text),
+    Group(:final text, :final apart) => around(apart ? 1 : 0, text),
+    // (A list inside a list is one with it.)
+    Items(:final items) => around(listsDeep > 0 ? 0 : 1, [
+      ...items.first.text.take(1),
+      if (items.last.text.isNotEmpty) items.last.text.last,
+    ], listsDeep + 1),
+  };
+}
+
+/// Blocks one under another, with the room between them that each asks
+/// for.
 class _Blocks extends StatelessWidget {
-  const new(this.blocks, this.set);
+  const new(this.blocks, this.set, {this.listsDeep = 0, this.closed = false});
 
   final List<Block> blocks;
   final _Setting set;
 
+  /// How many lists these are inside.
+  final int listsDeep;
+
+  /// True where the room the first block asks for above itself and the
+  /// last below is inside what holds these (a cell of a table), not
+  /// outside it.
+  final bool closed;
+
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      for (final (at, block) in blocks.indexed)
-        Padding(
-          padding: EdgeInsets.only(
-            bottom: at == blocks.length - 1 ? 0 : set.em,
-          ),
-          child: _block(block),
-        ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final children = <Widget>[];
+    if (closed && blocks.isNotEmpty) {
+      final room = _room(blocks.first, listsDeep).$1;
+      if (room > 0) children.add(SizedBox(height: room * set.em));
+    }
+    for (final (at, block) in blocks.indexed) {
+      if (at > 0) {
+        final room = math.max(
+          _room(blocks[at - 1], listsDeep).$2,
+          _room(block, listsDeep).$1,
+        );
+        if (room > 0) children.add(SizedBox(height: room * set.em));
+      }
+      children.add(_block(block));
+    }
+    if (closed && blocks.isNotEmpty) {
+      final room = _room(blocks.last, listsDeep).$2;
+      if (room > 0) children.add(SizedBox(height: room * set.em));
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    );
+  }
+
+  Widget _inside(List<Block> text, {int? listsDeep}) =>
+      _Blocks(text, set, listsDeep: listsDeep ?? this.listsDeep);
 
   Widget _block(Block block) => switch (block) {
-    Paragraph(:final text, :final sits, :final rightToLeft) => _Lines(
-      text,
-      set,
-      sits: sits,
-      rightToLeft: rightToLeft,
-    ),
-    Heading(:final text, :final sits) => Padding(
-      padding: EdgeInsets.only(top: 0.6 * set.em),
-      child: Semantics(
-        header: true,
-        child: _Lines(text, set, sits: sits, heading: true),
+    Paragraph(:final text, :final sits, :final rightToLeft, :final loose) =>
+      _Lines(text, set, sits: sits, rightToLeft: rightToLeft, loose: loose),
+    Heading(:final text, :final sits, :final rightToLeft) => Semantics(
+      header: true,
+      child: _Lines(
+        text,
+        set,
+        sits: sits,
+        rightToLeft: rightToLeft,
+        heading: true,
       ),
     ),
     Quote(:final text) => DecoratedBox(
@@ -483,49 +610,22 @@ class _Blocks extends StatelessWidget {
       ),
       child: Padding(
         padding: EdgeInsetsDirectional.only(start: set.em),
-        child: _Blocks(text, set),
+        child: _inside(text),
       ),
     ),
-    Rule() => Padding(
-      padding: EdgeInsets.symmetric(vertical: set.em),
-      child: FractionallySizedBox(
-        widthFactor: 0.6,
-        child: Divider(height: 1, thickness: 1, color: set.rule),
-      ),
+    Rule() => FractionallySizedBox(
+      widthFactor: 0.6,
+      child: Divider(height: 1, thickness: 1, color: set.rule),
     ),
-    Items(:final items, :final numbered, :final from) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (at, item) in items.indexed)
-          Padding(
-            padding: EdgeInsets.only(
-              bottom: at == items.length - 1 ? 0 : 0.4 * set.em,
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: (numbered ? 2.4 : 1.4) * set.em,
-                  child: Text(
-                    numbered ? '${from + at}.' : '•',
-                    textAlign: TextAlign.end,
-                  ),
-                ),
-                SizedBox(width: 0.5 * set.em),
-                Expanded(child: _Blocks(item, set)),
-              ],
-            ),
-          ),
-      ],
-    ),
+    Items() => _items(block),
     Inset(:final text) => Padding(
       padding: EdgeInsetsDirectional.only(start: 2 * set.em),
-      child: _Blocks(text, set),
+      child: _inside(text),
     ),
-    Verbatim(:final text) => Text(text, style: set.code),
-    Picture(:final address, :final says) => Align(
+    Verbatim(:final text) => _Lines(text, set, verbatim: true),
+    Picture(:final address, :final says, :final link) => Align(
       alignment: AlignmentDirectional.centerStart,
-      child: _PictureBox(address, says, set),
+      child: _PictureBox(address, says, set, link: link),
     ),
     Elsewhere(:final address) => OutlinedButton(
       style: OutlinedButton.styleFrom(
@@ -542,13 +642,107 @@ class _Blocks extends StatelessWidget {
         ),
       ),
     ),
+    Group(:final text, :final behind, :final rightToLeft) => _group(
+      _inside(text),
+      behind: behind,
+      rightToLeft: rightToLeft,
+    ),
     Grid() => _GridBox(block, set),
     Fold(:final says, :final text) => _FoldBox(
-      says: says.isEmpty ? Text(set.words.readerFold) : _Lines(says, set),
+      says: says.isEmpty
+          ? Text(set.words.readerFold)
+          : _Lines(says, set, loose: true),
       set: set,
-      child: _Blocks(text, set),
+      child: _inside(text),
     ),
   };
+
+  Widget _group(Widget child, {int? behind, bool? rightToLeft}) {
+    var group = child;
+    if (behind != null && set.look.colours) {
+      group = ColoredBox(color: Color(0xFF000000 | behind), child: group);
+    }
+    if (rightToLeft != null) {
+      group = Directionality(
+        textDirection: rightToLeft ? TextDirection.rtl : TextDirection.ltr,
+        child: group,
+      );
+    }
+    return group;
+  }
+
+  Widget _items(Items list) {
+    final children = <Widget>[];
+    var number = list.from;
+    for (final (at, item) in list.items.indexed) {
+      if (at > 0) {
+        final before = list.items[at - 1].text;
+        final room = math.max(
+          before.isEmpty ? 0.0 : _room(before.last, listsDeep + 1).$2,
+          item.text.isEmpty ? 0.0 : _room(item.text.first, listsDeep + 1).$1,
+        );
+        if (room > 0) children.add(SizedBox(height: room * set.em));
+      }
+      children.add(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: (list.numbered ? 2.4 : 1.4) * set.em,
+              child: !item.marked
+                  ? null
+                  : list.numbered
+                  ? Text('${number++}.', textAlign: TextAlign.end)
+                  : _Mark(listsDeep, set),
+            ),
+            SizedBox(width: 0.5 * set.em),
+            Expanded(child: _inside(item.text, listsDeep: listsDeep + 1)),
+          ],
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    );
+  }
+}
+
+/// The mark before an item of a list: a dot, a ring for a list inside a
+/// list, a square for one inside that, as a page has them. They are
+/// drawn: not every typeface has all three.
+class _Mark extends StatelessWidget {
+  const new(this.listsDeep, this.set);
+
+  final int listsDeep;
+  final _Setting set;
+
+  @override
+  Widget build(BuildContext context) {
+    final across = 0.34 * set.em;
+    return Semantics(
+      label: '•',
+      // As tall as a line of the text, the mark in the middle of it.
+      child: SizedBox(
+        height: set.em * set.look.spacing,
+        child: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: Container(
+            width: across,
+            height: across,
+            decoration: switch (listsDeep) {
+              0 => BoxDecoration(color: set.ink, shape: BoxShape.circle),
+              1 => BoxDecoration(
+                border: Border.all(color: set.ink, width: across / 5),
+                shape: BoxShape.circle,
+              ),
+              _ => BoxDecoration(color: set.ink),
+            },
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// A line of words (as many lines as it takes), each piece set as it was
@@ -560,6 +754,8 @@ class _Lines extends StatefulWidget {
     this.sits,
     this.rightToLeft,
     this.heading = false,
+    this.loose = false,
+    this.verbatim = false,
   });
 
   final List<Inline> text;
@@ -567,6 +763,13 @@ class _Lines extends StatefulWidget {
   final Sits? sits;
   final bool? rightToLeft;
   final bool heading;
+
+  /// As [Paragraph.loose]: not a paragraph, so not set as one where the
+  /// reader has paragraphs justified.
+  final bool loose;
+
+  /// True for text set as it was typed: in letters of one width.
+  final bool verbatim;
 
   @override
   State<_Lines> createState() => _LinesState();
@@ -576,6 +779,10 @@ class _LinesState extends State<_Lines> {
   /// What listens for a press on each link: made with the links, and
   /// let go of with them.
   final _presses = <TapGestureRecognizer>[];
+
+  /// For each thing explained in these lines, the last of its pieces:
+  /// what it means is said once, after that one.
+  final _lastOf = <int, Words>{};
 
   void _forget() {
     for (final press in _presses) {
@@ -590,13 +797,37 @@ class _LinesState extends State<_Lines> {
     super.dispose();
   }
 
+  void _explained(List<Inline> text) {
+    for (final piece in text) {
+      switch (piece) {
+        case Words(:final how):
+          if (how.meansOf case final of?) _lastOf[of] = piece;
+        case Glossed(:final text, :final above):
+          _explained(text);
+          _explained(above);
+        case LineEnd() || InlinePicture():
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     _forget();
+    _lastOf.clear();
+    _explained(widget.text);
     final set = widget.set;
-    final base = widget.heading
-        ? set.body.copyWith(fontWeight: set.bolder)
-        : set.body;
+    var base = set.body;
+    if (widget.heading) {
+      base = base.copyWith(fontWeight: _Setting.weighing(_Setting.heading));
+    }
+    if (widget.verbatim) {
+      base = base.copyWith(fontFamily: ReaderFonts.code.family);
+    }
+    // Paragraphs of the text are what the reader has justified: not a
+    // heading, a line that is no paragraph, typed text, or a note.
+    final justified =
+        set.look.justified &&
+        !(widget.heading || widget.loose || widget.verbatim || set.beside);
     return Text.rich(
       TextSpan(
         style: base,
@@ -606,7 +837,7 @@ class _LinesState extends State<_Lines> {
         Sits.centre => TextAlign.center,
         Sits.right => TextAlign.right,
         Sits.justified => TextAlign.justify,
-        null => set.look.justified ? TextAlign.justify : TextAlign.start,
+        null => justified ? TextAlign.justify : TextAlign.start,
       },
       textDirection: switch (widget.rightToLeft) {
         true => TextDirection.rtl,
@@ -616,33 +847,70 @@ class _LinesState extends State<_Lines> {
     );
   }
 
-  InlineSpan _span(Inline piece, TextStyle base) {
+  /// [piece], set against [base]; [scale] times its size, for the small
+  /// words over a word.
+  InlineSpan _span(Inline piece, TextStyle base, {double scale = 1}) {
     final set = widget.set;
     switch (piece) {
       case LineEnd():
         return const TextSpan(text: '\n');
-      case InlinePicture(:final address, :final says):
+      case InlinePicture(:final address, :final says, :final link):
+        // Standing on the line, as a letter does.
         return WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: _PictureBox(address, says, set),
+          alignment: PlaceholderAlignment.aboveBaseline,
+          baseline: TextBaseline.alphabetic,
+          child: _PictureBox(address, says, set, link: link),
+        );
+      case Glossed(:final text, :final above):
+        // The small words over the word: a line of their own above it,
+        // the word itself standing on the line it is in.
+        return WidgetSpan(
+          alignment: PlaceholderAlignment.baseline,
+          baseline: TextBaseline.alphabetic,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            verticalDirection: VerticalDirection.up,
+            children: [
+              Text.rich(
+                TextSpan(
+                  style: base.copyWith(height: 1.2),
+                  children: [
+                    for (final under in text) _span(under, base, scale: scale),
+                  ],
+                ),
+              ),
+              Text.rich(
+                TextSpan(
+                  style: base.copyWith(
+                    fontSize: set.em * scale * 0.5,
+                    height: 1.2,
+                  ),
+                  children: [
+                    for (final over in above)
+                      _span(over, base, scale: scale * 0.5),
+                  ],
+                ),
+              ),
+            ],
+          ),
         );
       case Words(:final text, :final how):
-        final size = set.em * how.size;
+        final size = set.em * how.size * scale;
         final link = how.link;
-        final weight = switch (how.bold) {
-          true => set.bolder,
-          false => set.weight,
-          null => base.fontWeight!,
-        };
+        final heavy = how.weightIn(
+          widget.heading ? _Setting.heading : set.look.weight,
+        );
         var style = TextStyle(
-          fontWeight: weight,
+          fontWeight: _Setting.weighing(heavy),
           fontStyle: how.italic ? FontStyle.italic : null,
           fontFamily: how.code ? ReaderFonts.code.family : null,
-          fontSize: how.size == 1 ? null : size,
+          fontSize: how.size == 1 && scale == 1 ? null : size,
           color: link != null
               ? set.link
               : set.look.colours && how.colour != null
               ? Color(0xFF000000 | how.colour!)
+              : how.quiet
+              ? set.quiet
               : null,
           backgroundColor: set.look.colours && how.behind != null
               ? Color(0xFF000000 | how.behind!)
@@ -651,7 +919,8 @@ class _LinesState extends State<_Lines> {
               : null,
         );
         final lines = [
-          if (how.underlined || link != null) TextDecoration.underline,
+          if (how.underlined || (link != null && !how.bare))
+            TextDecoration.underline,
           if (how.struck) TextDecoration.lineThrough,
           if (how.overlined) TextDecoration.overline,
         ];
@@ -668,7 +937,7 @@ class _LinesState extends State<_Lines> {
           press = TapGestureRecognizer()..onTap = () => set.onLink(link);
           _presses.add(press);
         }
-        final means = how.means;
+        final means = identical(_lastOf[how.meansOf], piece) ? how.means : null;
         final pieces = <InlineSpan>[
           // A press is heard by the piece that holds the words, and by no
           // piece around it.
@@ -735,26 +1004,124 @@ class _LinesState extends State<_Lines> {
   ];
 }
 
-class _PictureBox extends StatelessWidget {
-  const new(this.address, this.says, this.set);
+/// A picture, fetched when the reader comes near it: a chapter of many
+/// pictures does not ask for them all as it opens. Pressed, it leads where
+/// the link it is in leads.
+class _PictureBox extends StatefulWidget {
+  const new(this.address, this.says, this.set, {this.link});
 
   final Uri address;
   final String says;
   final _Setting set;
+  final Uri? link;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(4),
-    child: Image(
-      image: set.pictureOf(address),
-      semanticLabel: says.isEmpty ? null : says,
-      // A picture that will not come is what it was of, in words.
-      errorBuilder: (context, error, stack) => Text(
-        says.isEmpty ? set.words.readerPictureMissing : says,
-        style: set.body.copyWith(color: set.quiet, fontStyle: FontStyle.italic),
+  State<_PictureBox> createState() => _PictureBoxState();
+}
+
+class _PictureBoxState extends State<_PictureBox> {
+  /// How far from the part of the chapter on the screen a picture is
+  /// fetched: a few screens away, so it is there by the time it is read.
+  static const _near = 1250.0;
+
+  ScrollableState? _page;
+  ScrollPosition? _position;
+  var _wanted = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final page = Scrollable.maybeOf(context, axis: Axis.vertical);
+    final position = page?.position;
+    if (!identical(position, _position)) {
+      _position?.removeListener(_soon);
+      _position = position;
+      if (!_wanted) position?.addListener(_soon);
+    }
+    _page = page;
+    if (page == null) {
+      // Nothing scrolls it: it is where it is.
+      _wanted = true;
+    } else {
+      _soon();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_PictureBox old) {
+    super.didUpdateWidget(old);
+    // (Smaller letters bring everything below them nearer.)
+    _soon();
+  }
+
+  @override
+  void dispose() {
+    _position?.removeListener(_soon);
+    super.dispose();
+  }
+
+  var _looking = false;
+
+  /// Looks where the picture is once the page has been laid out again:
+  /// as it scrolls, things are where they were until then.
+  void _soon() {
+    if (_wanted || _looking) return;
+    _looking = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _looking = false;
+      _look();
+    });
+  }
+
+  void _look() {
+    if (_wanted || !mounted) return;
+    final box = context.findRenderObject();
+    final page = _page?.context.findRenderObject();
+    if (box is! RenderBox || page is! RenderBox) return;
+    if (!box.attached || !box.hasSize || !page.attached || !page.hasSize) {
+      return;
+    }
+    final top = box.localToGlobal(Offset.zero, ancestor: page).dy;
+    if (top > page.size.height + _near || top + box.size.height < -_near) {
+      return;
+    }
+    _position?.removeListener(_soon);
+    setState(() => _wanted = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final set = widget.set;
+    final says = widget.says;
+    if (!_wanted) {
+      return Semantics(
+        label: says.isEmpty ? null : says,
+        image: true,
+        child: const SizedBox.square(dimension: 1),
+      );
+    }
+    final picture = ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: Image(
+        image: set.pictureOf(widget.address),
+        semanticLabel: says.isEmpty ? null : says,
+        // A picture that will not come is what it was of, in words.
+        errorBuilder: (context, error, stack) => Text(
+          says.isEmpty ? set.words.readerPictureMissing : says,
+          style: set.body.copyWith(
+            color: set.quiet,
+            fontStyle: FontStyle.italic,
+          ),
+        ),
       ),
-    ),
-  );
+    );
+    final link = widget.link;
+    if (link == null) return picture;
+    return Semantics(
+      link: true,
+      child: GestureDetector(onTap: () => set.onLink(link), child: picture),
+    );
+  }
 }
 
 class _GridBox extends StatelessWidget {
@@ -765,59 +1132,422 @@ class _GridBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // A table has to have as many cells in every row: a cell across
-    // several columns is followed by empty ones, and a short row is
-    // filled out.
-    final columns = grid.rows
-        .map((row) => row.fold(0, (sum, cell) => sum + cell.across))
-        .reduce((most, count) => count > most ? count : most);
-    Widget cell(GridCell? cell) => Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: 0.5 * set.em,
-        vertical: 0.3 * set.em,
-      ),
-      child: cell == null
-          ? const SizedBox.shrink()
-          : ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: 16 * set.em),
-              child: _Blocks(cell.text, set),
+    // Where each cell is: the next place in its row that no cell from a
+    // row above reaches down into.
+    final taken = <(int, int)>{};
+    final cells = <Widget>[];
+    final captioned = grid.caption.isEmpty ? 0 : 1;
+    var columns = 1;
+    for (final (at, row) in grid.rows.indexed) {
+      var column = 0;
+      for (final cell in row) {
+        while (taken.contains((at, column))) {
+          column++;
+        }
+        final down = math.min(cell.down, grid.rows.length - at);
+        for (var below = 0; below < down; below++) {
+          for (var beside = 0; beside < cell.across; beside++) {
+            taken.add((at + below, column + beside));
+          }
+        }
+        final behind = cell.behind;
+        cells.add(
+          _Cell(
+            row: at + captioned,
+            column: column,
+            across: cell.across,
+            down: down,
+            behind: behind != null && set.look.colours
+                ? Color(0xFF000000 | behind)
+                : null,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: 0.5 * set.em,
+                vertical: 0.3 * set.em,
+              ),
+              child: _Blocks(cell.text, set, closed: true),
             ),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (grid.caption.isNotEmpty)
-          Padding(
-            padding: EdgeInsets.only(bottom: 0.4 * set.em),
-            child: _Lines(grid.caption, set),
           ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Table(
-            defaultColumnWidth: const IntrinsicColumnWidth(),
-            border: TableBorder.all(color: set.rule),
-            children: [
-              for (final row in grid.rows)
-                TableRow(
-                  children: [
-                    for (final given in row) ...[
-                      cell(given),
-                      for (var more = 1; more < given.across; more++)
-                        cell(null),
-                    ],
-                    for (
-                      var short = row.fold(0, (sum, cell) => sum + cell.across);
-                      short < columns;
-                      short++
-                    )
-                      cell(null),
-                  ],
-                ),
-            ],
+        );
+        column += cell.across;
+        if (column > columns) columns = column;
+      }
+    }
+    if (captioned == 1) {
+      // What the table is called, over all of it and as wide.
+      cells.add(
+        _Cell(
+          row: 0,
+          column: 0,
+          across: columns,
+          down: 1,
+          ruled: false,
+          child: Padding(
+            padding: EdgeInsets.only(bottom: 0.3 * set.em),
+            child: _Lines(grid.caption, set, sits: Sits.centre, loose: true),
           ),
         ),
-      ],
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: _SpanTable(
+          columns: columns,
+          rows: grid.rows.length + captioned,
+          fit: box.maxWidth,
+          rule: set.rule,
+          rightToLeft: Directionality.of(context) == TextDirection.rtl,
+          children: cells,
+        ),
+      ),
     );
+  }
+}
+
+/// Where a cell is in a [_SpanTable], and how far it reaches.
+class _Cell extends ParentDataWidget<_CellAt> {
+  const new({
+    required this.row,
+    required this.column,
+    required this.across,
+    required this.down,
+    required super.child,
+    this.ruled = true,
+    this.behind,
+  });
+
+  final int row;
+  final int column;
+  final int across;
+  final int down;
+
+  /// False for what is called a cell only to be laid out with them (the
+  /// table's caption): no line round it, and it does not widen a column.
+  final bool ruled;
+  final Color? behind;
+
+  @override
+  void applyParentData(RenderObject renderObject) {
+    final at = renderObject.parentData! as _CellAt;
+    if (at.row == row &&
+        at.column == column &&
+        at.across == across &&
+        at.down == down &&
+        at.ruled == ruled &&
+        at.behind == behind) {
+      return;
+    }
+    at
+      ..row = row
+      ..column = column
+      ..across = across
+      ..down = down
+      ..ruled = ruled
+      ..behind = behind;
+    renderObject.parent?.markNeedsLayout();
+  }
+
+  @override
+  Type get debugTypicalAncestorWidgetClass => _SpanTable;
+}
+
+class _CellAt extends ContainerBoxParentData<RenderBox> {
+  int row = 0;
+  int column = 0;
+  int across = 1;
+  int down = 1;
+  bool ruled = true;
+  Color? behind;
+
+  /// The room the cell has, lines not counted.
+  Rect room = Rect.zero;
+}
+
+/// A table whose cells can be across several columns and down several
+/// rows. It is as wide as what is in it wants where that fits in [fit],
+/// and as narrow as its longest words let it be where it does not (it is
+/// then scrolled sideways by what holds it): as a browser lays a table
+/// out.
+class _SpanTable extends MultiChildRenderObjectWidget {
+  const new({
+    required this.columns,
+    required this.rows,
+    required this.fit,
+    required this.rule,
+    required this.rightToLeft,
+    super.children,
+  });
+
+  final int columns;
+  final int rows;
+  final double fit;
+  final Color rule;
+  final bool rightToLeft;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderSpanTable()
+    ..columns = columns
+    ..rows = rows
+    ..fit = fit
+    ..rule = rule
+    ..rightToLeft = rightToLeft;
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant _RenderSpanTable renderObject,
+  ) {
+    renderObject
+      ..columns = columns
+      ..rows = rows
+      ..fit = fit
+      ..rule = rule
+      ..rightToLeft = rightToLeft;
+  }
+}
+
+class _RenderSpanTable extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _CellAt>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _CellAt> {
+  /// How thick the lines between cells are.
+  static const _line = 1.0;
+
+  int _columns = 1;
+  int get columns => _columns;
+  set columns(int value) {
+    if (value == _columns) return;
+    _columns = value;
+    markNeedsLayout();
+  }
+
+  int _rows = 1;
+  int get rows => _rows;
+  set rows(int value) {
+    if (value == _rows) return;
+    _rows = value;
+    markNeedsLayout();
+  }
+
+  double _fit = double.infinity;
+  double get fit => _fit;
+  set fit(double value) {
+    if (value == _fit) return;
+    _fit = value;
+    markNeedsLayout();
+  }
+
+  Color _rule = const Color(0xFF000000);
+  Color get rule => _rule;
+  set rule(Color value) {
+    if (value == _rule) return;
+    _rule = value;
+    markNeedsPaint();
+  }
+
+  bool _rightToLeft = false;
+  bool get rightToLeft => _rightToLeft;
+  set rightToLeft(bool value) {
+    if (value == _rightToLeft) return;
+    _rightToLeft = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _CellAt) child.parentData = _CellAt();
+  }
+
+  Iterable<(RenderBox, _CellAt)> get _cells sync* {
+    var child = firstChild;
+    while (child != null) {
+      final at = child.parentData! as _CellAt;
+      // (A cell said to be somewhere the table does not reach is kept
+      // inside it.)
+      if (at.column < columns && at.row < rows) yield (child, at);
+      child = at.nextSibling;
+    }
+  }
+
+  static double _sum(List<double> of, int from, int count) {
+    var sum = 0.0;
+    for (var at = from; at < from + count && at < of.length; at++) {
+      sum += of[at];
+    }
+    return sum;
+  }
+
+  /// The least each column can be (its longest word) and the most it
+  /// wants (everything on one line).
+  (List<double>, List<double>) _wants() {
+    final least = List<double>.filled(columns, 0);
+    final most = List<double>.filled(columns, 0);
+    final wide = <(RenderBox, _CellAt)>[];
+    for (final (child, at) in _cells) {
+      if (at.across > 1 || !at.ruled) {
+        wide.add((child, at));
+        continue;
+      }
+      least[at.column] = math.max(
+        least[at.column],
+        child.getMinIntrinsicWidth(double.infinity),
+      );
+      most[at.column] = math.max(
+        most[at.column],
+        child.getMaxIntrinsicWidth(double.infinity),
+      );
+    }
+    // A cell across several columns widens them, each by as much, where
+    // they are not wide enough for it together. Narrower ones first.
+    wide.sort((a, b) => a.$2.across.compareTo(b.$2.across));
+    for (final (child, at) in wide) {
+      final across = math.min(at.across, columns - at.column);
+      void widen(List<double> widths, double wanted) {
+        final short =
+            wanted - (across - 1) * _line - _sum(widths, at.column, across);
+        if (short <= 0) return;
+        for (var column = at.column; column < at.column + across; column++) {
+          widths[column] += short / across;
+        }
+      }
+
+      widen(least, child.getMinIntrinsicWidth(double.infinity));
+      if (at.ruled) widen(most, child.getMaxIntrinsicWidth(double.infinity));
+    }
+    for (var column = 0; column < columns; column++) {
+      most[column] = math.max(most[column], least[column]);
+    }
+    return (least, most);
+  }
+
+  List<double> _widths() {
+    final (least, most) = _wants();
+    final room = fit - (columns + 1) * _line;
+    final wanted = _sum(most, 0, columns);
+    if (!room.isFinite || wanted <= room) return most;
+    final needed = _sum(least, 0, columns);
+    if (needed >= room) return least;
+    final share = (room - needed) / (wanted - needed);
+    return [
+      for (var column = 0; column < columns; column++)
+        least[column] + (most[column] - least[column]) * share,
+    ];
+  }
+
+  Size _layOut(ChildLayouter layOut, {required bool place}) {
+    final widths = _widths();
+    final heights = List<double>.filled(rows, 0);
+    final sizes = <RenderBox, Size>{};
+    double wide(_CellAt at) {
+      final across = math.min(at.across, columns - at.column);
+      return _sum(widths, at.column, across) + (across - 1) * _line;
+    }
+
+    for (final (child, at) in _cells) {
+      final size = layOut(child, BoxConstraints.tightFor(width: wide(at)));
+      sizes[child] = size;
+      if (at.down == 1) {
+        heights[at.row] = math.max(heights[at.row], size.height);
+      }
+    }
+    // A cell down several rows that is taller than they are together
+    // makes the last of them taller.
+    for (final (child, at) in _cells) {
+      if (at.down == 1) continue;
+      final down = math.min(at.down, rows - at.row);
+      final short =
+          sizes[child]!.height -
+          (down - 1) * _line -
+          _sum(heights, at.row, down);
+      if (short > 0) heights[at.row + down - 1] += short;
+    }
+    final width = _sum(widths, 0, columns) + (columns + 1) * _line;
+    final height = _sum(heights, 0, rows) + (rows + 1) * _line;
+    if (place) {
+      for (final (child, at) in _cells) {
+        final down = math.min(at.down, rows - at.row);
+        final across = wide(at);
+        final tall = _sum(heights, at.row, down) + (down - 1) * _line;
+        final left = _sum(widths, 0, at.column) + (at.column + 1) * _line;
+        final top = _sum(heights, 0, at.row) + (at.row + 1) * _line;
+        at
+          ..room = Rect.fromLTWH(
+            rightToLeft ? width - left - across : left,
+            top,
+            across,
+            tall,
+          )
+          // In the middle of its room, top to bottom, as on a page.
+          ..offset = at.room.topLeft.translate(
+            0,
+            (tall - sizes[child]!.height) / 2,
+          );
+      }
+    }
+    return Size(width, height);
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) =>
+      _sum(_wants().$1, 0, columns) + (columns + 1) * _line;
+
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      _sum(_wants().$2, 0, columns) + (columns + 1) * _line;
+
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      computeMaxIntrinsicHeight(width);
+
+  @override
+  double computeMaxIntrinsicHeight(double width) {
+    final widths = _widths();
+    final heights = List<double>.filled(rows, 0);
+    for (final (child, at) in _cells) {
+      final across = math.min(at.across, columns - at.column);
+      final tall = child.getMaxIntrinsicHeight(
+        _sum(widths, at.column, across) + (across - 1) * _line,
+      );
+      final last = math.min(at.row + at.down, rows) - 1;
+      heights[last] = math.max(heights[last], tall / (last - at.row + 1));
+    }
+    return _sum(heights, 0, rows) + (rows + 1) * _line;
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => constraints.constrain(
+    _layOut(ChildLayoutHelper.dryLayoutChild, place: false),
+  );
+
+  @override
+  void performLayout() {
+    size = constraints.constrain(
+      _layOut(ChildLayoutHelper.layoutChild, place: true),
+    );
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _line
+      ..color = rule;
+    for (final (_, at) in _cells) {
+      if (!at.ruled) continue;
+      final room = at.room.shift(offset);
+      if (at.behind case final behind?) {
+        context.canvas.drawRect(room, Paint()..color = behind);
+      }
+      // (The line is round the room, in the gap between it and the next:
+      // two cells side by side share one.)
+      context.canvas.drawRect(room.inflate(_line / 2), line);
+    }
+    defaultPaint(context, offset);
   }
 }
 
@@ -829,18 +1559,15 @@ class _NoteBox extends StatelessWidget {
   final _Setting set;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(bottom: set.em),
-    child: _FoldBox(
-      says: Text(switch (note.kind) {
-        NoteKind.summary => set.words.readerNoteSummary,
-        NoteKind.notes => set.words.readerNoteNotes,
-      }),
-      set: set.aside,
-      child: DefaultTextStyle(
-        style: set.aside.body,
-        child: _Blocks(note.text, set.aside),
-      ),
+  Widget build(BuildContext context) => _FoldBox(
+    says: Text(switch (note.kind) {
+      NoteKind.summary => set.words.readerNoteSummary,
+      NoteKind.notes => set.words.readerNoteNotes,
+    }),
+    set: set.aside,
+    child: DefaultTextStyle(
+      style: set.aside.body,
+      child: _Blocks(note.text, set.aside),
     ),
   );
 }
@@ -895,7 +1622,7 @@ class _FoldBoxState extends State<_FoldBox> {
                       SizedBox(width: 0.4 * set.em),
                       Expanded(
                         child: DefaultTextStyle.merge(
-                          style: style.copyWith(fontWeight: set.bolder),
+                          style: style.copyWith(fontWeight: FontWeight.w600),
                           child: widget.says,
                         ),
                       ),

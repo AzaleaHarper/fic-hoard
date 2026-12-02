@@ -50,6 +50,23 @@
   "tabHoard": "Hoard",
   "tabAccount": "Account",
   "accountSignOut": "Sign out",
+  "readerUnreachable": "Fic Hoard could not be reached: {reason}",
+  "@readerUnreachable": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "readerNoAnswer": "your server did not answer.",
+  "readerAnswered": "The server answered {status}.",
+  "@readerAnswered": {
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
   "didNotWork": "That did not work: {message}",
   "@didNotWork": {
     "placeholders": {
@@ -1470,7 +1487,7 @@
   "readerUnknownCount": "?",
   "readerNoteSummary": "Chapter summary",
   "readerNoteNotes": "Author's notes",
-  "readerFold": "More",
+  "readerFold": "Details",
   "readerPictureMissing": "A picture that could not be shown",
   "readerLookTitle": "How the text looks",
   "readerLookClose": "Close",

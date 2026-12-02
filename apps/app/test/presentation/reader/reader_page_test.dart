@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/reader/reader_settings.dart';
+import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
@@ -877,8 +878,7 @@ void main() {
 
       expect(
         find.text(
-          'That did not work: The server did not answer. Check your '
-          'connection and try again.',
+          'Fic Hoard could not be reached: your server did not answer.',
         ),
         findsOneWidget,
       );
@@ -891,14 +891,47 @@ void main() {
       expect(find.text('Hoarded: Reading · chapter 3 of 7'), findsOneWidget);
     });
 
+    testWidgets("because the server says no, the line is the server's own "
+        'sentence; because something in front of it answers in its place, '
+        'what that answered', (tester) async {
+      hoard.failing = const ApiError(
+        status: 503,
+        code: 'busy',
+        message: 'The hoard is being moved. Try again in a minute.',
+      );
+      await read(tester, chapter(longWay, 4));
+
+      expect(
+        find.text(
+          'Fic Hoard could not be reached: The hoard is being moved. Try '
+          'again in a minute.',
+        ),
+        findsOneWidget,
+      );
+
+      hoard.failing = const Unreachable('a proxy', status: 502);
+      await press(tester, 'Try again');
+      await seconds(tester, 1);
+
+      expect(
+        find.text('Fic Hoard could not be reached: The server answered 502.'),
+        findsOneWidget,
+      );
+
+      hoard.failing = null;
+      await press(tester, 'Try again');
+      await seconds(tester, 1);
+
+      expect(find.text('Hoarded: Reading · chapter 3 of 7'), findsOneWidget);
+    });
+
     testWidgets('because the server stops answering while a chapter is '
         'read, the line comes back by itself to say so, once', (tester) async {
       await read(tester, chapter(longWay, 4, paragraphs: 60));
       await readOn(tester);
       expect(find.byKey(const ValueKey('menu')), findsNothing);
       const wrong =
-          'That did not work: The server did not answer. Check your '
-          'connection and try again.';
+          'Fic Hoard could not be reached: your server did not answer.';
 
       await seconds(tester, 5);
       hoard.unreachable = true;

@@ -274,6 +274,24 @@ abstract class AppLocalizations {
   /// **'Sign out'**
   String get accountSignOut;
 
+  /// No description provided for @readerUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Fic Hoard could not be reached: {reason}'**
+  String readerUnreachable(String reason);
+
+  /// No description provided for @readerNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'your server did not answer.'**
+  String get readerNoAnswer;
+
+  /// No description provided for @readerAnswered.
+  ///
+  /// In en, this message translates to:
+  /// **'The server answered {status}.'**
+  String readerAnswered(int status);
+
   /// No description provided for @didNotWork.
   ///
   /// In en, this message translates to:
@@ -3001,7 +3019,7 @@ abstract class AppLocalizations {
   /// No description provided for @readerFold.
   ///
   /// In en, this message translates to:
-  /// **'More'**
+  /// **'Details'**
   String get readerFold;
 
   /// No description provided for @readerPictureMissing.

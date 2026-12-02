@@ -442,12 +442,547 @@ void main() {
       await reveal(tester, find.text('Content notes'));
       await press(tester, 'Content notes');
       expect(_says('Rain.'), findsOneWidget);
-      await reveal(tester, find.text('More'));
-      await press(tester, 'More');
+      await reveal(tester, find.text('Details'));
+      await press(tester, 'Details');
       expect(_says('bare'), findsOneWidget);
       expect(_says('9.'), findsOneWidget);
       expect(tester.takeException(), isNull);
       expect(shown.place.ready, isTrue);
+    });
+  });
+
+  group('how a chapter is set out', () {
+    double gap(WidgetTester tester, String above, String below) =>
+        tester.getRect(_says(below)).top - tester.getRect(_says(above)).bottom;
+
+    testWidgets("the room between things is what a page gives each: a line's "
+        'height after a paragraph, none between lines that are not '
+        'paragraphs, more round a heading and a rule, and between two '
+        'things the larger of what each asks for, not both', (tester) async {
+      await _show(
+        tester,
+        _chapter(
+          text:
+              '<p>Alpha.</p><p>Bravo.</p><div>Charlie.</div><div>Delta.</div>'
+              '<h3>Echo.</h3><p>Foxtrot.</p><hr><p>Golf.</p>'
+              '<blockquote><p>Hotel.</p></blockquote><p>India.</p>'
+              '<ul><li>Juliet.</li><li>Kilo.<ul><li>Lima.</li></ul></li></ul>'
+              '<p>Mike.</p><pre>November.</pre><div>Oscar.</div>',
+        ),
+      );
+      const em = 18.0;
+
+      for (final (above, below, room) in [
+        ('Alpha.', 'Bravo.', em),
+        ('Bravo.', 'Charlie.', em),
+        ('Charlie.', 'Delta.', 0.0),
+        ('Delta.', 'Echo.', 1.6 * em),
+        ('Echo.', 'Foxtrot.', 0.8 * em),
+        // (The rule itself is a line thick.)
+        ('Foxtrot.', 'Golf.', 2 * em + 1 + 2 * em),
+        ('Golf.', 'Hotel.', em),
+        ('Hotel.', 'India.', em),
+        ('India.', 'Juliet.', em),
+        ('Juliet.', 'Kilo.', 0.0),
+        ('Kilo.', 'Lima.', 0.0),
+        ('Lima.', 'Mike.', em),
+        ('Mike.', 'November.', em),
+        ('November.', 'Oscar.', em),
+      ]) {
+        expect(
+          gap(tester, above, below),
+          closeTo(room, 0.01),
+          reason: '$above to $below',
+        );
+      }
+    });
+
+    testWidgets("round a chapter's title, what its writer says beside it "
+        'and its end there is the room a page gives them, and a heading '
+        'that opens the text keeps its own', (tester) async {
+      const em = 18.0;
+      await _show(
+        tester,
+        _chapter(
+          text: '<p>Alpha.</p><p>Bravo.</p>',
+          before: [
+            Note(NoteKind.summary, _text('<p>Charlie.</p>')),
+            Note(NoteKind.notes, _text('<p>Delta.</p>')),
+          ],
+          after: [Note(NoteKind.notes, _text('<p>Echo.</p>'))],
+        ),
+      );
+      Rect note(Finder name) => tester.getRect(
+        find.ancestor(of: name, matching: find.byType(DecoratedBox)).first,
+      );
+
+      expect(tester.getRect(_says('A Study in Rain')).top, 1.3 * 1.45 * em);
+      expect(
+        gap(tester, 'A Study in Rain', 'by someone'),
+        closeTo(0.25 * 1.45 * em, 0.01),
+      );
+      expect(
+        gap(tester, 'by someone', 'Chapter 3: Rain'),
+        closeTo(2 * 1.15 * em, 0.01),
+      );
+      final summary = note(find.text('Chapter summary'));
+      final notes = note(find.text("Author's notes").first);
+      expect(
+        summary.top - tester.getRect(_says('Chapter 3: Rain')).bottom,
+        closeTo(1.15 * em, 0.01),
+      );
+      expect(notes.top - summary.bottom, closeTo(em, 0.01));
+      expect(
+        tester.getRect(_says('Alpha.')).top - notes.bottom,
+        closeTo(em, 0.01),
+      );
+      final after = note(find.text("Author's notes").last);
+      expect(
+        after.top - tester.getRect(_says('Bravo.')).bottom,
+        closeTo(em, 0.01),
+      );
+      // (The button has a little room of its own.)
+      expect(
+        tester.getRect(find.byType(FilledButton)).top - after.bottom,
+        closeTo(2.5 * em + 6, 4.01),
+      );
+
+      await _show(
+        tester,
+        _chapter(text: '<h3>Foxtrot.</h3><p>Golf.</p>', title: null),
+      );
+
+      expect(gap(tester, 'by someone', 'Foxtrot.'), closeTo(1.6 * em, 0.01));
+
+      await _show(tester, _chapter(text: '<p>Golf.</p>', title: null));
+
+      expect(
+        gap(tester, 'by someone', 'Golf.'),
+        closeTo(1.2 * 0.95 * em, 0.01),
+      );
+    });
+
+    testWidgets('justified is for the paragraphs of the text: not a '
+        'heading, a line that is no paragraph, typed text, or what a '
+        'writer says beside the text', (tester) async {
+      await _show(
+        tester,
+        _chapter(
+          text:
+              '<p>Alpha.</p><div>Bravo.</div><h3>Charlie.</h3>'
+              '<pre>Delta.</pre><ul><li>Echo.</li><li><p>Foxtrot.</p></li></ul>',
+          before: [Note(NoteKind.notes, _text('<p>Golf.</p>'))],
+        ),
+        look: const TextLook(justified: true),
+      );
+      await press(tester, "Author's notes");
+
+      expect(lineOf(tester, 'Alpha.').textAlign, TextAlign.justify);
+      expect(lineOf(tester, 'Foxtrot.').textAlign, TextAlign.justify);
+      for (final words in ['Bravo.', 'Charlie.', 'Delta.', 'Echo.', 'Golf.']) {
+        expect(lineOf(tester, words).textAlign, TextAlign.start, reason: words);
+      }
+    });
+
+    testWidgets('letters are as heavy as their writer said: a number is '
+        'that number, bold inside it a step up, and a heading is bold '
+        'however light the text', (tester) async {
+      const text =
+          '<p>plain <span style="font-weight:300">light <b>lifted</b></span> '
+          '<span style="font-weight:500">medium</span> '
+          '<b style="font-weight:normal">unbold</b></p>'
+          '<h3>Heading <b>heavier</b></h3>'
+          '<table><tr><th>Cellhead</th><td>Ordinary</td></tr></table>';
+      await _show(tester, _chapter(text: text));
+
+      expect(styleOf(tester, 'plain').fontWeight, FontWeight.w400);
+      expect(styleOf(tester, 'light').fontWeight, FontWeight.w300);
+      expect(styleOf(tester, 'lifted').fontWeight, FontWeight.w400);
+      expect(styleOf(tester, 'medium').fontWeight, FontWeight.w500);
+      expect(styleOf(tester, 'unbold').fontWeight, FontWeight.w400);
+      expect(styleOf(tester, 'Heading').fontWeight, FontWeight.w700);
+      expect(styleOf(tester, 'heavier').fontWeight, FontWeight.w900);
+      expect(styleOf(tester, 'Cellhead').fontWeight, FontWeight.w700);
+      expect(styleOf(tester, 'Ordinary').fontWeight, FontWeight.w400);
+
+      await _show(
+        tester,
+        _chapter(text: text),
+        look: const TextLook(weight: 300),
+      );
+
+      expect(styleOf(tester, 'plain').fontWeight, FontWeight.w300);
+      expect(styleOf(tester, 'Heading').fontWeight, FontWeight.w700);
+      expect(styleOf(tester, 'Chapter 3: Rain').fontWeight, FontWeight.w700);
+      expect(styleOf(tester, 'Cellhead').fontWeight, FontWeight.w700);
+    });
+
+    testWidgets('a link its writer took the line from under has none', (
+      tester,
+    ) async {
+      await _show(
+        tester,
+        _chapter(
+          text:
+              '<p><a href="https://example.org/a" '
+              'style="text-decoration:none">bare</a> '
+              '<a href="https://example.org/b">lined</a></p>',
+        ),
+      );
+
+      expect(
+        styleOf(tester, 'bare').decoration,
+        anyOf(isNull, TextDecoration.none),
+      );
+      expect(styleOf(tester, 'bare').color, const Color(0xFF1F6B48));
+      expect(styleOf(tester, 'lined').decoration, TextDecoration.underline);
+    });
+
+    testWidgets('what several words stand for is said once, after the last '
+        'of them', (tester) async {
+      await _show(
+        tester,
+        _chapter(
+          text:
+              '<p>Say <abbr title="for example">e.<i>g</i>.</abbr> this, and '
+              '<span title="again">so</span> <span title="again">on</span>.'
+              '</p>',
+        ),
+      );
+
+      expect(
+        lineOf(tester, 'Say').text.toPlainText(),
+        'Say e.g. (for example) this, and so (again) on (again).',
+      );
+    });
+
+    testWidgets('a list inside a list has another mark; what is written '
+        'between the items has none, and no number', (tester) async {
+      await _show(
+        tester,
+        _chapter(
+          text:
+              '<ul><li>Alpha.<ul><li>Bravo.<ul><li>Charlie.<ul><li>Delta.'
+              '</li></ul></li></ul></li></ul></li></ul>'
+              '<ol><li>Echo.</li><ol><li>Foxtrot.</li></ol><li>Golf.</li></ol>',
+        ),
+      );
+
+      // A dot, a ring, then squares: drawn, whatever the typeface has.
+      final marks = [
+        for (final mark in tester.widgetList<Container>(
+          find.descendant(
+            of: find.bySemanticsLabel('•'),
+            matching: find.byType(Container),
+          ),
+        ))
+          mark.decoration! as BoxDecoration,
+      ];
+      expect(marks, hasLength(4));
+      expect(
+        (marks[0].shape, marks[0].color, marks[0].border),
+        (BoxShape.circle, const Color(0xFF1D1830), null),
+      );
+      expect((marks[1].shape, marks[1].color), (BoxShape.circle, null));
+      expect(marks[1].border, isNotNull);
+      for (final square in marks.skip(2)) {
+        expect(
+          (square.shape, square.color),
+          (BoxShape.rectangle, const Color(0xFF1D1830)),
+        );
+      }
+      expect(find.text('1.'), findsNWidgets(2));
+      expect(find.text('2.'), findsOneWidget);
+      expect(find.text('3.'), findsNothing);
+      // Set in with the items, and further.
+      expect(
+        tester.getRect(_says('Foxtrot.')).left,
+        greaterThan(tester.getRect(_says('Echo.')).left),
+      );
+    });
+
+    Finder behind(Color colour) => find.byWidgetPredicate(
+      (widget) => widget is ColoredBox && widget.color == colour,
+    );
+
+    testWidgets('what a writer put behind a whole box is behind all of it, '
+        'unless the reader has plain text', (tester) async {
+      const text =
+          '<div style="background-color:#ffff00"><p>Alpha.</p><p>Bravo.</p>'
+          '</div>';
+      await _show(tester, _chapter(text: text));
+
+      final box = tester.getRect(behind(const Color(0xFFFFFF00)));
+      expect(box.top, tester.getRect(_says('Alpha.')).top);
+      expect(box.bottom, tester.getRect(_says('Bravo.')).bottom);
+      expect(box.width, 412 - 2 * 22);
+      expect(styleOf(tester, 'Alpha.').backgroundColor, isNull);
+
+      await _show(
+        tester,
+        _chapter(text: text),
+        look: const TextLook(colours: false),
+      );
+
+      expect(behind(const Color(0xFFFFFF00)), findsNothing);
+      expect(_says('Alpha.'), findsOneWidget);
+    });
+
+    testWidgets('a list, a quotation and a table said to run right to left '
+        'are set out from the right', (tester) async {
+      await _show(
+        tester,
+        _chapter(
+          text:
+              '<ul dir="rtl"><li>Alpha.</li></ul>'
+              '<div dir="rtl"><blockquote>Bravo.</blockquote></div>'
+              '<table dir="rtl"><tr><td>Charlie.</td><td>Delta.</td></tr>'
+              '</table>',
+        ),
+      );
+
+      expect(
+        tester.getRect(find.bySemanticsLabel('•')).left,
+        greaterThan(tester.getRect(_says('Alpha.')).right - 1),
+      );
+      expect(lineOf(tester, 'Bravo.').textDirection, TextDirection.rtl);
+      expect(
+        tester.getRect(_says('Charlie.')).left,
+        greaterThan(tester.getRect(_says('Delta.')).right),
+      );
+    });
+
+    testWidgets('small words written over a word are over it, small', (
+      tester,
+    ) async {
+      await _show(
+        tester,
+        _chapter(text: '<p>read <ruby>word<rt>over</rt></ruby> so</p>'),
+      );
+
+      expect(styleOf(tester, 'over').fontSize, closeTo(9, 0.01));
+      expect(styleOf(tester, 'word').fontSize, anyOf(isNull, 18));
+      final over = tester.getRect(_says('over').last);
+      final word = tester.getRect(_says('word').last);
+      expect(over.bottom, lessThanOrEqualTo(word.top + 0.01));
+      expect(over.center.dx, closeTo(word.center.dx, 0.01));
+      expect(
+        tester.getRect(_says('read')).contains(word.center),
+        isTrue,
+        reason: 'the word is in its line',
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('text set as typed keeps how its words were set, and its '
+        'links', (tester) async {
+      final shown = await _show(
+        tester,
+        _chapter(
+          text:
+              '<pre>if <b>xyz</b>:\n    <a href="https://example.org/go">go'
+              '</a></pre>',
+        ),
+      );
+
+      expect(lineOf(tester, 'xyz').text.toPlainText(), 'if xyz:\n    go');
+      expect(styleOf(tester, 'xyz').fontWeight, FontWeight.w700);
+      expect(styleOf(tester, 'xyz').fontFamily, 'Atkinson Hyperlegible Mono');
+      expect(styleOf(tester, 'if ').fontFamily, 'Atkinson Hyperlegible Mono');
+      await tester.tapOnText(find.textRange.ofSubstring('go'));
+      await tester.pumpAndSettle();
+
+      expect(shown.links, [Uri.parse('https://example.org/go')]);
+    });
+
+    testWidgets('a picture inside a link leads where the link leads, alone '
+        'or among words', (tester) async {
+      final shown = await _show(
+        tester,
+        _chapter(
+          text:
+              '<p><a href="https://example.org/full.png"><img '
+              'src="https://example.org/small.png" alt="A map"></a></p>'
+              '<p>see <a href="/works/9"><img src="https://example.org/i.png" '
+              'alt="An arrow"> it</a></p>'
+              '<p><img src="https://example.org/plain.png" alt="Plain"></p>',
+        ),
+      );
+
+      await tester.tap(find.bySemanticsLabel('A map'));
+      await tester.tap(find.bySemanticsLabel('An arrow'));
+      await tester.tap(find.bySemanticsLabel('Plain'));
+      await tester.pumpAndSettle();
+
+      expect(shown.links, [
+        Uri.parse('https://example.org/full.png'),
+        Uri.parse('https://archiveofourown.org/works/9'),
+      ]);
+    });
+
+    testWidgets('a picture far down a chapter is fetched when the reader '
+        'comes near it, not as the chapter opens', (tester) async {
+      final fetched = <Uri>[];
+      final shown = await _show(
+        tester,
+        _chapter(
+          text:
+              '<p><img src="https://example.org/near.png" alt="Near"></p>'
+              '$_long<p><img src="https://example.org/far.png" alt="Far"></p>',
+        ),
+        pictureOf: (address) {
+          fetched.add(address);
+          return _dot;
+        },
+      );
+      await tester.pumpAndSettle();
+
+      expect(fetched.toSet(), {Uri.parse('https://example.org/near.png')});
+      expect(find.byType(Image), findsOneWidget);
+      // (What it is of is said all the same, to someone who cannot see.)
+      expect(find.bySemanticsLabel('Far'), findsOneWidget);
+
+      shown.place.goTo(1);
+      await tester.pumpAndSettle();
+
+      expect(fetched.toSet(), {
+        Uri.parse('https://example.org/near.png'),
+        Uri.parse('https://example.org/far.png'),
+      });
+      expect(find.byType(Image), findsNWidgets(2));
+    });
+  });
+
+  group('a table', () {
+    final table = find.byWidgetPredicate(
+      (widget) => '${widget.runtimeType}' == '_SpanTable',
+    );
+    double sideways(WidgetTester tester) => tester
+        .state<ScrollableState>(
+          find.ancestor(of: table, matching: find.byType(Scrollable)).first,
+        )
+        .position
+        .maxScrollExtent;
+
+    testWidgets('has cells across several columns and down several rows, '
+        'each where a page has it', (tester) async {
+      await _show(
+        tester,
+        _chapter(
+          text:
+              '<table><caption>Stats</caption>'
+              '<tr><td rowspan="2">Tall</td><td>Alpha</td><td>Bravo</td></tr>'
+              '<tr><td>Charlie</td><td rowspan="9">Delta</td></tr>'
+              '<tr><td colspan="2">Wide</td></tr></table>',
+        ),
+      );
+      Rect at(String words) => tester.getRect(_says(words));
+      final whole = tester.getRect(table);
+
+      expect(at('Alpha').left, greaterThan(at('Tall').right));
+      expect(at('Bravo').left, greaterThan(at('Alpha').right));
+      expect(at('Charlie').left, at('Alpha').left);
+      expect(at('Charlie').top, greaterThan(at('Alpha').bottom));
+      // Down two rows, and in the middle of them.
+      expect(
+        at('Tall').center.dy,
+        closeTo((at('Alpha').top + at('Charlie').bottom) / 2, 0.01),
+      );
+      // Under the cell it follows on from, and no further down than the
+      // table goes.
+      expect(at('Delta').left, at('Bravo').left);
+      expect(at('Delta').top, greaterThan(at('Bravo').bottom));
+      expect(at('Delta').bottom, lessThan(whole.bottom));
+      expect(at('Wide').left, at('Tall').left);
+      expect(at('Wide').top, greaterThan(at('Charlie').bottom));
+      // What it is called, over the middle of it.
+      expect(at('Stats').bottom, lessThan(at('Alpha').top));
+      expect(at('Stats').center.dx, closeTo(whole.center.dx, 0.01));
+      // No wider than what is in it.
+      expect(whole.width, lessThan(250));
+      expect(whole.left, 22);
+      expect(sideways(tester), 0);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('with more in it than fits is as wide as the page, its '
+        'lines broken; one with a word too long for that is moved sideways', (
+      tester,
+    ) async {
+      final sentence = List.filled(12, 'several words').join(' ');
+      await _show(
+        tester,
+        _chapter(
+          text:
+              '<table><tr><td>$sentence</td><td>Short</td>'
+              '<td>$sentence</td></tr></table>',
+        ),
+      );
+
+      expect(tester.getRect(table).width, closeTo(412 - 2 * 22, 0.01));
+      expect(sideways(tester), 0);
+      expect(
+        tester.getRect(_says('Short')).height,
+        lessThan(tester.getRect(_says(sentence).first).height),
+      );
+
+      await _show(
+        tester,
+        _chapter(
+          text:
+              '<table><tr><td>${'long' * 30}</td><td>${'word' * 30}</td></tr>'
+              '</table>',
+        ),
+      );
+
+      expect(tester.getRect(table).width, greaterThan(412));
+      expect(sideways(tester), greaterThan(0));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('is drawn with a line round each cell, and what its writer '
+        'put behind one', (tester) async {
+      const text =
+          '<table><tr style="background-color:#ffff00"><td>Alpha</td>'
+          '<td style="background-color:#00ffff">Bravo</td></tr></table>';
+      await _show(tester, _chapter(text: text));
+
+      expect(
+        table,
+        paints
+          ..rect(color: const Color(0xFFFFFF00))
+          ..rect(style: PaintingStyle.stroke, strokeWidth: 1)
+          ..rect(color: const Color(0xFF00FFFF))
+          ..rect(style: PaintingStyle.stroke, strokeWidth: 1),
+      );
+
+      await _show(
+        tester,
+        _chapter(text: text),
+        look: const TextLook(colours: false),
+      );
+
+      expect(table, isNot(paints..rect(color: const Color(0xFFFFFF00))));
+    });
+
+    testWidgets('holds whatever a line can: raised words, small words '
+        'over a word, a picture', (tester) async {
+      await _show(
+        tester,
+        _chapter(
+          text:
+              '<table><tr><td>x<sup>2</sup> and H<sub>2</sub>O</td>'
+              '<td><ruby>word<rt>over</rt></ruby></td>'
+              '<td><img src="https://example.org/i.png" alt="i"> beside</td>'
+              '</tr><tr><td colspan="3"><ul><li>Alpha</li></ul>'
+              '<blockquote>Bravo</blockquote></td></tr></table>',
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(_says('over'), findsWidgets);
+      expect(_says('Bravo'), findsOneWidget);
+      expect(tester.getRect(table).width, lessThanOrEqualTo(412 - 2 * 22));
     });
   });
 
@@ -684,9 +1219,8 @@ void main() {
           .state<ScrollableState>(find.byType(Scrollable).first)
           .position;
       final next = find.text('Go to next chapter');
-      // Where the text ends on the screen: a line's height under its
-      // last line.
-      double end() => tester.getBottomLeft(_says('Paragraph 60.')).dy + 18;
+      // Where the text ends on the screen: under its last line.
+      double end() => tester.getBottomLeft(_says('Paragraph 60.')).dy;
 
       position.jumpTo(position.pixels + end() - 914 - 10);
       await tester.pumpAndSettle();

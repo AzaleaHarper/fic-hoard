@@ -4,6 +4,7 @@ import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/reader/reader.dart';
 import 'package:fic_hoard/application/reader/reader_settings.dart';
 import 'package:fic_hoard/application/reader/site_view.dart';
+import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/reader/story_site.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
@@ -777,7 +778,13 @@ class _Status extends StatelessWidget {
         unhoarded == 0 ? onNextPage : onHoardAll,
       ),
       FailedLine(:final failure) => (
-        words.didNotWork(failureText(words, failure)),
+        // (The server's own sentence, where it gave one.)
+        words.readerUnreachable(switch (failure) {
+          ApiError(signedOut: true) => failureText(words, failure),
+          ApiError(:final message) => message,
+          Unreachable(:final status?) => words.readerAnswered(status),
+          Unreachable() => words.readerNoAnswer,
+        }),
         words.readerTryAgain,
         onTryAgain,
       ),

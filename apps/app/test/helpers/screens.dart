@@ -34,6 +34,10 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
           justified: true,
         ),
       ),
+  'the reader view, a table and the rarer things': (tester) =>
+      showReaderView(tester, chapter: writtenChapter()),
+  'the reader view, the rarer things further down': (tester) =>
+      showReaderView(tester, chapter: writtenChapter(), through: 1),
   'the reader view, how the text looks': (tester) =>
       showReaderView(tester, panel: true),
   'the reader view, choosing a typeface': (tester) =>

@@ -77,10 +77,53 @@ Chapter sampleChapter() => Chapter(
   next: Uri.parse('https://archiveofourown.org/works/1/chapters/4'),
 );
 
+/// An invented chapter of the things fewer writers use: a table, a
+/// letter in lines, text as typed, lists inside lists, small words over
+/// words, something folded away.
+Chapter writtenChapter() => Chapter(
+  site: 'ao3',
+  title: 'The Lighthouse Keeper’s Ledger',
+  authors: const ['saltmarsh'],
+  here: 4,
+  of: 12,
+  parts: [
+    ChapterPart(
+      title: 'Chapter 4: The Ledger',
+      text: blocksFrom(
+        '<h3>What the ledger held</h3>'
+        '<div>Dear Maren,</div><div>Do not go down alone.</div>'
+        '<div class="ta-right">— T.</div>'
+        '<p>She knew the hand. The keepers’ book called the light the '
+        '<ruby>pharos<rt>lamp-tower</rt></ruby>, and under it somebody had '
+        'typed:</p>'
+        '<pre>LOW  06:10  <b>bar shows</b>\nHIGH 12:25  bar under</pre>'
+        '<table><caption>Tides, as she copied them</caption>'
+        '<tr><th rowspan="2">Day</th><th colspan="2">Low water</th></tr>'
+        '<tr><th>Hour</th><th>Bar</th></tr>'
+        '<tr><td>13th</td><td>five</td><td rowspan="2">under</td></tr>'
+        '<tr><td>14th</td><td>six</td></tr>'
+        '<tr><td>15th</td><td>seven</td>'
+        '<td style="background-color:#f3e2a9;color:#3a2a00">showing</td></tr>'
+        '</table><hr>'
+        '<ol><li>Take the lamp.<ul><li>trimmed<ul><li>and filled</li></ul>'
+        '</li></ul></li><li>Take the <abbr title="the tide book">ledger'
+        '</abbr>.</li></ol>'
+        '<details><summary>What Tobias said, if you want it</summary>'
+        '<p>“You could just ask him.”</p></details>'
+        '<p>That was all it held.</p>',
+        base: _address,
+      ),
+    ),
+  ],
+  previous: Uri.parse('https://archiveofourown.org/works/1/chapters/3'),
+  next: Uri.parse('https://archiveofourown.org/works/1/chapters/5'),
+);
+
 /// The reader view with the text panel under it, as the reader's screen
 /// has them: [faces] with the typefaces to choose from showing.
 Future<void> showReaderView(
   WidgetTester tester, {
+  Chapter? chapter,
   TextLook look = const TextLook(),
   bool panel = false,
   bool faces = false,
@@ -98,7 +141,7 @@ Future<void> showReaderView(
           children: [
             Expanded(
               child: ChapterView(
-                chapter: _chapter,
+                chapter: chapter ?? _chapter,
                 look: shown,
                 place: place,
                 onLink: (_) {},

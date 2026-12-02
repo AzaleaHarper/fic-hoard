@@ -70,14 +70,14 @@ void main() {
       expect(_read(markup), '''
 p: {#ff0000: Plain & }{i #ff0000: stressed}{#ff0000:  and }{b #ff0000: strong}{#ff0000: .}
 p(centre): * * *
-p(centre): centred the old way
+line(centre): centred the old way
 p: A {-> https://archiveofourown.org/works/9: relative link}, a bad link, [picture https://example.org/a.png "a picture"], [picture https://example.org/lazy.jpg "lazy"] and a plain picture name.
 elsewhere https://www.example.org/embed/1
 h3: A heading
 quote
   p: quoted
 p: {x1.5 #00aa00: shown text}
-p: {b u x1.5: big underlined} {= a translation: mot} {u: u} {s: s}''');
+p: {w700 u x1.5: big underlined} {= a translation: mot} {u: u} {s: s}''');
     });
 
     test('spaces run together as a browser runs them, and the ones a writer '
@@ -99,7 +99,7 @@ p: {b u x1.5: big underlined} {= a translation: mot} {u: u} {s: s}''');
     test('words with nothing around them are paragraphs of their own', () {
       expect(
         _read('loose <b>words</b><p>a paragraph</p>more<div>boxed</div>'),
-        'p: loose {b: words}\np: a paragraph\np: more\np: boxed',
+        'line: loose {b: words}\np: a paragraph\nline: more\nline: boxed',
       );
     });
 
@@ -110,17 +110,63 @@ p: {b u x1.5: big underlined} {= a translation: mot} {u: u} {s: s}''');
           '<div class="ta-right"><p>one</p><p class="ta-center">two</p>'
           'three</div><p>four</p>',
         ),
-        'p(right): one\np(centre): two\np(right): three\np: four',
+        'p(right): one\np(centre): two\nline(right): three\np: four',
       );
-      expect(_read('<center>old</center>'), 'p(centre): old');
+      expect(_read('<center>old</center>'), 'line(centre): old');
       expect(_read('<p class="ta-justify">j</p>'), 'p(justified): j');
     });
 
-    test("the writing's own direction is kept", () {
+    test("the writing's own direction is kept; left to the words, it is "
+        'that of the first letter', () {
       expect(
-        _read('<p dir="rtl">שלום</p><p dir="LTR">a</p><p dir="auto">b</p>'),
-        'p(rtl): שלום\np(ltr): a\np: b',
+        _read(
+          '<p dir="rtl">שלום</p><p dir="LTR">a</p><p dir="auto">b</p>'
+          '<p dir="auto">“שלום” a</p><p dir="auto">12 — 34</p>',
+        ),
+        'p(rtl): שלום\np(ltr): a\np(ltr): b\np(rtl): “שלום” a\np: 12 — 34',
       );
+    });
+
+    test('a direction given to a list, a table or a box is that of '
+        'everything in it', () {
+      expect(
+        _read(
+          '<ul dir="rtl"><li>אחת</li></ul>'
+          '<div dir="rtl">שלום<blockquote>ציטוט</blockquote></div>'
+          '<table dir="rtl" class="ta-right"><tr><td>א</td></tr></table>',
+        ),
+        'group(rtl)\n  •\n    line(rtl): אחת\n'
+        'group(rtl)\n  line(rtl): שלום\n  quote\n    line(rtl): ציטוט\n'
+        'group(rtl)\n  grid\n    row\n      cell\n'
+        '        line(right rtl): א',
+      );
+    });
+
+    test('words in a line that run their own way are kept together', () {
+      final read = blocksFrom(
+        '<p>the word <span dir="rtl">שלום!</span> means peace, '
+        '<span dir="auto">and</span> <bdo dir="ltr">so</bdo></p>',
+        base: _chapter,
+      );
+      final text = (read.single as Paragraph).text
+          .map((piece) => (piece as Words).text)
+          .join();
+      expect(text.runes.map((rune) => rune.toRadixString(16)), [
+        ...'the word '.runes.map((rune) => rune.toRadixString(16)),
+        '2067',
+        ...'שלום!'.runes.map((rune) => rune.toRadixString(16)),
+        '2069',
+        ...' means peace, '.runes.map((rune) => rune.toRadixString(16)),
+        '2068',
+        ...'and'.runes.map((rune) => rune.toRadixString(16)),
+        '2069',
+        ...' '.runes.map((rune) => rune.toRadixString(16)),
+        '2066',
+        ...'so'.runes.map((rune) => rune.toRadixString(16)),
+        '2069',
+      ]);
+      // Only which way words would run, and no words: nothing.
+      expect(_read('<span dir="rtl"><p>שלום</p></span>'), 'p: שלום');
     });
 
     test('every way of setting words', () {
@@ -152,8 +198,55 @@ p: {b u x1.5: big underlined} {= a translation: mot} {u: u} {s: s}''');
           '<b><span style="font-weight:normal">j</span></b>'
           '<i><span style="font-style:normal">k</span></i></p>',
         ),
-        'p: {i: a}{b: b}{u s: c}{o: d}{sc: e}{on#ffff00: f}{#0080ff: g}'
-        '{#008000: h}{#663399: i}{not-b: j}k',
+        'p: {i: a}{w700: b}{u s: c}{o: d}{sc: e}{on#ffff00: f}{#0080ff: g}'
+        '{#008000: h}{#663399: i}{w400: j}k',
+      );
+    });
+
+    test('how heavy letters are: a number is that number, "bolder" a step '
+        'up from what is around it, and what a style says is in place of '
+        'what the thing is of itself', () {
+      expect(
+        _read(
+          '<p><span style="font-weight:300">a<b>b</b></span>'
+          '<span style="font-weight:500">c</span>'
+          '<span style="font-weight:900">d</span>'
+          '<b>e<b>f</b></b>'
+          '<span style="font-weight:bolder">g</span>'
+          '<b style="font-weight:bolder">h</b>'
+          '<span style="font-weight:lighter">i</span>'
+          '<span style="font-weight:950">j</span></p>',
+        ),
+        'p: {w300: a}{w300 b: b}{w500: c}{w900: d}{b: e}{b2: f}{b: g}{b: h}ij',
+      );
+      const how = How(weight: 300, bolder: 1);
+      expect(how.weightIn(400), 400);
+      expect(const How(bolder: 1).weightIn(300), 400);
+      expect(const How(bolder: 1).weightIn(400), 700);
+      expect(const How(bolder: 1).weightIn(500), 700);
+      expect(const How(bolder: 1).weightIn(700), 900);
+      expect(const How(bolder: 2).weightIn(300), 700);
+      expect(const How(weight: 400).weightIn(700), 400);
+      expect(const How().weightIn(500), 500);
+    });
+
+    test('a line said not to be there is taken from under a link, from '
+        'under and through what has one of itself; lines from what is '
+        'around stay', () {
+      expect(
+        _read(
+          '<p><a href="https://example.org/a" style="text-decoration:none">a'
+          '</a><a href="https://example.org/b">b<span '
+          'style="text-decoration:none">c</span></a>'
+          '<u style="text-decoration:none">d</u>'
+          '<s style="text-decoration:overline">e</s>'
+          '<u>f<span style="text-decoration:none">g</span></u>'
+          '<a href="https://example.org/h" '
+          'style="text-decoration:underline">h</a></p>',
+        ),
+        'p: {-> https://example.org/a bare: a}{-> https://example.org/b: b}'
+        '{-> https://example.org/b: c}'
+        'd{o: e}{u: f}{u: g}{u -> https://example.org/h bare: h}',
       );
     });
 
@@ -197,22 +290,48 @@ p: {b u x1.5: big underlined} {= a translation: mot} {u: u} {s: s}''');
           '<ol start="4"><li>four</li><li>five</li></ol>'
           '<ol start="-3"><li>bad start</li></ol><ul> </ul>',
         ),
-        '•\n  p: one\n•\n  p: two\n  •\n    p: inner\n'
-        '4.\n  p: four\n5.\n  p: five\n1.\n  p: bad start',
+        '•\n  line: one\n•\n  p: two\n  •\n    line: inner\n'
+        '4.\n  line: four\n5.\n  line: five\n1.\n  line: bad start',
+      );
+    });
+
+    test('a list written between the items of a list (and anything else '
+        'that is) is set in with them, with no mark or number; an item '
+        'with nothing in it still has its number', () {
+      expect(
+        _read(
+          '<ol><li>one</li><ol><li>inner</li></ol>between<li></li>'
+          '<li>three</li></ol>',
+        ),
+        '1.\n  line: one\n-\n  1.\n    line: inner\n  line: between\n'
+        '2.\n3.\n  line: three',
       );
     });
 
     test('terms and their meanings', () {
       expect(
         _read('<dl><dt>Term</dt><dd>What it means.</dd></dl>'),
-        'p: Term\ninset\n  p: What it means.',
+        'group(apart)\n  line: Term\n  inset\n    line: What it means.',
       );
     });
 
     test('text set as typed keeps its spaces and line ends', () {
       expect(
         _read('<pre>  one\n    two\n</pre><pre>\n \n</pre>'),
-        'verbatim:   one⏎    two',
+        'verbatim: {code:   one⏎    two}',
+      );
+    });
+
+    test('and how its words were set, its links, its pictures and its '
+        'line ends', () {
+      expect(
+        _read(
+          '<pre>if <b>x</b>:\n    <a href="https://example.org/go">go</a>'
+          '<br>  <img src="https://example.org/p.png" alt="p">\n</pre>',
+        ),
+        'verbatim: {code: if }{b code: x}{code: :⏎    }'
+        '{code -> https://example.org/go: go}⏎{code:   }'
+        '[picture https://example.org/p.png "p"]',
       );
     });
 
@@ -228,6 +347,59 @@ p: {b u x1.5: big underlined} {= a translation: mot} {u: u} {s: s}''');
       );
     });
 
+    test('a picture inside a link leads where the link leads', () {
+      expect(
+        _read(
+          '<p><a href="https://example.org/full.png"><img '
+          'src="https://example.org/small.png" alt="A map"></a></p>'
+          '<div>see <a href="/works/9"><img src="https://example.org/i.png">'
+          ' it</a></div>'
+          '<div><a href="https://example.org/x"><img '
+          'src="https://example.org/alone.png"></a></div>',
+        ),
+        'picture https://example.org/small.png "A map" -> '
+        'https://example.org/full.png\n'
+        'line: see [picture https://example.org/i.png "" -> '
+        'https://archiveofourown.org/works/9]'
+        '{-> https://archiveofourown.org/works/9:  it}\n'
+        'picture(loose) https://example.org/alone.png "" -> '
+        'https://example.org/x',
+      );
+    });
+
+    test('a picture with what is said under it stands apart, the words '
+        'under it quieter', () {
+      expect(
+        _read(
+          '<figure><img src="https://example.org/map.png" alt="A map">'
+          '<figcaption>The <i>coast</i></figcaption></figure>',
+        ),
+        'group(apart)\n  picture(loose) https://example.org/map.png "A map"\n'
+        '  line: {quiet x0.9: The }{i quiet x0.9: coast}',
+      );
+    });
+
+    test('what is said to be behind a box is behind all of it; behind '
+        'words in a line, behind those words', () {
+      expect(
+        _read(
+          '<div style="background-color:#ff0;color:#000"><p>one</p>two</div>'
+          '<p style="background-color:rgb(0,0,255)">three '
+          '<span style="background-color:#0f0">four</span></p>'
+          '<blockquote style="background-color:#eee">five</blockquote>'
+          '<ul><li style="background-color:#f00">six</li></ul>'
+          '<h3 style="background-color:#000">seven</h3>'
+          '<span style="background-color:#abc"><p>eight</p></span>',
+        ),
+        'group(on#ffff00)\n  p: {#000000: one}\n  line: {#000000: two}\n'
+        'group(on#0000ff)\n  p: three {on#00ff00: four}\n'
+        'group(on#eeeeee)\n  quote\n    line: five\n'
+        '•\n  group(on#ff0000)\n    line: six\n'
+        'group(on#000000)\n  h3: seven\n'
+        'p: {on#aabbcc: eight}',
+      );
+    });
+
     test('a table, its heading cells and the ones across several columns', () {
       expect(
         _read(
@@ -237,9 +409,27 @@ p: {b u x1.5: big underlined} {= a translation: mot} {u: u} {s: s}''');
           '<table><tr><td> </td></tr></table>',
         ),
         'grid: Stats\n'
-        '  row\n    heading cell across 2\n      p: {b: Hero}\n'
-        '  row\n    cell\n      p: STR\n    cell\n      p: 12\n'
-        '  row\n    cell\n      p: bad span',
+        '  row\n    heading cell across 2\n'
+        '      line(centre): {w700: Hero}\n'
+        '  row\n    cell\n      line: STR\n    cell\n      line: 12\n'
+        '  row\n    cell\n      line: bad span',
+      );
+    });
+
+    test('cells down several rows, what is behind a cell or its row, and '
+        'where a table says its lines sit', () {
+      expect(
+        _read(
+          '<table class="ta-right"><tr style="background-color:#eee">'
+          '<td rowspan="2">tall</td><th class="ta-right">a</th></tr>'
+          '<tr><td style="background-color:#fff" rowspan="0">b</td></tr>'
+          '<tr class="ta-center"><td colspan="2"><p>c</p></td></tr></table>',
+        ),
+        'grid\n'
+        '  row\n    cell down 2 on#eeeeee\n      line(right): tall\n'
+        '    heading cell on#eeeeee\n      line(right): {w700: a}\n'
+        '  row\n    cell on#ffffff\n      line(right): b\n'
+        '  row\n    cell across 2\n      p(centre): c',
       );
     });
 
@@ -249,17 +439,26 @@ p: {b u x1.5: big underlined} {= a translation: mot} {u: u} {s: s}''');
           '<details><summary>Content <b>notes</b></summary><p>Rain.</p>'
           'More.</details><details><p>bare</p></details>',
         ),
-        'fold: Content {b: notes}\n  p: Rain.\n  p: More.\nfold: \n  p: bare',
+        'fold: Content {b: notes}\n  p: Rain.\n  line: More.\n'
+        'fold: \n  p: bare',
       );
     });
 
-    test('a quotation gets its marks, and small words above a word come '
-        'after it', () {
+    test('a quotation gets its marks, and one inside it the other ones', () {
+      expect(
+        _read('<p><q>so <q>she <q>said</q></q>, then</q> <q>no</q></p>'),
+        'p: “so ‘she “said”’, then” “no”',
+      );
+    });
+
+    test('small words written over a word stay over it, each over its '
+        'own', () {
       expect(
         _read(
-          '<p><q>so</q> <ruby>漢<rp>(</rp><rt>kan</rt><rp>)</rp></ruby></p>',
+          '<p>read <ruby>漢<rp>(</rp><rt>kan</rt><rp>)</rp>字<rt><b>ji</b>'
+          '</rt></ruby> so, <ruby>bare</ruby><ruby><rt>alone</rt></ruby></p>',
         ),
-        'p: “so” 漢{x0.7: (kan)}',
+        'p: read [漢 ^ kan][字 ^ {b: ji}] so, barealone',
       );
     });
 
@@ -267,7 +466,7 @@ p: {b u x1.5: big underlined} {= a translation: mot} {u: u} {s: s}''');
         'they were set', () {
       expect(
         _read('<em><p>one</p><blockquote>two</blockquote></em>'),
-        'p: {i: one}\nquote\n  p: {i: two}',
+        'p: {i: one}\nquote\n  line: {i: two}',
       );
     });
   });
@@ -421,8 +620,56 @@ p: {b u x1.5: big underlined} {= a translation: mot} {u: u} {s: s}''');
       expect(outline(part.after.single.text), 'p: Bye.\n');
     });
 
-    test('a whole fic on one page is every chapter, and parts with nothing '
-        'in them are left out', () {
+    test('a page with more in it than is drawn here is no chapter (the '
+        "site's own page shows it): nothing is left out without a word "
+        'said', () {
+      final address = Uri.parse('https://archiveofourown.org/works/1');
+      expect(
+        chapterFrom(
+          _answer(
+            parts: [
+              {'title': 'One', 'html': '<p>${'<i>a</i>' * 260000}</p>'},
+            ],
+          ),
+          address: address,
+        ),
+        isNull,
+      );
+      expect(
+        chapterFrom(
+          _answer(
+            parts: [
+              {
+                'title': 'One',
+                'html': '<p>1</p>',
+                'before': [
+                  for (var note = 0; note < 21; note++)
+                    {'label': 'Notes', 'html': '<p>n</p>'},
+                ],
+              },
+            ],
+          ),
+          address: address,
+        ),
+        isNull,
+      );
+      expect(
+        chapterFrom(
+          _answer(
+            parts: [
+              for (var part = 0; part < 5001; part++)
+                {'title': 'One', 'html': '<p>1</p>'},
+            ],
+          ),
+          address: address,
+        ),
+        isNull,
+      );
+    });
+
+    test('a whole fic on one page is every chapter; a part with nothing '
+        'at all in it is left out, one with only its title or only what '
+        'its writer says beside it is not', () {
       final chapter = chapterFrom(
         _answer(
           of: null,
@@ -430,7 +677,14 @@ p: {b u x1.5: big underlined} {= a translation: mot} {u: u} {s: s}''');
           next: null,
           parts: [
             {'title': 'One', 'html': '<p>1</p>'},
-            {'title': 'Empty', 'html': '<script>x</script>'},
+            {'html': '<script>x</script>'},
+            {'title': 'A note to you all', 'html': '<script>x</script>'},
+            {
+              'html': '',
+              'after': [
+                {'label': 'Notes', 'html': '<p>Back next week.</p>'},
+              ],
+            },
             {'title': 'Two', 'html': '<p>2</p>'},
             'not a part',
           ],
@@ -440,7 +694,17 @@ p: {b u x1.5: big underlined} {= a translation: mot} {u: u} {s: s}''');
 
       expect(chapter.whole, isTrue);
       expect(chapter.of, isNull);
-      expect(chapter.parts.map((part) => part.title), ['One', 'Two']);
+      expect(chapter.parts.map((part) => part.title), [
+        'One',
+        'A note to you all',
+        null,
+        'Two',
+      ]);
+      expect(chapter.parts[1].text, isEmpty);
+      expect(
+        outline(chapter.parts[2].after.single.text),
+        'p: Back next week.\n',
+      );
       expect((chapter.previous, chapter.next), (null, null));
     });
 

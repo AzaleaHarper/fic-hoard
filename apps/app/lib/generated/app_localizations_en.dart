@@ -109,6 +109,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountSignOut => 'Sign out';
 
   @override
+  String readerUnreachable(String reason) {
+    return 'Fic Hoard could not be reached: $reason';
+  }
+
+  @override
+  String get readerNoAnswer => 'your server did not answer.';
+
+  @override
+  String readerAnswered(int status) {
+    return 'The server answered $status.';
+  }
+
+  @override
   String didNotWork(String message) {
     return 'That did not work: $message';
   }
@@ -2255,7 +2268,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readerNoteNotes => 'Author\'s notes';
 
   @override
-  String get readerFold => 'More';
+  String get readerFold => 'Details';
 
   @override
   String get readerPictureMissing => 'A picture that could not be shown';

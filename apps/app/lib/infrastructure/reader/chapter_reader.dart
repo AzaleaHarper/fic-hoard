@@ -14,6 +14,17 @@ const int _mostAnswer = 12 * 1024 * 1024;
 /// How deep markup may nest before what is inside is taken as plain words.
 const _deepest = 80;
 
+/// The most pieces of markup (words between two marks, and the marks)
+/// that are made into something for the app to draw. A fic of a million
+/// words has a fifth of this. Past it, nothing is left out without a word
+/// said: there is no chapter here, and the reader has the site's own page.
+const _mostPieces = 500000;
+
+/// The same, for the chapters of a fic on one page, and for what a writer
+/// says beside one of them.
+const _mostParts = 5000;
+const _mostNotes = 20;
+
 /// The chapter in [answer], which is what the script put into a site's
 /// page says is there, for the page at [address].
 ///
@@ -23,7 +34,7 @@ const _deepest = 80;
 /// fit is left out: a link that is not `http` or `https`, a picture not
 /// over `https`, a next chapter on another site or of another fic.
 ///
-/// Null: there is no chapter in it.
+/// Null: there is no chapter in it, or more of one than is drawn here.
 Chapter? chapterFrom(String answer, {required Uri address}) {
   if (answer.isEmpty || answer.length > _mostAnswer) return null;
   if (!isStorySite(address)) return null;
@@ -40,22 +51,28 @@ Chapter? chapterFrom(String answer, {required Uri address}) {
   if (here is! int || here < 1 || here > 100000) return null;
   final of = said['of'];
   final parts = <ChapterPart>[];
+  final reader = _MarkupReader(address);
   if (said['parts'] case final List<dynamic> given) {
-    for (final part in given.take(2000)) {
+    if (given.length > _mostParts) return null;
+    for (final part in given) {
       if (part is! Map<String, dynamic>) continue;
-      final text = blocksFrom(part['html'], base: address);
-      if (text.isEmpty) continue;
+      final title = _line(part['title'], most: 300);
+      final before = _notes(part['before'], reader);
+      final text = reader.blocks(part['html']);
+      final after = _notes(part['after'], reader);
+      if (before == null || after == null) return null;
+      // A part with nothing at all in it is not one. One with only its
+      // title, or only what its writer says beside it, is: a chapter that
+      // is a note to the readers, and nothing else.
+      if (title == null && text.isEmpty && before.isEmpty && after.isEmpty) {
+        continue;
+      }
       parts.add(
-        ChapterPart(
-          title: _line(part['title'], most: 300),
-          before: _notes(part['before'], address),
-          text: text,
-          after: _notes(part['after'], address),
-        ),
+        ChapterPart(title: title, before: before, text: text, after: after),
       );
     }
   }
-  if (parts.isEmpty) return null;
+  if (parts.isEmpty || reader.tooMuch) return null;
   final fic = ficAt(address);
   Uri? beside(Object? given) {
     if (given is! String) return null;
@@ -80,17 +97,20 @@ Chapter? chapterFrom(String answer, {required Uri address}) {
   );
 }
 
-List<Note> _notes(Object? given, Uri base) => [
-  if (given case final List<dynamic> notes)
-    for (final note in notes.take(20))
+/// Null: more notes than there ever are.
+List<Note>? _notes(Object? given, _MarkupReader reader) {
+  if (given is! List<dynamic>) return const [];
+  if (given.length > _mostNotes) return null;
+  return [
+    for (final note in given)
       if (note is Map<String, dynamic>)
-        if (blocksFrom(note['html'], base: base) case final text
-            when text.isNotEmpty)
+        if (reader.blocks(note['html']) case final text when text.isNotEmpty)
           Note(
             note['label'] == 'Summary' ? NoteKind.summary : NoteKind.notes,
             text,
           ),
-];
+  ];
+}
 
 String? _line(Object? given, {required int most}) {
   if (given is! String) return null;
@@ -100,41 +120,52 @@ String? _line(Object? given, {required int most}) {
 }
 
 /// The writing in [markup], which is HTML. See [chapterFrom].
-List<Block> blocksFrom(Object? markup, {required Uri base}) {
-  if (markup is! String || markup.isEmpty || markup.length > _mostAnswer) {
-    return const [];
-  }
-  final reader = _MarkupReader(base);
-  final flow = _Flow(null, null);
-  for (final node in html.parseFragment(markup).nodes) {
-    reader.read(node, const How(), flow, 0);
-  }
-  flow.end();
-  return flow.blocks;
-}
+List<Block> blocksFrom(Object? markup, {required Uri base}) =>
+    _MarkupReader(base).blocks(markup);
 
 /// The spaces HTML runs together. (A no-break space is not one of them: a
 /// writer puts those where they want the room kept.)
 final _spaces = RegExp(r'[ \t\n\r\f]+');
 
+/// The marks that say which way a piece of a line runs: they are in the
+/// line, and are not words.
+final _runs = RegExp('[\u2066-\u2069]');
+
 /// The blocks being made, and the line being gathered for the next one.
 class _Flow {
-  new(this.sits, this.rightToLeft);
+  new({this.sits, this.rightToLeft, this.written = false, this.keeps = false});
 
   final blocks = <Block>[];
   final _line = <Inline>[];
   Sits? sits;
   bool? rightToLeft;
 
-  bool get _atStart => switch (_line.lastOrNull) {
-    null || LineEnd() => true,
-    Words(:final text) => text.endsWith(' '),
-    InlinePicture() => false,
-  };
+  /// True inside a paragraph its writer made one.
+  bool written;
+
+  /// True: spaces and line ends are kept as they were typed.
+  final bool keeps;
+
+  bool get _atStart {
+    for (final piece in _line.reversed) {
+      switch (piece) {
+        case LineEnd():
+          return true;
+        case InlinePicture() || Glossed():
+          return false;
+        case Words(:final text):
+          final words = text.replaceAll(_runs, '');
+          if (words.isNotEmpty) return words.endsWith(' ');
+      }
+    }
+    return true;
+  }
 
   void say(String given, How how) {
-    var text = given.replaceAll(_spaces, ' ');
-    if (_atStart) text = text.trimLeft();
+    var text = keeps
+        ? given.replaceAll('\r\n', '\n').replaceAll('\r', '\n')
+        : given.replaceAll(_spaces, ' ');
+    if (!keeps && _atStart) text = text.trimLeft();
     if (text.isEmpty) return;
     if (_line.lastOrNull case Words(text: final before, how: final same)
         when identical(same, how)) {
@@ -150,25 +181,51 @@ class _Flow {
 
   /// Ends the line being gathered: what follows stands on its own.
   void end() {
-    final line = _taken();
+    final line = taken();
     if (line == null) return;
+    if (keeps) {
+      blocks.add(Verbatim(line));
+      return;
+    }
     blocks.add(switch (line) {
-      [InlinePicture(:final address, :final says)] => Picture(
+      [InlinePicture(:final address, :final says, :final link)] => Picture(
         address,
         says: says,
+        link: link,
+        loose: !written,
       ),
-      _ => Paragraph(line, sits: sits, rightToLeft: rightToLeft),
+      _ => Paragraph(
+        line,
+        sits: sits,
+        rightToLeft: rightToLeft,
+        loose: !written,
+      ),
     });
   }
 
   /// The line gathered, as headings and captions want it. Null: none.
-  List<Inline>? _taken() {
+  List<Inline>? taken() {
     final line = List.of(_line);
     _line.clear();
     if (line.isEmpty) return null;
+    final blank = keeps ? RegExp(r'^[\s\u2066-\u2069]*$') : _onlyRuns;
+    if (line.every((piece) => piece is Words && blank.hasMatch(piece.text))) {
+      // Nothing to see: only which way words would have run, or (typed
+      // text) only spaces.
+      return null;
+    }
+    if (keeps) {
+      // (A line end before the closing mark is not one more line.)
+      if (line.last case Words(:final text, :final how)) {
+        final ended = text.replaceFirst(RegExp(r'\n+$'), '');
+        line.removeLast();
+        if (ended.isNotEmpty) line.add(Words(ended, how));
+      }
+      return line;
+    }
     if (line.every((piece) => piece is LineEnd)) {
       // Line ends and nothing else: an empty line a writer left on purpose.
-      return const [Words(' ')];
+      return const [Words('\u00A0')];
     }
     if (line.last is LineEnd) line.removeLast();
     if (line.last case Words(:final text, :final how) when text.endsWith(' ')) {
@@ -178,12 +235,38 @@ class _Flow {
     }
     return line.isEmpty ? null : line;
   }
+
+  static final _onlyRuns = RegExp(r'^[\u2066-\u2069]*$');
 }
 
 class _MarkupReader {
   new(this.base);
 
   final Uri base;
+
+  /// True once there has been more than is made into a chapter here.
+  bool tooMuch = false;
+  var _pieces = 0;
+
+  /// How many quotations deep the words being read are, and how many
+  /// things have been explained so far.
+  var _quoted = 0;
+  var _explained = 0;
+
+  /// The writing in [markup].
+  List<Block> blocks(Object? markup) {
+    if (markup is! String || markup.isEmpty) return const [];
+    if (markup.length > _mostAnswer) {
+      tooMuch = true;
+      return const [];
+    }
+    final flow = _Flow();
+    for (final node in html.parseFragment(markup).nodes) {
+      read(node, const How(), flow, 0);
+    }
+    flow.end();
+    return flow.blocks;
+  }
 
   /// Never part of what was written, whatever is inside.
   static const _never = {
@@ -195,12 +278,23 @@ class _MarkupReader {
 
   /// Stand on lines of their own, with whatever is inside them.
   static const _apart = {
-    'p', 'div', 'li', 'dt', 'figure', 'figcaption', 'summary', 'caption', //
+    'p', 'div', 'li', 'dt', 'figcaption', 'summary', 'caption', //
     'thead', 'tbody', 'tfoot', 'tr', 'td', 'th', 'center', 'section',
     'article', 'header', 'footer', 'aside', 'nav', 'main', 'address',
   };
 
+  /// Boxes of their own on a page: what is said to be behind one is
+  /// behind all of it, not only behind its letters.
+  static const Set<String> _boxes = {
+    ..._apart, 'blockquote', 'dd', 'dl', 'figure', 'pre', 'ul', 'ol', //
+    'table', 'details', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  };
+
   void read(dom.Node node, How inherited, _Flow flow, int depth) {
+    if (++_pieces > _mostPieces) {
+      tooMuch = true;
+      return;
+    }
     if (node is dom.Text) {
       flow.say(node.text, inherited);
       return;
@@ -212,26 +306,56 @@ class _MarkupReader {
       flow.say(node.text, inherited);
       return;
     }
-    final how = _how(node, tag, inherited);
+    final how = _howIn(node, tag, inherited);
     void inside() {
       for (final child in node.nodes) {
         read(child, how, flow, depth + 1);
       }
     }
 
-    List<Block> within(dom.Element element) {
+    // What is in [element] (this one, or one inside it), as blocks of
+    // its own.
+    List<Block> within(
+      dom.Element element, {
+      Sits? sits,
+      bool? rightToLeft,
+      bool written = false,
+      bool keeps = false,
+      How? as,
+    }) {
       final own = _Flow(
-        _sits(element) ?? flow.sits,
-        _direction(element) ?? flow.rightToLeft,
+        sits: _sits(element) ?? sits ?? flow.sits,
+        rightToLeft: _direction(element) ?? rightToLeft ?? flow.rightToLeft,
+        written: written,
+        keeps: keeps,
       );
-      final inner = identical(element, node)
-          ? how
-          : _how(element, element.localName ?? '', how);
+      final inner =
+          as ??
+          (identical(element, node)
+              ? how
+              : _howIn(element, element.localName ?? '', how));
       for (final child in element.nodes) {
         read(child, inner, own, depth + 1);
       }
       own.end();
       return own.blocks;
+    }
+
+    // [made], with what [element] says of all of it: what is behind it,
+    // which way it runs, that it stands apart.
+    List<Block> grouped(
+      dom.Element element,
+      List<Block> made, {
+      bool apart = false,
+      bool directed = true,
+    }) {
+      if (made.isEmpty) return made;
+      final behind = _behind(element);
+      final rightToLeft = directed ? _direction(element) : null;
+      if (behind == null && rightToLeft == null && !apart) return made;
+      return [
+        Group(made, behind: behind, rightToLeft: rightToLeft, apart: apart),
+      ];
     }
 
     switch (tag) {
@@ -241,7 +365,7 @@ class _MarkupReader {
         final address = _picture(node);
         final says = _line(node.attributes['alt'], most: 500) ?? '';
         if (address != null) {
-          flow.add(InlinePicture(address, says: says));
+          flow.add(InlinePicture(address, says: says, link: how.link));
         } else if (says.isNotEmpty) {
           flow.say(says, how);
         }
@@ -250,59 +374,106 @@ class _MarkupReader {
           ..end()
           ..blocks.add(const Rule());
       case 'q':
-        flow.say('“', how);
+        // A quotation inside a quotation has the other marks, as in print.
+        final inner = _quoted.isOdd;
+        _quoted++;
+        flow.say(inner ? '‘' : '“', how);
         inside();
-        flow.say('”', how);
-      case 'rt':
-        flow.say('(', how);
-        inside();
-        flow.say(')', how);
+        flow.say(inner ? '’' : '”', how);
+        _quoted--;
+      case 'ruby':
+        _glossed(node, how, flow, depth);
       case 'pre':
         flow.end();
-        final text = node.text.replaceAll('\r\n', '\n');
-        if (text.trim().isNotEmpty) {
-          flow.blocks.add(Verbatim(text.replaceFirst(RegExp(r'\n+$'), '')));
-        }
+        flow.blocks.addAll(
+          grouped(node, within(node, keeps: true, as: how.but(code: true))),
+        );
       case 'blockquote':
         flow.end();
         final text = within(node);
-        if (text.isNotEmpty) flow.blocks.add(Quote(text));
+        if (text.isNotEmpty) flow.blocks.addAll(grouped(node, [Quote(text)]));
       case 'dd':
         flow.end();
         final text = within(node);
-        if (text.isNotEmpty) flow.blocks.add(Inset(text));
+        if (text.isNotEmpty) flow.blocks.addAll(grouped(node, [Inset(text)]));
+      case 'dl' || 'figure':
+        flow.end();
+        flow.blocks.addAll(grouped(node, within(node), apart: true));
       case 'h1' || 'h2' || 'h3' || 'h4' || 'h5' || 'h6':
         flow.end();
         final level = math.max(3, int.parse(tag.substring(1)));
-        for (final block in within(node)) {
-          flow.blocks.add(switch (block) {
-            Paragraph(:final text, :final sits) => Heading(
-              level,
-              text,
-              sits: sits,
-            ),
-            _ => block,
-          });
-        }
+        flow.blocks.addAll(
+          grouped(node, directed: false, [
+            for (final block in within(node))
+              switch (block) {
+                Paragraph(:final text, :final sits, :final rightToLeft) =>
+                  Heading(level, text, sits: sits, rightToLeft: rightToLeft),
+                _ => block,
+              },
+          ]),
+        );
       case 'ul' || 'ol':
         flow.end();
-        final items = [
-          for (final child in node.children.take(2000))
-            if (within(child) case final item when item.isNotEmpty) item,
-        ];
-        if (items.isNotEmpty) {
-          flow.blocks.add(
-            Items(
-              items,
-              numbered: tag == 'ol',
-              from: _whole(node.attributes['start'], 1, 100000) ?? 1,
-            ),
+        final sits = _sits(node) ?? flow.sits;
+        final rightToLeft = _direction(node) ?? flow.rightToLeft;
+        final items = <Item>[];
+        // What is written between the items (another list, most often):
+        // set in with them, with no mark of its own.
+        _Flow? between;
+        void endBetween() {
+          final loose = between;
+          between = null;
+          if (loose == null) return;
+          loose.end();
+          if (loose.blocks.isNotEmpty) {
+            items.add(Item(loose.blocks, marked: false));
+          }
+        }
+
+        for (final child in node.nodes) {
+          if (child is dom.Element && child.localName == 'li') {
+            endBetween();
+            // (An item with nothing in it is still one: the one after it
+            // has the next number.)
+            items.add(
+              Item(
+                grouped(
+                  child,
+                  directed: false,
+                  within(child, sits: sits, rightToLeft: rightToLeft),
+                ),
+              ),
+            );
+          } else {
+            read(
+              child,
+              how,
+              between ??= _Flow(sits: sits, rightToLeft: rightToLeft),
+              depth + 1,
+            );
+          }
+        }
+        endBetween();
+        if (items.any((item) => item.text.isNotEmpty)) {
+          flow.blocks.addAll(
+            grouped(node, [
+              Items(
+                items,
+                numbered: tag == 'ol',
+                from: _whole(node.attributes['start'], 1, 100000) ?? 1,
+              ),
+            ]),
           );
         }
       case 'table':
         flow.end();
-        final grid = _grid(node, within);
-        if (grid != null) flow.blocks.add(grid);
+        final grid = _grid(
+          node,
+          within,
+          sits: _sits(node) ?? flow.sits,
+          rightToLeft: _direction(node) ?? flow.rightToLeft,
+        );
+        if (grid != null) flow.blocks.addAll(grouped(node, [grid]));
       case 'details':
         flow.end();
         final summary = node.children
@@ -314,15 +485,15 @@ class _MarkupReader {
               if (block is Paragraph) ...block.text,
         ];
         final own = _Flow(
-          _sits(node) ?? flow.sits,
-          _direction(node) ?? flow.rightToLeft,
+          sits: _sits(node) ?? flow.sits,
+          rightToLeft: _direction(node) ?? flow.rightToLeft,
         );
         for (final child in node.nodes) {
           if (child != summary) read(child, how, own, depth + 1);
         }
         own.end();
         if (own.blocks.isNotEmpty || says.isNotEmpty) {
-          flow.blocks.add(Fold(says, own.blocks));
+          flow.blocks.addAll(grouped(node, [Fold(says, own.blocks)]));
         }
       case 'p' when node.classes.contains('embed'):
         flow.end();
@@ -334,41 +505,112 @@ class _MarkupReader {
         if (to != null) flow.blocks.add(Elsewhere(to));
       case _ when _apart.contains(tag):
         flow.end();
-        final outer = (flow.sits, flow.rightToLeft);
-        flow
-          ..sits = _sits(node) ?? flow.sits
-          ..rightToLeft = _direction(node) ?? flow.rightToLeft;
-        inside();
-        flow
-          ..end()
-          ..sits = outer.$1
-          ..rightToLeft = outer.$2;
+        final written = tag == 'p';
+        if (_behind(node) != null || (!written && _direction(node) != null)) {
+          flow.blocks.addAll(
+            grouped(node, directed: !written, within(node, written: written)),
+          );
+        } else {
+          final outer = (flow.sits, flow.rightToLeft, flow.written);
+          flow
+            ..sits = _sits(node) ?? flow.sits
+            ..rightToLeft = _direction(node) ?? flow.rightToLeft
+            ..written = written;
+          inside();
+          flow
+            ..end()
+            ..sits = outer.$1
+            ..rightToLeft = outer.$2
+            ..written = outer.$3;
+        }
       default:
+        // Words in a line that are said to run their own way: kept
+        // together, as a browser keeps them.
+        final runs = switch (node.attributes['dir']?.toLowerCase()) {
+          'rtl' => '\u2067',
+          'ltr' => '\u2066',
+          'auto' => '\u2068',
+          _ => null,
+        };
+        if (runs != null) flow.say(runs, how);
         inside();
+        if (runs != null) flow.say('\u2069', how);
     }
   }
 
-  Grid? _grid(dom.Element table, List<Block> Function(dom.Element) within) {
+  /// A word with small words over it (`<ruby>`): each run of words up to
+  /// an `<rt>` is under what that says.
+  void _glossed(dom.Element ruby, How how, _Flow flow, int depth) {
+    var under = _Flow();
+    void put(List<Inline> pieces) {
+      for (final piece in pieces) {
+        if (piece case Words(:final text, :final how)) {
+          flow.say(text, how);
+        } else {
+          flow.add(piece);
+        }
+      }
+    }
+
+    for (final child in ruby.nodes) {
+      if (child is dom.Element && child.localName == 'rt') {
+        final over = _Flow();
+        for (final inner in child.nodes) {
+          read(inner, _howIn(child, 'rt', how), over, depth + 2);
+        }
+        final above = over.taken();
+        final word = under.taken();
+        under = _Flow();
+        if (word == null) {
+          if (above != null) put(above);
+        } else if (above == null) {
+          put(word);
+        } else {
+          flow.add(Glossed(word, above));
+        }
+      } else {
+        read(child, how, under, depth + 1);
+      }
+    }
+    final rest = under.taken();
+    if (rest != null) put(rest);
+  }
+
+  Grid? _grid(
+    dom.Element table,
+    List<Block> Function(dom.Element, {Sits? sits, bool? rightToLeft}) within, {
+    required Sits? sits,
+    required bool? rightToLeft,
+  }) {
     final rows = <List<GridCell>>[];
     var caption = const <Inline>[];
-    void look(dom.Element at) {
+    void look(dom.Element at, int? behind) {
       for (final child in at.children) {
         switch (child.localName) {
           case 'thead' || 'tbody' || 'tfoot':
-            look(child);
+            look(child, _behind(child) ?? behind);
           case 'caption' when caption.isEmpty:
             caption = [
               for (final block in within(child))
                 if (block is Paragraph) ...block.text,
             ];
-          case 'tr' when rows.length < 1000:
+          case 'tr':
+            final across = _sits(child) ?? sits;
+            final under = _behind(child) ?? behind;
             final cells = [
-              for (final cell in child.children.take(50))
+              for (final cell in child.children)
                 if (cell.localName == 'td' || cell.localName == 'th')
                   GridCell(
-                    within(cell),
+                    within(
+                      cell,
+                      // (A heading cell is centred unless it says not.)
+                      sits: cell.localName == 'th' ? Sits.centre : across,
+                      rightToLeft: rightToLeft,
+                    ),
                     heading: cell.localName == 'th',
                     across: _whole(cell.attributes['colspan'], 1, 50) ?? 1,
+                    down: _whole(cell.attributes['rowspan'], 1, 50) ?? 1,
+                    behind: _behind(cell) ?? under,
                   ),
             ];
             if (cells.isNotEmpty) rows.add(cells);
@@ -376,53 +618,84 @@ class _MarkupReader {
       }
     }
 
-    look(table);
+    look(table, null);
     if (rows.every((row) => row.every((cell) => cell.text.isEmpty))) {
       return null;
     }
     return Grid(rows, caption: caption);
   }
 
+  /// How the words in [element] are set, where those around it are set as
+  /// [inherited]. What a box says is behind it is not behind its letters:
+  /// it is behind the box (see [_behind]).
+  How _howIn(dom.Element element, String tag, How inherited) {
+    final how = _how(element, tag, inherited);
+    return _boxes.contains(tag) && how.behind != inherited.behind
+        ? how.onto(inherited.behind)
+        : how;
+  }
+
+  /// What [element] says of itself in its `style`, a thing at a time.
+  static Iterable<(String, String)> _said(dom.Element element) sync* {
+    final style = element.attributes['style'];
+    if (style == null) return;
+    for (final declaration in style.split(';').take(40)) {
+      final colon = declaration.indexOf(':');
+      if (colon < 0) continue;
+      yield (
+        declaration.substring(0, colon).trim().toLowerCase(),
+        declaration
+            .substring(colon + 1)
+            .replaceAll('!important', '')
+            .trim()
+            .toLowerCase(),
+      );
+    }
+  }
+
+  /// The colour [element] says is behind it, where it is a box.
+  static int? _behind(dom.Element element) {
+    if (!_boxes.contains(element.localName)) return null;
+    int? behind;
+    for (final (property, value) in _said(element)) {
+      if (property == 'background-color') behind = _colour(value) ?? behind;
+    }
+    return behind;
+  }
+
   How _how(dom.Element element, String tag, How inherited) {
     var how = switch (tag) {
       'em' || 'i' || 'cite' => inherited.but(italic: true),
-      'strong' || 'b' || 'th' => inherited.but(bold: true),
+      'strong' || 'b' => inherited.but(bolder: inherited.bolder + 1),
+      'th' => inherited.weighing(700),
       'u' || 'ins' => inherited.but(underlined: true),
       's' || 'del' || 'strike' => inherited.but(struck: true),
       'small' => inherited.but(size: _sized(inherited.size * 0.85)),
       'big' => inherited.but(size: _sized(inherited.size * 1.2)),
-      'figcaption' => inherited.but(size: _sized(inherited.size * 0.9)),
-      'rt' => inherited.but(size: _sized(inherited.size * 0.7)),
+      'figcaption' => inherited.but(
+        size: _sized(inherited.size * 0.9),
+        quiet: true,
+      ),
       'sup' => inherited.but(raised: true, lowered: false),
       'sub' => inherited.but(lowered: true, raised: false),
       'code' || 'tt' || 'kbd' => inherited.but(code: true),
       'mark' => inherited.but(marked: true),
       'a' => switch (_link(element.attributes['href'])) {
-        final Uri to => inherited.but(link: to),
+        final Uri to => inherited.but(link: to, bare: false),
         null => inherited,
       },
       _ => inherited,
     };
     if (tag == 'span' || tag == 'abbr' || tag == 'acronym') {
       final means = _line(element.attributes['title'], most: 300);
-      if (means != null) how = how.but(means: means);
+      if (means != null) how = how.but(means: means, meansOf: ++_explained);
     }
-    final style = element.attributes['style'];
-    if (style == null) return how;
-    for (final declaration in style.split(';').take(40)) {
-      final colon = declaration.indexOf(':');
-      if (colon < 0) continue;
-      final property = declaration.substring(0, colon).trim().toLowerCase();
-      final value = declaration
-          .substring(colon + 1)
-          .replaceAll('!important', '')
-          .trim()
-          .toLowerCase();
+    for (final (property, value) in _said(element)) {
       switch (property) {
         case 'color':
           how = how.but(colour: _colour(value));
         case 'background-color':
-          how = how.but(behind: _colour(value));
+          how = how.onto(_colour(value) ?? how.behind);
         case 'font-size':
           final em = RegExp(r'^(\d{1,2}(?:\.\d{1,4})?)em$').firstMatch(value);
           if (em != null) {
@@ -431,12 +704,20 @@ class _MarkupReader {
             );
           }
         case 'font-weight':
-          final bold = switch (value) {
-            'bold' || 'bolder' || '600' || '700' || '800' || '900' => true,
-            'normal' || '100' || '200' || '300' || '400' || '500' => false,
-            _ => null,
+          // In place of what the thing is of itself (a `<b>` said to be
+          // ordinary is ordinary).
+          how = switch (value) {
+            'bold' => how.weighing(700),
+            'normal' => how.weighing(400),
+            'bolder' => how.weighing(
+              inherited.weight,
+              bolder: inherited.bolder + 1,
+            ),
+            _ => switch (RegExp(r'^[1-9]00$').hasMatch(value)) {
+              true => how.weighing(int.parse(value)),
+              false => how,
+            },
           };
-          if (bold != null) how = how.but(bold: bold);
         case 'font-style':
           if (value == 'italic' || value == 'oblique') {
             how = how.but(italic: true);
@@ -444,11 +725,15 @@ class _MarkupReader {
             how = how.but(italic: false);
           }
         case 'text-decoration' || 'text-decoration-line':
+          // In place of the line the thing has of itself (under a link,
+          // under `<u>`, through `<s>`): "none" takes that away. Lines
+          // from what is around it stay, as they do on a page.
           final lines = value.split(_spaces);
           how = how.but(
-            underlined: lines.contains('underline') ? true : null,
-            struck: lines.contains('line-through') ? true : null,
-            overlined: lines.contains('overline') ? true : null,
+            underlined: inherited.underlined || lines.contains('underline'),
+            struck: inherited.struck || lines.contains('line-through'),
+            overlined: inherited.overlined || lines.contains('overline'),
+            bare: tag == 'a' && how.link != inherited.link ? true : null,
           );
         case 'font-variant':
           if (value == 'small-caps') how = how.but(smallCaps: true);
@@ -473,8 +758,27 @@ class _MarkupReader {
       switch (element.attributes['dir']?.toLowerCase()) {
         'rtl' => true,
         'ltr' => false,
+        // As its first letter runs.
+        'auto' => _firstRuns(element.text),
         _ => null,
       };
+
+  static final _letter = RegExp(r'\p{L}', unicode: true);
+
+  /// Whether the first letter of [text] is of a script written right to
+  /// left (Hebrew, Arabic and their neighbours). Null: it has no letter.
+  static bool? _firstRuns(String text) {
+    final letter = _letter
+        .firstMatch(text.length > 4000 ? text.substring(0, 4000) : text)
+        ?.group(0);
+    if (letter == null) return null;
+    final at = letter.runes.first;
+    return (at >= 0x0590 && at <= 0x08FF) ||
+        (at >= 0xFB1D && at <= 0xFDFF) ||
+        (at >= 0xFE70 && at <= 0xFEFF) ||
+        (at >= 0x10800 && at <= 0x10FFF) ||
+        (at >= 0x1E800 && at <= 0x1EFFF);
+  }
 
   static int? _whole(String? given, int least, int most) {
     if (given == null || !RegExp(r'^\d{1,6}$').hasMatch(given)) return null;
