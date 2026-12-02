@@ -92,7 +92,10 @@ if (browser === 'firefox') {
         'app.update.enabled': false,
       },
     },
-  });
+    // The manager's install page is an extension's page. Firefox lets a test read and press there only
+    // when it has been started with leave to reach the browser's own parts (this is a test browser
+    // with a throwaway profile).
+  }, ['--allow-system-access'], { MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1' });
   // As about:debugging does: installed for this run, which needs no signature.
   await driver.cmd('POST', '/moz/addon/install', { path: manager, temporary: true });
 } else {
@@ -122,7 +125,7 @@ if (browser === 'firefox') {
   check('the manager is loaded and allowed to run userscripts', allowed === 'ok', allowed);
 }
 
-const shot = async (name: string) => writeFileSync(`${OUT}${name}.png`, await driver.screenshot());
+const shot = async (name: string) => driver.screenshot().then((png) => writeFileSync(`${OUT}${name}.png`, png), (e) => console.log(`  no screenshot ${name}: ${String(e.message).split(': ').slice(1).join(': ')}`));
 const describeTabs = async () => {
   const out: string[] = [];
   const back = await driver.tab().catch(() => null);

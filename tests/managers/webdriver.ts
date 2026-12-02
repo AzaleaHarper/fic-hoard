@@ -21,8 +21,8 @@ export class Driver {
   }
 
   /** Start `geckodriver` or `chromedriver` (found on PATH) and open a browser with these capabilities. */
-  static async start(program: string, port: number, capabilities: object): Promise<Driver> {
-    const proc = spawn(program, [`--port=${port}`], { stdio: ['ignore', 'ignore', 'inherit'] });
+  static async start(program: string, port: number, capabilities: object, args: string[] = [], env: Record<string, string> = {}): Promise<Driver> {
+    const proc = spawn(program, [`--port=${port}`, ...args], { stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, ...env } });
     const d = new Driver(`http://127.0.0.1:${port}`, proc);
     for (let i = 0; ; i++) {
       try {
@@ -31,9 +31,11 @@ export class Driver {
       if (i > 100) throw new Error(`${program} did not start`);
       await sleep(100);
     }
+    // A question box the page opens (prompt) is left open for the test to answer: by default the driver
+    // would dismiss it at the next command.
     // A page that never finishes loading (a manager takes over the address of a script) must not hold
     // the driver for minutes: every command after it would wait behind it.
-    const made = await d.raw('POST', '/session', { capabilities: { alwaysMatch: { timeouts: { pageLoad: 10_000, script: 20_000 }, ...capabilities } } });
+    const made = await d.raw('POST', '/session', { capabilities: { alwaysMatch: { timeouts: { pageLoad: 10_000, script: 20_000 }, unhandledPromptBehavior: 'ignore', ...capabilities } } });
     d.session = made.sessionId;
     d.bidiUrl = typeof made.capabilities?.webSocketUrl === 'string' ? made.capabilities.webSocketUrl : '';
     return d;
@@ -128,21 +130,21 @@ export class Driver {
   async keys(...keys: string[]): Promise<void> {
     const actions = keys.flatMap((value) => [{ type: 'keyDown', value }, { type: 'keyUp', value }]);
     await this.cmd('POST', '/actions', { actions: [{ type: 'key', id: 'keyboard', actions }] });
-    await this.cmd('DELETE', '/actions');
+    await this.cmd('DELETE', '/actions').catch(() => {}); // refused while a question box is open
   }
 
   /** Keys held together (Ctrl+Enter): the first ones are held while the last is pressed. */
   async chord(...keys: string[]): Promise<void> {
     const actions = [...keys.map((value) => ({ type: 'keyDown', value })), ...keys.toReversed().map((value) => ({ type: 'keyUp', value }))];
     await this.cmd('POST', '/actions', { actions: [{ type: 'key', id: 'keyboard', actions }] });
-    await this.cmd('DELETE', '/actions');
+    await this.cmd('DELETE', '/actions').catch(() => {}); // refused while a question box is open
   }
 
   /** A real press with the pointer at a point of the window. */
   async pressAt(x: number, y: number): Promise<void> {
     await this.cmd('POST', '/actions', { actions: [{ type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' }, actions: [
       { type: 'pointerMove', duration: 0, x: Math.round(x), y: Math.round(y) }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }] }] });
-    await this.cmd('DELETE', '/actions');
+    await this.cmd('DELETE', '/actions').catch(() => {}); // refused while a question box is open
   }
 
   /** The words of the browser's own question box (prompt, confirm), or null when none is open. */
