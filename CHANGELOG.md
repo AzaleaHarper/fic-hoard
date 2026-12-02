@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.3
+
+Android app, found by using it on a real phone:
+
+- **Buttons that ask first did nothing.** "Unhoard", "Remove" on a token,
+  "Use a different server", "Delete my account" and the People screen's
+  actions all ask a question before they act. The app never showed the
+  question and answered "no" for you. It now asks, and does what you say.
+
 ## 0.11.2
 
 Found by reading in the app on a real phone:

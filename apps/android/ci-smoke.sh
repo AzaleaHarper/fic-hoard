@@ -118,6 +118,25 @@ else
 fi
 adb shell input keyevent 4   # Back: out of the reader
 
+# 6b. A question from the web app is asked, and its answer is carried back: Unhoard, from a card.
+adb shell am start -W -n app.fichoard/.MainActivity
+sleep 6
+tap_text 'More: shelf, chapter, rating, note' || fail "there was no card to open"
+sleep 2
+for _ in 1 2 3 4 5 6; do tap_text 'Unhoard' && break; adb shell input swipe 540 1500 540 700 300; sleep 2; done
+shot 08b-unhoard-asks 3
+screen_text | grep -q 'Unhoard this fic' || fail "Unhoard did not ask first"
+before=$(curl -s -H "authorization: Bearer $TOKEN" "$API/library" | grep -o '"siteWorkId"' | wc -l)
+{ tap_text 'Cancel' || tap_text 'CANCEL'; } || fail "the question had no Cancel"
+sleep 2
+[ "$(curl -s -H "authorization: Bearer $TOKEN" "$API/library" | grep -o '"siteWorkId"' | wc -l)" = "$before" ] || fail "Cancel unhoarded the fic anyway"
+tap_text 'Unhoard' || fail "Unhoard was gone after Cancel"
+sleep 2
+{ tap_text 'Yes, go ahead' || tap_text 'YES, GO AHEAD'; } || fail "the question had no way to say yes"
+sleep 4
+[ "$(curl -s -H "authorization: Bearer $TOKEN" "$API/library" | grep -o '"siteWorkId"' | wc -l)" -lt "$before" ] || fail "saying yes did not unhoard the fic"
+echo "PASS: Unhoard asks first, Cancel keeps the fic, yes removes it"
+
 # 7. The server goes away: the app says so and offers a way forward.
 kill "$SERVER_PID"
 adb shell am force-stop app.fichoard

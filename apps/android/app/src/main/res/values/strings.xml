@@ -37,4 +37,7 @@
     <string name="shelf_waiting">Waiting</string>
     <string name="shelf_finished">Finished</string>
     <string name="shelf_dropped">Dropped</string>
+    <string name="ask_yes">Yes, go ahead</string>
+    <string name="ask_no">Cancel</string>
+    <string name="ask_ok">OK</string>
 </resources>

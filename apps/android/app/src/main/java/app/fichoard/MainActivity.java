@@ -2,6 +2,7 @@ package app.fichoard;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -19,6 +20,9 @@ import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.inputmethod.EditorInfo;
 import android.webkit.JavascriptInterface;
+import android.webkit.JsPromptResult;
+import android.webkit.JsResult;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -281,6 +285,44 @@ public class MainActivity extends Activity {
                 String token = pendingToken;
                 pendingToken = null;
                 view.evaluateJavascript("localStorage.setItem('fichoard.token','" + token + "');location.replace('/');", null);
+            }
+        });
+        // The web app asks before anything that loses something ("Unhoard this fic?"). A web view
+        // shows no such question by itself, and answers "no" for the reader: without this, those
+        // buttons did nothing in the app.
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+                new AlertDialog.Builder(MainActivity.this).setMessage(message)
+                        .setPositiveButton(R.string.ask_yes, (d, w) -> result.confirm())
+                        .setNegativeButton(R.string.ask_no, (d, w) -> result.cancel())
+                        .setOnCancelListener(d -> result.cancel()).show();
+                return true;
+            }
+
+            @Override
+            public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+                new AlertDialog.Builder(MainActivity.this).setMessage(message)
+                        .setPositiveButton(R.string.ask_ok, (d, w) -> result.confirm())
+                        .setOnCancelListener(d -> result.cancel()).show();
+                return true;
+            }
+
+            @Override
+            public boolean onJsPrompt(WebView view, String url, String message, String defaultValue, JsPromptResult result) {
+                EditText answer = new EditText(MainActivity.this);
+                // The one thing the web app asks to be typed this way is a password.
+                answer.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+                answer.setContentDescription(message);
+                FrameLayout box = new FrameLayout(MainActivity.this);
+                int pad = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 20, getResources().getDisplayMetrics());
+                box.setPadding(pad, 0, pad, 0);
+                box.addView(answer);
+                new AlertDialog.Builder(MainActivity.this).setMessage(message).setView(box)
+                        .setPositiveButton(R.string.ask_yes, (d, w) -> result.confirm(answer.getText().toString()))
+                        .setNegativeButton(R.string.ask_no, (d, w) -> result.cancel())
+                        .setOnCancelListener(d -> result.cancel()).show();
+                return true;
             }
         });
         root.removeAllViews();
