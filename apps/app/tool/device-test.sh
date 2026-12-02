@@ -58,6 +58,18 @@ trap stop_env EXIT
 # What is on the screen, as Android describes it.
 screen() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb shell cat /sdcard/ui.xml; }
 
+# On a slow machine the emulator's own launcher can stop answering, and Android lays an "isn't
+# responding" box over whatever is in front. That is not this app, and it hides this app from
+# `screen`: the box is told to wait. True if there was one.
+calm() {
+  local at
+  printf '%s' "$1" | grep -q 't responding' || return 1
+  at="$(printf '%s' "$1" | sed 's/>/>\n/g' | grep -F 'text="Wait"' | grep -o -E 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | tr -c '0-9\n' ' ' | awk '$3 > $1 && $4 > $2 { print int(($1 + $3) / 2), int(($2 + $4) / 2); exit }')"
+  # shellcheck disable=SC2086
+  [ -z "$at" ] || adb shell input tap $at || true
+  return 0
+}
+
 # Keeps what there is to look at, says why, and ends.
 failed() {
   echo "FAILED: $2"
@@ -104,8 +116,12 @@ XML
 # for one.
 adb shell am start -W -n "$APP/.MainActivity" || failed update "the app before this one did not start"
 HAS_SERVER=
-for _ in $(seq 1 60); do
+for _ in $(seq 1 90); do
   NOW="$(screen || true)"
+  if calm "$NOW"; then
+    sleep 1
+    continue
+  fi
   if printf '%s' "$NOW" | grep -q -e 'android.webkit.WebView' -e "$HOST:8787" -e 'Update Android System WebView'; then
     HAS_SERVER=yes
     break
