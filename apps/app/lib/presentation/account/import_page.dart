@@ -7,6 +7,7 @@ import 'package:fic_hoard/application/hoard/hoard.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/hoard/importing.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
+import 'package:fic_hoard/presentation/shared/about_app.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
@@ -254,7 +255,11 @@ class _ImportPageState extends State<ImportPage> {
         Section(
           title: words.importAo3Title,
           children: [
-            Quiet(words.importAo3Help),
+            Quiet(
+              context.read<AboutApp>().reads
+                  ? words.importAo3HelpHere
+                  : words.importAo3Help,
+            ),
             const SizedBox(height: 12),
             TextField(
               controller: _ao3,

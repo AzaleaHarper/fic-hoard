@@ -30,4 +30,13 @@ enum StoreKey {
   /// `site` when the reader would rather see a chapter as its site shows
   /// it than in the reader view.
   readerView,
+
+  /// What is kept for servers this device was disconnected from while
+  /// signed in: the sign-in to each, and how its reader had things. Kept
+  /// in the device's secure storage.
+  signIns;
+
+  /// True for what says who someone is: kept where the device keeps
+  /// secrets.
+  bool get secret => this == token || this == signIns;
 }

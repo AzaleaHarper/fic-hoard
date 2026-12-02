@@ -18,6 +18,7 @@ import 'package:fic_hoard/presentation/home/home_page.dart';
 import 'package:fic_hoard/presentation/reader/reader_device.dart';
 import 'package:fic_hoard/presentation/reader/reader_fonts.dart';
 import 'package:fic_hoard/presentation/reader/reader_page.dart';
+import 'package:fic_hoard/presentation/shared/about_app.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/system_bars.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
@@ -26,6 +27,8 @@ import 'package:fic_hoard/presentation/start/server_page.dart';
 import 'package:fic_hoard/presentation/start/sign_in_page.dart';
 import 'package:fic_hoard/presentation/start/start_page.dart';
 import 'package:fic_hoard/presentation/start/unreachable_page.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:go_router/go_router.dart';
@@ -98,19 +101,34 @@ GoRouter buildRouter(
         if (here == Front.privacy) return privacyPath;
         if (!Front.all.contains(here)) return null;
         // In: on to the address that was asked for before the way in.
-        return _inside(state.uri.queryParameters['from']) ?? '/';
+        final asked = state.uri.queryParameters['from'];
+        if (asked == Front.privacy) return privacyPath;
+        return _inside(asked) ?? '/';
       }
       if (here == front) return null;
+      // The privacy page, asked for by its own address (a link to it, a
+      // bookmark): remembered while the app finds out whether anyone is
+      // signed in.
+      final privacyAsked =
+          here == Front.privacy ||
+          (Front.all.contains(here) &&
+              state.uri.queryParameters['from'] == Front.privacy);
       // Someone deciding whether to make an account can read what is kept
-      // about them first.
-      if (here == Front.privacy && session.stage == SessionStage.signedOut) {
-        return null;
+      // about them first: also while the server does not answer, when it
+      // is not a server's answer that is waited for but a decision.
+      final mayReadFirst =
+          session.stage == SessionStage.signedOut ||
+          (session.stage == SessionStage.unreachable && !session.holdsSignIn);
+      if (privacyAsked && mayReadFirst) {
+        return here == Front.privacy ? null : Front.privacy;
       }
       // Kept on the way through the screens before the reader is in: an
       // invite link's code (/?invite=CODE), and the address that was asked
       // for (a bookmark, a link shared to the app).
       final invite = state.uri.queryParameters['invite'];
-      final from = Front.all.contains(here)
+      final from = privacyAsked
+          ? Front.privacy
+          : Front.all.contains(here)
           ? _inside(state.uri.queryParameters['from'])
           : '${state.uri}' == lastInside
           ? null
@@ -252,10 +270,14 @@ class FicHoardApp extends StatefulWidget {
     this.sharedLinks,
     this.openedLinks,
     this.reader,
+    this.version,
     this.now = DateTime.now,
     this.initialLocation = '/',
     super.key,
   });
+
+  /// The app's version, where it has one of its own (not in a browser).
+  final String? version;
 
   /// Which server, and who is signed in. Started by whoever made it.
   final Session session;
@@ -310,8 +332,21 @@ class _FicHoardAppState extends State<FicHoardApp> {
       unawaited(_router.push<void>(readAddress(address)));
       return;
     }
-    await widget.openLink(address);
+    // (The words for it, looked up before the wait.)
+    final messenger = _messenger.currentState;
+    final at = _messenger.currentContext;
+    final words = at == null ? null : AppLocalizations.of(at);
+    try {
+      await widget.openLink(address);
+    } on PlatformException {
+      // Nothing on the device opens such a link: said, not left as a
+      // press that did nothing.
+      if (messenger == null || words == null) return;
+      say(messenger, words.readerNoBrowser, bad: true);
+    }
   }
+
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
 
   @override
   void initState() {
@@ -367,9 +402,18 @@ class _FicHoardAppState extends State<FicHoardApp> {
         Provider<PickFile>.value(value: widget.pickFile),
         Provider<SaveFile?>.value(value: widget.saveFile),
         Provider<Now>.value(value: widget.now),
+        Provider<AboutApp>.value(
+          value: AboutApp(
+            version: widget.version,
+            android: !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
+            takesShares: widget.sharedLinks != null,
+            reads: widget.reader != null,
+          ),
+        ),
       ],
       child: MaterialApp.router(
         restorationScopeId: 'app',
+        scaffoldMessengerKey: _messenger,
         debugShowCheckedModeBanner: false,
         onGenerateTitle: (context) => AppLocalizations.of(context).appName,
         theme: AppTheme.light(),

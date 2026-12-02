@@ -2,6 +2,7 @@
 // server: what is fetched, what each change leaves behind, and what
 // happens when the server refuses.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:fic_hoard/application/account/my_account.dart';
@@ -176,6 +177,40 @@ void main() {
 
       // Once for "looking", once for the answer.
       expect(told, 2);
+    });
+
+    test('one change at a time: a second press while the first is on its '
+        'way is not a second request', () async {
+      await mine.load();
+      final before = mine.access!.tokens.length;
+      final answer = hoard.holding = Completer<void>();
+
+      final first = mine.createToken('E-reader');
+      final second = mine.createToken('E-reader');
+      final other = mine.signOutElsewhere();
+      expect(mine.changing, isTrue);
+      expect(await second, isFalse);
+      expect(await other, isNull);
+      hoard.holding = null;
+      answer.complete();
+
+      expect(await first, isTrue);
+      expect(mine.changing, isFalse);
+      expect(mine.access!.tokens.length, before + 1);
+      // And the next one is made as usual.
+      expect(await mine.createToken('Another'), isTrue);
+      expect(mine.access!.tokens.length, before + 2);
+    });
+
+    test('a change that is refused does not stand in the way of the '
+        'next', () async {
+      await mine.load();
+      hoard.unreachable = true;
+      await expectLater(mine.createCode(), throwsA(isA<Unreachable>()));
+      hoard.unreachable = false;
+
+      expect(mine.changing, isFalse);
+      expect(await mine.createCode(), isTrue);
     });
 
     group('making a connection code', () {

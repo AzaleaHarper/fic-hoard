@@ -60,7 +60,13 @@ class _ServerPageState extends State<ServerPage> {
           ),
         ),
         // Beside the button that was pressed, under the box it is about.
-        if (problem != null) ...[const SizedBox(height: 12), Problem(problem)],
+        if (problem != null) ...[
+          const SizedBox(height: 12),
+          Problem(problem),
+        ] else if (busy) ...[
+          const SizedBox(height: 12),
+          Semantics(liveRegion: true, child: Quiet(words.serverChecking)),
+        ],
         const SizedBox(height: 16),
         FilledButton(
           onPressed: busy ? null : _connect,

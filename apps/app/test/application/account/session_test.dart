@@ -183,6 +183,226 @@ void main() {
 
     expect(s.stage, SessionStage.needsServer);
     expect(await store.read(StoreKey.server), isNull);
+    expect(await store.read(StoreKey.signIns), isNull);
+  });
+
+  group('what is the reader’s and what is the device’s', () {
+    const look = '{"font":"lora"}';
+    const view = '{"shelf":"reading"}';
+    const asked = '["ao3:7"]';
+
+    Future<Session> signedIn() async {
+      hoard.join('reader');
+      final s = session();
+      await s.start();
+      await s.chooseServer('hoard.example');
+      await s.signIn(username: 'reader', password: _password);
+      await store.write(StoreKey.hoardView, view);
+      await store.write(StoreKey.asked, asked);
+      await store.write(StoreKey.ao3Name, 'reader_on_ao3');
+      await store.write(StoreKey.readerLook, look);
+      await store.write(StoreKey.readerView, 'site');
+      return s;
+    }
+
+    Future<void> expectDeviceKept() async {
+      expect(await store.read(StoreKey.readerLook), look);
+      expect(await store.read(StoreKey.readerView), 'site');
+    }
+
+    Future<void> expectReaderGone() async {
+      for (final key in [
+        StoreKey.token,
+        StoreKey.hoardView,
+        StoreKey.asked,
+        StoreKey.ao3Name,
+      ]) {
+        expect(await store.read(key), isNull, reason: key.name);
+      }
+    }
+
+    test('signing out forgets the reader, and keeps how the reader view’s '
+        'text is set', () async {
+      final s = await signedIn();
+
+      await s.signOut();
+
+      await expectReaderGone();
+      await expectDeviceKept();
+      expect(await store.read(StoreKey.server), 'https://hoard.example');
+      expect(await store.read(StoreKey.signIns), isNull);
+    });
+
+    test('so does a sign-in ended elsewhere, and an account deleted', () async {
+      final ended = await signedIn();
+      await ended.signedOutElsewhere();
+      await expectReaderGone();
+      await expectDeviceKept();
+
+      store = MemoryStore();
+      hoard = FakeHoard();
+      final deleted = await signedIn();
+      await deleted.accountGone();
+      await expectReaderGone();
+      await expectDeviceKept();
+    });
+
+    test('disconnecting from a server keeps the sign-in with it: the same '
+        'server, chosen again, is signed in as it was', () async {
+      final s = await signedIn();
+      final token = await store.read(StoreKey.token);
+
+      await s.forgetServer();
+
+      expect(s.stage, SessionStage.needsServer);
+      expect(s.holdsSignIn, isFalse);
+      expect(await store.read(StoreKey.server), isNull);
+      await expectReaderGone();
+      await expectDeviceKept();
+      // Nothing changed on the server: the sign-in is still good there.
+      expect((await hoard.client(token: token).account()).username, 'reader');
+
+      await s.chooseServer('https://hoard.example');
+
+      expect(s.stage, SessionStage.signedIn);
+      expect(s.account?.username, 'reader');
+      expect(await store.read(StoreKey.token), token);
+      expect(await store.read(StoreKey.hoardView), view);
+      expect(await store.read(StoreKey.asked), asked);
+      expect(await store.read(StoreKey.ao3Name), 'reader_on_ao3');
+      // Taken back, it is not kept a second time.
+      expect(await store.read(StoreKey.signIns), isNull);
+      await expectDeviceKept();
+    });
+
+    test('another server is not signed in with it, and the first still is '
+        'afterwards', () async {
+      final s = await signedIn();
+      final token = await store.read(StoreKey.token);
+      await s.forgetServer();
+
+      await s.chooseServer('other.example');
+
+      expect(s.stage, SessionStage.signedOut);
+      await expectReaderGone();
+
+      await s.forgetServer();
+      await s.chooseServer('hoard.example');
+
+      expect(s.stage, SessionStage.signedIn);
+      expect(await store.read(StoreKey.token), token);
+    });
+
+    test('a sign-in kept for a server that has ended it meanwhile is '
+        'forgotten, and said', () async {
+      final s = await signedIn();
+      await s.forgetServer();
+      hoard.endSignIns();
+
+      await s.chooseServer('hoard.example');
+
+      expect(s.stage, SessionStage.signedOut);
+      expect(s.notice, SessionNotice.wasSignedOut);
+      await expectReaderGone();
+      expect(await store.read(StoreKey.signIns), isNull);
+    });
+
+    test('someone signed out when the device is disconnected leaves '
+        'nothing with the server', () async {
+      final s = await signedIn();
+      await s.signOut();
+
+      await s.forgetServer();
+
+      expect(await store.read(StoreKey.signIns), isNull);
+    });
+
+    test('what is kept for servers that this app did not write is as if '
+        'nothing were kept', () async {
+      final s = session();
+      await s.start();
+      for (final damaged in [
+        'not json',
+        '[1]',
+        '{"https://hoard.example":7}',
+      ]) {
+        await store.write(StoreKey.signIns, damaged);
+
+        await s.chooseServer('hoard.example');
+
+        expect(s.stage, SessionStage.signedOut, reason: damaged);
+        await s.forgetServer();
+      }
+    });
+  });
+
+  group('a server that has moved from http to https', () {
+    test('is remembered where it lives now, and the sign-in stays with '
+        'it', () async {
+      final token = hoard.join('reader');
+      await store.write(StoreKey.server, 'http://hoard.example');
+      await store.write(StoreKey.token, token);
+      hoard.movedTo = Uri.parse('https://hoard.example');
+
+      final s = session();
+      await s.start();
+
+      expect(s.stage, SessionStage.signedIn);
+      expect(await store.read(StoreKey.server), 'https://hoard.example');
+      expect(await store.read(StoreKey.token), token);
+      expect(s.api?.server, Uri.parse('https://hoard.example'));
+    });
+
+    test('is taken at its new address when first chosen', () async {
+      hoard.movedTo = Uri.parse('https://hoard.example');
+      final s = session();
+      await s.start();
+
+      await s.chooseServer('http://hoard.example');
+
+      expect(await store.read(StoreKey.server), 'https://hoard.example');
+    });
+
+    test('in a browser nothing is written: the server is the page’s', () async {
+      hoard.movedTo = Uri.parse('https://hoard.example');
+      final s = session(home: Uri.parse('http://hoard.example'));
+
+      await s.start();
+
+      expect(await store.read(StoreKey.server), isNull);
+    });
+  });
+
+  test('why the server could not be asked is known while it cannot be, '
+      'and not after', () async {
+    await store.write(StoreKey.server, 'https://hoard.example');
+    hoard.unreachable = true;
+    final s = session();
+
+    await s.start();
+
+    expect(s.stage, SessionStage.unreachable);
+    expect(s.unreachableWhy, isA<Unreachable>());
+
+    hoard.unreachable = false;
+    await s.retry();
+
+    expect(s.stage, SessionStage.signedOut);
+    expect(s.unreachableWhy, isNull);
+  });
+
+  test('a refusal for want of a sign-in says nothing to someone who was '
+      'not signed in', () async {
+    await store.write(StoreKey.server, 'https://hoard.example');
+    final s = session();
+    await s.start();
+    var told = 0;
+    s.addListener(() => told++);
+
+    await s.signedOutElsewhere();
+
+    expect(s.notice, isNull);
+    expect(told, 0);
   });
 
   test('in a browser the server is the one the page came from', () async {
@@ -284,6 +504,7 @@ void main() {
       final token = await store.read(StoreKey.token);
 
       await s.signOut();
+      await s.told;
 
       expect(s.stage, SessionStage.signedOut);
       expect(s.notice, SessionNotice.signedOut);
@@ -300,6 +521,7 @@ void main() {
       hoard.unreachable = true;
 
       await s.signOut();
+      await s.told;
 
       expect(s.stage, SessionStage.signedOut);
       expect(s.notice, SessionNotice.signedOutUntold);
@@ -311,10 +533,61 @@ void main() {
       hoard.holding = Completer<void>();
 
       await s.signOut(patience: const Duration(milliseconds: 20));
+      await s.told;
 
       expect(s.stage, SessionStage.signedOut);
       expect(s.notice, SessionNotice.signedOutUntold);
       expect(await store.read(StoreKey.token), isNull);
+    });
+
+    test('signing out is at once: the device forgets the sign-in without '
+        'waiting for the server, which is told behind it', () async {
+      final s = await signedIn();
+      final token = await store.read(StoreKey.token);
+      final answer = hoard.holding = Completer<void>();
+
+      await s.signOut();
+
+      expect(s.stage, SessionStage.signedOut);
+      expect(s.busy, isFalse);
+      expect(s.notice, SessionNotice.signedOut);
+      expect(await store.read(StoreKey.token), isNull);
+
+      hoard.holding = null;
+      answer.complete();
+      await s.told;
+
+      expect(s.notice, SessionNotice.signedOut);
+      await expectLater(
+        hoard.client(token: token).account(),
+        throwsA(isA<ApiError>()),
+      );
+    });
+
+    test('a server that could not be told is not said to someone who has '
+        'signed in again meanwhile', () async {
+      final s = await signedIn();
+      final answer = hoard.holding = Completer<void>();
+      await s.signOut(patience: const Duration(milliseconds: 20));
+      hoard.holding = null;
+      await s.signIn(username: 'reader', password: _password);
+      expect(s.stage, SessionStage.signedIn);
+
+      await s.told;
+      answer.complete();
+
+      expect(s.notice, isNull);
+      expect(s.stage, SessionStage.signedIn);
+    });
+
+    test('nothing is said after the app has stopped', () async {
+      final s = await signedIn();
+      hoard.holding = Completer<void>();
+      await s.signOut(patience: const Duration(milliseconds: 20));
+
+      s.dispose();
+
+      await s.told;
     });
 
     test('a sign-in that had ended already is simply signed out', () async {
@@ -322,6 +595,7 @@ void main() {
       hoard.endSignIns();
 
       await s.signOut();
+      await s.told;
 
       expect(s.notice, SessionNotice.signedOut);
     });

@@ -666,6 +666,24 @@ void main() {
       expect(find.text('Your comment was saved.'), findsNothing);
     });
 
+    testWidgets('a link that nothing on the phone opens is said, not left '
+        'as a touch that did nothing', (tester) async {
+      phone.opensNothing = true;
+      final at = chapter(longWay, 4);
+      await read(tester, at);
+      await choose(tester, 'View site page');
+
+      await tester.tap(find.text('The site’s page at $at'));
+      phone.site.leaveFor(Uri.parse('https://example.org/the-writers-blog'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('No app on this device can open that link.'),
+        findsOneWidget,
+      );
+      expect(phone.outside, isEmpty);
+    });
+
     testWidgets('cannot send the reader to a browser by itself: a touch '
         'does', (tester) async {
       final at = chapter(longWay, 4);

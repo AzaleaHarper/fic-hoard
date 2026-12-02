@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:fic_hoard/application/account/old_web_app.dart';
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
 
@@ -10,6 +11,12 @@ abstract interface class OldAppKept {
   /// Everything it kept. Empty: it was never on this phone, or what it
   /// kept has been taken over already.
   Future<Map<String, Object?>> take();
+
+  /// What its pages kept for the server at [server] (it showed the
+  /// server's own pages, which kept things as a page in a browser does),
+  /// by the names the web app before this one used. They are removed
+  /// from where they were, the copy of the sign-in among them.
+  Future<Map<String, String?>> takePages(Uri server);
 
   /// Removes what it kept.
   Future<void> forget();
@@ -32,8 +39,18 @@ const Map<String, ReaderFont> _faces = {
 /// What the old app kept is then removed: a sign-in left lying there would
 /// outlive signing out.
 ///
-/// Nothing this app already has is replaced.
+/// Nothing this app already has is replaced. Whatever goes wrong in it,
+/// the app starts: someone whose old sign-in could not be taken over
+/// signs in again.
 Future<void> adoptOldAndroidApp(AppStore store, OldAppKept old) async {
+  try {
+    await _adopt(store, old);
+  } on Object {
+    // (Nothing to say it to: the app has not started.)
+  }
+}
+
+Future<void> _adopt(AppStore store, OldAppKept old) async {
   final kept = await old.take();
   if (kept.isEmpty) return;
   if (await store.read(StoreKey.server) == null &&
@@ -45,6 +62,17 @@ Future<void> adoptOldAndroidApp(AppStore store, OldAppKept old) async {
       // A sign-in is one on that server: without the server it is nothing.
       if (session is String && _session.hasMatch(session)) {
         await store.write(StoreKey.token, session);
+      }
+      // With the sign-in goes how its reader had their hoard shown. (If
+      // the phone will not give that up, the rest is taken all the same.)
+      Map<String, String?> pages;
+      try {
+        pages = await old.takePages(Uri.parse(server));
+      } on Object {
+        pages = const {};
+      }
+      if (await store.read(StoreKey.token) != null) {
+        await adoptOldPages(store, pages);
       }
     }
   }

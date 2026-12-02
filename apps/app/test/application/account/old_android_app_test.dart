@@ -6,6 +6,8 @@ import 'dart:convert';
 import 'package:fic_hoard/application/account/old_android_app.dart';
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/reader/reader_settings.dart';
+import 'package:fic_hoard/domain/hoard/entry.dart';
+import 'package:fic_hoard/domain/hoard/hoard_view.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +18,18 @@ class _Old implements OldAppKept {
   Map<String, Object?> kept;
   int forgotten = 0;
 
+  /// What its pages kept, and the servers that was asked for.
+  Map<String, String?> pages = {};
+  final asked = <Uri>[];
+
+  @override
+  Future<Map<String, String?>> takePages(Uri server) async {
+    asked.add(server);
+    final had = pages;
+    pages = {};
+    return had;
+  }
+
   @override
   Future<Map<String, Object?>> take() async => kept;
 
@@ -24,6 +38,28 @@ class _Old implements OldAppKept {
     forgotten++;
     kept = {};
   }
+}
+
+class _NoPages extends _Old {
+  new(super.kept);
+
+  @override
+  Future<Map<String, String?>> takePages(Uri server) async =>
+      throw StateError('no web view on this phone');
+}
+
+/// A phone that will not say what the old app kept.
+class _Broken implements OldAppKept {
+  @override
+  Future<Map<String, Object?>> take() async =>
+      throw StateError('the phone did not answer');
+
+  @override
+  Future<Map<String, String?>> takePages(Uri server) async =>
+      throw StateError('nor that');
+
+  @override
+  Future<void> forget() async => throw StateError('nor here');
 }
 
 const _server = 'https://hoard.example';
@@ -184,6 +220,84 @@ void main() {
       }
     },
   );
+
+  group('what the old app’s pages kept', () {
+    const pages = {
+      'fichoard.prefs': '{"shelf":"waiting","sort":"title"}',
+      'fichoard.asked': '["ao3:7","ffn:9"]',
+      'fichoard.ao3name': ' reader_on_ao3 ',
+    };
+
+    test('goes with the sign-in: how the hoard was shown, what not to ask '
+        'about, and the name on Archive of Our Own', () async {
+      final store = MemoryStore();
+      final old = _Old({'server': _server, 'session': 'fh_abc'})..pages = pages;
+
+      await adoptOldAndroidApp(store, old);
+
+      expect(old.asked, [Uri.parse(_server)]);
+      final view = HoardView.fromJson(await store.read(StoreKey.hoardView));
+      expect(view.shelf, Shelf.waiting);
+      expect(view.order, HoardOrder.title);
+      expect(await store.read(StoreKey.asked), '["ao3:7","ffn:9"]');
+      expect(await store.read(StoreKey.ao3Name), 'reader_on_ao3');
+      expect(old.forgotten, 1);
+    });
+
+    test('is nobody’s without a sign-in: removed, not taken', () async {
+      final store = MemoryStore();
+      final old = _Old({'server': _server})..pages = pages;
+
+      await adoptOldAndroidApp(store, old);
+
+      expect(old.asked, [Uri.parse(_server)]);
+      expect(old.pages, isEmpty);
+      for (final key in [
+        StoreKey.hoardView,
+        StoreKey.asked,
+        StoreKey.ao3Name,
+      ]) {
+        expect(await store.read(key), isNull, reason: key.name);
+      }
+    });
+
+    test('is not asked for when this app has its own server already', () async {
+      final store = MemoryStore({StoreKey.server: 'https://other.example'});
+      final old = _Old({'server': _server, 'session': 'fh_abc'})..pages = pages;
+
+      await adoptOldAndroidApp(store, old);
+
+      expect(old.asked, isEmpty);
+      expect(await store.read(StoreKey.hoardView), isNull);
+    });
+
+    test('a phone that will not give it up: the server, the sign-in and '
+        'the reader view are taken all the same', () async {
+      final store = MemoryStore();
+      final old = _NoPages({
+        'server': _server,
+        'session': 'fh_abc',
+        'reader.size': 21,
+      });
+
+      await adoptOldAndroidApp(store, old);
+
+      expect(await store.read(StoreKey.server), _server);
+      expect(await store.read(StoreKey.token), 'fh_abc');
+      expect(await store.read(StoreKey.readerLook), isNotNull);
+      expect(old.forgotten, 1);
+    });
+  });
+
+  test('whatever goes wrong in it, the app starts', () async {
+    final store = MemoryStore();
+
+    await adoptOldAndroidApp(store, _Broken());
+
+    for (final key in StoreKey.values) {
+      expect(await store.read(key), isNull, reason: key.name);
+    }
+  });
 
   test('a phone that never had the old app: nothing happens', () async {
     final store = MemoryStore();

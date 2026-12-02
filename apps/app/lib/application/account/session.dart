@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/hoard_api.dart';
@@ -97,6 +98,27 @@ class Session extends ChangeNotifier {
   SessionNotice? get notice => _notice;
   SessionNotice? _notice;
 
+  /// Why the server could not be asked, while [stage] is
+  /// [SessionStage.unreachable].
+  ApiFailure? get unreachableWhy => _why;
+  ApiFailure? _why;
+
+  /// Completes when the server's answer to the last sign-out is in (or it
+  /// is known that none comes).
+  Future<void> get told => _telling ?? Future<void>.value();
+  Future<void>? _telling;
+
+  var _over = false;
+
+  /// What on this device is one reader's own, and goes when they sign
+  /// out. (How the reader view's text is set is the device's: it stays.)
+  static const List<StoreKey> _ofReader = [
+    StoreKey.token,
+    StoreKey.hoardView,
+    StoreKey.asked,
+    StoreKey.ao3Name,
+  ];
+
   /// True when a sign-in is kept on this device, good or not.
   bool get holdsSignIn => _api?.token != null;
 
@@ -129,22 +151,80 @@ class Session extends ChangeNotifier {
     }
     _api?.close();
     _api = candidate;
-    await _store.write(StoreKey.server, '$address');
-    await _store.write(StoreKey.token, null);
-    _become(SessionStage.signedOut);
+    // (Where the server answered from: it may have moved to https.)
+    final origin = candidate.server.origin;
+    await _store.write(StoreKey.server, origin);
+    // Someone who was signed in to this server when the device was
+    // disconnected from it is signed in to it still.
+    final kept = await _keptFor(origin, take: true);
+    for (final key in _ofReader) {
+      await _store.write(key, kept[key.name]);
+    }
+    candidate.token = kept[StoreKey.token.name];
+    if (candidate.token == null) return _become(SessionStage.signedOut);
+    await _look();
   });
 
-  /// Forgets the server (and the sign-in to it) on this device.
+  /// Disconnects this device from the server. A sign-in to it stays with
+  /// its address, with how its reader had things: connecting to that
+  /// server again finds them. Nothing changes on the server.
   Future<void> forgetServer() => _ask(() async {
-    _api?.close();
+    final api = _api;
+    if (api != null && api.token != null) {
+      final theirs = <String, String>{};
+      for (final key in _ofReader) {
+        final value = await _store.read(key);
+        if (value != null) theirs[key.name] = value;
+      }
+      await _keepFor(api.server.origin, theirs);
+    }
+    api?.close();
     _api = null;
     _account = null;
     _health = null;
-    for (final key in StoreKey.values) {
+    for (final key in [StoreKey.server, ..._ofReader]) {
       await _store.write(key, null);
     }
     _become(SessionStage.needsServer);
   });
+
+  /// What is kept for the server at [origin]. With [take], it is kept no
+  /// longer.
+  Future<Map<String, String>> _keptFor(
+    String origin, {
+    bool take = false,
+  }) async {
+    final all = await _kept();
+    final theirs = all[origin] ?? const <String, String>{};
+    if (take && all.remove(origin) != null) await _keep(all);
+    return theirs;
+  }
+
+  Future<void> _keepFor(String origin, Map<String, String> theirs) async {
+    final all = await _kept();
+    all[origin] = theirs;
+    await _keep(all);
+  }
+
+  Future<void> _keep(Map<String, Map<String, String>> all) =>
+      _store.write(StoreKey.signIns, all.isEmpty ? null : jsonEncode(all));
+
+  Future<Map<String, Map<String, String>>> _kept() async {
+    try {
+      final read = jsonDecode(await _store.read(StoreKey.signIns) ?? '{}');
+      return {
+        for (final MapEntry(:key, :value) in (read as Map).entries)
+          if (key is String && value is Map)
+            key: {
+              for (final MapEntry(:key, :value) in value.entries)
+                if (key is String && value is String) key: value,
+            },
+      };
+    } on Object {
+      // Not what this app wrote: as if nothing were kept.
+      return {};
+    }
+  }
 
   Future<void> signIn({required String username, required String password}) =>
       _ask(() async {
@@ -173,28 +253,35 @@ class Session extends ChangeNotifier {
     );
   });
 
-  /// Signs out here. The sign-in is ended on the server when it can be
-  /// reached, and forgotten on this device either way: a server that does
-  /// not answer is not waited for longer than [patience], and the reader
-  /// is told that it could not be told.
+  /// Signs out here, at once: this device forgets the sign-in whatever
+  /// happens to the request. The server is told behind that ([told]): if
+  /// it cannot be, or has not answered within [patience], what the way in
+  /// says changes to say so.
   Future<void> signOut({Duration patience = const Duration(seconds: 8)}) =>
       _ask(() async {
-        var told = true;
-        try {
-          await _api!.signOut().timeout(patience);
-        } on ApiError {
-          // Refused: the sign-in was no longer good, which is what was wanted.
-        } on ApiFailure {
-          told = false;
-        } on TimeoutException {
-          told = false;
-        }
-        await _forget(
-          notice: told
-              ? SessionNotice.signedOut
-              : SessionNotice.signedOutUntold,
-        );
+        // Sent with the sign-in it is about, before that is forgotten.
+        _telling = _tell(_api!.signOut().timeout(patience));
+        await _forget(notice: SessionNotice.signedOut);
       });
+
+  Future<void> _tell(Future<void> telling) async {
+    try {
+      await telling;
+    } on ApiError {
+      // Refused: the sign-in was no longer good, which is what was wanted.
+    } on ApiFailure {
+      _untold();
+    } on TimeoutException {
+      _untold();
+    }
+  }
+
+  void _untold() {
+    // (Not when the reader has gone on to sign in again meanwhile.)
+    if (_over || _notice != SessionNotice.signedOut) return;
+    _notice = SessionNotice.signedOutUntold;
+    notifyListeners();
+  }
 
   /// Forgets the sign-in on this device without a word to the server: the
   /// way out when the server does not answer.
@@ -202,9 +289,12 @@ class Session extends ChangeNotifier {
       _ask(() => _forget(notice: SessionNotice.signedOutUntold));
 
   /// What a screen calls when the server refuses a request of its own
-  /// because the sign-in is no longer good.
-  Future<void> signedOutElsewhere() =>
-      _ask(() => _forget(notice: SessionNotice.wasSignedOut));
+  /// because the sign-in is no longer good. (Nothing, for someone who was
+  /// not signed in.)
+  Future<void> signedOutElsewhere() async {
+    if (!holdsSignIn) return;
+    await _ask(() => _forget(notice: SessionNotice.wasSignedOut));
+  }
 
   /// What the Account screen calls when the reader has deleted their
   /// account: nothing of it stays on this device.
@@ -229,13 +319,14 @@ class Session extends ChangeNotifier {
   }
 
   /// Nothing of the last reader stays on the device: not the sign-in, not
-  /// how they had their hoard shown, not their answers.
+  /// how they had their hoard shown, not their answers. How the reader
+  /// view's text is set is the device's, and stays.
   Future<void> _forget({SessionNotice? notice}) async {
     _api!.token = null;
     _account = null;
     _notice = notice;
-    for (final key in StoreKey.values) {
-      if (key != StoreKey.server) await _store.write(key, null);
+    for (final key in _ofReader) {
+      await _store.write(key, null);
     }
     _become(SessionStage.signedOut);
   }
@@ -246,6 +337,13 @@ class Session extends ChangeNotifier {
     final api = _api!;
     try {
       _health = await api.health();
+      _why = null;
+      // A server that has moved from http to https: where it lives now is
+      // remembered, and the sign-in stays with it.
+      final origin = api.server.origin;
+      if (_home == null && await _store.read(StoreKey.server) != origin) {
+        await _store.write(StoreKey.server, origin);
+      }
       if (api.token == null) return _become(SessionStage.signedOut);
       _account = await api.account();
       _become(SessionStage.signedIn);
@@ -254,6 +352,7 @@ class Session extends ChangeNotifier {
         return await _forget(notice: SessionNotice.wasSignedOut);
       }
       // Whether the sign-in is still good is not known: it is kept.
+      _why = e;
       _become(SessionStage.unreachable);
     }
   }
@@ -278,6 +377,7 @@ class Session extends ChangeNotifier {
 
   @override
   void dispose() {
+    _over = true;
     _api?.close();
     super.dispose();
   }

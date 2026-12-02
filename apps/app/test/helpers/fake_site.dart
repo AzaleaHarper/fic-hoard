@@ -23,6 +23,9 @@ class FakePhone {
   /// True: the phone has no browser.
   bool noBrowser = false;
 
+  /// True: nothing on the phone opens a link that leaves the app.
+  bool opensNothing = false;
+
   /// How many windows on the site have been made.
   int windows = 0;
 
@@ -31,7 +34,10 @@ class FakePhone {
       windows++;
       return (view: site, window: FakeWindow(site));
     },
-    openOutside: (address) async => outside.add(address),
+    openOutside: (address) async {
+      if (opensNothing) throw PlatformException(code: 'nothing_opens');
+      outside.add(address);
+    },
     openInBrowser: (address) async {
       if (noBrowser) throw PlatformException(code: 'no browser');
       inBrowser.add(address);

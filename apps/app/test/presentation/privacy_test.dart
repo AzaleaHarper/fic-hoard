@@ -79,6 +79,25 @@ void main() {
       expect(find.text('Signed in as reader'), findsOneWidget);
     });
 
+    testWidgets('the address it had in the old app opens it in a browser '
+        'that has yet to hear from its server', (tester) async {
+      final hoard = FakeHoard();
+      final session = await pumpApp(
+        tester,
+        hoard: hoard,
+        store: signedInPhone(hoard),
+        inBrowser: true,
+        started: false,
+        location: '/privacy',
+      );
+
+      await session.start();
+      await tester.pumpAndSettle();
+
+      expect(find.text('What is kept'), findsOneWidget);
+      expect(find.text('Go back to Account'), findsOneWidget);
+    });
+
     testWidgets('the address it had in the old app opens it', (tester) async {
       final hoard = FakeHoard();
       await pumpApp(
@@ -194,6 +213,65 @@ void main() {
 
       expect(find.text('What is kept'), findsNothing);
       expect(find.text('Sign in'), findsOneWidget);
+    });
+
+    testWidgets('opened by its own address in a browser, it is the page '
+        'that opens once the app has heard from its server, not the '
+        'sign-in screen', (tester) async {
+      final session = await pumpApp(
+        tester,
+        hoard: hoard,
+        inBrowser: true,
+        started: false,
+        location: '/privacy',
+      );
+      expect(find.text('What is kept'), findsNothing);
+
+      await session.start();
+      await tester.pumpAndSettle();
+
+      expect(find.text('What is kept'), findsOneWidget);
+      expect(find.text('Sign in'), findsNothing);
+
+      await press(tester, 'Go back to sign in');
+
+      expect(find.text('What is kept'), findsNothing);
+      expect(find.text('Sign in'), findsOneWidget);
+    });
+
+    testWidgets('it can be read while the server does not answer, by '
+        'someone no sign-in is kept for', (tester) async {
+      hoard.unreachable = true;
+
+      await pumpApp(tester, hoard: hoard, store: phone, location: '/privacy');
+
+      expect(find.text('What is kept'), findsOneWidget);
+
+      await press(tester, 'Go back to sign in');
+
+      expect(
+        find.text('Fic Hoard could not reach your server'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('someone signed in whose server does not answer is told '
+        'that first, and has the page once it does', (tester) async {
+      final store = signedInPhone(hoard);
+      hoard.unreachable = true;
+
+      await pumpApp(tester, hoard: hoard, store: store, location: '/privacy');
+
+      expect(
+        find.text('Fic Hoard could not reach your server'),
+        findsOneWidget,
+      );
+
+      hoard.unreachable = false;
+      await press(tester, 'Try again');
+
+      expect(find.text('What is kept'), findsOneWidget);
+      expect(find.text('Go back to Account'), findsOneWidget);
     });
 
     testWidgets('a device with no server yet is asked for one first', (

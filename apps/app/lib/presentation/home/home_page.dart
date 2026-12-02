@@ -5,6 +5,7 @@ import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/hoard/add_dialog.dart';
 import 'package:fic_hoard/presentation/hoard/fic_card.dart';
+import 'package:fic_hoard/presentation/shared/about_app.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
@@ -140,13 +141,21 @@ class _Empty extends StatelessWidget {
             child: Text(words.importAList),
           ),
         ),
-        // In a browser, sharing to the app works once it is installed.
-        if (!context.read<Session>().choosesServer) ...[
+        // The quickest way to hoard: sharing a fic's page to the app. On
+        // a phone that has it in its Share list, how; in a browser, that
+        // it works once the app is installed.
+        if (context.read<AboutApp>().takesShares ||
+            !context.read<Session>().choosesServer) ...[
           const SizedBox(height: 8),
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
-              child: Quiet(words.homeEmptyInstall, center: true),
+              child: Quiet(
+                context.read<AboutApp>().takesShares
+                    ? words.homeEmptyShare
+                    : words.homeEmptyInstall,
+                center: true,
+              ),
             ),
           ),
         ],

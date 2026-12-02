@@ -105,36 +105,41 @@ class MyAccount extends ChangeNotifier {
 
   /// Makes a device token for the browser script, and the code that
   /// carries it there.
-  Future<void> createCode() => _change(() async {
+  ///
+  /// Like every change here, it answers whether it was made: false when
+  /// another is still on its way (a second press of a button is not a
+  /// second request). A refusal is thrown.
+  Future<bool> createCode() => _change(() async {
     final made = await _account.createToken('Browser script');
     _newCode = connectionCode(_server, made.token);
   });
 
   /// Makes a device token called [name].
-  Future<void> createToken(String name) => _change(() async {
+  Future<bool> createToken(String name) => _change(() async {
     _newToken = await _account.createToken(name);
   });
 
   /// Removes [token]: the device using it stops syncing.
-  Future<void> removeToken(DeviceToken token) => _change(() async {
+  Future<bool> removeToken(DeviceToken token) => _change(() async {
     await _account.removeToken(token.id);
     if (_newToken?.id == token.id) _newToken = null;
   });
 
-  /// Ends every other sign-in. Answers how many there were.
-  Future<int> signOutElsewhere() async {
-    late int ended;
+  /// Ends every other sign-in. Answers how many there were (null: not
+  /// done, another change was on its way).
+  Future<int?> signOutElsewhere() async {
+    int? ended;
     await _change(() async => ended = await _account.signOutElsewhere());
     return ended;
   }
 
   /// Changes the password, which ends every other sign-in. Answers how
-  /// many there were.
-  Future<int> changePassword({
+  /// many there were (null: not done, another change was on its way).
+  Future<int?> changePassword({
     required String current,
     required String password,
   }) async {
-    late int ended;
+    int? ended;
     await _change(
       () async => ended = await _account.changePassword(
         current: current,
@@ -145,7 +150,7 @@ class MyAccount extends ChangeNotifier {
   }
 
   /// Makes an invite, with [note] as a reminder of who it is for.
-  Future<void> createInvite(String note) => _change(() async {
+  Future<bool> createInvite(String note) => _change(() async {
     final reminder = note.trim();
     _newInvite = await _account.createInvite(
       note: reminder.isEmpty ? null : reminder,
@@ -155,7 +160,7 @@ class MyAccount extends ChangeNotifier {
   });
 
   /// Withdraws [invite], which nobody has used.
-  Future<void> withdrawInvite(Invite invite) => _change(() async {
+  Future<bool> withdrawInvite(Invite invite) => _change(() async {
     await _account.withdrawInvite(invite.id);
     await _session.refreshAccount();
   });
@@ -171,21 +176,33 @@ class MyAccount extends ChangeNotifier {
     await _session.accountGone();
   }
 
+  /// True while a change is on its way to the server.
+  bool get changing => _changing;
+  bool _changing = false;
+
   /// Does [change], then fetches what it changed. A refusal is thrown.
-  Future<void> _change(Future<void> Function() change) async {
-    await _guarded(change);
-    _changed();
+  /// One at a time: false, and nothing done, while another is on its way.
+  Future<bool> _change(Future<void> Function() change) async {
+    if (_changing) return false;
+    _changing = true;
     try {
-      final access = await _account.access();
-      _invites = await _account.invites();
-      _access = access;
-    } on ApiFailure catch (failure) {
-      // The change was made; the lists are fetched at the next visit.
-      if (failure is ApiError && failure.signedOut) {
-        await _session.signedOutElsewhere();
+      await _guarded(change);
+      _changed();
+      try {
+        final access = await _account.access();
+        _invites = await _account.invites();
+        _access = access;
+      } on ApiFailure catch (failure) {
+        // The change was made; the lists are fetched at the next visit.
+        if (failure is ApiError && failure.signedOut) {
+          await _session.signedOutElsewhere();
+        }
       }
+      return true;
+    } finally {
+      _changing = false;
+      _changed();
     }
-    _changed();
   }
 
   Future<T> _guarded<T>(Future<T> Function() ask) async {

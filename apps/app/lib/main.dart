@@ -21,6 +21,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 Future<void> main() async {
@@ -31,7 +32,7 @@ Future<void> main() async {
   // that cannot see the picture.
   usePathUrlStrategy();
   if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
-  final store = DeviceStore();
+  final store = DeviceStore(plain: kIsWeb && !browserIsSecure());
   // Someone who used the web app before this one stays signed in.
   final browser = browserKept();
   if (browser != null) await adoptOldWebApp(store, browser);
@@ -58,6 +59,16 @@ Future<void> main() async {
     }
   }
 
+  // The app's own version: a page in a browser has none (it is its
+  // server's), and a device that will not say is not asked twice.
+  String? version;
+  if (!kIsWeb) {
+    try {
+      version = (await PackageInfo.fromPlatform()).version;
+    } on Object {
+      version = null;
+    }
+  }
   final site = await siteWindowHere();
   final links = openedLinksHere();
   runApp(
@@ -65,8 +76,8 @@ Future<void> main() async {
       session: session,
       // A fic opens on its own site: in the reader on a phone, and in a
       // tab of the browser where the app is a page itself.
-      openLink: (address) =>
-          launchUrl(address, mode: LaunchMode.externalApplication),
+      openLink: outside,
+      version: version,
       reader: site == null
           ? null
           : ReaderDevice(

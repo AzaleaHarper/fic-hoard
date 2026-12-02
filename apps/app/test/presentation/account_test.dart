@@ -11,10 +11,12 @@ import 'package:fic_hoard/application/hoard_api.dart';
 import 'package:fic_hoard/domain/account/account.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:fic_hoard/presentation/shared/section.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/fake_hoard.dart';
+import '../helpers/fake_site.dart';
 import '../helpers/pump_app.dart';
 
 const _password = 'correct horse battery';
@@ -936,6 +938,67 @@ void main() {
       await open(tester);
 
       await expectShown(tester, 'Connected to https://hoard.example.');
+    });
+
+    testWidgets('says its own version too, on a device where it has '
+        'one', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phone,
+        location: '/account',
+        version: '1.2.3',
+      );
+
+      await expectShown(
+        tester,
+        'Fic Hoard for Android 1.2.3, connected to https://hoard.example.',
+      );
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('on a device that is not an Android phone, the same '
+        'without that word', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phone,
+        location: '/account',
+        version: '1.2.3',
+      );
+
+      await expectShown(
+        tester,
+        'Fic Hoard 1.2.3, connected to https://hoard.example.',
+      );
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('where fics open inside the app, says what that is, and '
+        'that Fic Hoard is unofficial', (tester) async {
+      const reader =
+          'Fics open inside the app as their text alone, in colours and '
+          'type you choose, and your place is kept as you read. The text '
+          'goes from its site to your screen and nowhere else. Your sign-in '
+          'for a fic site stays between you and that site: Fic Hoard never '
+          'sees it. Fic Hoard is unofficial: it is not connected to Archive '
+          'of Our Own or FanFiction.Net.';
+      await open(tester);
+      await expectNowhere(tester, find.text(reader));
+
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phone,
+        location: '/account',
+        reader: FakePhone().reader,
+      );
+
+      await expectShown(tester, reader);
     });
 
     testWidgets('in a browser there is no server to choose', (tester) async {

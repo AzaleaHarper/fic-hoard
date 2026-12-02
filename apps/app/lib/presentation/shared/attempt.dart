@@ -16,6 +16,12 @@ String failureText(AppLocalizations words, ApiFailure failure) =>
       // The app is already on its way to the sign-in screen.
       ApiError(signedOut: true) => words.signedOutElsewhere,
       ApiError(:final message) => message,
+      // Something in front of the server refused the request itself (too
+      // big, not allowed): the server is well, and trying again will not
+      // help.
+      Unreachable(:final status?) when status < 500 => words.problemRequest(
+        status,
+      ),
       Unreachable(status: != null) => words.problemServer,
       Unreachable() => words.problemUnreachable,
     };

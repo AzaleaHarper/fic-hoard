@@ -3,6 +3,7 @@
 @TestOn('vm')
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:fic_hoard/domain/reader/story_site.dart';
@@ -144,6 +145,24 @@ void main() {
     );
     // On the phones it has always run on.
     expect(build, contains('minSdk = maxOf(26, flutter.minSdkVersion)'));
+  });
+
+  test('its version is the repository’s, and its number to the phone '
+      'follows the rule it always has: it never goes down', () {
+    final repository =
+        (jsonDecode(File('../../package.json').readAsStringSync())
+                as Map<String, dynamic>)['version']
+            as String;
+    final [major, minor, patch] = repository.split('.').map(int.parse).toList();
+    expect(
+      File('pubspec.yaml').readAsStringSync(),
+      contains(
+        '\nversion: $repository+${major * 10000 + minor * 100 + patch}\n',
+      ),
+    );
+    final build = File('android/app/build.gradle.kts').readAsStringSync();
+    expect(build, contains('versionCode = flutter.versionCode'));
+    expect(build, contains('versionName = flutter.versionName'));
   });
 
   test('its icon is its own, on its own colour', () {

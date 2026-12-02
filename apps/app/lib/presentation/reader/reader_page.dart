@@ -116,9 +116,11 @@ class _ReaderPageState extends State<ReaderPage>
       site: _site.view,
       screen: _place,
       settings: settings,
-      fics: () => session.api,
-      catalogue: () => session.api,
-      openOutside: _device.openOutside,
+      // Nobody signed in: nothing is asked of the server, and the line
+      // says so.
+      fics: () => session.holdsSignIn ? session.api : null,
+      catalogue: () => session.holdsSignIn ? session.api : null,
+      openOutside: _outside,
       now: now,
       onSignedOut: session.signedOutElsewhere,
     );
@@ -253,6 +255,18 @@ class _ReaderPageState extends State<ReaderPage>
     }
     final went = await _reader?.back() ?? false;
     if (!went && mounted) _leave();
+  }
+
+  /// Opens a link that leaves the fic's site, where the device opens such
+  /// things. If nothing does, that is said.
+  Future<void> _outside(Uri address) async {
+    final words = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await _device.openOutside(address);
+    } on Exception {
+      _warn(messenger, words.readerNoBrowser);
+    }
   }
 
   Future<void> _openInBrowser() async {

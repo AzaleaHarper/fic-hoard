@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:fic_hoard/domain/api_failure.dart';
@@ -132,6 +133,129 @@ void main() {
     await expectLater(list.health(), throwsA(isA<Unreachable>()));
   });
 
+  test('an answer that does not come is not waited for for ever: the '
+      'server did not answer', () async {
+    final never = Completer<http.Response>();
+    final api = ApiClient(
+      server: Uri.parse('https://hoard.example'),
+      patience: const Duration(milliseconds: 20),
+      client: MockClient((_) => never.future),
+    );
+
+    await expectLater(
+      api.health(),
+      throwsA(isA<Unreachable>().having((e) => e.status, 'status', isNull)),
+    );
+    await expectLater(api.account(), throwsA(isA<Unreachable>()));
+  });
+
+  test('an app that is not told otherwise waits twenty seconds', () {
+    expect(
+      ApiClient(server: Uri.parse('https://hoard.example')).patience,
+      const Duration(seconds: 20),
+    );
+  });
+
+  test('something that answers as JSON and is not a Fic Hoard server, or '
+      'says it is not well, is not taken for one', () async {
+    for (final body in [
+      '{}',
+      '{"ok":true}',
+      '{"ok":"yes","signup":"open"}',
+      '{"ok":true,"signup":"whenever"}',
+      '{"ok":false,"signup":"open"}',
+      '{"status":"UP"}',
+    ]) {
+      await expectLater(
+        clientAnswering((_) => http.Response(body, 200)).health(),
+        throwsA(isA<Unreachable>()),
+        reason: body,
+      );
+    }
+  });
+
+  test('an answer of another shape than the one asked for is no answer '
+      'to use, whatever was asked', () async {
+    final api = clientAnswering((_) => http.Response('{"ok":true}', 200));
+
+    for (final ask in <Future<Object?> Function()>[
+      () => api.signIn(username: 'reader', password: 'p'),
+      api.account,
+      api.invites,
+      api.signOutElsewhere,
+      api.library,
+      () => api.entry(const WorkId(site: 'ao3', siteWorkId: '7')),
+      api.suggestions,
+      api.fandoms,
+      api.exclusions,
+    ]) {
+      await expectLater(ask(), throwsA(isA<Unreachable>()));
+    }
+  });
+
+  group('a server asked at http that answers from https', () {
+    ApiClient moving(
+      List<String> asked, {
+      String to = 'https://hoard.example',
+    }) => ApiClient(
+      server: Uri.parse('http://hoard.example'),
+      client: _Client((request) {
+        asked.add('${request.method} ${request.url}');
+        final from = request.url.path.endsWith('/health')
+            ? Uri.parse('$to/v1/health')
+            : request.url;
+        return _Answer(
+          request.url.path.endsWith('/health')
+              ? '{"ok":true,"signup":"open"}'
+              : '{"username":"reader","token":"fh_t"}',
+          from,
+        );
+      }),
+    );
+
+    test('is asked there from then on: a sign-in is not sent to the old '
+        'address, which would not pass it on', () async {
+      final asked = <String>[];
+      final api = moving(asked);
+      expect(api.server, Uri.parse('http://hoard.example'));
+
+      await api.health();
+
+      expect(api.server, Uri.parse('https://hoard.example'));
+      await api.signIn(username: 'reader', password: 'p');
+      expect(asked, [
+        'GET http://hoard.example/v1/health',
+        'POST https://hoard.example/v1/sessions',
+      ]);
+    });
+
+    test('keeps the port it answers at', () async {
+      final api = moving([], to: 'https://hoard.example:8443');
+
+      await api.health();
+
+      expect(api.server, Uri.parse('https://hoard.example:8443'));
+    });
+
+    test('is not followed to another host, or from https to http', () async {
+      final elsewhere = moving([], to: 'https://other.example');
+      await elsewhere.health();
+      expect(elsewhere.server, Uri.parse('http://hoard.example'));
+
+      final down = ApiClient(
+        server: Uri.parse('https://hoard.example'),
+        client: _Client(
+          (request) => _Answer(
+            '{"ok":true,"signup":"open"}',
+            Uri.parse('http://hoard.example/v1/health'),
+          ),
+        ),
+      );
+      await down.health();
+      expect(down.server, Uri.parse('https://hoard.example'));
+    });
+  });
+
   test('a connection that fails counts as unreachable', () async {
     final api = ApiClient(
       server: Uri.parse('https://hoard.example'),
@@ -167,4 +291,24 @@ void main() {
       throwsA(isA<Unreachable>().having((e) => e.status, 'status', isNull)),
     );
   });
+}
+
+/// A connection that says where each answer came from, as a phone's and
+/// a browser's do.
+class _Client extends http.BaseClient {
+  new(this._answer);
+
+  final _Answer Function(http.BaseRequest request) _answer;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async =>
+      _answer(request);
+}
+
+class _Answer extends http.StreamedResponse
+    implements http.BaseResponseWithUrl {
+  new(String body, this.url) : super(Stream.value(utf8.encode(body)), 200);
+
+  @override
+  final Uri url;
 }

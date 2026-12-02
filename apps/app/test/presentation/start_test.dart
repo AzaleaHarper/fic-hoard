@@ -1,9 +1,12 @@
 // The way in: choosing a server, signing in, creating an account, and what
 // is said when the server does not answer.
 
+import 'dart:async';
+
 import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/domain/account/account.dart';
+import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -70,6 +73,30 @@ void main() {
 
       expect(find.text('Sign in'), findsOneWidget);
       expect(find.text('Connected to https://hoard.example.'), findsOneWidget);
+    });
+
+    testWidgets('while the address is being asked, the screen says so, '
+        'and a second press asks nothing more', (tester) async {
+      final hoard = FakeHoard();
+      await pumpApp(tester, hoard: hoard);
+      expect(find.text('Checking…'), findsNothing);
+      final answer = hoard.holding = Completer<void>();
+
+      await typeInto(tester, 'Server address', 'hoard.example');
+      await press(tester, 'Connect');
+
+      expect(find.text('Checking…'), findsOneWidget);
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
+      );
+
+      hoard.holding = null;
+      answer.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Checking…'), findsNothing);
+      expect(find.text('Sign in'), findsOneWidget);
     });
 
     testWidgets("the keyboard's own button connects too", (tester) async {
@@ -320,6 +347,54 @@ void main() {
       await press(tester, 'Try again');
 
       expect(placesBar, findsOneWidget);
+    });
+  });
+
+  group('a server that answers, but not with what was asked', () {
+    testWidgets('something in front of it that says it has a problem is '
+        'told apart from no answer at all', (tester) async {
+      final hoard = FakeHoard();
+      final store = signedInPhone(hoard);
+      hoard.failing = const Unreachable('502 from a proxy', status: 502);
+      await pumpApp(tester, hoard: hoard, store: store);
+
+      expect(
+        find.text('Fic Hoard could not reach your server'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'https://hoard.example answered, but not with what Fic Hoard '
+          'asked for. Nothing is lost: try again in a moment.',
+        ),
+        findsOneWidget,
+      );
+      expect(await store.read(StoreKey.token), isNotNull);
+
+      hoard.failing = null;
+      await press(tester, 'Try again');
+
+      expect(placesBar, findsOneWidget);
+    });
+
+    testWidgets('the server’s own sentence is shown when it gave one', (
+      tester,
+    ) async {
+      final hoard = FakeHoard();
+      final store = signedInPhone(hoard);
+      hoard.failing = const ApiError(
+        status: 429,
+        code: 'rate_limited',
+        message: 'Too many requests. Wait a minute and try again.',
+      );
+      await pumpApp(tester, hoard: hoard, store: store);
+
+      expect(
+        find.text('Too many requests. Wait a minute and try again.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('answered, but not with'), findsOneWidget);
+      expect(await store.read(StoreKey.token), isNotNull);
     });
   });
 

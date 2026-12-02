@@ -44,6 +44,19 @@ class FakeHoard {
   /// When set, every request fails as if the server could not be reached.
   bool unreachable = false;
 
+  /// When set, every request fails with it: something in front of the
+  /// server answering in its place, or the server saying it cannot now.
+  ApiFailure? failing;
+
+  void _fail() {
+    if (failing case final failure?) throw failure;
+    if (unreachable) throw const Unreachable('no route to the fake');
+  }
+
+  /// When set, the server has moved here from the address a device asks
+  /// it at: a device that asks whether it is there learns so.
+  Uri? movedTo;
+
   /// While set, a request made waits for it before it is answered: how a
   /// test sees what the app does while an answer is on its way, and what
   /// it does with an answer that arrives late.
@@ -300,7 +313,7 @@ class _FakeApi implements HoardApi {
   final FakeHoard _at;
 
   @override
-  final Uri server;
+  Uri server;
 
   @override
   String? token;
@@ -310,7 +323,7 @@ class _FakeApi implements HoardApi {
     await null;
     final hold = _at.holding;
     if (hold == null) {
-      if (_at.unreachable) throw const Unreachable('no route to the fake');
+      _at._fail();
       return answer();
     }
     // Held back on its way: what arrives is what was so when it was asked,
@@ -318,7 +331,7 @@ class _FakeApi implements HoardApi {
     late final T result;
     ApiFailure? failed;
     try {
-      if (_at.unreachable) throw const Unreachable('no route to the fake');
+      _at._fail();
       result = answer();
     } on ApiFailure catch (failure) {
       failed = failure;
@@ -442,8 +455,10 @@ class _FakeApi implements HoardApi {
   Map<String, _Held> get _hoard => _at._hoards[_reader]!;
 
   @override
-  Future<Health> health() =>
-      _answer(() => Health(ok: true, signup: _at.signup, contact: _at.contact));
+  Future<Health> health() => _answer(() {
+    server = _at.movedTo ?? server;
+    return Health(ok: true, signup: _at.signup, contact: _at.contact);
+  });
 
   @override
   Future<SignedIn> signIn({
@@ -544,10 +559,20 @@ class _FakeApi implements HoardApi {
   });
 
   @override
-  Future<void> signOut() => _answer(() {
-    _reader;
-    _at._tokens.remove(token);
-  });
+  Future<void> signOut() {
+    // As a request does: it carries the sign-in it was sent with, whatever
+    // the app does with its own copy meanwhile.
+    final sent = token;
+    return _answer(() {
+      if (_at._tokens.remove(sent) == null) {
+        throw const ApiError(
+          status: 401,
+          code: 'unauthorized',
+          message: 'Sign in, or send a valid API token.',
+        );
+      }
+    });
+  }
 
   @override
   Future<Account> account() => _answer(() {

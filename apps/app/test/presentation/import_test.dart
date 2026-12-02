@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/fake_hoard.dart';
+import '../helpers/fake_site.dart';
 import '../helpers/fics.dart';
 import '../helpers/pump_app.dart';
 
@@ -456,6 +457,32 @@ void main() {
   });
 
   group('lists on Archive of Our Own', () {
+    testWidgets('says where the lists can be read: in a browser with the '
+        'script, or in the app', (tester) async {
+      const start =
+          'Archive of Our Own cannot export your lists, so Fic Hoard reads '
+          'them where you can see them. Open one of your lists below, signed '
+          'in there as usual, in a browser with the Fic Hoard browser script';
+      const rest =
+          'On each page, press "Hoard all" and choose a shelf, then press '
+          '"Go to next page". Fic Hoard never signs in for you and never '
+          'sees your password.';
+      await open(tester);
+
+      await expectShown(tester, '$start or in the Fic Hoard app. $rest');
+
+      // Where fics open inside the app, that is here.
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phone,
+        location: '/account/import',
+        reader: FakePhone().reader,
+      );
+
+      await expectShown(tester, '$start or here in the app. $rest');
+    });
+
     testWidgets('are linked to once the reader has typed their name there', (
       tester,
     ) async {

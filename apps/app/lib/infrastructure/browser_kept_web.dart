@@ -13,3 +13,8 @@ class _LocalStorage implements BrowserKept {
   @override
   void remove(String name) => web.window.localStorage.removeItem(name);
 }
+
+/// True when the page came over a protected connection (or from this
+/// computer itself): only then does a browser let a page use its secure
+/// storage.
+bool browserIsSecure() => web.window.isSecureContext;

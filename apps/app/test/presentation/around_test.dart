@@ -411,6 +411,47 @@ void main() {
 
       expect(find.text('Your hoard is empty'), findsOneWidget);
       expect(find.text(hint), findsNothing);
+      expect(find.textContaining('use Share'), findsNothing);
+    });
+
+    testWidgets('on a phone whose Share list has the app, says how to '
+        'hoard from a fic’s page', (tester) async {
+      final empty = FakeHoard();
+      await pumpApp(
+        tester,
+        hoard: empty,
+        store: signedInPhone(empty),
+        shares: FakeShares(),
+      );
+
+      expect(
+        find.text(
+          'From a browser or another app: use Share on any fic page, and '
+          'choose "Add to Fic Hoard".',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(hint), findsNothing);
+    });
+
+    testWidgets('a link that nothing on the device opens is said, not '
+        'left as a press that did nothing', (tester) async {
+      final hoard = FakeHoard();
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: await stockedPhone(hoard),
+        location: '/hoard',
+        openLink: (address) async =>
+            throw PlatformException(code: 'nothing_opens'),
+      );
+
+      await press(tester, 'The Long Way Round');
+
+      expect(
+        find.text('No app on this device can open that link.'),
+        findsOneWidget,
+      );
     });
   });
 

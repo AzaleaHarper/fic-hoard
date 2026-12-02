@@ -7,6 +7,7 @@ import 'package:fic_hoard/application/files.dart';
 import 'package:fic_hoard/domain/account/account.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/account/delete_dialog.dart';
+import 'package:fic_hoard/presentation/shared/about_app.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:fic_hoard/presentation/shared/section.dart';
@@ -79,9 +80,9 @@ class _AccountPageState extends State<AccountPage> with Visits {
       return;
     }
     await attempt(context, () async {
-      await _mine.createToken(name);
-      _tokenName.clear();
-      return true;
+      final made = await _mine.createToken(name);
+      if (made) _tokenName.clear();
+      return made;
     });
   }
 
@@ -101,6 +102,7 @@ class _AccountPageState extends State<AccountPage> with Visits {
         current: _current.text,
         password: _next.text,
       );
+      if (ended == null) return false;
       _current.clear();
       _next.clear();
       say(messenger, words.passwordChanged(ended));
@@ -132,10 +134,12 @@ class _AccountPageState extends State<AccountPage> with Visits {
     final account = session.account;
     final access = mine.access;
     final invites = mine.invites ?? const <Invite>[];
+    final about = context.read<AboutApp>();
+    final server = '${session.api?.server.origin}';
     Future<void> createInvite() => attempt(context, () async {
-      await mine.createInvite(_inviteNote.text);
-      _inviteNote.clear();
-      return true;
+      final made = await mine.createInvite(_inviteNote.text);
+      if (made) _inviteNote.clear();
+      return made;
     });
     final heading = Semantics(
       header: true,
@@ -211,6 +215,7 @@ class _AccountPageState extends State<AccountPage> with Visits {
                     onPressed: () => attempt(context, () async {
                       final messenger = ScaffoldMessenger.of(context);
                       final ended = await mine.signOutElsewhere();
+                      if (ended == null) return false;
                       say(messenger, words.accountSignedOutElsewhere(ended));
                       return true;
                     }),
@@ -263,18 +268,12 @@ class _AccountPageState extends State<AccountPage> with Visits {
             const SizedBox(height: 10),
             if (newCode == null)
               FilledButton(
-                onPressed: () => attempt(context, () async {
-                  await mine.createCode();
-                  return true;
-                }),
+                onPressed: () => attempt(context, mine.createCode),
                 child: Text(words.codeCreate),
               )
             else
               OutlinedButton(
-                onPressed: () => attempt(context, () async {
-                  await mine.createCode();
-                  return true;
-                }),
+                onPressed: () => attempt(context, mine.createCode),
                 child: Text(words.codeCreateAnother),
               ),
           ],
@@ -329,10 +328,11 @@ class _AccountPageState extends State<AccountPage> with Visits {
                       yes: words.tokenRemove,
                     );
                     if (!sure || !context.mounted) return;
-                    await attempt(context, () async {
-                      await mine.removeToken(token);
-                      return true;
-                    }, done: words.tokenRemoved);
+                    await attempt(
+                      context,
+                      () => mine.removeToken(token),
+                      done: words.tokenRemoved,
+                    );
                   },
                   child: Text(
                     words.tokenRemove,
@@ -427,10 +427,11 @@ class _AccountPageState extends State<AccountPage> with Visits {
                               yes: words.inviteWithdraw,
                             );
                             if (!sure || !context.mounted) return;
-                            await attempt(context, () async {
-                              await mine.withdrawInvite(invite);
-                              return true;
-                            }, done: words.inviteWithdrawn);
+                            await attempt(
+                              context,
+                              () => mine.withdrawInvite(invite),
+                              done: words.inviteWithdrawn,
+                            );
                           },
                           child: Text(
                             words.inviteWithdraw,
@@ -526,7 +527,20 @@ class _AccountPageState extends State<AccountPage> with Visits {
           Section(
             title: words.thisAppTitle,
             children: [
-              Quiet(words.thisAppConnected('${session.api?.server.origin}')),
+              Quiet(switch (about.version) {
+                null => words.thisAppConnected(server),
+                final version when about.android => words.thisAppVersionAndroid(
+                  version,
+                  server,
+                ),
+                final version => words.thisAppVersion(version, server),
+              }),
+              // Where fics open inside the app: what that is, and that
+              // it is nobody's but the app's own doing.
+              if (about.reads) ...[
+                const SizedBox(height: 8),
+                Quiet(words.thisAppReader),
+              ],
               const SizedBox(height: 10),
               OutlinedButton(
                 onPressed: () async {

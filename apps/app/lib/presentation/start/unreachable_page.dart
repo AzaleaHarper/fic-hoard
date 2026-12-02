@@ -1,4 +1,5 @@
 import 'package:fic_hoard/application/account/session.dart';
+import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +14,8 @@ class UnreachablePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final words = AppLocalizations.of(context);
     final session = context.watch<Session>();
+    final server = '${session.api?.server ?? ''}';
+    final why = session.unreachableWhy;
     return FrontPage(
       children: [
         const SizedBox(height: 24),
@@ -24,7 +27,14 @@ class UnreachablePage extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        Text(words.unreachableText('${session.api?.server ?? ''}')),
+        // Nothing answered, or something did and it was not an answer to
+        // use: said apart, with the server's own sentence when it had one.
+        Text(switch (why) {
+          ApiError() ||
+          Unreachable(status: != null) => words.unreachableAnswered(server),
+          _ => words.unreachableText(server),
+        }),
+        if (why is ApiError) ...[const SizedBox(height: 8), Quiet(why.message)],
         const SizedBox(height: 16),
         FilledButton(
           onPressed: session.busy ? null : session.retry,

@@ -901,7 +901,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importDoneHelp =>
-      'Titles and details appear as each fic\'s page is opened with the Fic Hoard browser script, or when someone else on this server has it.';
+      'Titles and details appear as each fic\'s page is opened with the browser script or in the app, or when someone else on this server has it.';
 
   @override
   String get importGoToHoard => 'Go to your hoard';
@@ -911,7 +911,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importAo3Help =>
-      'Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script. On each page, press \"Hoard all\" and choose a shelf, then press \"Go to next page\". Fic Hoard never signs in for you and never sees your password.';
+      'Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script or in the Fic Hoard app. On each page, press \"Hoard all\" and choose a shelf, then press \"Go to next page\". Fic Hoard never signs in for you and never sees your password.';
+
+  @override
+  String get importAo3HelpHere =>
+      'Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script or here in the app. On each page, press \"Hoard all\" and choose a shelf, then press \"Go to next page\". Fic Hoard never signs in for you and never sees your password.';
 
   @override
   String get importAo3Name => 'Your name on Archive of Our Own';
@@ -1968,6 +1972,24 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String thisAppVersionAndroid(String version, String server) {
+    return 'Fic Hoard for Android $version, connected to $server.';
+  }
+
+  @override
+  String thisAppVersion(String version, String server) {
+    return 'Fic Hoard $version, connected to $server.';
+  }
+
+  @override
+  String get thisAppReader =>
+      'Fics open inside the app as their text alone, in colours and type you choose, and your place is kept as you read. The text goes from its site to your screen and nowhere else. Your sign-in for a fic site stays between you and that site: Fic Hoard never sees it. Fic Hoard is unofficial: it is not connected to Archive of Our Own or FanFiction.Net.';
+
+  @override
+  String get homeEmptyShare =>
+      'From a browser or another app: use Share on any fic page, and choose \"Add to Fic Hoard\".';
+
+  @override
   String thisAppConnected(String server) {
     return 'Connected to $server.';
   }
@@ -2176,6 +2198,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get problemServer =>
       'The server had a problem. Try again in a moment.';
+
+  @override
+  String problemRequest(int status) {
+    return 'Request failed ($status).';
+  }
+
+  @override
+  String get serverChecking => 'Checking…';
+
+  @override
+  String unreachableAnswered(String server) {
+    return '$server answered, but not with what Fic Hoard asked for. Nothing is lost: try again in a moment.';
+  }
 
   @override
   String personDeletedNames(String names) {

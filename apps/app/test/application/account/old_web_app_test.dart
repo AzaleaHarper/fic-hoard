@@ -22,6 +22,16 @@ class _Browser implements BrowserKept {
   void remove(String name) => kept.remove(name);
 }
 
+/// A store that will not keep anything.
+class _Refusing implements AppStore {
+  @override
+  Future<String?> read(StoreKey key) async => null;
+
+  @override
+  Future<void> write(StoreKey key, String? value) async =>
+      throw StateError('not here');
+}
+
 void main() {
   late MemoryStore store;
 
@@ -164,6 +174,16 @@ void main() {
     expect(await store.read(StoreKey.asked), isNull);
     expect(await store.read(StoreKey.ao3Name), isNull);
     expect(browser.kept, isEmpty);
+  });
+
+  test('whatever goes wrong in it, the app starts: a browser that will '
+      'not keep the sign-in', () async {
+    final browser = _Browser({'fichoard.token': 'old-sign-in'});
+
+    await adoptOldWebApp(_Refusing(), browser);
+
+    // (Not removed: it may be taken over another time.)
+    expect(browser.kept, {'fichoard.token': 'old-sign-in'});
   });
 
   test('a browser that never had the old app is left as it is', () async {

@@ -1231,7 +1231,7 @@ abstract class AppLocalizations {
   /// No description provided for @importDoneHelp.
   ///
   /// In en, this message translates to:
-  /// **'Titles and details appear as each fic\'s page is opened with the Fic Hoard browser script, or when someone else on this server has it.'**
+  /// **'Titles and details appear as each fic\'s page is opened with the browser script or in the app, or when someone else on this server has it.'**
   String get importDoneHelp;
 
   /// No description provided for @importGoToHoard.
@@ -1249,8 +1249,14 @@ abstract class AppLocalizations {
   /// No description provided for @importAo3Help.
   ///
   /// In en, this message translates to:
-  /// **'Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script. On each page, press \"Hoard all\" and choose a shelf, then press \"Go to next page\". Fic Hoard never signs in for you and never sees your password.'**
+  /// **'Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script or in the Fic Hoard app. On each page, press \"Hoard all\" and choose a shelf, then press \"Go to next page\". Fic Hoard never signs in for you and never sees your password.'**
   String get importAo3Help;
+
+  /// No description provided for @importAo3HelpHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script or here in the app. On each page, press \"Hoard all\" and choose a shelf, then press \"Go to next page\". Fic Hoard never signs in for you and never sees your password.'**
+  String get importAo3HelpHere;
 
   /// No description provided for @importAo3Name.
   ///
@@ -2662,6 +2668,30 @@ abstract class AppLocalizations {
   /// **'{count, plural, =0{Password changed.} =1{Password changed. Signed out of 1 other browser or app.} other{Password changed. Signed out of {count} other browsers or apps.}}'**
   String passwordChanged(int count);
 
+  /// No description provided for @thisAppVersionAndroid.
+  ///
+  /// In en, this message translates to:
+  /// **'Fic Hoard for Android {version}, connected to {server}.'**
+  String thisAppVersionAndroid(String version, String server);
+
+  /// No description provided for @thisAppVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Fic Hoard {version}, connected to {server}.'**
+  String thisAppVersion(String version, String server);
+
+  /// No description provided for @thisAppReader.
+  ///
+  /// In en, this message translates to:
+  /// **'Fics open inside the app as their text alone, in colours and type you choose, and your place is kept as you read. The text goes from its site to your screen and nowhere else. Your sign-in for a fic site stays between you and that site: Fic Hoard never sees it. Fic Hoard is unofficial: it is not connected to Archive of Our Own or FanFiction.Net.'**
+  String get thisAppReader;
+
+  /// No description provided for @homeEmptyShare.
+  ///
+  /// In en, this message translates to:
+  /// **'From a browser or another app: use Share on any fic page, and choose \"Add to Fic Hoard\".'**
+  String get homeEmptyShare;
+
   /// No description provided for @thisAppConnected.
   ///
   /// In en, this message translates to:
@@ -2877,6 +2907,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The server had a problem. Try again in a moment.'**
   String get problemServer;
+
+  /// No description provided for @problemRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Request failed ({status}).'**
+  String problemRequest(int status);
+
+  /// No description provided for @serverChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get serverChecking;
+
+  /// No description provided for @unreachableAnswered.
+  ///
+  /// In en, this message translates to:
+  /// **'{server} answered, but not with what Fic Hoard asked for. Nothing is lost: try again in a moment.'**
+  String unreachableAnswered(String server);
 
   /// No description provided for @personDeletedNames.
   ///

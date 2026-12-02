@@ -9,6 +9,7 @@ import 'package:fic_hoard/presentation/discover/discover_page.dart';
 import 'package:fic_hoard/presentation/discover/found_card.dart';
 import 'package:fic_hoard/presentation/hoard/fic_card.dart';
 import 'package:fic_hoard/presentation/reader/reader_device.dart';
+import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:fic_hoard/presentation/shared/section.dart';
@@ -97,6 +98,8 @@ Future<Session> pumpApp(
   SharedLinks? shares,
   OpenedLinks? links,
   ReaderDevice? reader,
+  String? version,
+  OpenLink? openLink,
 }) async {
   final server = hoard ?? FakeHoard();
   final session = Session(
@@ -118,7 +121,8 @@ Future<Session> pumpApp(
       session: session,
       initialLocation: location,
       now: () => server.now,
-      openLink: (address) async => opened.add('$address'),
+      openLink: openLink ?? (address) async => opened.add('$address'),
+      version: version,
       // A reader who chooses no file, unless the test says which.
       pickFile: pickFile ?? () async => null,
       // A phone, which has nowhere to save a file, unless the test says.
