@@ -614,7 +614,8 @@ function discoverScreen(view) {
 
   // --- filters (Browse): each change refills the list below and nothing else ---
   const fandom = h('select', { 'aria-label': 'Fandom' });
-  const drawFandoms = () => fill(fandom, [['', 'Any fandom'], ...d.fandoms.map((x) => [x.fandom, `${x.fandom} (${x.works})`])].map(([v, text]) => h('option', { value: v, selected: b.fandom === v }, text)));
+  // One entry per fandom, however many names the sites have for it.
+  const drawFandoms = () => fill(fandom, [['', 'Any fandom'], ...d.fandoms.map((x) => [x.key, `${x.fandom} (${x.works})`])].map(([v, text]) => h('option', { value: v, selected: b.fandom === v }, text)));
   let controls = null;
   if (view === 'browse') {
     const search = h('input', { type: 'search', class: 'search', placeholder: 'Title, author, fandom, pairing or tag', 'aria-label': 'Search the catalogue', enterkeyhint: 'search', value: b.q });
@@ -631,7 +632,20 @@ function discoverScreen(view) {
     search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(apply, 350); });
     for (const el of [fandom, sort, complete]) el.addEventListener('change', apply);
     drawFandoms();
-    controls = h('form', { class: 'browse', role: 'search', onsubmit: (ev) => { ev.preventDefault(); apply(); } }, search, fandom, sort, h('label', { class: 'check' }, complete, 'Complete only'));
+    const tip = (example, means) => h('li', {}, h('code', {}, example), ` ${means}`);
+    const tips = h('details', { class: 'tips', open: state.open.has('tips'), ontoggle: (ev) => (ev.target.open ? state.open.add('tips') : state.open.delete('tips')) },
+      h('summary', {}, 'Search tips'),
+      h('p', { class: 'sub' }, 'Words are looked for in titles, tags, authors and summaries, on every site at once. A fandom, character or pairing is found however its site writes it. To aim a word:'),
+      h('ul', { class: 'tips' },
+        tip('pairing:hermione/draco', 'a pairing, in either order'),
+        tip('character:"luz noceda"', 'a character; quotes keep words together'),
+        tip('fandom:"owl house"', 'a fandom'),
+        tip('tag:"slow burn" -tag:angst', 'with one tag and without another'),
+        tip('author:someone', 'an author'),
+        tip('words>50k', 'or words<5000: by length'),
+        tip('complete:yes site:ao3', 'finished fics, from one site'),
+      ));
+    controls = h('form', { class: 'browse', role: 'search', onsubmit: (ev) => { ev.preventDefault(); apply(); } }, search, tips, fandom, sort, h('label', { class: 'check' }, complete, 'Complete only'));
     if (!d.fandomsLoaded) api('GET', '/discover/fandoms').then((r) => { Object.assign(d, { fandoms: r.fandoms, fandomsLoaded: true }); if (here()) drawFandoms(); }).catch(() => {});
   }
 

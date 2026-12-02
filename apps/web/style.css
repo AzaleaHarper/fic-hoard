@@ -173,6 +173,10 @@ details.steering .sub { margin-top: 6px; }
 details.steering { margin-bottom: 4px; }
 form.browse { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 form.browse .search { flex: 1 1 100%; }
+details.tips { flex: 1 1 100%; margin-top: -4px; }
+details.tips summary { margin-top: 0; min-height: 32px; padding: 4px 0; font-size: 13px; text-decoration: underline; }
+ul.tips { margin: 6px 0 4px; padding-left: 18px; font-size: 13px; color: var(--muted); display: grid; gap: 4px; }
+ul.tips code { color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; font-size: 12.5px; overflow-wrap: anywhere; }
 form.browse select { flex: 1 1 130px; width: auto; }
 form.browse .check { flex: none; }
 .list-head { margin: 8px 0; }

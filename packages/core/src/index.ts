@@ -4,6 +4,7 @@ import type { SiteAdapter, WorkRef } from './types.ts';
 
 export type * from './types.ts';
 export { ao3, ffn };
+export { NAMES_VERSION, fandomKey, fold, nameKey, pairingKey, personKey } from './names.ts';
 
 /** Every supported site. Adding a site = adding one adapter here. */
 export const adapters: readonly SiteAdapter[] = [ao3, ffn];

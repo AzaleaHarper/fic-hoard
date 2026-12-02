@@ -107,8 +107,8 @@ the history allows it, `newWords` and `unreadWords`.
 
 | Request | Does |
 |---|---|
-| `GET /v1/discover/search?q=&fandom=&site=&complete=1&sort=&hideMine=1&limit=&offset=` | Search the catalogue. `sort`: `updated` (default), `longest`, `shortest`, `title`. Each fic carries `shelf` (the reader's, or null). `hideMine=1` leaves out fics the reader already has; `inLibrary` says how many matches they have either way. |
-| `GET /v1/discover/fandoms` | Fandoms in the catalogue with fic counts. |
+| `GET /v1/discover/search?q=&fandom=&site=&complete=1&sort=&hideMine=1&limit=&offset=` | Search the catalogue. `q`: words looked for in titles, tags, authors and summaries; a word can be aimed with `fandom:`, `pairing:` (`a/b`, any order), `character:`, `tag:`, `author:`, `site:`, `complete:yes|no`, `rating:`, `language:`, `words>N` / `words<N` (`50k` allowed); a leading `-` means without; quotes keep words together. `fandom`: a fandom's key from `/v1/discover/fandoms`, or any site's name for it. `sort`: `updated` (default), `longest`, `shortest`, `title`. Each fic carries `shelf` (the reader's, or null). `hideMine=1` leaves out fics the reader already has; `inLibrary` says how many matches they have either way. |
+| `GET /v1/discover/fandoms` | Fandoms in the catalogue, most fics first: `key` (the same for every site's name for it), `fandom` (the name most fics use), `works`, `names`. |
 | `GET /v1/discover/recommendations?limit=&offset=&complete=1` | Suggestions, best first, each with up to three `reasons` (`kind`, `tag`, `because`, `explicit`); `total` (how many there are) and `catalogue` (how many fics there were to choose from). |
 | `PUT /v1/signals/:site/:id` `{signal?, aspects?, hidden?}` | Steer suggestions. `signal`: `more`, `less`, `exclude` (do not learn from it) or `null`. `aspects` narrows more / less to any of `pairing`, `tropes`, `fandom`, `author`, `length`. `hidden: true` = never suggest it. |
 | `GET /v1/signals` · `DELETE /v1/signals/:site/:id` | Everything the reader has said; take one back. |

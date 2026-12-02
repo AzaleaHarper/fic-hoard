@@ -46,7 +46,7 @@ test('search: finds catalogued fics by title or any tag, with filters, and shows
   assert.equal((await s.call('GET', '/v1/discover/search?site=ffn', undefined, t)).body.total, 1);
   assert.equal((await s.call('GET', '/v1/discover/search?sort=shortest', undefined, t)).body.works[0].title, 'Harbour Lights');
   assert.equal((await s.call('GET', '/v1/discover/search?q=100%25', undefined, t)).body.total, 0, 'wildcards in a search are taken literally');
-  assert.deepEqual((await s.call('GET', '/v1/discover/fandoms', undefined, t)).body.fandoms, [{ fandom: 'Fandom One', works: 1 }, { fandom: 'Fandom Two', works: 1 }]);
+  assert.deepEqual((await s.call('GET', '/v1/discover/fandoms', undefined, t)).body.fandoms, [{ key: 'fandom one', fandom: 'Fandom One', works: 1, names: 1 }, { key: 'fandom two', fandom: 'Fandom Two', works: 1, names: 1 }]);
 });
 
 test('recommendations: follow the shelves, say why, and leave out what the reader already has', async () => {
@@ -149,4 +149,42 @@ test('recommendations: exclusions and "not interested" always win; nothing cross
 
   const exp = (await s.call('GET', '/v1/account/export', undefined, t)).body;
   assert.deepEqual(exp.exclusions, ['major character death']);
+});
+
+test('one name for one thing: fics are found, filtered and suggested across sites that spell things differently', async () => {
+  const s = setup();
+  const t = await s.signUp('reader');
+  const onAo3 = { ...fic('Archive Side', { fandom: 'Harry Potter - J. K. Rowling', ship: 'Hermione Granger/Draco Malfoy', tags: ['Slow Burn'], words: 80_000, complete: true }), characters: ['Hermione Granger', 'Draco Malfoy'], summary: 'A lighthouse keeper finds a letter.' };
+  const onFfn = { ...fic('Net Side', { fandom: 'Harry Potter', ship: 'Draco M./Hermione G.', tags: ['Romance'], site: 'ffn', words: 4000 }), characters: ['Draco M.', 'Hermione G.'] };
+  const other = fic('Elsewhere', { fandom: 'Pokémon', ship: 'Ash K./Misty W.', tags: ['Adventure'], site: 'ffn', words: 9000 });
+  const mine = fic('Mine Already', { fandom: 'Harry Potter - J. K. Rowling', ship: 'Hermione Granger/Draco Malfoy', tags: ['Angst'] });
+  await s.call('POST', '/v1/observations', { works: [onAo3, onFfn, other, mine] }, t);
+  const found = async (q: string) => (await s.call('GET', `/v1/discover/search?sort=title&q=${encodeURIComponent(q)}`, undefined, t)).body.works.map((w: { title: string }) => w.title);
+
+  // One fandom in the filter, whatever each site calls it.
+  const fandoms = (await s.call('GET', '/v1/discover/fandoms', undefined, t)).body.fandoms;
+  assert.deepEqual(fandoms.map((f: { key: string; works: number; names: number }) => [f.key, f.works, f.names]), [['harry potter', 3, 2], ['pokemon', 1, 1]]);
+  assert.equal(fandoms[0].fandom, 'Harry Potter - J. K. Rowling', 'shown under the name most fics use');
+  assert.deepEqual((await s.call('GET', '/v1/discover/search?sort=title&fandom=harry%20potter', undefined, t)).body.works.map((w: { title: string }) => w.title), ['Archive Side', 'Mine Already', 'Net Side']);
+  assert.equal((await s.call('GET', '/v1/discover/search?fandom=Harry%20Potter%20-%20J.%20K.%20Rowling', undefined, t)).body.total, 3, 'a site\'s own name for the fandom works as the filter too');
+
+  // Aimed words: by pairing in either order and spelling, by character, without a tag.
+  assert.deepEqual(await found('pairing:draco/hermione'), ['Archive Side', 'Mine Already', 'Net Side']);
+  assert.deepEqual(await found('pairing:"Hermione Granger/Draco Malfoy" -tag:angst'), ['Archive Side', 'Net Side']);
+  assert.deepEqual(await found('character:"hermione granger" site:ffn'), ['Net Side']);
+  assert.deepEqual(await found('fandom:"harry potter" words>50k'), ['Archive Side']);
+  assert.deepEqual(await found('fandom:potter words<5000'), ['Net Side']);
+  assert.deepEqual(await found('complete:yes'), ['Archive Side']);
+  assert.deepEqual(await found('-fandom:potter'), ['Elsewhere']);
+  // Plain words: accents and punctuation do not matter, and the summary is searched.
+  assert.deepEqual(await found('pokemon'), ['Elsewhere']);
+  assert.deepEqual(await found('lighthouse letter'), ['Archive Side']);
+  assert.deepEqual(await found('re:zero'), [], 'something that only looks like an aimed word is a plain word');
+
+  // Suggestions: hoarding the AO3 fic makes the FanFiction.Net one a match, by fandom and pairing.
+  await s.call('PUT', '/v1/library', { work: ref(mine), status: 'finished' }, t);
+  const recs = await s.call('GET', '/v1/discover/recommendations', undefined, t);
+  assert.deepEqual(titles(recs).sort(), ['Archive Side', 'Net Side']);
+  const net = recs.body.recommendations.find((r: { work: { title: string } }) => r.work.title === 'Net Side');
+  assert.deepEqual(net.reasons.map((r: { kind: string; tag: string }) => [r.kind, r.tag]).sort(), [['fandom', 'Harry Potter'], ['relationship', 'Draco M./Hermione G.']], 'the reason is given in the suggested fic\'s own wording');
 });

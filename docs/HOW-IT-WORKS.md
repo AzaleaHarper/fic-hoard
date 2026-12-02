@@ -106,10 +106,26 @@ tags, or matches something asked for outright. Fics carrying a tag on the
 reader's never-suggest list, and fics marked "not interested", are never
 suggested.
 
-Tags are compared as written. The same fandom named differently on two
-sites counts as two fandoms.
 
-## What is stored about a person
+## One name for one thing
+
+Sites write the same fandom, character and pairing differently: "Harry
+Potter - J. K. Rowling" on one, "Harry Potter" on another; "Hermione
+Granger/Draco Malfoy" on one, "Draco M., Hermione G." on another. Beside
+each tag as its site wrote it, the server keeps a **key** that comes out the
+same for both (the rules are in `packages/core/src/names.ts`). Search, the
+fandom filter and suggestions compare keys; what is shown is always the
+site's own wording.
+
+So one search covers every site: words are looked for in titles, tags,
+authors and summaries, and a word can be aimed (`pairing:hermione/draco`,
+`character:"luz noceda"`, `fandom:"owl house"`, `-tag:angst`, `words>50k`,
+`complete:yes`, `site:ao3`). The full list is in [API.md](API.md).
+
+The rules are simple on purpose. They do not know nicknames, ship names
+("Dramione") or translated titles, and they do not yet notice the same fic
+posted on two sites.
+
 
 - A username and a one-way hash of the password. An email address only if
   one is given.

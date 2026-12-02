@@ -4,7 +4,7 @@
  * own shelves and signals. Nothing leaves the reader's account, and nothing a
  * reader says here counts for or against a fic for anyone else.
  */
-import { adapterFor } from '@fic-hoard/core';
+import { adapterFor, fandomKey, fold, nameKey, personKey } from '@fic-hoard/core';
 import type { WorkRef } from '@fic-hoard/core';
 import { ensureWork } from './catalogue.ts';
 import type { WorkRow } from './catalogue.ts';
@@ -108,25 +108,107 @@ export interface SearchOptions {
   offset: number;
 }
 
+/** What a reader typed into the search box, taken apart. */
+export interface ParsedQuery {
+  /** Plain words: each must be somewhere in the title, a tag or the summary. `not` reverses it. */
+  words: { text: string; not: boolean }[];
+  /** "fandom:x", "pairing:a/b", "character:x", "tag:x", "author:x": each must match a tag of that kind. */
+  fields: { kind: string; value: string; not: boolean }[];
+  site?: string;
+  complete?: boolean;
+  minWords?: number;
+  maxWords?: number;
+  rating?: string;
+  language?: string;
+}
+
+const FIELD_KINDS: Record<string, string> = {
+  fandom: 'fandom', pairing: 'relationship', ship: 'relationship', relationship: 'relationship',
+  character: 'character', char: 'character', tag: 'tag', author: 'author', by: 'author',
+};
+const amount = (digits: string, k: string | undefined) => Number(digits.replace(/,/g, '')) * (k ? 1000 : 1);
+
+/**
+ * Take a search apart. Plain words search everything; a word can be aimed:
+ *   fandom:"harry potter"   pairing:hermione/draco   character:luz   tag:"slow burn"   author:someone
+ *   site:ao3   complete:yes   words>50k   words<5000   rating:teen   language:english
+ * A leading "-" means "without": -tag:angst, -crossover. Anything not understood is a plain word.
+ */
+export function parseQuery(q: string): ParsedQuery {
+  const out: ParsedQuery = { words: [], fields: [] };
+  for (const m of q.matchAll(/(-?)(?:([A-Za-z]+)(:|[<>]=?))?(?:"([^"]*)"|(\S+))/g)) {
+    if (out.words.length + out.fields.length >= 12) break;
+    const not = m[1] === '-';
+    const key = m[2]?.toLowerCase();
+    const op = m[3];
+    const value = (m[4] ?? m[5] ?? '').trim();
+    if (!value) continue;
+    const size = /^([\d,]+)(k)?$/i.exec(value);
+    if (key === 'words' && size && op !== ':') {
+      if (op!.startsWith('>')) out.minWords = amount(size[1]!, size[2]);
+      else out.maxWords = amount(size[1]!, size[2]);
+    } else if (key && op === ':' && FIELD_KINDS[key]) out.fields.push({ kind: FIELD_KINDS[key]!, value, not });
+    else if (key === 'site' && op === ':' && adapterFor(value.toLowerCase())) out.site = value.toLowerCase();
+    else if (key === 'complete' && op === ':' && /^(yes|no|true|false)$/i.test(value)) out.complete = /^(yes|true)$/i.test(value) !== not;
+    else if (key === 'rating' && op === ':') out.rating = value;
+    else if ((key === 'language' || key === 'lang') && op === ':') out.language = value;
+    else out.words.push({ text: (key ? `${m[2]}${op}` : '') + value, not });
+  }
+  return out;
+}
+
+const like = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
+
 export function searchCatalogue(db: Db, userId: number, o: SearchOptions): { total: number; inLibrary: number; works: Found[] } {
   const where = ["w.observed_at IS NOT NULL", "w.title <> ''"];
   const args: (string | number)[] = [];
-  for (const word of (o.q ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 8)) {
-    const like = `%${word.replace(/[\\%_]/g, '\\$&')}%`;
-    where.push("(w.title LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM work_tags t WHERE t.work_id = w.id AND t.tag LIKE ? ESCAPE '\\'))");
-    args.push(like, like);
+  const parsed = parseQuery(o.q ?? '');
+
+  // A plain word may be in the title, in any tag as its site wrote it, in any tag's key (so
+  // "pokemon" finds "Pokémon"), or in the summary.
+  for (const word of parsed.words) {
+    const key = fold(word.text);
+    where.push(`${word.not ? 'NOT ' : ''}(w.title LIKE ? ESCAPE '\\'
+      OR EXISTS (SELECT 1 FROM work_tags t WHERE t.work_id = w.id AND (t.tag LIKE ? ESCAPE '\\'${key ? " OR t.norm LIKE ? ESCAPE '\\'" : ''}))
+      OR json_extract(w.meta, '$.summary') LIKE ? ESCAPE '\\')`);
+    args.push(like(word.text), like(word.text), ...(key ? [like(key)] : []), like(word.text));
+  }
+  // An aimed word must match one tag of its kind: by what the site wrote, or by its key, which is
+  // the same on every site. A pairing matches when one pairing has everyone named, in any order.
+  for (const f of parsed.fields) {
+    const parts = f.kind === 'relationship' ? f.value.split(/\/|\s&\s/).map((p) => p.trim()).filter(Boolean) : [f.value];
+    const each = parts.map(() => "(t.tag LIKE ? ESCAPE '\\' OR t.norm LIKE ? ESCAPE '\\')").join(' AND ');
+    where.push(`${f.not ? 'NOT ' : ''}EXISTS (SELECT 1 FROM work_tags t WHERE t.work_id = w.id AND t.kind = ? AND ${each})`);
+    args.push(f.kind);
+    for (const p of parts) args.push(like(p), like((f.kind === 'relationship' ? personKey(p) : nameKey(f.kind, p)) || p));
   }
   if (o.fandom) {
-    where.push("EXISTS (SELECT 1 FROM work_tags t WHERE t.work_id = w.id AND t.kind = 'fandom' AND t.tag = ?)");
-    args.push(o.fandom);
+    // The fandom filter is by key, so one choice covers every site's name for that fandom.
+    where.push("EXISTS (SELECT 1 FROM work_tags t WHERE t.work_id = w.id AND t.kind = 'fandom' AND t.norm = ?)");
+    args.push(fandomKey(o.fandom));
   }
-  if (o.site) {
+  const site = o.site ?? parsed.site;
+  if (site) {
     where.push('w.site = ?');
-    args.push(o.site);
+    args.push(site);
   }
-  if (o.complete !== undefined) {
+  const complete = o.complete ?? parsed.complete;
+  if (complete !== undefined) {
     where.push('w.complete = ?');
-    args.push(o.complete ? 1 : 0);
+    args.push(complete ? 1 : 0);
+  }
+  if (parsed.minWords !== undefined) {
+    where.push('w.words >= ?');
+    args.push(parsed.minWords);
+  }
+  if (parsed.maxWords !== undefined) {
+    where.push('w.words <= ?');
+    args.push(parsed.maxWords);
+  }
+  for (const [field, value] of [['rating', parsed.rating], ['language', parsed.language]] as const) {
+    if (!value) continue;
+    where.push(`json_extract(w.meta, '$.${field}') LIKE ? ESCAPE '\\'`);
+    args.push(like(value));
   }
   const order = { updated: 'w.site_updated_at DESC', longest: 'w.words DESC', shortest: 'w.words ASC', title: 'w.title COLLATE NOCASE ASC' }[o.sort ?? 'updated'];
   const mine = 'EXISTS (SELECT 1 FROM library l WHERE l.user_id = ? AND l.work_id = w.id)';
@@ -139,9 +221,18 @@ export function searchCatalogue(db: Db, userId: number, o: SearchOptions): { tot
   return { total, inLibrary, works: rows.map((w) => found(db, userId, w)) };
 }
 
-/** Fandoms in the catalogue, most fics first: for the browse filter. */
-export function listFandoms(db: Db): { fandom: string; works: number }[] {
-  return db.prepare("SELECT tag AS fandom, COUNT(*) AS works FROM work_tags WHERE kind = 'fandom' GROUP BY tag ORDER BY works DESC, tag LIMIT 200").all() as unknown as { fandom: string; works: number }[];
+/**
+ * Fandoms in the catalogue, most fics first: for the browse filter. One entry per fandom,
+ * however many names the sites have for it; shown under the name most fics use.
+ */
+export function listFandoms(db: Db): { key: string; fandom: string; works: number; names: number }[] {
+  return db
+    .prepare(
+      `SELECT t.norm AS key, COUNT(DISTINCT t.work_id) AS works, COUNT(DISTINCT t.tag) AS names,
+              (SELECT n.tag FROM work_tags n WHERE n.kind = 'fandom' AND n.norm = t.norm GROUP BY n.tag ORDER BY COUNT(*) DESC, LENGTH(n.tag), n.tag LIMIT 1) AS fandom
+       FROM work_tags t WHERE t.kind = 'fandom' AND t.norm <> '' GROUP BY t.norm ORDER BY works DESC, fandom LIMIT 200`,
+    )
+    .all() as unknown as { key: string; fandom: string; works: number; names: number }[];
 }
 
 // --- recommendations ----------------------------------------------------------------------
@@ -195,14 +286,16 @@ export function recommend(db: Db, userId: number, opts: { limit: number; offset?
     )
     .all(userId) as unknown as { id: number; title: string; words: number | null; status: string | null; rating: number | null; signal: Signal | null; aspects: string | null }[];
 
-  const tagsFor = db.prepare('SELECT kind, tag FROM work_tags WHERE work_id = ?');
-  const featuresOf = (id: number, words: number | null): [string, string][] => {
-    const f = (tagsFor.all(id) as unknown as { kind: string; tag: string }[]).map((t) => [t.kind, t.tag] as [string, string]);
+  // Fics are compared by each tag's key, so the same fandom or pairing counts as shared whichever
+  // site each fic is on. `tag` is the site's own wording, kept for showing why.
+  const tagsFor = db.prepare('SELECT kind, tag, norm FROM work_tags WHERE work_id = ?');
+  const featuresOf = (id: number, words: number | null): [string, string, string][] => {
+    const f = (tagsFor.all(id) as unknown as { kind: string; tag: string; norm: string }[]).map((t) => [t.kind, t.tag, t.norm || t.tag.toLowerCase()] as [string, string, string]);
     const bucket = lengthBucket(words);
-    if (bucket) f.push(['length', bucket]);
+    if (bucket) f.push(['length', bucket, bucket]);
     return f;
   };
-  const key = (kind: string, tag: string) => `${kind}\n${tag.toLowerCase()}`;
+  const key = (kind: string, norm: string) => `${kind}\n${norm}`;
 
   // The reader's taste: a score per tag, remembering the strongest fic behind it.
   const taste = new Map<string, { score: number; because: string; strength: number; explicit: boolean }>();
@@ -214,9 +307,9 @@ export function recommend(db: Db, userId: number, opts: { limit: number; offset?
       : ({ finished: 1, reading: 0.5, waiting: 0.5, to_read: 0.25, dropped: -1 } as Record<string, number>)[s.status ?? ''] ?? 0;
     if (!weight) continue;
     const only = explicit && s.aspects ? new Set((JSON.parse(s.aspects) as Aspect[]).map((a) => ASPECT_KINDS[a])) : null;
-    for (const [kind, tag] of featuresOf(s.id, s.words)) {
+    for (const [kind, , norm] of featuresOf(s.id, s.words)) {
       if (only && only.size && !only.has(kind)) continue;
-      const k = key(kind, tag);
+      const k = key(kind, norm);
       const cur = taste.get(k) ?? { score: 0, because: s.title, strength: 0, explicit: false };
       cur.score += weight * (KIND_WEIGHT[kind] ?? 0.3);
       if (weight > cur.strength) Object.assign(cur, { because: s.title, strength: weight, explicit });
@@ -229,10 +322,10 @@ export function recommend(db: Db, userId: number, opts: { limit: number; offset?
 
   // How common each tag is, so that a rare shared tag counts for more than a ubiquitous one.
   const df = new Map<string, number>();
-  for (const r of db.prepare('SELECT kind, tag, COUNT(*) AS n FROM work_tags GROUP BY kind, tag').all() as unknown as { kind: string; tag: string; n: number }[]) df.set(key(r.kind, r.tag), r.n);
+  for (const r of db.prepare('SELECT kind, norm, COUNT(DISTINCT work_id) AS n FROM work_tags GROUP BY kind, norm').all() as unknown as { kind: string; norm: string; n: number }[]) df.set(key(r.kind, r.norm), r.n);
   const rarity = (k: string) => Math.log(1 + catalogue / (df.get(k) ?? 1));
 
-  const excluded = new Set(getExclusions(db, userId).map((t) => t.toLowerCase()));
+  const excluded = new Set(getExclusions(db, userId).map(fold));
   const candidates = db
     .prepare(
       `SELECT w.* FROM works w
@@ -247,11 +340,11 @@ export function recommend(db: Db, userId: number, opts: { limit: number; offset?
   const scored: { work: WorkRow; score: number; reasons: Reason[] }[] = [];
   for (const w of candidates) {
     const features = featuresOf(w.id, w.words);
-    if (features.some(([, tag]) => excluded.has(tag.toLowerCase()))) continue;
+    if (features.some(([, tag, norm]) => excluded.has(fold(tag)) || excluded.has(norm))) continue;
     let score = 0;
     const hits: { kind: string; tag: string; part: number; because: string; explicit: boolean }[] = [];
-    for (const [kind, tag] of features) {
-      const k = key(kind, tag);
+    for (const [kind, tag, norm] of features) {
+      const k = key(kind, norm);
       const t = taste.get(k);
       if (!t) continue;
       const part = t.score * (kind === 'length' ? 1 : rarity(k));

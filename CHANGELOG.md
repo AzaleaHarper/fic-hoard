@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.11.0
+
+**One search, whatever a site calls things.**
+
+- A fandom, character or pairing is now the same thing on every site:
+  "Harry Potter - J. K. Rowling" and "Harry Potter"; "Hermione
+  Granger/Draco Malfoy" and "Draco M., Hermione G.". The fandom filter has
+  one entry per fandom, and suggestions match across sites.
+- Search looks in summaries too, and ignores accents and punctuation.
+- A word can be aimed: `pairing:hermione/draco`, `character:"luz noceda"`,
+  `fandom:"owl house"`, `tag:"slow burn"`, `-tag:angst`, `author:someone`,
+  `words>50k`, `complete:yes`, `site:ao3`. "Search tips" under the search
+  box lists them.
+- Not yet: nicknames and ship names ("Dramione"), translated titles, and
+  noticing the same fic posted on two sites.
+- A server rebuilds its tag index once on first start after this update.
+
 ## 0.10.0
 
 - **Fic, not story.** Every screen, the browser script, the Android app and

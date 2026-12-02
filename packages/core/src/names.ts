@@ -1,0 +1,74 @@
+/**
+ * One name for one thing, whatever a site calls it.
+ *
+ * Sites write the same fandom, character and pairing differently:
+ *
+ *   Archive of Our Own    "Harry Potter - J. K. Rowling"      "Hermione Granger/Draco Malfoy"
+ *   FanFiction.Net        "Harry Potter"                      "[Draco M., Hermione G.]"
+ *
+ * Each function here turns a name into a KEY: a plain, lower-case form that comes out the
+ * same for both. Keys are only ever compared and searched; the name a site gave is what is
+ * shown. The rules are deliberately simple and will not catch everything (nicknames, ship
+ * names, translated titles): what they miss is a job for a list of aliases, not for cleverer
+ * guessing.
+ */
+
+/** Bump when the rules below change, so servers rebuild their keys. */
+export const NAMES_VERSION = 1;
+
+/** Lower case, no accents, no punctuation, single spaces. "&" reads as "and". */
+export function fold(s: string): string {
+  return s
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+/** "Avatar: The Last Airbender (Cartoon)" and "Avatar: Last Airbender" -> "avatar last airbender". */
+export function fandomKey(name: string): string {
+  let s = name;
+  // "原題 | English Title - Author": the last part is the one other sites use.
+  if (s.includes(' | ')) s = s.split(' | ').pop()!;
+  s = s.replace(/\([^)]*\)/g, ' '); // (TV), (2022), (Cartoon)
+  s = s.replace(/\s+-\s+All Media Types.*$/i, '').replace(/\s*&\s*Related Fandoms.*$/i, '');
+  // "Title - Author": drop the author.
+  const dash = s.lastIndexOf(' - ');
+  if (dash > 0) s = s.slice(0, dash);
+  const key = fold(s)
+    .split(' ')
+    .filter((w) => w !== 'the')
+    .join(' ')
+    .replace(/ (series|trilogy|saga)$/, '');
+  return key || fold(name);
+}
+
+/** "Hermione Granger", "Hermione G." and "Hermione Granger (Harry Potter)" -> "hermione g". */
+export function personKey(name: string): string {
+  const key = fold(name.replace(/\([^)]*\)/g, ' ').replace(/\s\|.*$/, ''));
+  const parts = key.split(' ').filter(Boolean);
+  // One name, or a description rather than a name ("Original Female Character"): keep it whole.
+  if (parts.length < 2 || parts[0] === 'original') return key;
+  return `${parts[0]} ${parts[parts.length - 1]![0]}`;
+}
+
+/** "Hermione Granger/Draco Malfoy" and "Draco M./Hermione G." -> "draco m/hermione g". "A & B" stays a friendship. */
+export function pairingKey(name: string): string {
+  const friends = !name.includes('/') && /\s&\s/.test(name);
+  const people = name
+    .split(friends ? /\s&\s/ : '/')
+    .map(personKey)
+    .filter(Boolean)
+    .sort();
+  return people.join(friends ? ' & ' : '/');
+}
+
+/** The key for a tag of the given kind (fandom, relationship, character, tag, author). */
+export function nameKey(kind: string, name: string): string {
+  if (kind === 'fandom') return fandomKey(name);
+  if (kind === 'relationship') return pairingKey(name);
+  if (kind === 'character') return personKey(name);
+  return fold(name);
+}

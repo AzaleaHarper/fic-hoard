@@ -285,7 +285,7 @@ try {
   check('Browse has its own address, and Discover stays lit in the navigation', (await page.path()) === '/discover/browse' && (await page.eval<string>(`document.querySelector('nav.main a[aria-current=page]').textContent`)).includes('Discover') && (await page.eval<string>(`document.querySelector('nav.tabs a[aria-current=page]').textContent`)) === 'Browse');
   check('Browse leaves out what is already in the hoard', !(await titles(page)).includes('An Invented Title') && (await titles(page)).includes('Zeta Unrelated'), await titles(page));
   await page.eval(`document.querySelector('input.search').dataset.same = 'yes'`);
-  await page.type('input[aria-label="Search the catalogue"]', 'invented');
+  await page.type('input[aria-label="Search the catalogue"]', 'invented title');
   await page.waitFor(`document.body.innerText.includes('already hoarded')`, 'the note about a match that is already hoarded');
   text = await page.text();
   check('searching for a fic already hoarded says so and points to the hoard', text.includes('Nothing unhoarded matches') && text.includes('1 match already hoarded: see your hoard'), text);
@@ -302,6 +302,20 @@ try {
 
   // Enough fics for several pages. Lists keep loading as the reader scrolls unless they say otherwise.
   await api(page, 'POST', '/observations', { works: Array.from({ length: 45 }, (_, i) => work(920000 + i, `Filler ${String(i + 1).padStart(2, '0')}`, 'Fandom One', i % 2 === 0, daysAgo(i + 1), 1000 * (i + 1))) });
+  // The same fandom and pairing as another site writes them.
+  await api(page, 'POST', '/observations', { works: [{ ...work(930001, 'Cross Site', 'The Fandom One (TV)', true, daysAgo(3), 9000), site: 'ffn', relationships: ['Bea S./Ada E.'] }] });
+  await page.goto(`${main.url}/discover/browse`);
+  await page.front();
+  await page.waitFor(`document.querySelectorAll('article').length === 20 && document.querySelectorAll('select[aria-label=Fandom] option').length > 1`, 'the catalogue and its fandoms');
+  check('a fandom is one choice in the filter, however many names the sites have for it', (await page.eval<string[]>(`[...document.querySelectorAll('select[aria-label=Fandom] option')].map((o) => o.textContent).filter((t) => /Fandom One/.test(t))`)).map((t) => t.replace(/\d+/, 'N')).join() === 'Fandom One (N)', await page.eval(`[...document.querySelectorAll('select[aria-label=Fandom] option')].map((o) => o.textContent)`));
+  await page.type('input[aria-label="Search the catalogue"]', 'pairing:bea/ada site:ffn');
+  await page.waitFor(`document.querySelectorAll('article').length === 1 && document.querySelector('article h3').textContent === 'Cross Site'`, 'the fic on the other site, found by its pairing written the other way round');
+  check('a pairing is found in either order and either spelling, and a word can be aimed at one site', (await page.text()).includes('1 unhoarded fic'), await page.text());
+  await page.clickSelector('details.tips summary');
+  check('search tips are one tap away, under the search box', (await page.eval<string>(`document.querySelector('details.tips').innerText`)).includes('pairing:hermione/draco') && (await page.eval<boolean>(`document.querySelector('details.tips').open`)));
+  await audit(page, 'discover (browse, search tips)');
+  await page.clickSelector('details.tips summary');
+  await page.eval(`document.querySelector('input.search').dataset.same = 'yes'`);
   const scrollY = () => page.eval<number>('Math.round(window.scrollY)');
   const steady = `!document.querySelector('.found-list').hasAttribute('aria-busy')`;
   await page.eval(`(() => { const s = document.querySelector('input.search'); s.value = ''; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);

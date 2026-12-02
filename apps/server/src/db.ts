@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { NAMES_VERSION, nameKey } from '@fic-hoard/core';
 
 export type Db = DatabaseSync;
 
@@ -136,6 +137,19 @@ const MIGRATIONS: string[] = [
   ALTER TABLE users ADD COLUMN invited_by INTEGER REFERENCES users(id) ON DELETE SET NULL;
   ALTER TABLE users ADD COLUMN disabled_at TEXT;
   `,
+  `
+  -- One name for one thing, whatever a site calls it: beside each tag as its site wrote it,
+  -- a key that comes out the same on every site (packages/core/src/names.ts). Searching,
+  -- the fandom filter and suggestions compare keys; the site's own wording is what is shown.
+  ALTER TABLE work_tags ADD COLUMN norm TEXT NOT NULL DEFAULT '';
+  CREATE INDEX work_tags_norm ON work_tags (kind, norm);
+
+  -- Small facts the server keeps about its own data (which rules its keys were built with).
+  CREATE TABLE app_state (
+    key    TEXT PRIMARY KEY,
+    value  TEXT NOT NULL
+  ) WITHOUT ROWID;
+  `,
 ];
 
 export function openDb(path: string): Db {
@@ -149,6 +163,7 @@ export function openDb(path: string): Db {
     });
   }
   reindexIfEmpty(db);
+  rekeyIfStale(db);
   return db;
 }
 
@@ -168,8 +183,19 @@ export function tagsOf(meta: { fandoms?: string[]; relationships?: string[]; cha
 
 export function indexTags(db: Db, workId: number, meta: Parameters<typeof tagsOf>[0]): void {
   db.prepare('DELETE FROM work_tags WHERE work_id = ?').run(workId);
-  const insert = db.prepare('INSERT OR IGNORE INTO work_tags (work_id, kind, tag) VALUES (?, ?, ?)');
-  for (const [kind, tag] of tagsOf(meta)) insert.run(workId, kind, tag);
+  const insert = db.prepare('INSERT OR IGNORE INTO work_tags (work_id, kind, tag, norm) VALUES (?, ?, ?, ?)');
+  for (const [kind, tag] of tagsOf(meta)) insert.run(workId, kind, tag, nameKey(kind, tag));
+}
+
+/** Keys built with older rules (or none) are rebuilt once, on start. */
+function rekeyIfStale(db: Db): void {
+  const held = db.prepare("SELECT value FROM app_state WHERE key = 'names_version'").get() as { value: string } | undefined;
+  if (held?.value === String(NAMES_VERSION)) return;
+  const works = db.prepare('SELECT id, meta FROM works WHERE observed_at IS NOT NULL').all() as unknown as { id: number; meta: string }[];
+  tx(db, () => {
+    for (const w of works) indexTags(db, w.id, JSON.parse(w.meta));
+    db.prepare("INSERT INTO app_state (key, value) VALUES ('names_version', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(String(NAMES_VERSION));
+  });
 }
 
 /** A catalogue that predates the tag index gets it built once, on start. */
