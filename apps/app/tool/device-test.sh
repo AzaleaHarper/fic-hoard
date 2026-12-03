@@ -172,6 +172,20 @@ for _ in $(seq 1 180); do
   sleep 1
 done
 [ -n "$TOLD" ] || failed old-shell "inside the app before this one, this app did not say who is signed in"
+# And it is on the screen there: the Home of someone whose hoard is empty, as the phone itself
+# describes the screen (what a screen reader would be given). A picture is kept, for review.
+DRAWN=
+for _ in $(seq 1 90); do
+  NOW="$(screen || true)"
+  if printf '%s' "$NOW" | grep -q -F 'Your hoard is empty'; then
+    DRAWN=yes
+    break
+  fi
+  calm "$NOW" || true
+  sleep 1
+done
+[ -n "$DRAWN" ] || failed old-shell "inside the app before this one, this app's Home did not come to the screen"
+adb exec-out screencap -p > "$OUT/old-shell.png" || true
 adb shell am force-stop "$APP"
 adb uninstall "$APP" > /dev/null 2>&1 || true
 stop_env

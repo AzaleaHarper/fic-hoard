@@ -105,7 +105,7 @@ test('what a test on a device asks for from outside the app: a share and an open
       ['shell', 'am', 'start', '-W', '-n', 'app.fichoard/.MainActivity', '-a', 'android.intent.action.VIEW', '-d', `'https://archiveofourown.org/works/1234567/chapters/333'`],
     ]);
     // Not a link, not over https, with a gap in it, more than a line, nothing, another thing to do.
-    for (const [what, said] of [['open', 'archiveofourown.org/works/1'], ['open', 'http://archiveofourown.org/works/1'], ['open', 'https://a b'], ['share', 'one\ntwo'], ['share', ''], ['install', 'x']]) {
+    for (const [what, said] of [['open', 'archiveofourown.org/works/1'], ['open', 'http://archiveofourown.org/works/1'], ['open', 'https://a b'], ['share', 'one\ntwo'], ['share', ''], ['install', 'x']] as const) {
       assert.equal(await ask(what, said), 400, `${what} ${JSON.stringify(said)}`);
     }
     assert.equal(await ask('share', 'x', 'GET'), 400);

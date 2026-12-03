@@ -16,6 +16,8 @@ __pycache__/
 *.pyc
 tests/managers/out/
 tests/web/out/
+tests/script/out/
+tests/script/pictures/
 
 # Fetched once by apps/app/tool/web-fonts.ts.
 .cache/

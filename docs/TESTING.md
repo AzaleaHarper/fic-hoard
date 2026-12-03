@@ -29,6 +29,7 @@ server that people use, and no test signs in to a real account.
 |---|---|---|---|
 | App | `bash apps/app/tool/check.sh` | Flutter | The app (one codebase for Android and the browser): its state against the real server, every screen against a stand-in for it, each screen through the accessibility guidelines at phone and wide size, light and dark. A picture of every screen is kept. |
 | App in a browser | `npm run test:web` | Chromium (Playwright) | The app as built for the browser, served by the real server under its real content policy: nothing is fetched from anywhere else, sign-in survives a reload, addresses inside the app, a shared link, "Download my data". |
+| Browser script | `npm run test:script` | Chromium (Playwright) | The browser script on sample fic pages, against the real server: connecting with a code, a fic hoarded and its chapters marked read, the place in a chapter kept, a listing marked and hoarded, what a script on the page cannot do. Then what the app's reader runs in a site's page. Pictures of the panel are kept. |
 | Test environment | `npm run test:env` | Node | That an environment starts empty, shares nothing with another, and is gone when closed. |
 | Unit and API | `npm test` | Node | The server through its HTTP API with a real database in memory; the site adapters and the reader-view sanitiser on sample pages. |
 | Types | `npm run typecheck` | Node | Every TypeScript package. |

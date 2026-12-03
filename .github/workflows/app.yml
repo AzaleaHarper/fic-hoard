@@ -9,6 +9,7 @@ on:
       - apps/server/**
       - packages/**
       - tests/web/**
+      - tests/script/**
       - tests/env/**
       - package.json
       - package-lock.json
@@ -21,6 +22,7 @@ on:
       - apps/server/**
       - packages/**
       - tests/web/**
+      - tests/script/**
       - tests/env/**
       - Dockerfile
       - .dockerignore
@@ -130,12 +132,27 @@ jobs:
       - name: The web build in a browser
         run: npm run test:web
         working-directory: .
+      # What reads a fic site's page (the browser script, and what the app's reader runs in a page),
+      # on sample pages of the sites, in the same browser.
+      - name: The browser script on the sites' pages
+        run: npm run test:script
+        working-directory: .
+      # Its panel as it looked, for review.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: script-pictures
+          path: tests/script/pictures
+          if-no-files-found: ignore
+          retention-days: 14
       # What the browser did in a test that failed, step by step (open with `npx playwright show-trace`).
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
           name: web-test-traces
-          path: tests/web/out
+          path: |
+            tests/web/out
+            tests/script/out
           if-no-files-found: ignore
           retention-days: 14
       - run: flutter build apk --debug
