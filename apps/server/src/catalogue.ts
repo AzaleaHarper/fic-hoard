@@ -50,6 +50,9 @@ export function observe(db: Db, meta: WorkMeta, now: string): WorkRow {
   }
   // (`null` for the planned count is something said: "the writer does not know how many". Only silence keeps the old one.)
   if (meta.chaptersPlanned === undefined && held.chaptersPlanned !== undefined) keep.chaptersPlanned = held.chaptersPlanned;
+  // Nor is a finished fic made unfinished by a report that says nothing of how many chapters are to
+  // be (a forum's later reader pages and its lists do not say whether a story is complete).
+  if (meta.chaptersPlanned === undefined && !meta.complete && before.complete === 1) keep.complete = true;
   for (const k of ['authors', 'fandoms', 'relationships', 'characters', 'tags', 'warnings', 'categories', 'series'] as const) {
     if (!meta[k]?.length && held[k]?.length) (keep as Record<string, unknown>)[k] = held[k];
   }

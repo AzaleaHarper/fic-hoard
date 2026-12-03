@@ -626,3 +626,19 @@ test('catalogue: a rounded word count from a phone page does not replace an exac
   await s.call('POST', '/v1/observations', { works: [meta({ words: 11_000 })] }, t);
   assert.equal(await words(), 11_000, 'an exact count always wins');
 });
+
+test('catalogue: a report silent on how many chapters are to be does not make a finished fic unfinished', async () => {
+  const s = setup();
+  const t = await s.signUp();
+  const SB = { site: 'sb', siteWorkId: '4242' };
+  const forum = (over: Record<string, unknown> = {}) => ({ ...meta(over), ...SB });
+  await s.call('PUT', '/v1/library', { work: SB, meta: forum({ chaptersPosted: 12, chaptersPlanned: 12, complete: true }) }, t);
+  const work = async () => (await s.call('GET', '/v1/library/sb/4242', undefined, t)).body.work;
+  // A later reader page or a list: no count, no word on completeness (chaptersPlanned left out).
+  const { chaptersPlanned: _, chaptersPosted: __, ...silent } = forum({ updatedAt: '2026-01-02' });
+  await s.call('POST', '/v1/observations', { works: [silent] }, t);
+  assert.equal((await work()).complete, true, 'saying nothing is not saying "unfinished"');
+  assert.equal((await work()).chaptersPosted, 12);
+  await s.call('POST', '/v1/observations', { works: [forum({ chaptersPosted: 13, chaptersPlanned: null, complete: false, updatedAt: '2026-01-03' })] }, t);
+  assert.equal((await work()).complete, false, 'the writer took it up again: that is said, and taken');
+});

@@ -5,7 +5,8 @@
  * the page that device has just loaded (ChapterRead below), and keeps nothing.
  */
 
-export type SiteId = 'ao3' | 'ffn';
+/** ao3 Archive of Our Own, ffn FanFiction.Net, sb SpaceBattles, sv Sufficient Velocity. */
+export type SiteId = 'ao3' | 'ffn' | 'sb' | 'sv';
 
 /** Identifies one work on one site. */
 export interface WorkRef {
