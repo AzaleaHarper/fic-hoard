@@ -118,6 +118,8 @@
   "shelfDropped": "Dropped",
   "siteAo3": "Archive of Our Own",
   "siteFfn": "FanFiction.Net",
+  "siteSb": "SpaceBattles",
+  "siteSv": "Sufficient Velocity",
   "wordCount": "{count} words",
   "@wordCount": {
     "placeholders": {
@@ -752,6 +754,9 @@
   "foundNotInterested": "Not interested",
   "foundHidden": "You will not be shown this one again.",
   "siteShortAo3": "AO3",
+  "siteShortFfn": "FFN",
+  "siteShortSb": "SB",
+  "siteShortSv": "SV",
   "foundShowDetails": "Show details",
   "foundHideDetails": "Hide details",
   "factFandom": "Fandom",
@@ -807,6 +812,7 @@
   "factRelationships": "Relationships",
   "factAdditionalTags": "Additional Tags",
   "factGenres": "Genres",
+  "factForumTags": "Tags",
   "factWords": "Words",
   "wordsNumber": "{count}",
   "@wordsNumber": {

@@ -183,6 +183,9 @@ List<SiteSquare> siteSquares(AppLocalizations words, ListedFic work) {
           ink: _dark,
           said: words.squareInProgress,
         );
+  // The story forums rate nothing and say only of some fics that they are
+  // finished: a square for that, and none for what is not known.
+  if (isStoryForum(work.site)) return [if (work.complete) complete];
   if (work.site != 'ao3') {
     return [_ffnRating(words, details.rating), complete];
   }
@@ -284,8 +287,8 @@ SiteSquare _warnings(AppLocalizations words, List<String> warnings) {
   return (sign: '', icon: null, fill: _grey, ink: _dark, said: said);
 }
 
-/// "9/?", "9/12", "12/12" on Archive of Our Own; "12" on FanFiction.Net,
-/// which does not say how many there will be.
+/// "9/?", "9/12", "12/12" on Archive of Our Own; "12" elsewhere, where
+/// the site does not say how many there will be.
 String chaptersMark(ListedFic work) {
   final posted = work.chaptersPosted ?? 0;
   if (work.site != 'ao3') return '$posted';
@@ -295,8 +298,14 @@ String chaptersMark(ListedFic work) {
 
 /// What a fic's tags are called on its site: "Additional Tags" on Archive
 /// of Our Own, "Genres" on FanFiction.Net.
-String tagsName(AppLocalizations words, String site) =>
-    site == 'ao3' ? words.factAdditionalTags : words.factGenres;
+String tagsName(AppLocalizations words, String site) => site == 'ao3'
+    ? words.factAdditionalTags
+    : isStoryForum(site)
+    ? words.factForumTags
+    : words.factGenres;
+
+/// SpaceBattles and Sufficient Velocity: forums, whose fics are threads.
+bool isStoryForum(String site) => site == 'sb' || site == 'sv';
 
 /// "AO3 · English · Words: 48,200 · Chapters: 9/?": the line a site's
 /// listing ends with.
@@ -304,7 +313,7 @@ String statsLine(AppLocalizations words, ListedFic work) {
   final language = work.details.language;
   final length = work.words;
   return [
-    if (work.site == 'ao3') words.siteShortAo3 else siteName(words, work.site),
+    siteShortName(words, work.site),
     ?language,
     if (length != null) words.statsWords(length),
     if (work.known) words.statsChapters(chaptersMark(work)),

@@ -63,10 +63,31 @@ function pairs(doc: Document): Map<string, Element> {
   return out;
 }
 
+/** A forum's count as it writes it: "1,063" exactly; "130k", "9.1k", "1.2m" rounded. */
+export function forumCount(s: string | null | undefined): { n?: number; rounded: boolean } {
+  const t = clean(s).toLowerCase().replace(/,/g, '');
+  const m = /^(\d+(?:\.\d+)?)\s*([km]?)$/.exec(t);
+  if (!m) return { rounded: false };
+  const n = Number(m[1]) * (m[2] === 'k' ? 1_000 : m[2] === 'm' ? 1_000_000 : 1);
+  return Number.isFinite(n) ? { n: Math.round(n), rounded: m[2] !== '' } : { rounded: false };
+}
+
+/** A list row's own label -> value pairs ("Words 130k", "Threadmarks 14"): the first of each. */
+function rowPairs(row: Element): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const dl of row.querySelectorAll('dl')) {
+    const label = clean(dl.querySelector('dt')?.textContent).toLowerCase();
+    if (label && !out.has(label)) out.set(label, clean(dl.querySelector('dd')?.textContent));
+  }
+  return out;
+}
+
 /** The latest of the moments (unix seconds) found under `root`. */
 function latest(root: ParentNode | null | undefined, selector = 'time[data-timestamp]'): string | undefined {
   if (!root) return undefined;
-  const times = [...root.querySelectorAll(selector)].map((t) => Number(t.getAttribute('data-timestamp') ?? t.getAttribute('data-time'))).filter((n) => n > 0);
+  const times = [...root.querySelectorAll(selector)]
+    .filter((t) => !t.closest('.structItem-cell--latest, .structItem-latest-reply'))
+    .map((t) => Number(t.getAttribute('data-timestamp') ?? t.getAttribute('data-time'))).filter((n) => n > 0);
   return times.length ? unixToIsoDate(Math.max(...times)) : undefined;
 }
 
@@ -243,6 +264,9 @@ export function xenforo(forum: Forum): SiteAdapter {
         const title = clean(link?.textContent);
         if (!link || !id || !title || out.some((w) => w.siteWorkId === id)) continue;
         const author = own(row, '.structItem-minor a.username, .contentRow-minor a.username, a.username');
+        // A story library's row says how long the story is, and how many threadmarks it has.
+        const about = rowPairs(row);
+        const words = forumCount(about.get('words'));
         out.push({
           ...ref(id),
           title,
@@ -252,7 +276,11 @@ export function xenforo(forum: Forum): SiteAdapter {
           warnings: [],
           categories: [],
           complete: false,
-          updatedAt: latest(row),
+          words: words.n,
+          ...(words.n != null && words.rounded ? { wordsRounded: true } : {}),
+          chaptersPosted: forumCount(about.get('threadmarks')).n,
+          // (Not the latest reply: readers' comments are no update to the story.)
+          updatedAt: latest(row, 'time[data-timestamp]:not(.structItem-latestDate)'),
           series: [],
         });
       }

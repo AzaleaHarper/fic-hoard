@@ -193,6 +193,21 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
       showSitesSearched(tester, words: 'lantern'),
   'Browse, a site that lists nothing and one that does not answer': (tester) =>
       showSitesSearched(tester, words: 'treatise', balk: true),
+  'Browse, a story forum searched too': (tester) =>
+      showSitesSearched(tester, words: 'lantern', forum: true),
+  "Browse, a story forum's fic in the list": (tester) async {
+    await showSitesSearched(tester, words: 'lantern', forum: true);
+    await tester.scrollUntilVisible(
+      find.text('The Lantern Keeper (Original/Fantasy)'),
+      200,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+  },
   'the hoard, a fic shaped like a real one opened under Manage':
       (tester) async {
         final hoard = FakeHoard();
@@ -683,13 +698,41 @@ Future<void> _people(WidgetTester tester) async {
 /// every place: Archive of Our Own and FanFiction.Net list fics shaped
 /// like real ones; or, when [balk], one lists nothing and the other does
 /// not answer.
+///
+/// With [forum], SpaceBattles is ticked too, and its story library lists a
+/// thread whose title has the words.
 Future<void> showSitesSearched(
   WidgetTester tester, {
   required String words,
   bool balk = false,
+  bool forum = false,
 }) async {
   final hoard = FakeHoard();
   final phone = FakePhone()..lister = FakeLister();
+  if (forum) {
+    phone.lister!.put(
+      siteListing('sb', words),
+      listingOf([
+        {
+          ...fic(
+            site: 'sb',
+            id: '4242',
+            title: 'The Lantern Keeper (Original/Fantasy)',
+            authors: ['Quillfeather'],
+            fandoms: ['original'],
+            relationships: [],
+            tags: ['fantasy', 'slow burn'],
+            summary: null,
+            chapters: 14,
+            planned: null,
+            words: 130000,
+            updatedAt: '2026-06-18',
+          ),
+          'characters': ['mira vell'],
+        },
+      ]),
+    );
+  }
   if (balk) {
     phone.lister!.put(siteListing('ffn', words), null);
   } else {
@@ -746,10 +789,12 @@ Future<void> showSitesSearched(
         ]),
       );
   }
+  final store = await realShapedPhone(hoard);
+  if (forum) await store.write(StoreKey.searchIn, 'server,ao3,ffn,sb');
   await pumpApp(
     tester,
     hoard: hoard,
-    store: await realShapedPhone(hoard),
+    store: store,
     location: '/discover/browse',
     reader: phone.reader,
   );

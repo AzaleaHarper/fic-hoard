@@ -93,13 +93,17 @@ class FoundList {
 }
 
 /// Where Browse can search: the reader's catalogue, and the fic sites.
-const searchPlaces = ['server', 'ao3', 'ffn'];
+const searchPlaces = ['server', 'ao3', 'ffn', 'sb', 'sv'];
+
+/// The places searched until the reader chooses: the server and the two
+/// largest sites.
+const searchFirst = ['server', 'ao3', 'ffn'];
 
 /// One place's part of a search of the sites with the catalogue.
 class PlaceRun {
   new(this.place, {this.address});
 
-  /// `server`, `ao3` or `ffn`.
+  /// `server`, or a site's short name (`ao3`, `ffn`, `sb`, `sv`).
   final String place;
 
   /// A site's: the page of its own search that was read (to be opened,
@@ -177,7 +181,9 @@ class Discover extends ChangeNotifier {
 
   /// Where Browse searches ([searchPlaces]), as the reader ticked it.
   Set<String> get searchIn => _searchIn;
-  Set<String> _searchIn = {...searchPlaces};
+  // (The forums wait to be ticked: each place ticked is a page read out
+  // of sight at every search.)
+  Set<String> _searchIn = {...searchFirst};
   bool _searchInLoaded = false;
 
   /// True when Browse is a search of the sites with the catalogue: one
@@ -560,6 +566,22 @@ class Discover extends ChangeNotifier {
         continue;
       }
       if (!chosen.accepts(work)) continue;
+      // A site that cannot be asked for words (a forum's story library):
+      // what it lists is kept to them here, by name, writer and tags.
+      final words = _query.q;
+      if (!siteSearchesWords(site) &&
+          !mentionsAll(
+            [
+              work.title,
+              ...work.details.authors,
+              ...work.details.fandoms,
+              ...work.details.characters,
+              ...work.details.tags,
+            ].join(' '),
+            words,
+          )) {
+        continue;
+      }
       works.add(work);
       _listed[work.key] = meta;
     }

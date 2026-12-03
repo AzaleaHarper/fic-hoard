@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { adapterFor, resolve, sb, siteOf, sv } from '../src/index.ts';
+import { forumCount } from '../src/adapters/xenforo.ts';
 
 function doc(name: string): Document {
   const html = readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
@@ -95,9 +96,21 @@ test('forums: a forum list and a search are listings; the pinned rules are not f
   assert.deepEqual(first!.authors.map((a) => a.name), ['Quillfeather']);
   assert.deepEqual(first!.fandoms, ['lighthouse world']);
   assert.deepEqual(first!.tags, ['adventure']);
-  assert.equal(first!.updatedAt, '2024-02-01');
+  assert.equal(first!.updatedAt, '2024-02-01', 'the newest threadmark, not the latest reply (2024-12-03)');
+  assert.equal(first!.words, 130_000);
+  assert.equal(first!.wordsRounded, true, '"130k" is a rounded count');
+  assert.equal(first!.chaptersPosted, 14);
   assert.equal(first!.chaptersPlanned, undefined, 'a list does not say whether a fic is complete');
   assert.deepEqual(second!.authors.map((a) => a.name), ['Plumtree']);
   assert.deepEqual(sb.listingAnchors(d).map((a) => a.siteWorkId), ['1', '4242', '5151'], 'every row is marked, the rules too: marks say only what is hoarded');
   assert.equal(sb.nextPage!(d, 'https://forums.spacebattles.com/forums/creative-writing.18/'), 'https://forums.spacebattles.com/forums/creative-writing.18/page-2?order=last_threadmark&direction=desc');
+});
+
+test('forums: counts as the forum writes them', () => {
+  assert.deepEqual(forumCount('1,063'), { n: 1063, rounded: false });
+  assert.deepEqual(forumCount('130k'), { n: 130_000, rounded: true });
+  assert.deepEqual(forumCount('9.1K'), { n: 9_100, rounded: true });
+  assert.deepEqual(forumCount('1.2m'), { n: 1_200_000, rounded: true });
+  assert.deepEqual(forumCount('lots'), { rounded: false });
+  assert.deepEqual(forumCount(undefined), { rounded: false });
 });

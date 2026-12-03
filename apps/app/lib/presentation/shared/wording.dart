@@ -30,6 +30,8 @@ String shelfName(AppLocalizations words, Shelf shelf, {bool long = false}) =>
 String siteName(AppLocalizations words, String site) => switch (site) {
   'ao3' => words.siteAo3,
   'ffn' => words.siteFfn,
+  'sb' => words.siteSb,
+  'sv' => words.siteSv,
   _ => site,
 };
 
@@ -96,3 +98,12 @@ bool _everyRegionKnown = false;
 /// A whole number as the reader's language writes it: 41,250.
 String number(BuildContext context, int value) =>
     NumberFormat.decimalPattern(_formats(context)).format(value);
+
+/// A site's name where room is short (a card's last line): "AO3", "SB",
+/// "SV"; FanFiction.Net, whose name is short enough, as it is.
+String siteShortName(AppLocalizations words, String site) => switch (site) {
+  'ao3' => words.siteShortAo3,
+  'sb' => words.siteShortSb,
+  'sv' => words.siteShortSv,
+  _ => siteName(words, site),
+};

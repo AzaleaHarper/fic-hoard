@@ -65,14 +65,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Checkbox tick(WidgetTester tester, String place) => tester.widget<Checkbox>(
-    find.descendant(
-      of: find.ancestor(of: find.text(place), matching: find.byType(InkWell)),
-      matching: find.byType(Checkbox),
-    ),
-  );
+  // A place's chip, by the short name on it ("AO3", "FFN", "Your server").
+  FilterChip tick(WidgetTester tester, String place) =>
+      tester.widget<FilterChip>(
+        find.ancestor(of: find.text(place), matching: find.byType(FilterChip)),
+      );
 
-  bool ticked(WidgetTester tester, String place) => tick(tester, place).value!;
+  bool ticked(WidgetTester tester, String place) =>
+      tick(tester, place).selected;
 
   testWidgets('the sites are searched with the catalogue: one list, newest '
       'update first, each card saying its site', (tester) async {
@@ -82,12 +82,13 @@ void main() {
       ..put(_ffn, listingOf([_lantern('ffn', '921', '2026-05-20')]));
     await browse(tester);
 
-    for (final place in [
-      'Your server',
-      'Archive of Our Own',
-      'FanFiction.Net',
-    ]) {
+    for (final place in ['Your server', 'AO3', 'FFN']) {
       expect(ticked(tester, place), isTrue, reason: place);
+    }
+    // The forums wait to be ticked: each place ticked is a page read out of
+    // sight at every search.
+    for (final place in ['SB', 'SV']) {
+      expect(ticked(tester, place), isFalse, reason: place);
     }
     await search(tester, 'lantern');
 
@@ -125,12 +126,12 @@ void main() {
     phone.lister!.put(_ao3, listingOf([_lantern('ao3', '911', '2026-06-01')]));
     await browse(tester);
 
-    await press(tester, 'FanFiction.Net');
+    await press(tester, 'FFN');
     await press(tester, 'Your server');
 
     expect(await store.read(StoreKey.searchIn), 'ao3');
     // The last one ticked cannot be unticked.
-    expect(tick(tester, 'Archive of Our Own').onChanged, isNull);
+    expect(tick(tester, 'AO3').onSelected, isNull);
 
     await search(tester, 'lantern', box: 'Search the sites');
     expect(phone.lister!.asked, [_ao3]);
@@ -138,7 +139,7 @@ void main() {
 
     // The app opened again.
     await browse(tester);
-    expect(ticked(tester, 'Archive of Our Own'), isTrue);
+    expect(ticked(tester, 'AO3'), isTrue);
     expect(ticked(tester, 'Your server'), isFalse);
   });
 

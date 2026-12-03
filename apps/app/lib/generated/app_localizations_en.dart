@@ -236,6 +236,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get siteFfn => 'FanFiction.Net';
 
   @override
+  String get siteSb => 'SpaceBattles';
+
+  @override
+  String get siteSv => 'Sufficient Velocity';
+
+  @override
   String wordCount(int count) {
     final intl.NumberFormat countNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);
@@ -1288,6 +1294,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get siteShortAo3 => 'AO3';
 
   @override
+  String get siteShortFfn => 'FFN';
+
+  @override
+  String get siteShortSb => 'SB';
+
+  @override
+  String get siteShortSv => 'SV';
+
+  @override
   String get foundShowDetails => 'Show details';
 
   @override
@@ -1375,6 +1390,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get factGenres => 'Genres';
+
+  @override
+  String get factForumTags => 'Tags';
 
   @override
   String get factWords => 'Words';

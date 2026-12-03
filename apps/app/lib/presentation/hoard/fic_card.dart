@@ -73,7 +73,11 @@ class FicCard extends StatelessWidget {
                 ),
                 if (!known) Text(words.cardUnknown, style: muted),
                 if (known)
-                  StateLine(complete: work.complete, updatedAt: work.updatedAt),
+                  StateLine(
+                    complete: work.complete,
+                    updatedAt: work.updatedAt,
+                    saysUnfinished: !isStoryForum(work.site),
+                  ),
                 if (position != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),

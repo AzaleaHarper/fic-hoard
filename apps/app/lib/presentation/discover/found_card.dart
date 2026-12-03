@@ -86,6 +86,7 @@ class FoundCard extends StatelessWidget {
                   complete: work.complete,
                   updatedAt: work.updatedAt,
                   brief: true,
+                  saysUnfinished: !isStoryForum(work.site),
                 ),
                 // The strongest reason only: the card says why in a line
                 // or two; the rest is under the details.

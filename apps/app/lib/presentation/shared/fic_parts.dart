@@ -60,10 +60,15 @@ class StateLine extends StatelessWidget {
     required this.complete,
     required this.updatedAt,
     this.brief = false,
+    this.saysUnfinished = true,
     super.key,
   });
 
   final bool complete;
+
+  /// False where the site says only of some fics that they are finished
+  /// (the story forums): a fic not said to be is not thereby "In progress".
+  final bool saysUnfinished;
 
   /// The day of its last update, as its site gives it. Null: not known.
   final String? updatedAt;
@@ -86,7 +91,7 @@ class StateLine extends StatelessWidget {
               words.stateLastChapter(longDate(context, updated)),
           ]
         : [
-            words.stateInProgress,
+            if (saysUnfinished) words.stateInProgress,
             if (updated == null || days == null)
               words.stateUpdateUnknown
             else if (brief)
@@ -95,8 +100,11 @@ class StateLine extends StatelessWidget {
               words.stateUpdated(ago(words, days), longDate(context, updated)),
             if (stale) words.stateAbandoned,
           ];
+    final said = parts.join(' · ');
     final line = Text(
-      parts.join(' · '),
+      // (A line that starts with what is otherwise its second part starts
+      // with a capital all the same.)
+      said.isEmpty ? said : said[0].toUpperCase() + said.substring(1),
       style: theme.textTheme.bodyMedium?.copyWith(
         fontWeight: FontWeight.w600,
         color: complete

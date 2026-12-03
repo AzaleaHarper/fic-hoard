@@ -966,8 +966,8 @@ void main() {
       await browse(tester);
       await searchCatalogue(tester, 'slow burn');
 
-      await press(tester, 'Search Archive of Our Own');
-      await press(tester, 'Search FanFiction.Net');
+      await press(tester, 'Search AO3');
+      await press(tester, 'Search FFN');
 
       expect(opened, [_onAo3, _onFfn]);
     });
@@ -977,8 +977,8 @@ void main() {
       await browse(tester);
 
       expect(find.text('On the sites'), findsOneWidget);
-      await press(tester, 'Search Archive of Our Own');
-      await press(tester, 'Search FanFiction.Net');
+      await press(tester, 'Search AO3');
+      await press(tester, 'Search FFN');
 
       expect(opened, [
         'https://archiveofourown.org/works/search',

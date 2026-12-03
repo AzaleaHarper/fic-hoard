@@ -14,6 +14,7 @@ import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/tab_chip.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
+import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
 import 'package:flutter/semantics.dart';
 import 'package:go_router/go_router.dart';
@@ -515,11 +516,12 @@ class _OnTheSites extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final (site, name) in [
-                ('ao3', said.siteAo3),
-                ('ffn', said.siteFfn),
-              ])
-                link(siteSearch(site, words), said.browseSearchOn(name)),
+              // (Short names: four sites' buttons stay one or two rows.)
+              for (final site in searchPlaces.where((p) => p != 'server'))
+                link(
+                  siteSearch(site, words),
+                  said.browseSearchOn(placeShortName(said, site)),
+                ),
             ],
           ),
           if (fandoms.isNotEmpty) ...[
@@ -546,11 +548,23 @@ class _OnTheSites extends StatelessWidget {
 class _SearchIn extends StatelessWidget {
   const new();
 
+  void _toggle(Discover discover, Set<String> ticked, String place) {
+    if (ticked.length == 1 && ticked.contains(place)) return;
+    unawaited(
+      discover.searchOnly(
+        ticked.contains(place)
+            ? ({...ticked}..remove(place))
+            : {...ticked, place},
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final words = AppLocalizations.of(context);
     final discover = context.watch<Discover>();
     final ticked = discover.searchIn;
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Semantics(
@@ -566,24 +580,37 @@ class _SearchIn extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleSmall,
               ),
             ),
+            const SizedBox(height: 4),
+            // Short names, one small chip each: five places fit a phone's
+            // width without becoming a list of their own. (The full name
+            // is what a screen reader says, and what a long press shows.)
             Wrap(
-              spacing: 4,
+              spacing: 6,
+              runSpacing: 6,
               children: [
                 for (final place in searchPlaces)
-                  _Tick(
-                    name: placeName(words, place),
-                    on: ticked.contains(place),
+                  FilterChip(
+                    label: Text(
+                      placeShortName(words, place),
+                      style: ticked.contains(place)
+                          ? TextStyle(color: scheme.onPrimary)
+                          : null,
+                    ),
+                    // (Filled as strongly as the For you / Browse switch:
+                    // which are ticked shows in dark as well as light.)
+                    selectedColor: scheme.primary,
+                    // (Its full name: what a screen reader adds, and what a
+                    // long press shows.)
+                    tooltip: placeName(words, place),
+                    selected: ticked.contains(place),
+                    // (Filled is ticked: a tick mark as well makes each chip
+                    // wider, and the row two rows on a phone.)
+                    showCheckmark: false,
                     // (The last place ticked stays ticked: somewhere is
                     // searched.)
-                    onChanged: ticked.length == 1 && ticked.contains(place)
+                    onSelected: ticked.length == 1 && ticked.contains(place)
                         ? null
-                        : (on) => unawaited(
-                            discover.searchOnly(
-                              on
-                                  ? {...ticked, place}
-                                  : ({...ticked}..remove(place)),
-                            ),
-                          ),
+                        : (_) => _toggle(discover, ticked, place),
                   ),
               ],
             ),
@@ -594,52 +621,15 @@ class _SearchIn extends StatelessWidget {
   }
 }
 
-/// A box to tick and its words, the whole of it pressable, as small as
-/// a finger allows.
-class _Tick extends StatelessWidget {
-  const new({required this.name, required this.on, required this.onChanged});
-
-  final String name;
-  final bool on;
-
-  /// Null: it cannot be changed.
-  final ValueChanged<bool>? onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final changed = onChanged;
-    return MergeSemantics(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: changed == null ? null : () => changed(!on),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Checkbox(
-                  value: on,
-                  onChanged: changed == null
-                      ? null
-                      : (value) => changed(value ?? false),
-                ),
-                Flexible(child: Text(name)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// What a place Browse searches is called.
-String placeName(AppLocalizations words, String place) => switch (place) {
+String placeName(AppLocalizations words, String place) =>
+    place == 'server' ? words.placeServer : siteName(words, place);
+
+/// What a place Browse searches is called on its chip: "AO3", "FFN"...
+String placeShortName(AppLocalizations words, String place) => switch (place) {
   'server' => words.placeServer,
-  'ao3' => words.siteAo3,
-  _ => words.siteFfn,
+  'ffn' => words.siteShortFfn,
+  _ => siteShortName(words, place),
 };
 
 /// How far each place searched has got, and what to do where one could

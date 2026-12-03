@@ -460,6 +460,18 @@ abstract class AppLocalizations {
   /// **'FanFiction.Net'**
   String get siteFfn;
 
+  /// No description provided for @siteSb.
+  ///
+  /// In en, this message translates to:
+  /// **'SpaceBattles'**
+  String get siteSb;
+
+  /// No description provided for @siteSv.
+  ///
+  /// In en, this message translates to:
+  /// **'Sufficient Velocity'**
+  String get siteSv;
+
   /// No description provided for @wordCount.
   ///
   /// In en, this message translates to:
@@ -1738,6 +1750,24 @@ abstract class AppLocalizations {
   /// **'AO3'**
   String get siteShortAo3;
 
+  /// No description provided for @siteShortFfn.
+  ///
+  /// In en, this message translates to:
+  /// **'FFN'**
+  String get siteShortFfn;
+
+  /// No description provided for @siteShortSb.
+  ///
+  /// In en, this message translates to:
+  /// **'SB'**
+  String get siteShortSb;
+
+  /// No description provided for @siteShortSv.
+  ///
+  /// In en, this message translates to:
+  /// **'SV'**
+  String get siteShortSv;
+
   /// No description provided for @foundShowDetails.
   ///
   /// In en, this message translates to:
@@ -1899,6 +1929,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Genres'**
   String get factGenres;
+
+  /// No description provided for @factForumTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get factForumTags;
 
   /// No description provided for @factWords.
   ///

@@ -3,11 +3,35 @@
 library;
 
 import 'package:fic_hoard/domain/discover/filters.dart';
+import 'package:fic_hoard/domain/work/names.dart';
 
-/// The site's own search for [words] (`ao3` or `ffn`); with no words, the
-/// site's search page, to be filled in there.
+/// The story forums (SpaceBattles, Sufficient Velocity) and where they are.
+const _forums = {
+  'sb': 'forums.spacebattles.com',
+  'sv': 'forums.sufficientvelocity.com',
+};
+
+/// Whether the site itself can be asked for words. A forum's story library
+/// cannot (a guest's search there is of every thread, stories or not):
+/// what it lists is kept to the words by the app.
+bool siteSearchesWords(String site) => !_forums.containsKey(site);
+
+/// The site's own search for [words] (`ao3`, `ffn`, `sb`, `sv`); with no
+/// words, the site's search page, to be filled in there.
 Uri siteSearch(String site, String words) {
   final typed = words.trim();
+  final forum = _forums[site];
+  if (forum != null) {
+    // Its story library to browse; with words, its own search (of titles,
+    // newest first), as its search box would.
+    return typed.isEmpty
+        ? Uri.https(forum, '/library/stories/')
+        : Uri.https(forum, '/search/search', {
+            'keywords': typed,
+            'c[title_only]': '1',
+            'o': 'date',
+          });
+  }
   // (No words, no query at all: not even an empty one.)
   return site == 'ao3'
       ? Uri.https(
@@ -37,6 +61,18 @@ Uri siteListing(String site, String words, {Filters filters = Filters.none}) {
   String? names(List<String> each) => each.isEmpty ? null : each.join(',');
   final min = filters.minWords;
   final max = filters.maxWords;
+  final forum = _forums[site];
+  if (forum != null) {
+    // The forum's story library, which takes a fandom as one of its tags
+    // (`tags[0]=worm`). Everything else, the words too, the app keeps to.
+    final fandom = filters.fandom?.toLowerCase();
+    // (No fandom, no query at all: not even an empty one.)
+    return Uri.https(
+      forum,
+      '/library/stories/',
+      fandom == null ? null : {'tags[0]': fandom},
+    );
+  }
   return site == 'ao3'
       ? Uri.https('archiveofourown.org', '/works/search', {
           'work_search[query]': typed,
@@ -81,3 +117,13 @@ String ao3TagInAddress(String tag) => tag
     .replaceAll('.', '*d*')
     .replaceAll('?', '*q*')
     .replaceAll('#', '*h*');
+
+/// Whether [text] has every word of [words] in it, whatever the case and
+/// accents: how the app keeps a forum's library to the words typed.
+bool mentionsAll(String text, String words) {
+  final within = ' ${fold(text)} ';
+  return fold(words)
+      .split(' ')
+      .where((word) => word.isNotEmpty)
+      .every(within.contains);
+}
