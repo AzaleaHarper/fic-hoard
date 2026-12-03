@@ -22,7 +22,18 @@ const chapterText = Array.from(
   (_, at) => `<p>Invented paragraph ${at + 1} of a sample chapter, long enough to wrap across a few lines of a phone screen, so that the end of the chapter is well below the first screen.</p>`,
 ).join('');
 
-type Route = [RegExp, () => string];
+type Route = [RegExp, (url: URL) => string];
+
+/**
+ * A listing, as Archive of Our Own's tags and search give one: its first page from the fixture,
+ * which says there is a next; the next lists nothing, as the end of a real search does. (A
+ * second page that was the first again would never end: the app would wait for ever on a site
+ * that still had something to give.)
+ */
+const ao3Listing = (url: URL): string =>
+  Number(url.searchParams.get('page') ?? '1') > 1
+    ? '<!doctype html><html><head><meta charset="utf-8"><title>Works | Archive of Our Own</title></head><body><div id="main" class="works-index"><h3 class="heading">No results found. You may want to edit your search to make it less specific.</h3></div></body></html>'
+    : fixture('ao3-listing.html');
 
 /** What a stand-in gives a browser that has signed in there, to know it by on its next visits. */
 export const signInCookie = 'stand_in_reader';
@@ -40,9 +51,9 @@ const ao3: Route[] = [
   // A chapter list opened for one chapter ("Continue at chapter 3").
   [/^\/works\/\d+\/navigate$/, () => fixture('ao3-navigate.html')],
   [/^\/works\/\d+(\/chapters\/\d+)?\/?$/, () => fixture('ao3-work.html').replace('<p>placeholder</p>', chapterText)],
-  [/^\/tags\/[^/]+\/works$/, () => fixture('ao3-listing.html')],
+  [/^\/tags\/[^/]+\/works$/, ao3Listing],
   // (Its search lists as a tag does.)
-  [/^\/works\/search$/, () => fixture('ao3-listing.html')],
+  [/^\/works\/search$/, ao3Listing],
 ];
 
 const ffn: Route[] = [
@@ -76,7 +87,8 @@ export async function startSites({ host = '127.0.0.1', port = 0 }: SitesOptions 
   const serve = (name: string, routes: Route[], at: number): Promise<Server> =>
     new Promise((started, failed) => {
       const server = createServer((request, answer) => {
-        const path = new URL(request.url ?? '/', 'http://site').pathname;
+        const url = new URL(request.url ?? '/', 'http://site');
+        const path = url.pathname;
         asked.push(`${name} ${path}`);
         // A site knows a browser that signed in by the cookie it gave it then. Whether the app's
         // web view still has one it was given, a test sees here.
@@ -92,7 +104,7 @@ export async function startSites({ host = '127.0.0.1', port = 0 }: SitesOptions 
           answer.writeHead(404, { 'content-type': 'text/html; charset=utf-8' }).end('<!doctype html><title>Not here</title><p>No such invented page.</p>');
           return;
         }
-        answer.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(request.method === 'HEAD' ? undefined : page());
+        answer.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(request.method === 'HEAD' ? undefined : page(url));
       });
       server.once('error', failed).listen(at, host, () => started(server));
     });

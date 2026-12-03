@@ -236,6 +236,64 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.search);
 
     // (The invented search pages list two fics each; Archive of Our Own's
+    // says it has another page.)
+    await shows(tester, find.text('Archive of Our Own: 2 fics so far'));
+    await shows(tester, find.text('FanFiction.Net: 2 fics, all it has'));
+    await shows(tester, find.text('First Listed'));
+
+    // FanFiction.Net's fics are older than the last Archive of Our Own
+    // listed, which may have newer ones still to give: they wait for
+    // "Show more" at the end of the list. (Scrolled to: the screen builds
+    // only what is near it. The page's own scroller, found again at every
+    // step.)
+    final page = find
+        .byWidgetPredicate(
+          (widget) =>
+              widget is Scrollable &&
+              widget.axisDirection == AxisDirection.down,
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.text('Show more'),
+      300,
+      scrollable: page,
+    );
+    expect(find.text('A Favourite'), findsNothing);
+    await press(tester, find.text('Show more'));
+
+    // Its next page lists nothing: it has given all it has, and what waited
+    // is shown.
+    await tester.scrollUntilVisible(
+      find.text('A Favourite'),
+      300,
+      scrollable: page,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Archive of Our Own: 2 fics, all it has'),
+      -300,
+      scrollable: page,
+    );
+    expect(find.byType(WebViewWidget), findsNothing);
+  }, skip: !readsFics);
+
+  testWidgets('Browse searches the sites with the catalogue, out of sight: '
+      'one list, each place saying how far it got; nothing of the sites '
+      'is shown but what they list', (tester) async {
+    await app.main();
+    await goTo(tester, 'Discover');
+    await press(tester, find.text('Browse'));
+
+    // (Whether this phone can read the sites is asked as Browse opens: the
+    // box says it searches them once the answer is in.)
+    final box = find.widgetWithText(
+      TextField,
+      'Search your server and the sites',
+    );
+    await shows(tester, box);
+    await tester.enterText(box, 'listed');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+
+    // (The invented search pages list two fics each; Archive of Our Own's
     // goes on to another page.)
     await shows(tester, find.text('Archive of Our Own: 2 fics so far'));
     await shows(tester, find.text('FanFiction.Net: 2 fics, all it has'));
