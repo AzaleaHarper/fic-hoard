@@ -19,8 +19,8 @@ What there is today:
 - **A browser script** for the fic sites: marks chapters read as you finish
   them, opens a chapter where you stopped in it, and shows your shelves on
   listings.
-- **An Android app**: your server's Fic Hoard in its own window. Fics open
-  inside it in a reader view, in colours and type you choose. Leave a
+- **An Android app**: the same app on your phone. Fics open inside it in a
+  reader view: the chapter alone, in colours and type you choose. Leave a
   chapter part-way and it opens there the next time, on any of your
   devices. "Share" from a browser adds a fic.
 
@@ -99,15 +99,20 @@ Invite codes can also be made from the command line:
 
 ## Develop
 
-Needs Node 22.18 or newer.
+Needs Node 22.18 or newer and, for the app, Flutter (the version in
+`apps/app/mise.toml`).
 
     npm install
-    npm test              # unit tests
+    npm test              # the server, the site adapters, what reads a fic page
     npm run typecheck
     npm run build         # the browser script -> packages/content/dist/fic-hoard.user.js
-    npm run test:ui       # the UI and UX check; see docs/RELEASING.md
+    bash apps/app/tool/check.sh       # the app: format, analyze, every test; see docs/RELEASING.md
+    bash apps/app/tool/build-web.sh   # the app for a browser -> apps/app/build/web
+    npm run test:web      # that build, in a browser
+    npm run test:script   # the browser script on sample fic pages
     node tests/managers/run.ts firefox <Violentmonkey.xpi>   # the script inside a real userscript manager; see docs/TESTING.md
-    npm run server        # web app + API on http://127.0.0.1:8787, data in ./fic-hoard.db
+    npm run server        # the API, and the app once it is built for a browser, on http://127.0.0.1:8787; data in ./fic-hoard.db
+    npm run env           # a server with an invented hoard, to look at the app by hand; see docs/TESTING.md
 
 The server uses Node's built-in SQLite, which prints an "experimental"
 warning on Node 22.

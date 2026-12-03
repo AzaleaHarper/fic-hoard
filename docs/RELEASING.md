@@ -10,31 +10,36 @@ The check has two halves. Both are required.
 
 ### 1. The automatic run
 
-    npm run test:ui
+    bash apps/app/tool/check.sh
 
-It starts a real server with an empty database and drives the web app in a
-real browser, as a reader would: sign-up, adding fics, reading progress,
-updates, suggestions, filters, account, privacy, sign-out, and the browser
-script on sample fic pages. Screens are visited at phone
-size in light and dark, and at desktop size in light and dark.
+It runs every test of the app. The app's screens are driven as a reader
+would drive them, against a stand-in for the server that is held to the
+real server's answers: first start and sign-up, adding fics, reading
+progress, updates, suggestions, filters, account, privacy, sign-out, and the
+reader. Then every screen is shown at phone size and in a wide window, in
+light and in dark.
 
 On every screen it fails the run if it finds:
 
-- stray text shown to the reader (`null`, `undefined`, `false`, `NaN`, `[object Object]`);
-- an error in the browser console;
-- the page scrolling sideways;
+- stray text shown to the reader (`null`, `NaN`, a value's own name);
 - a control a screen reader cannot name;
-- a tap target smaller than 24 x 24 CSS pixels (WCAG 2.2 AA);
+- a tap target smaller than 48 x 48 (Android's guideline) or 44 x 44 (iOS's);
 - text contrast below WCAG AA (4.5:1; 3:1 for large text);
-- an image without alt text.
+- words that do not fit their button, chip or tab, or a short choice cut short;
+- a picture of the app's own that is neither described nor marked as decoration;
+- anything laid out past the edge of what holds it.
 
-It needs a Chromium with remote debugging (see the top of
-`tests/ui/run.ts`). On every push, GitHub runs it too and attaches the
-screenshots to the run.
+On every push GitHub runs it too, and with it: the app built for a browser
+and used in one (`npm run test:web`; a test fails if the page throws or logs
+an error), the browser script on sample fic pages (`npm run test:script`),
+and the app on emulated phones (`apps/app/tool/device-test.sh`).
 
 ### 2. The review
 
-The run saves a screenshot of every screen in `tests/ui/out/`. Passing the
+The run saves a picture of every screen in `apps/app/build/screens/`, drawn
+in the letters a phone has; GitHub attaches them to the run (`screens`),
+with pictures of the browser script's panel (`script-pictures`) and what the
+emulated phones showed. Passing the
 automatic checks does not make an interface good: whether things are where
 people expect, easy to find, clearly named and pleasant to use is judged by
 a person. Before the change goes out, someone goes through every screen with
@@ -50,14 +55,13 @@ What is found is fixed, or raised as an issue with the reason it was left. A
 change that moves, adds or renames anything also updates "Where things live"
 in UX.md.
 
-### The Android app
+### On a phone
 
-Its native screens get the same review. On every change the `Android`
-workflow builds the app, runs it in an emulator against a real server, checks
-that a fic shared to it reaches the hoard, reads a sample fic in the
-reader view (hoarding it, reaching the end of a chapter, Undo, the "Adjust text"
-settings, the site's page and back, and a listing), unhoards a fic,
-and keeps a screenshot of each screen. Those screenshots are looked at before a release.
+On every change the app is built and run on emulated phones (Android 15, and
+Android 8, the oldest it installs on) against a real server and invented
+fic pages: first start and sign-in, a chapter read to its end in the reader
+view, the site's page and back, a fic shared to the app, a fic link opened
+with it, and the app installed over the one before it, as its update.
 
 What is and is not covered by automatic tests, and the checks done by hand
 before a release, are listed in [TESTING.md](TESTING.md).
@@ -67,13 +71,13 @@ before a release, are listed in [TESTING.md](TESTING.md).
 1. `npm test` and `npm run typecheck` pass.
 2. The UI and UX check above passes, and the review has been done.
 3. `docs/` and the README match what was built.
-4. Set the version in the four `package.json` files and add the release to `CHANGELOG.md`.
+4. Set the version in the four `package.json` files and in `apps/app/pubspec.yaml`, and add the release to `CHANGELOG.md`.
 5. Do the by-hand checks in [TESTING.md](TESTING.md#by-hand-before-a-release).
 6. Tag `vX.Y.Z`. The release workflow publishes the release with that changelog section as its notes, and attaches the browser script and the signed Android app.
 
-The release workflow has three jobs. `build` runs everything that comes
-from npm, with no secret in reach. `android` holds the signing key, runs
-nothing from npm, and refuses an app whose signing certificate is not the
-project's own (by its SHA-256 fingerprint). `publish` is the only job that
-may write to the repository. Every action is named by the commit it was
-read at.
+The release workflow has four jobs. `build` runs everything that comes
+from npm, and `app` builds the Android app; neither has a secret in reach.
+`android` holds the signing key, builds nothing, and refuses an app whose
+signing certificate is not the project's own (by its SHA-256 fingerprint).
+`publish` is the only job that may write to the repository. Every action is
+named by the commit it was read at.

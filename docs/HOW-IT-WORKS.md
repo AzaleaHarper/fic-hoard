@@ -25,10 +25,10 @@ This describes the software as it is today. For what each release added, see
 |---|---|
 | `packages/core` | Site adapters: for each supported site, how to recognise a fic's address and read a fic page or a listing page. Supported: Archive of Our Own (AO3) and FanFiction.Net. |
 | `packages/content` | The browser script. It runs on the fic sites, built as a userscript. |
-| `apps/server` | The server: accounts, hoards, the catalogue, suggestions, and the HTTP API ([API.md](API.md)). It also serves the web app. |
-| `apps/web` | The web app. Plain JavaScript, no build step. |
-| `apps/android` | The Android app: the web app of the reader's server in its own window, a reader for fic pages, and "Share". |
-| `tests/ui` | The UI and UX check ([RELEASING.md](RELEASING.md)). |
+| `apps/server` | The server: accounts, hoards, the catalogue, suggestions, and the HTTP API ([API.md](API.md)). It also serves the app to browsers. |
+| `apps/app` | The app, written once (in Flutter) for Android and for the browser: every screen, and on a phone the reader for fic pages and "Share". |
+| `apps/android` | The Android app before that one. Kept so that the tests can install the app over it, as the update its users will get. |
+| `tests` | The app in a browser and on emulated phones, the browser script on sample fic pages and inside a real userscript manager, and the test environment they all start ([TESTING.md](TESTING.md)). |
 
 A reader's collection is called their **hoard** everywhere a person sees it. The API, which was
 named first, calls it the library.
@@ -100,16 +100,19 @@ belong to. Something embedded, such as a video, becomes a link to it. A
 site's own decoration of a fic (an AO3 work skin) is not carried over;
 "View site page" shows the chapter as the site draws it.
 
-At the foot of a chapter is the way to the next one. Under the page is a
-bar from Fic Hoard: whether the fic is hoarded, "Hoard it", the chapter
-just marked read, and Undo.
+At the foot of a chapter is the way to the next one. Nothing else is on the
+screen while reading. Touching the page brings a menu down over it: whether
+the fic is hoarded and where the reader is in it, "Hoard it", the chapter
+just marked read with Undo, "Adjust text", "View site page", and the way
+out.
 
 Where the text comes from: the phone loads the fic's own page from its own
 site, as a browser would, and keeps it behind the reader view. A small
 script that only looks reads the chapter out of that page and strips it to
 formatting: no scripts, style sheets, forms or frames, and only a short
-list of styles. The reader view runs no scripts at all, and may load
-pictures and nothing else. The text goes from the site's page to the
+list of styles. The reader view is drawn by the app itself, not by a
+browser: nothing in it can run, and it loads pictures and nothing else.
+The typefaces it offers are carried in the app. The text goes from the site's page to the
 screen. It is not kept on the device, and it is never sent to a server,
 Fic Hoard's included.
 

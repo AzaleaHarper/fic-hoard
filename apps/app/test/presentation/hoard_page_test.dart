@@ -135,6 +135,27 @@ void main() {
       expect(find.text('Mark chapter 1 read'), findsOneWidget);
     });
 
+    testWidgets('a title, a writer or a fandom that looks like the markup '
+        'of a page is shown as the words it is', (tester) async {
+      const title = '<img src=x onerror=alert(1)> & <b>bold</b>';
+      final story = fic(
+        id: '4141',
+        title: title,
+        authors: ['<script>alert(2)</script>'],
+        fandoms: ['<i>Fandom</i> &amp; Co'],
+      );
+      await (await api()).observe([story]);
+      await (await api()).hoard(idOf(story));
+      await open(tester);
+
+      await reveal(tester, cardOf(title));
+
+      expect(
+        onCard(title, '<script>alert(2)</script> · <i>Fandom</i> &amp; Co'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('a fic not begun says so, with how long it is', (tester) async {
       final story = fic(
         id: '4040',

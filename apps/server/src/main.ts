@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { createApp } from './app.ts';
 import { fileURLToPath } from 'node:url';
 import { openDb } from './db.ts';
@@ -11,10 +12,11 @@ const dbPath = process.env.FICHOARD_DB ?? 'fic-hoard.db';
 // TRUST_PROXY is how many proxies stand in front (1 for the usual single one).
 const trustProxy = Math.max(0, Math.floor(Number(process.env.TRUST_PROXY ?? 0)) || 0);
 
-const web = loadWeb(
-  process.env.FICHOARD_WEB ?? fileURLToPath(new URL('../../web', import.meta.url)),
-  process.env.FICHOARD_ICONS ?? fileURLToPath(new URL('../../../assets', import.meta.url)),
-);
+// The app as built for the browser (apps/app, `bash tool/build-web.sh` there): served from where
+// FICHOARD_WEB says, or from where that build leaves it. Without one, the server is the API alone.
+const built = fileURLToPath(new URL('../../app/build/web', import.meta.url));
+const webDir = process.env.FICHOARD_WEB ?? (existsSync(`${built}/flutter_bootstrap.js`) ? built : undefined);
+const web = webDir === undefined ? undefined : loadWeb(webDir, process.env.FICHOARD_ICONS ?? fileURLToPath(new URL('../../../assets', import.meta.url)));
 
 // SIGNUP = open | invite | closed. (ALLOW_SIGNUP=0 is the older spelling of "closed".)
 const signup = process.env.ALLOW_SIGNUP === '0' ? 'closed' : (process.env.SIGNUP ?? 'open');
@@ -29,3 +31,4 @@ const server = await listen(app, port, host, trustProxy);
 // (a test, a script) reads it from this line.
 const address = server.address();
 console.log(`fic-hoard server on http://${host}:${typeof address === 'object' && address ? address.port : port} (db: ${dbPath})`);
+if (!web) console.log('  the API alone: the app is not built for the browser here (bash apps/app/tool/build-web.sh)');

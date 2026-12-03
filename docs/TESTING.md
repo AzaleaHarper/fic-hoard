@@ -27,15 +27,14 @@ server that people use, and no test signs in to a real account.
 
 | Suite | Command | Where | What it drives |
 |---|---|---|---|
-| App | `bash apps/app/tool/check.sh` | Flutter | The app (one codebase for Android and the browser): its state against the real server, every screen against a stand-in for it, each screen through the accessibility guidelines at phone and wide size, light and dark. A picture of every screen is kept. |
+| App | `bash apps/app/tool/check.sh` | Flutter | The app (one codebase for Android and the browser): its state against the real server, every screen against a stand-in for it that is held to the real server's answers, each screen through the accessibility guidelines and for what a reader would see wrong (stray words, words that do not fit) at phone and wide size, light and dark. A picture of every screen is kept. |
 | App in a browser | `npm run test:web` | Chromium (Playwright) | The app as built for the browser, served by the real server under its real content policy: nothing is fetched from anywhere else, sign-in survives a reload, addresses inside the app, a shared link, "Download my data". |
 | Browser script | `npm run test:script` | Chromium (Playwright) | The browser script on sample fic pages, against the real server: connecting with a code, a fic hoarded and its chapters marked read, the place in a chapter kept, a listing marked and hoarded, what a script on the page cannot do. Then what the app's reader runs in a site's page. Pictures of the panel are kept. |
 | Test environment | `npm run test:env` | Node | That an environment starts empty, shares nothing with another, and is gone when closed. |
 | Unit and API | `npm test` | Node | The server through its HTTP API with a real database in memory; the site adapters and the reader-view sanitiser on sample pages. |
 | Types | `npm run typecheck` | Node | Every TypeScript package. |
 | Bridge | `python3 -m unittest discover -s examples/kobo-bridge` | Python | The example Kobo bridge: a whole run against sample calibre and calibre-web databases (what is reported for each book, and that nothing about the reader leaves), what it hands over, how often, and what it refuses. |
-| UI and UX | `npm run test:ui` | Chrome | The web app as a reader uses it, and the browser script on sample fic pages. Phone and desktop, light and dark. Screenshots are kept. |
-| Android | `apps/android/ci-smoke.sh` | Emulator, Android 15 | The app built from this commit, and the last released signed app. Screenshots are kept. |
+| App on a phone | `bash apps/app/tool/device-test.sh` | Emulators, Android 15 and Android 8 | The app built from this commit, on a phone, against the test environment and invented fic pages: first start and sign-in, the reader on a real web view, a fic shared to it, a fic link opened with it. Then the app installed over the one before it (its server, its sign-in, how the reader view was set, and a fic site's sign-in are all still there), and that older app against a server that already serves this one. What was on the screen is kept. |
 | Managers | `node tests/managers/run.ts firefox\|chrome <manager>` | Firefox and Chrome, each with Violentmonkey | The built browser script, installed through the manager's own install page and used: connect with a code, a listing marked, "+ Hoard", a chapter marked read, on from a chapter list. Screenshots are kept. |
 
 The sample pages in `packages/core/test/fixtures` are hand-written copies
@@ -50,40 +49,49 @@ is given a proxy that leads there and nowhere else.
 **A** = automatic, on every push. **H** = by hand before a release (below).
 **–** = not something that client does.
 
-| Flow | Web app | Browser script | Android app | Bridge |
+| Flow | App | Browser script | Reader, in the app on a phone | Bridge |
 |---|---|---|---|---|
 | Create an account by invite; refused without one | A | – | – | – |
-| Sign in; wrong password refused; sign out leaves nothing behind | A | – | A (debug sign-in) | – |
+| Sign in; wrong password refused; sign out leaves nothing behind | A (and on a phone) | – | – | – |
 | Change password; other sign-ins end | A | – | – | – |
-| Choose a server at first start | – | – | A | – |
+| Choose a server at first start | A (and on a phone) | – | – | – |
 | Connect with a connection code; wrong code explained | – | A | – | – |
 | A withdrawn connection is said and forgotten | – | A | – | A (API) |
 | Hoard by link | A | – | – | – |
-| Hoard by share | A (`/share`) | – | A | – |
+| Hoard by share | A (`/share`, and the share sheet on a phone) | – | – | – |
+| A fic link opened with the app | A (on a phone) | – | A | – |
 | Hoard from a fic page | – | A | A | – |
 | Hoard from a listing | – | A | A | – |
 | Hoard the rest of a listing at once | – | A | A | – |
-| Go to the next page of a listing | – | A | A (offered, not pressed) | – |
+| Go to the next page of a listing | – | A | A | – |
 | Import a list of links, or a Fic Hoard export | A | – | – | – |
 | Hoard from Discover | A | – | – | – |
 | Already hoarded: nothing is moved | A (API) | A (API) | A (API) | A (API) |
-| Open at the next unread chapter | A (link) | A (AO3 chapter list) | A (AO3 chapter list) | – |
-| Chapter marked read at its end; Undo | A (buttons) | A | A | – |
+| Open at the next unread chapter | A (link) | A (AO3 chapter list) | A (AO3 chapter list, on a phone too) | – |
+| Chapter marked read at its end; Undo | A (buttons) | A | A (on a phone too) | – |
 | A chapter left part-way opens where the reader stopped | A (the card says how far) | A | A | – |
-| A report that fails is said and tried again | A | A | A (server gone) | A |
+| A report that fails is said and tried again | A | A | A | A |
 | New chapters shown; mark as seen | A | A (listing marks) | – | – |
 | Shelves, search, filters, sorting | A | – | – | – |
 | Discover: suggestions, steering, Browse | A | – | – | – |
-| Reader view; "Adjust text"; site page and back | – | – | A | – |
-| A question from the web app ("Unhoard this fic?") | A | – | A | – |
+| Reader view; "Adjust text"; site page and back | – | – | A (on a phone too) | – |
+| A phone whose web view is too old to read with says what to update | – | – | A (on a phone too) | – |
+| A question before something is undone ("Unhoard this fic?") | A | – | – | – |
 | Invites; People: suspend, sign out, delete | A | – | – | – |
 | Download my data; privacy page | A | – | – | – |
 | Hand over hoarded fics to be fetched | – | – | – | A |
 | Reading progress from an e-reader | – | – | – | A |
 | Text that looks like HTML is shown as text | A | A (sanitiser) | A (sanitiser) | – |
 | A database from every earlier release opens | A (API) | – | – | – |
+| Coming from the app or the web app before this one: still signed in, settings kept | A (in a browser, and on a phone) | – | A (on a phone) | – |
 
-The Browser script column is the script's code run in Chrome with a stand-in
+The App column is the app's own code, which is the same in a browser and on
+Android: its screens are tested once, and "on a phone" marks what is also
+run on an emulated phone, where the phone itself takes part. The Reader
+column is the reader's code tested against a stand-in for a fic site's
+page, with "on a phone" where it is also run on a real web view.
+
+The Browser script column is the script's code run in Chromium with a stand-in
 for the userscript manager; the Managers suite repeats the main flows
 (connect, listing, "+ Hoard", a chapter read, on from a chapter list) inside
 a real manager in Firefox and Chrome.
@@ -93,13 +101,13 @@ not once more through that client's screen.
 
 ## How the tests wait
 
-No step waits a set time and hopes. The app marks its root element while it
-awaits its server (`data-busy`), and the browser suite settles on that and
-on the browser's own report of each request; the emulator test waits for
-words on the screen or for what the server holds, and looks at what each
-press did. The only waits by the clock show that something does *not*
-happen (a chapter is not marked read before its end is reached), and are
-marked as such where they stand.
+No step waits a set time and hopes. A test of a screen waits until the app
+has nothing left to do; a test in a browser waits for what the page says
+(its accessibility tree, the same a screen reader is given); a test on a
+phone waits for words on the screen or for what the server holds. The only
+waits by the clock show that something does *not* happen (a chapter is not
+marked read before its end is reached), and are marked as such where they
+stand.
 
 ## Not automatic
 
@@ -108,11 +116,12 @@ marked as such where they stand.
 - **Other userscript managers and browsers.** The script is installed and
   used inside Violentmonkey, in Firefox and in Chrome. Tampermonkey, other
   managers, and phone browsers are not automated.
-- **Android versions between 8 and 15**, and real phones. The emulator runs
+- **Android versions between 8 and 15**, and real phones. The emulators run
   Android 15, and Android 8 (the oldest the app installs on) as far as its
   image goes: that image carries the web view Android 8 shipped with, which
-  no phone still has, so there the test is that the app starts, takes a
-  server address, and explains the old web view.
+  no phone still has, so there the test is everything but reading: the app
+  starts, takes a server address, signs in, takes a share, arrives as an
+  update, and explains the old web view.
 - **The Kobo bridge against real calibre and calibre-web.** A whole run is
   tested against small databases laid out as those programs lay theirs
   out; a change in a newer calibre-web would not be seen.
@@ -121,8 +130,8 @@ marked as such where they stand.
 
 ## By hand before a release
 
-1. Review every screenshot from the UI run and the emulator run
-   ([RELEASING.md](RELEASING.md#2-the-review)).
+1. Review every picture from the app's run, the browser script's and the
+   emulated phones' ([RELEASING.md](RELEASING.md#2-the-review)).
 2. With the newly built script, on the real sites: a fic page and a listing
    on Archive of Our Own, and on FanFiction.Net's wide and phone pages.
    Every fic is read with its title, author, chapter count and summary; the

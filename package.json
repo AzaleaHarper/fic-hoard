@@ -8,9 +8,8 @@
   ],
   "scripts": {
     "test": "node --test \"packages/*/test/*.test.ts\" \"apps/*/test/*.test.ts\"",
-    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/content --noEmit && tsc -p apps/server --noEmit && tsc -p tests/ui --noEmit && tsc -p tests/managers --noEmit && tsc -p tests/web --noEmit && tsc -p tests/script --noEmit",
+    "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/content --noEmit && tsc -p apps/server --noEmit && tsc -p tests/managers --noEmit && tsc -p tests/web --noEmit && tsc -p tests/script --noEmit",
     "server": "node apps/server/src/main.ts",
-    "test:ui": "node packages/content/build.mjs && node tests/ui/run.ts",
     "build": "node packages/content/build.mjs",
     "test:web": "playwright test -c tests/web",
     "test:script": "node packages/content/build.mjs && playwright test -c tests/script",

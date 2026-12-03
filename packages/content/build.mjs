@@ -1,7 +1,7 @@
 // Build the content script.
 //   node packages/content/build.mjs
 //   node packages/content/build.mjs --check   (changes nothing; fails if the app's page reader is stale)
-// Writes packages/content/dist/fic-hoard.user.js (the userscript), content.test.js (for the UI suite),
+// Writes packages/content/dist/fic-hoard.user.js (the userscript), content.test.js (for tests/script),
 // and the page reader the apps carry: apps/android/app/src/main/assets/reader-page.js, and
 // apps/app/assets/reader-page.js, which is committed (the Flutter app is tested and built without Node).
 import { build } from 'esbuild';

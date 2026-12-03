@@ -1,6 +1,8 @@
 name: App
 
-# The Flutter app (apps/app): one codebase for Android, iOS and the web.
+# Everything, on every change: the app (apps/app: one codebase for Android, iOS and the web),
+# the server and what reads a fic site's page, the app in a browser and on emulated phones, the
+# browser script on the sites' pages, the server's image, the example bridge.
 on:
   push:
     branches: [main, flutter]
@@ -11,6 +13,7 @@ on:
       - tests/web/**
       - tests/script/**
       - tests/env/**
+      - examples/**
       - package.json
       - package-lock.json
       - Dockerfile
@@ -24,6 +27,9 @@ on:
       - tests/web/**
       - tests/script/**
       - tests/env/**
+      - examples/**
+      - package.json
+      - package-lock.json
       - Dockerfile
       - .dockerignore
       - .github/workflows/app.yml
@@ -75,6 +81,9 @@ jobs:
       # What the app stands on: the server, what reads a fic site's page, and the rules both share.
       - name: The server's and the page script's own tests
         run: npm run typecheck && npm test
+        working-directory: .
+      - name: The example bridge's own tests
+        run: python3 -m unittest discover -s examples/kobo-bridge
         working-directory: .
       # A picture of every screen (light and dark, phone and wide), for a person to look through.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
