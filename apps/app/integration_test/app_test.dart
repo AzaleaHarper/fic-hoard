@@ -84,7 +84,8 @@ void main() {
 
   testWidgets('on the site’s own page: what the page asks is asked by the '
       'app, and the answer reaches the page; the page can keep what a site '
-      'keeps in a browser; a page made for a wide screen is laid out wide', (
+      'keeps in a browser; a page made for a wide screen is laid out wide; '
+      'a link that asks for a window of its own opens in this one', (
     tester,
   ) async {
     await app.main();
@@ -174,10 +175,22 @@ void main() {
           screen + 100,
     );
 
-    // Back to the chapter and to the reader view: the reader is left as
-    // it was found, for whoever opens a fic next.
-    await page.runJavaScript("location.href='/works/1234567/chapters/333'");
+    // A link that asks for a window of its own (a site's "next chapter"
+    // sometimes does) is opened in this one: there is no other. It is
+    // the way back to the chapter here.
+    const pressed = [
+      "var a = document.createElement('a')",
+      "a.target = '_blank'",
+      "a.href = '/works/1234567/chapters/333'",
+      "a.textContent = 'next'",
+      'document.body.appendChild(a)',
+      'a.click()',
+    ];
+    await pageDoes(pressed.join(';'));
     await pageSays('location.pathname', (said) => said.contains('/333'));
+
+    // And to the reader view: the reader is left as it was found, for
+    // whoever opens a fic next.
     await press(tester, find.byTooltip('Open menu'));
     await press(tester, find.text('Use reader view'));
     await shows(tester, find.byType(ChapterView));
