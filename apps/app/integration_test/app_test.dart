@@ -391,15 +391,21 @@ void main() {
     await shows(tester, says('Invented text of chapter 10.'));
     expect(says('Invented text of chapter 9.'), findsNothing);
 
+    // (The buttons are at the chapter's end, well below the first screen.)
+    Future<void> atTheEnd(String button) async {
+      await tester.drag(find.byType(ChapterView), const Offset(0, -100000));
+      await press(tester, find.text(button));
+    }
+
     // Chapter 11 is on the next reader page: loaded.
-    await press(tester, find.text('Go to next chapter'));
+    await atTheEnd('Go to next chapter');
     await shows(tester, says('Invented text of chapter 11.'));
     // Chapter 12 is on that same page: only the "#" changes, nothing loads.
-    await press(tester, find.text('Go to next chapter'));
+    await atTheEnd('Go to next chapter');
     await shows(tester, says('Invented text of chapter 12.'));
     expect(says('Invented text of chapter 11.'), findsNothing);
 
-    await press(tester, find.text('Go to previous chapter'));
+    await atTheEnd('Go to previous chapter');
     await shows(tester, says('Invented text of chapter 11.'));
   }, skip: !readsFics);
 
