@@ -52,6 +52,17 @@
                 <data android:host="www.fanfiction.net"/>
                 <data android:host="m.fanfiction.net"/>
             </intent-filter>
+            <!-- On the story forums only a thread is a fic: the rest of a forum stays the browser's. -->
+            <intent-filter android:label="@string/read_label">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"/>
+                <data android:host="forums.spacebattles.com"/>
+                <data android:host="forum.spacebattles.com"/>
+                <data android:host="forums.sufficientvelocity.com"/>
+                <data android:pathPrefix="/threads/"/>
+            </intent-filter>
             <!-- Such a link is taken by the app's own code (MainActivity.kt) and opened in the
                  reader: it is not an address of one of the app's screens for Flutter to go to. -->
             <meta-data

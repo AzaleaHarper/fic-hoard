@@ -198,6 +198,9 @@ void main() {
           'https://www.fanfiction.net',
           'https://m.fanfiction.net',
           'https://fanfiction.net',
+          'https://forums.spacebattles.com',
+          'https://forum.spacebattles.com',
+          'https://forums.sufficientvelocity.com',
         ],
       });
       expect(web().navigation?.request, isNotNull);

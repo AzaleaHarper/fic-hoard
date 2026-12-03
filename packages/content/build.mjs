@@ -25,6 +25,9 @@ const header = `// ==UserScript==
 // @match        https://archiveofourown.org/*
 // @match        https://www.fanfiction.net/*
 // @match        https://m.fanfiction.net/*
+// @match        https://forums.spacebattles.com/*
+// @match        https://forum.spacebattles.com/*
+// @match        https://forums.sufficientvelocity.com/*
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_deleteValue
