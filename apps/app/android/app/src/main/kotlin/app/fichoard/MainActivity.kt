@@ -1,7 +1,10 @@
 package app.fichoard
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
 import android.webkit.WebView
@@ -125,25 +128,40 @@ class MainActivity : FlutterActivity() {
         }
 
         MethodChannel(messenger, "app.fichoard/files").setMethodCallHandler { call, result ->
-            val name = call.argument<String>("name")
-            val text = call.argument<String>("text")
-            when {
-                call.method != "save" -> result.notImplemented()
-                name == null || text == null -> result.error("bad_request", "name and text are needed", null)
-                saving != null -> result.error("busy", "another file is being saved", null)
-                else -> {
-                    saving = result
-                    toSave = text.toByteArray(Charsets.UTF_8)
-                    // Android's own "save to" screen: the reader chooses where, and under what name.
-                    startActivityForResult(
-                        Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                            addCategory(Intent.CATEGORY_OPENABLE)
-                            type = "application/json"
-                            putExtra(Intent.EXTRA_TITLE, name)
-                        },
-                        SAVE,
-                    )
+            when (call.method) {
+                // The app's own folder on the phone, which nothing else can read: where downloaded
+                // fics are kept.
+                "home" -> result.success(filesDir.absolutePath)
+                // Whether the phone is on a connection that costs nothing to use (Wi-Fi, as a rule).
+                "unmetered" -> {
+                    val connections = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                    val now = connections.getNetworkCapabilities(connections.activeNetwork)
+                    result.success(now != null && now.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                        now.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
                 }
+                "save" -> {
+                    val name = call.argument<String>("name")
+                    val text = call.argument<String>("text")
+                    val bytes = call.argument<ByteArray>("bytes")
+                    when {
+                        name == null || (text == null && bytes == null) -> result.error("bad_request", "a name, and text or bytes, are needed", null)
+                        saving != null -> result.error("busy", "another file is being saved", null)
+                        else -> {
+                            saving = result
+                            toSave = bytes ?: text!!.toByteArray(Charsets.UTF_8)
+                            // Android's own "save to" screen: the reader chooses where, and under what name.
+                            startActivityForResult(
+                                Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                                    addCategory(Intent.CATEGORY_OPENABLE)
+                                    type = call.argument<String>("type") ?: "application/json"
+                                    putExtra(Intent.EXTRA_TITLE, name)
+                                },
+                                SAVE,
+                            )
+                        }
+                    }
+                }
+                else -> result.notImplemented()
             }
         }
     }

@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- To reach the reader's server. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Whether the phone is on Wi-Fi: downloads kept up to date by themselves wait for it. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- usesCleartextTraffic: people run their own servers, some on a home network without TLS.
          allowBackup off, and the rules beside it: the sign-in held by the app does not travel in a
