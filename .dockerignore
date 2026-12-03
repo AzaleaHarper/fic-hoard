@@ -3,3 +3,11 @@ node_modules
 *.db
 *.db-*
 docs
+# What a build leaves behind: built again inside, or handed in as its own context.
+.cache
+apps/app/build
+apps/app/.dart_tool
+apps/app/android/.gradle
+apps/app/android/app/build
+apps/android
+tests

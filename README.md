@@ -62,6 +62,9 @@ With Docker:
     docker build -t fic-hoard .
     docker run -p 8787:8787 -v fic-hoard-data:/data fic-hoard
 
+The first build takes some minutes: it fetches Flutter, to build the app the
+server serves to a browser.
+
 Then open http://localhost:8787 and create an account. Put it behind HTTPS
 before using it from anywhere but your own machine.
 

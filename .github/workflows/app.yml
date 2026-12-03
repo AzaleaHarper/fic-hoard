@@ -12,6 +12,8 @@ on:
       - tests/env/**
       - package.json
       - package-lock.json
+      - Dockerfile
+      - .dockerignore
       - .github/workflows/app.yml
   pull_request:
     paths:
@@ -20,6 +22,8 @@ on:
       - packages/**
       - tests/web/**
       - tests/env/**
+      - Dockerfile
+      - .dockerignore
       - .github/workflows/app.yml
 
 # Only the newest commit of a branch matters: a newer push stops the run of an older one.
@@ -135,6 +139,44 @@ jobs:
       - name: The app's own Android code
         run: ./gradlew :app:testDebugUnitTest
         working-directory: apps/app/android
+      # The app as a release makes it: built with no key near it, then signed and checked by the
+      # script the release uses (tool/sign-apk.sh), here with a key made for this run and thrown
+      # away with it. A key other than the one named must be refused, and nothing handed back.
+      - name: The app as released, signed as the release signs it
+        run: |
+          flutter build apk --release
+          built=build/app/outputs/flutter-apk/app-release.apk
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/run-only.keystore" ANDROID_KEYSTORE_PASSWORD=run-only ANDROID_KEY_ALIAS=fichoard ANDROID_KEY_PASSWORD=run-only
+          keytool -genkeypair -keystore "$ANDROID_KEYSTORE_FILE" -storepass run-only -keypass run-only -alias fichoard -keyalg RSA -keysize 2048 -validity 2 -dname "CN=run only"
+          SIGNER="$(keytool -exportcert -keystore "$ANDROID_KEYSTORE_FILE" -storepass run-only -alias fichoard | sha256sum | cut -d' ' -f1)"
+          export SIGNER
+          bash tool/sign-apk.sh "$built" "$RUNNER_TEMP/signed.apk"
+          test -s "$RUNNER_TEMP/signed.apk"
+          if SIGNER=0000000000000000000000000000000000000000000000000000000000000000 bash tool/sign-apk.sh "$built" "$RUNNER_TEMP/wrong.apk"; then echo "signed with a key it was told to refuse"; exit 1; fi
+          test ! -e "$RUNNER_TEMP/wrong.apk"
+
+  # The server's image as anyone builds it from a checkout (Dockerfile): the app built inside it
+  # with the Flutter the repository names, served by the server, and answering.
+  image:
+    name: the server image, built from a checkout
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: The Dockerfile builds the Flutter the repository names
+        run: test "$(sed -n 's/^ARG FLUTTER_VERSION=//p' Dockerfile)" = "$FLUTTER_VERSION"
+      - run: docker build -t fic-hoard .
+      - name: It answers, and serves the app with its fonts
+        run: |
+          docker run -d --name hoard -p 127.0.0.1:8787:8787 fic-hoard
+          for _ in $(seq 1 30); do curl -sf http://127.0.0.1:8787/v1/health > /dev/null && break; sleep 1; done
+          curl -sf http://127.0.0.1:8787/v1/health
+          curl -sf http://127.0.0.1:8787/ | grep -q flutter_bootstrap.js
+          curl -sf -o /dev/null http://127.0.0.1:8787/main.dart.js
+          curl -sf -o /dev/null http://127.0.0.1:8787/canvaskit/canvaskit.wasm
+          test "$(docker exec hoard sh -c 'ls /app/web/fonts | wc -l')" -gt 0
+      - if: always()
+        run: docker logs hoard || true
 
   # The app itself on a phone: what only a device can show (the phone's web view on a site's page,
   # the page script read in it, the chapter drawn from that, the phone's Back, a share and a
