@@ -5,6 +5,7 @@
 //   npm run env -- --port 8799     a port to remember
 //   npm run env -- --lan           also reachable from the network (a phone, an emulator at 10.0.2.2)
 //   npm run env -- --empty         no fics: the account of someone who has just arrived
+//   npm run env -- --api-only      the server alone, even where the app has been built for the browser
 //   npm run env -- --sites 8790    also invented pages standing in for the fic sites, at that port and
 //                                  the two after it, for a test build of the app on a device (sites.ts)
 //   npm run env -- --hand 8793     also what a test on a device asks to have shared to the app, or
@@ -19,7 +20,7 @@ const after = (flag: string) => (args.includes(flag) ? args[args.indexOf(flag) +
 const port = Number(after('--port') ?? 0);
 if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('--port needs a port number');
 
-const hoard = await startHoard({ port, host: args.includes('--lan') ? '0.0.0.0' : '127.0.0.1', web: isBuilt() ? readWeb() : undefined });
+const hoard = await startHoard({ port, host: args.includes('--lan') ? '0.0.0.0' : '127.0.0.1', web: isBuilt() && !args.includes('--api-only') ? readWeb() : undefined });
 if (!args.includes('--empty')) await seed(hoard);
 const sitesPort = Number(after('--sites') ?? 0);
 if (!Number.isInteger(sitesPort) || sitesPort < 0 || sitesPort > 65533) throw new Error('--sites needs a port number');
@@ -33,7 +34,7 @@ const hand = args.includes('--hand') ? await startHand({ port: handPort }) : und
 
 console.log(`Fic Hoard test environment at ${hoard.origin}${args.includes('--lan') ? ' (and at this machine’s address on the network)' : ''}`);
 console.log(`  sign in as "${reader.username}", password "${reader.password}"`);
-console.log(isBuilt() ? '  serving the app built for the browser (apps/app/build/web)' : '  API only: build the app for the browser to have its pages too (flutter build web --no-web-resources-cdn in apps/app)');
+console.log(isBuilt() && !args.includes('--api-only') ? '  serving the app built for the browser (apps/app/build/web)' : '  API only: build the app for the browser to have its pages too (flutter build web --no-web-resources-cdn in apps/app)');
 if (sites) console.log(`  invented fic pages for a test build of the app (10.0.2.2 is this machine, from an emulator):\n    --dart-define=STAND_INS=${sites.standIns(args.includes('--lan') ? '10.0.2.2' : undefined)}`);
 if (hand) console.log(`  shares to the app on the device adb sees, and links opened with it: ${hand.origin}`);
 console.log('  everything here is invented and kept in memory. Ctrl-C ends it.');

@@ -9,7 +9,9 @@
 #
 #   out-dir   what was on the screen, and the device's log, are kept there when a test fails
 #   old.apk   a debug build of the app before this one (apps/android): with it, the app is also
-#             tested arriving as that app's update, over what it kept
+#             tested arriving as that app's update, over what it kept; and that app is tested
+#             against a server that already serves this one to browsers (it shows the server's
+#             pages), which needs this app built for the browser (tool/build-web.sh)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 OUT="${1:-build/device-test}"
@@ -35,8 +37,9 @@ DEFINES=(
 ENV_PID=
 
 # A test environment of its own for each part: nothing one part did is there for the next.
+# (The server alone, unless the part says it wants the app's pages served too.)
 start_env() {
-  (cd ../.. && exec node tests/env/start.ts --empty --port 8787 --sites 8790 --hand 8793) > "$OUT/env-$1.log" 2>&1 &
+  (cd ../.. && exec node tests/env/start.ts --empty --port 8787 --sites 8790 --hand 8793 "${2:---api-only}") > "$OUT/env-$1.log" 2>&1 &
   ENV_PID=$!
   for _ in $(seq 1 60); do
     curl -sf "$API/health" > /dev/null && return 0
@@ -139,3 +142,37 @@ run update
 # It was an update, and not this app put on an emptied phone: the first is kept from then.
 adb shell dumpsys package "$APP" > "$OUT/update-package.txt" 2>&1 || true
 stop_env
+
+# The app before this one, on a phone its update has not reached yet, when its server already
+# serves this app to browsers: that app shows the server's pages, so it shows this app, in the
+# phone's web view. Someone signed in there stays signed in (this app takes over the sign-in the
+# pages before it kept), and this app tells that app who is signed in, as those pages did: its
+# reader needs to know. Seen from outside: the sign-in arrives in that app's settings.
+# (Not on a phone whose web view that app itself refuses as too old.)
+if [ "${WEB_VIEW:-0}" -lt 105 ]; then
+  echo "This device's web view is older than the app before this one runs with: not tested inside it."
+  exit 0
+fi
+[ -f build/web/main.dart.js ] || failed old-shell "this app is not built for the browser (tool/build-web.sh)"
+start_env old-shell --with-pages
+adb uninstall "$APP" > /dev/null 2>&1 || true
+adb install -r "$OLD_APK" || failed old-shell "the app before this one could not be installed"
+TOKEN="$(curl -sf -X POST "$API/sessions" -H 'content-type: application/json' -d '{"username":"reader","password":"correct horse battery"}' | node -pe 'JSON.parse(require("fs").readFileSync(0, "utf8")).token')"
+[ -n "$TOKEN" ] || failed old-shell "no sign-in to give the pages before these"
+# (A build of that app for testing takes its server, and a sign-in to put where the pages before
+# these kept theirs, from how it is started.)
+adb shell am start -W -n "$APP/.MainActivity" --es server "http://$HOST:8787" --es token "$TOKEN" || failed old-shell "the app before this one did not start"
+TOLD=
+for _ in $(seq 1 180); do
+  if adb shell "run-as $APP cat shared_prefs/fichoard.xml" 2>/dev/null | grep -q -F "name=\"session\">$TOKEN<"; then
+    TOLD=yes
+    break
+  fi
+  calm "$(screen || true)" || true
+  sleep 1
+done
+[ -n "$TOLD" ] || failed old-shell "inside the app before this one, this app did not say who is signed in"
+adb shell am force-stop "$APP"
+adb uninstall "$APP" > /dev/null 2>&1 || true
+stop_env
+

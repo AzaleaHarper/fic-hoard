@@ -31,7 +31,7 @@ RUN flutter build web --no-web-resources-cdn
 FROM node:22-alpine AS web-fonts
 WORKDIR /src
 COPY --from=flutter /src/apps/app/build/web apps/app/build/web
-COPY apps/app/tool/web-fonts.ts apps/app/tool/web-fonts.lock.json apps/app/tool/
+COPY apps/app/tool/web-fonts.ts apps/app/tool/web-fonts.lock.json apps/app/tool/web-fonts-licence.txt apps/app/tool/
 RUN node --disable-warning=ExperimentalWarning apps/app/tool/web-fonts.ts
 
 FROM scratch AS web
