@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.15.0
 
 - **Browse the sites from the app.** Discover › Browse now has **On the
   sites**: "Search Archive of Our Own" and "Search FanFiction.Net" with the
@@ -34,8 +34,9 @@
   typing there ticks the form, and words the form has no place for are
   kept. As you type in it, it offers what can come next, as a site's
   search box does: the keys (`fandom:`, `rating:`, …), then their values,
-  fandoms and the fandom's characters and pairings among them. The fandom is now a box that offers your own fandoms, then any
-  fandom as you type, instead of a list of every one; characters,
+  fandoms and the fandom's characters and pairings among them. The
+  fandom is now a box that offers your own fandoms, then any fandom as
+  you type, instead of a list of every one; characters,
   relationships and tags are offered as you type, most fics first. The
   filters apply to the sites' fics in the list as well as the server's.
 - A rating means the same on both sites (`rating:teen` finds "Teen And Up
