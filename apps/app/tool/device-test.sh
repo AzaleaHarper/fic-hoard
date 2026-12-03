@@ -23,6 +23,8 @@ OLD_APK="${2:-}"
 HOST=10.0.2.2
 API=http://127.0.0.1:8787/v1
 APP=app.fichoard
+# The longest one file of integration_test/ may take, built and run (in CI it takes under 10 min).
+RUN_LIMIT="${RUN_LIMIT:-1200}"
 # What shows a web page inside an app on this device, by its version ("124"; 0: it does not
 # say). With too old a one the reader says what to update in place of reading, and the tests
 # look for that.
@@ -144,9 +146,12 @@ run() {
   local log="$OUT/$1-run.log" status attempt
   for attempt in 1 2; do
     adb logcat -c || true
-    flutter test "integration_test/$1_test.dart" "${DEFINES[@]}" 2>&1 | tee "$log"
+    # (Bounded: a test that hangs, or an app that dies under it, leaves `flutter test` waiting
+    # for ever; ended, it fails as any test does, and what was on the screen is kept.)
+    timeout --kill-after=30 "$RUN_LIMIT" flutter test "integration_test/$1_test.dart" "${DEFINES[@]}" 2>&1 | tee "$log"
     status="${PIPESTATUS[0]}"
     [ "$status" -ne 0 ] || return 0
+    [ "$status" -ne 124 ] || failed "$1" "integration_test/$1_test.dart did not end within $RUN_LIMIT s"
     if [ "$attempt" -eq 1 ] && grep -q -F 'Failed to start Dart Development Service' "$log"; then
       echo "The device dropped away before the test began: waiting for it, and beginning again."
       device_back || failed "$1" "the device did not come back"
