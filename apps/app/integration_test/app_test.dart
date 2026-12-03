@@ -390,6 +390,58 @@ void main() {
     await shows(tester, says('Invented text of chapter 11.'));
   }, skip: !readsFics);
 
+  testWidgets('a fic downloaded from Manage is read from its site a page at '
+      "a time, out of sight, kept in the app's own folder, and read from "
+      'there', (tester) async {
+    await app.main();
+    await atHome(tester);
+
+    // Into the hoard from the reader: the forum thread of 14 chapters.
+    await fromOutside(
+      'open',
+      'https://forums.spacebattles.com/threads/'
+          'the-lantern-keeper-original-fantasy.4242/reader/',
+    );
+    await shows(tester, says('Invented text of chapter 1.'));
+    await touchPage(tester);
+    await press(tester, find.text('Hoard it'));
+    await shows(tester, says('Hoarded: Reading'));
+    await tester.binding.handlePopRoute();
+    await atHome(tester);
+
+    await goTo(tester, 'Hoard');
+    await shows(tester, find.widgetWithText(TextField, 'Search your hoard'));
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Search your hoard'),
+      'Lantern',
+    );
+    await press(tester, find.textContaining('Manage: shelf'));
+    await press(tester, find.text('Download for offline reading'));
+    // (Two reader pages of the forum, read in a window of their own, with
+    // a pause between chapters.)
+    await shows(
+      tester,
+      find.textContaining('Downloaded: 14 chapters'),
+      within: const Duration(minutes: 4),
+    );
+
+    await press(tester, find.text('Read the downloaded copy'));
+    await shows(tester, find.byType(ChapterView));
+    await shows(tester, says('Invented text of chapter 1.'));
+    Future<void> atTheEnd(String button) async {
+      await tester.drag(find.byType(ChapterView), const Offset(0, -100000));
+      await press(tester, find.text(button));
+    }
+
+    // On from the phone: chapter 2 is kept, as each one is.
+    await atTheEnd('Go to next chapter');
+    await shows(tester, says('Invented text of chapter 2.'));
+    // There is no site's page here to switch to.
+    await touchPage(tester);
+    await shows(tester, find.text('Close reader'));
+    expect(find.text('View site page'), findsNothing);
+  }, skip: !readsFics);
+
   testWidgets('a link to a fic opened with the app from another app is '
       'read in it', (tester) async {
     await app.main();

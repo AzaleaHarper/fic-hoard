@@ -9,7 +9,9 @@ This describes the software as it is today. For what each release added, see
    fic: its title, authors, tags, counts and dates, the author's own
    summary, and a link to it. It never stores or sends fic text or author
    notes. The Android app shows a chapter on the phone that has just
-   loaded it, and keeps none of it.
+   loaded it, and keeps none of it, unless the reader downloads the fic to
+   read offline: then its chapters are kept on that phone alone, in the
+   app's own folder, until they remove it, and are never sent anywhere.
 2. **The site stays the home of the fic.** Every fic links back to where it
    was posted, and a chapter read in the Android app is loaded from there
    at that moment, by the reader's own device.
@@ -134,8 +136,9 @@ formatting: no scripts, style sheets, forms or frames, and only a short
 list of styles. The reader view is drawn by the app itself, not by a
 browser: nothing in it can run, and it loads pictures and nothing else.
 The typefaces it offers are carried in the app. The text goes from the site's page to the
-screen. It is not kept on the device, and it is never sent to a server,
-Fic Hoard's included.
+screen. It is not kept on the device (unless the reader downloads the fic:
+see Offline reading, below), and it is never sent to a server, Fic
+Hoard's included.
 
 The site's page is shown instead whenever it is not a chapter: a listing
 (with the same marks as the browser script draws), a sign-in, or something
@@ -157,6 +160,32 @@ taken from its address, and an answer naming another fic is dropped. A
 can neither run a script nor send a form, whatever the text handed to it
 holds. The app's place in a chapter survives the system putting the app
 away while it is out of sight.
+
+### Offline reading
+
+A fic can be downloaded to the phone, to read where there is no
+connection: from **Manage** on its card, or by keeping the whole Reading
+shelf downloaded (Account, on Wi-Fi only, new chapters as they come).
+A download reads the fic's chapters from its site one page at a time,
+out of sight, as Browse reads the sites, with a pause between pages. It
+keeps each chapter as the page script told it: the same stripped text
+the reader view draws, never the site's page itself. Only this fic's
+chapters, in order, are kept; anything else stops the download (a
+sign-in or an age question is said, to answer once in the reader).
+
+The chapters are kept in the app's own folder, which nothing else on the
+phone can read, and are never sent to any server. A download is removed
+from Manage, and every download goes when the reader signs out.
+
+Opened with no connection, a downloaded fic is read from the phone, in
+the reader view only. The page that says the server does not answer
+lists the downloaded fics. What is read there (chapters reached, the
+place inside one) is kept on the phone with what the hoard last said of
+the fic, and told the server when it next answers, with the time it
+happened: the server keeps the newer, so nothing read elsewhere since is
+undone. A download can be saved as an EPUB file (Manage, **Export as
+EPUB**), written from the kept chapters; its pictures are their
+descriptions.
 
 ## How it learns about new chapters
 
@@ -228,7 +257,9 @@ posted on two sites.
 - The names of their device tokens and when each was last used.
 - Who invited them, and whether the account is suspended.
 
-Never stored: fic text, passwords or cookies for any fic site, or what
+Never stored on the server: fic text (a fic downloaded for offline
+reading is kept on the reader's phone alone), passwords or cookies for
+any fic site, or what
 they browse outside the pages of supported fic sites. Fic Hoard does not
 store network addresses; the web server in front of it may keep its own
 logs, which is up to whoever runs it.

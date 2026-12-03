@@ -238,4 +238,26 @@ void main() {
     expect((await held(hoard, store, idOf(longWay))).lastChapter, 4);
     expect(find.text('Continue at chapter 5'), findsWidgets);
   });
+
+  testWidgets('signing out takes the downloads off the phone with the rest '
+      "of what is the reader's own", (tester) async {
+    await hoardScreen(tester);
+    await manage(tester);
+    await download(tester);
+    expect(keeping.copies.kept, isNotEmpty);
+
+    await pumpApp(
+      tester,
+      hoard: hoard,
+      store: store,
+      location: '/account',
+      reader: phone.reader,
+    );
+    await pressOn(tester, find.text('Sign out').first);
+    await tester.pumpAndSettle();
+
+    expect(keeping.copies.kept, isEmpty);
+    expect(keeping.copies.text, isEmpty);
+    expect(await store.read(StoreKey.outbox), isNull);
+  });
 }

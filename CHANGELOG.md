@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Offline reading (Android).** Download a fic from **Manage** on its
+  card, and read it where there is no connection: opened with none, it
+  opens from the phone, where you are in it. Or keep your whole Reading
+  shelf downloaded (Account > Offline reading: on Wi-Fi, new chapters as
+  they come). What you read offline is told your server when it answers
+  again, and never undoes a place reached elsewhere since. When the
+  server does not answer, its page lists your downloads. **Export as
+  EPUB** saves a download as a file for another reader or an e-reader.
+  The text is kept on your phone alone, never sent to the server, and
+  goes when you remove the download or sign out.
 - **SpaceBattles and Sufficient Velocity.** A story thread on either forum
   is a fic: hoard it, read it in the app, and have your place kept, as on
   Archive of Our Own and FanFiction.Net. Its chapters are the posts its

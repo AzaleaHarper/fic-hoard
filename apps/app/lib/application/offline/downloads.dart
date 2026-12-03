@@ -144,6 +144,14 @@ class Downloads extends ChangeNotifier {
     await _store.forget(fic);
   }
 
+  /// Takes every fic off the phone: the reader whose they were signed
+  /// out.
+  Future<void> forgetAll() async {
+    for (final fic in {..._copies.keys, ..._queue, ?_current}) {
+      await forget(fic);
+    }
+  }
+
   Future<void> _work() async {
     if (_working) return;
     _working = true;
@@ -180,6 +188,8 @@ class Downloads extends ChangeNotifier {
       first = false;
       if (_disposed || _stopping.contains(fic)) return null;
       final fetched = await _fetcher.fetch(address);
+      // (Stopped, or taken off the phone, while the page was read.)
+      if (_disposed || _stopping.contains(fic)) return null;
       switch (fetched) {
         case null:
           return DownloadTrouble.noAnswer;

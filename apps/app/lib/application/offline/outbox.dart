@@ -71,31 +71,42 @@ class Outbox {
   static WorkId _fic(Map<String, dynamic> m) =>
       WorkId(site: m['site'] as String, siteWorkId: m['id'] as String);
 
+  /// Lets everything go, kept or not: the reader whose it was signed out
+  /// (and what was kept for them on the phone went with them).
+  void clear() {
+    _loaded = true;
+    _reached.clear();
+    _places.clear();
+    _known.clear();
+  }
+
   Future<void> _save() => _store.write(
     StoreKey.outbox,
-    jsonEncode({
-      'reached': [
-        for (final (fic, chapter, reread) in _reached)
-          {
-            'site': fic.site,
-            'id': fic.siteWorkId,
-            'chapter': chapter,
-            'reread': reread,
-          },
-      ],
-      'places': [
-        for (final MapEntry(key: fic, value: (chapter, fraction, at))
-            in _places.entries)
-          {
-            'site': fic.site,
-            'id': fic.siteWorkId,
-            'chapter': chapter,
-            'fraction': fraction,
-            'at': at.toUtc().toIso8601String(),
-          },
-      ],
-      'known': [for (final entry in _known.values) entry.toJson()],
-    }),
+    _reached.isEmpty && _places.isEmpty && _known.isEmpty
+        ? null
+        : jsonEncode({
+            'reached': [
+              for (final (fic, chapter, reread) in _reached)
+                {
+                  'site': fic.site,
+                  'id': fic.siteWorkId,
+                  'chapter': chapter,
+                  'reread': reread,
+                },
+            ],
+            'places': [
+              for (final MapEntry(key: fic, value: (chapter, fraction, at))
+                  in _places.entries)
+                {
+                  'site': fic.site,
+                  'id': fic.siteWorkId,
+                  'chapter': chapter,
+                  'fraction': fraction,
+                  'at': at.toUtc().toIso8601String(),
+                },
+            ],
+            'known': [for (final entry in _known.values) entry.toJson()],
+          }),
   );
 
   /// Remembers what the hoard says now ([entries]) of the fics [kept] on

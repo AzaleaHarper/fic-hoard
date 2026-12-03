@@ -2821,7 +2821,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyNeverTextText.
   ///
   /// In en, this message translates to:
-  /// **'No chapters and no author notes. Only what describes a fic: its title, authors, tags, counts and dates, and the author\'s own summary, with a link back to the site.'**
+  /// **'No chapters and no author notes. Only what describes a fic: its title, authors, tags, counts and dates, and the author\'s own summary, with a link back to the site. A fic you download to read offline is kept on your phone alone, never sent here.'**
   String get privacyNeverTextText;
 
   /// No description provided for @privacyNeverPasswords.
@@ -3013,7 +3013,7 @@ abstract class AppLocalizations {
   /// No description provided for @thisAppReader.
   ///
   /// In en, this message translates to:
-  /// **'Fics open inside the app as their text alone, in colours and type you choose, and your place is kept as you read. The text goes from its site to your screen and nowhere else. Your sign-in for a fic site stays between you and that site: Fic Hoard never sees it. Fic Hoard is unofficial: it is not connected to Archive of Our Own, FanFiction.Net, SpaceBattles or Sufficient Velocity.'**
+  /// **'Fics open inside the app as their text alone, in colours and type you choose, and your place is kept as you read. The text goes from its site to your screen and nowhere else; a fic you download to read offline is kept on this phone alone. Your sign-in for a fic site stays between you and that site: Fic Hoard never sees it. Fic Hoard is unofficial: it is not connected to Archive of Our Own, FanFiction.Net, SpaceBattles or Sufficient Velocity.'**
   String get thisAppReader;
 
   /// No description provided for @homeEmptyShare.

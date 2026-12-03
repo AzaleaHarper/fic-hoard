@@ -56,7 +56,8 @@ void main() {
         tester,
         'No chapters and no author notes. Only what describes a fic: its '
         "title, authors, tags, counts and dates, and the author's own "
-        'summary, with a link back to the site.',
+        'summary, with a link back to the site. A fic you download to read '
+        'offline is kept on your phone alone, never sent here.',
       );
       await reveal(tester, find.textContaining('No adverts, no analytics'));
     });
