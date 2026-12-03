@@ -344,6 +344,20 @@ export const ffn: SiteAdapter = {
     };
   },
 
+  nextPage(doc, url) {
+    // The site's own pager: "Next »", an address on this site (a search's is written from where it is:
+    // "?ready=1&keywords=…&ppage=2"). On the last page there is none. Not one inside a fic's entry:
+    // a summary is the writer's.
+    const next = [...doc.querySelectorAll('a[href]')].find((a) => /^Next\s*»$/.test(clean(a.textContent)) && !a.closest('.z-list'));
+    const to = absUrl(next?.getAttribute('href'), url);
+    if (!to) return null;
+    try {
+      return HOSTS.test(new URL(to).hostname) && to.startsWith('https://') ? to : null;
+    } catch {
+      return null;
+    }
+  },
+
   parseListing(doc, url): WorkMeta[] {
     const out: WorkMeta[] = [];
     for (const row of doc.querySelectorAll('div.z-list')) {

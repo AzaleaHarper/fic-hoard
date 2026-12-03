@@ -5,6 +5,7 @@ import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/application/account/my_account.dart';
 import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/discover/discover.dart';
+import 'package:fic_hoard/application/discover/site_lister.dart';
 import 'package:fic_hoard/application/hoard/hoard.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/account/import_page.dart';
@@ -152,6 +153,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       fics: server,
       hoard: _hoard,
       onSignedOut: session.signedOutElsewhere,
+      lister: context.read<SiteLister?>(),
+      store: session.store,
     );
     _mine = MyAccount(account: server, server: server.server, session: session);
     _people = People(people: server, session: session);

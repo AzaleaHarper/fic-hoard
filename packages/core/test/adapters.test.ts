@@ -182,6 +182,19 @@ test('nextPage: a listing that goes on says where; the last page, a page without
   assert.equal(ao3.nextPage!(page('<ol class="pagination"><li class="next"><a href="https://elsewhere.example/page">Next</a></li></ol>'), 'https://archiveofourown.org/tags/x/works'), null);
 });
 
+test('nextPage on FanFiction.Net: its "Next »", read from where the page is; none on the last page, and none in a summary', () => {
+  const page = (body: string): Document => parseHTML(`<html><body>${body}</body></html>`).document as unknown as Document;
+  const search = 'https://www.fanfiction.net/search/?keywords=slow+burn&ready=1&type=story&sort=dateupdate';
+  assert.equal(
+    ffn.nextPage!(page('<center><b>1</b> <a href="?ready=1&amp;keywords=slow+burn&amp;type=story&amp;sort=dateupdate&amp;ppage=2">2</a> <a href="?ready=1&amp;keywords=slow+burn&amp;type=story&amp;sort=dateupdate&amp;ppage=2">Next &#187;</a></center>'), search),
+    'https://www.fanfiction.net/search/?ready=1&keywords=slow+burn&type=story&sort=dateupdate&ppage=2',
+  );
+  assert.equal(ffn.nextPage!(page("<center><a href='/book/Harry-Potter/224/?&amp;srt=1&amp;r=10&amp;p=3'>Next &#187;</a></center>"), 'https://www.fanfiction.net/book/Harry-Potter/224/?&srt=1&r=10&p=2'), 'https://www.fanfiction.net/book/Harry-Potter/224/?&srt=1&r=10&p=3');
+  assert.equal(ffn.nextPage!(page('<center><a href="?ppage=8">&#171; Prev</a> <b>9</b></center>'), search), null);
+  assert.equal(ffn.nextPage!(page('<div class="z-list"><div class="z-indent"><a href="/s/1/1/">Next &#187;</a></div></div>'), search), null);
+  assert.equal(ffn.nextPage!(page('<a href="https://elsewhere.example/?ppage=2">Next &#187;</a>'), search), null);
+});
+
 test('listingAnchors and chapterEnd: where a client can attach to the page', () => {
   assert.deepEqual(ao3.listingAnchors(doc('ao3-listing.html')).map((a) => [a.siteWorkId, a.anchor.tagName]), [['111', 'H4'], ['222', 'H4']]);
   assert.deepEqual(ffn.listingAnchors(doc('ffn-listing.html')).map((a) => a.siteWorkId), ['555', '666']);

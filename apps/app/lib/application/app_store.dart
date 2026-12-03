@@ -36,6 +36,10 @@ enum StoreKey {
   /// read in it, that touching the page brings the menu.
   menuHint,
 
+  /// Where Browse searches, as the reader last ticked it: `server`, `ao3`,
+  /// `ffn`, separated by commas.
+  searchIn,
+
   /// What is kept for servers this device was disconnected from while
   /// signed in: the sign-in to each, and how its reader had things. Kept
   /// in the device's secure storage.

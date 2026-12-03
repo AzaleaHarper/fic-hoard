@@ -112,7 +112,7 @@ void main() {
       expect(discover.list(_browse).total, 4);
       expect([
         for (final fandom in discover.fandoms) fandom.key,
-      ], contains('les misérables'));
+      ], contains('les miserables'));
       // A search is not a suggestion: nothing says why.
       expect(called(_browse, 'Elsewhere').reasons, isEmpty);
     });

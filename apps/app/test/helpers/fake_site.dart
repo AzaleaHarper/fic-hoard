@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:fic_hoard/application/discover/site_lister.dart';
 import 'package:fic_hoard/application/reader/chapter_screen.dart';
 import 'package:fic_hoard/application/reader/site_view.dart';
 import 'package:fic_hoard/domain/reader/chapter.dart';
@@ -40,6 +43,10 @@ class FakePhone {
   /// then says.)
   WebViewPart? webView;
 
+  /// What reads the sites' searches out of sight on this phone. Null: it
+  /// does not (to be set before [reader] is first asked for).
+  FakeLister? lister;
+
   late final ReaderDevice reader = ReaderDevice(
     openSite: () {
       windows++;
@@ -57,6 +64,7 @@ class FakePhone {
     },
     // (Asked each time; a phone that has no such part is not asked.)
     webView: webView == null ? null : () async => webView,
+    lister: lister,
   );
 }
 
@@ -310,3 +318,34 @@ class FakeScreen implements ChapterScreen {
     through = fraction;
   }
 }
+
+/// The sites' searches, as read out of sight: what each address lists is
+/// put by the test. An address with nothing put at it lists nothing.
+class FakeLister implements SiteLister {
+  final _pages = <Uri, SitePage?>{};
+
+  /// The addresses read, in order.
+  final asked = <Uri>[];
+
+  /// While set, every read waits for it.
+  Completer<void>? hold;
+
+  /// Puts [page] at [address]; null: the site does not answer there.
+  void put(Uri address, SitePage? page) => _pages[address] = page;
+
+  @override
+  Future<SitePage?> read(Uri address) async {
+    asked.add(address);
+    await hold?.future;
+    return _pages.containsKey(address) ? _pages[address] : const OtherPage();
+  }
+}
+
+/// A site's search page listing [fics] (made with `fic`), going on at
+/// [next] if it does.
+ListingPage listingOf(List<Map<String, dynamic>> fics, {Uri? next}) =>
+    ListingPage(
+      site: fics.isEmpty ? 'ao3' : fics.first['site'] as String,
+      fics: [for (final fic in fics) Listed(idOf(fic), fic)],
+      next: next,
+    );

@@ -218,6 +218,28 @@ void main() {
     expect(find.byType(WebViewWidget), findsNothing);
   }, skip: !readsFics);
 
+  testWidgets('Browse searches the sites with the catalogue, out of sight: '
+      'one list, each place saying how far it got; nothing of the sites '
+      'is shown but what they list', (tester) async {
+    await app.main();
+    await goTo(tester, 'Discover');
+    await press(tester, find.text('Browse'));
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Search your server and the sites'),
+      'listed',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+
+    // (The invented search pages list two fics each; Archive of Our Own's
+    // goes on to another page.)
+    await shows(tester, find.text('Archive of Our Own: 2 fics so far'));
+    await shows(tester, find.text('FanFiction.Net: 2 fics, all it has'));
+    await shows(tester, find.text('First Listed'));
+    await shows(tester, find.text('A Favourite'));
+    expect(find.byType(WebViewWidget), findsNothing);
+  }, skip: !readsFics);
+
   testWidgets('on a phone whose web view is too old to read a fic site’s '
       'page with, a fic opened says what to update, and no page is left '
       'loading; Back leaves it', (tester) async {

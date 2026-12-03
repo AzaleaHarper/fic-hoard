@@ -8,6 +8,7 @@ import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/domain/discover/catalogue.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/hoard/import_work.dart';
+import 'package:fic_hoard/domain/work/names.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/domain/work/work.dart';
 
@@ -1679,13 +1680,8 @@ String _fold(String name) => name
 
 /// "Sherlock Holmes - Arthur Conan Doyle" and "Sherlock Holmes (TV)" are
 /// the fandom "sherlock holmes".
-String _fandomKey(String name) {
-  var fandom = name.replaceAll(RegExp(r'\([^)]*\)'), ' ');
-  final dash = fandom.lastIndexOf(' - ');
-  if (dash > 0) fandom = fandom.substring(0, dash);
-  final key = _fold(fandom).split(' ').where((word) => word != 'the').join(' ');
-  return key.isEmpty ? _fold(name) : key;
-}
+/// (The server's own rule, as the app has it.)
+String _fandomKey(String name) => fandomKey(name);
 
 String _workUrl(String site, String id) => site == 'ao3'
     ? 'https://archiveofourown.org/works/$id'

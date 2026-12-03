@@ -1,3 +1,4 @@
+import 'package:fic_hoard/application/discover/site_lister.dart';
 import 'package:fic_hoard/application/reader/site_view.dart';
 import 'package:fic_hoard/domain/reader/web_view_part.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
@@ -34,6 +35,7 @@ class ReaderDevice {
     required this.openOutside,
     required this.openInBrowser,
     this.webView,
+    this.lister,
   });
 
   /// Makes a window for a site's pages: one for each time the reader is
@@ -53,4 +55,8 @@ class ReaderDevice {
   /// each time a fic is opened: it may have been updated since. Null: it
   /// is not such a part.
   final Future<WebViewPart?> Function()? webView;
+
+  /// What reads a site's search out of sight, for Browse to search the
+  /// sites with the catalogue. Null: the device does not.
+  final SiteLister? lister;
 }

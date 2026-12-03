@@ -15,6 +15,17 @@
   site's names (Archive Warnings, Relationships, Additional Tags; Genres
   on FanFiction.Net), and chapters are counted the site's way
   ("Chapters: 9/?").
+- **Search the sites with your server.** In the app on a phone, Browse
+  has **Search in**: Your server, Archive of Our Own and FanFiction.Net,
+  ticked as you choose and remembered. What you type is searched in every
+  place ticked, and what they find is one list, newest update first, each
+  fic saying its site. A line for each place says how far it got; a site
+  that lists nothing offers its own search page, one that does not answer
+  can be asked again, and "Show more" fetches what comes next. The phone
+  reads the sites' search pages itself, out of sight, signed in as you are
+  in the reader; the server never asks the sites for anything.
+- The "Search FanFiction.Net" button now asks for stories, as the site's
+  own search form does.
 
 ## 0.14.0
 

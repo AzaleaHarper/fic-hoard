@@ -176,19 +176,27 @@ class _DiscoverPageState extends State<DiscoverPage> {
           ..._filters(context, discover),
           // (What is in the box as it is typed, not what was last asked:
           // the sites can be asked at once.)
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: _search,
-            builder: (context, typed, _) => _OnTheSites(
-              words: typed.text,
-              // To start from: once something is typed, what matches it
-              // is what the reader is looking for, and it is not pushed
-              // down.
-              fandoms: typed.text.trim().isEmpty
-                  ? hoard.fandomsOn('ao3')
-                  : const [],
+          // (Not while the sites' own lists are the list: what each found
+          // is in it, and a site that found nothing offers its own page.)
+          if (list.runs.isEmpty || !discover.mixed)
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _search,
+              builder: (context, typed, _) => _OnTheSites(
+                words: typed.text,
+                // To start from: once something is typed, what matches it
+                // is what the reader is looking for, and it is not pushed
+                // down.
+                fandoms: typed.text.trim().isEmpty
+                    ? hoard.fandomsOn('ao3')
+                    : const [],
+              ),
             ),
+          if (list.runs.isNotEmpty && discover.mixed)
+            const SizedBox(height: 12),
+          _Heading(
+            list.runs.isEmpty ? words.browseSeenTitle : words.browseFoundTitle,
           ),
-          _Heading(words.browseSeenTitle),
+          if (list.runs.isNotEmpty) _Places(list),
         ],
         if (list.loaded)
           Padding(
@@ -204,6 +212,8 @@ class _DiscoverPageState extends State<DiscoverPage> {
                   child: Text(
                     view == DiscoverView.forYou
                         ? words.discoverSuggestions(list.total)
+                        : list.runs.isNotEmpty
+                        ? words.browseFoundCount(list.items.length)
                         : words.discoverUnhoarded(list.total),
                     style: muted,
                   ),
@@ -219,7 +229,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
             ),
           ),
         if (view == DiscoverView.browse && list.loaded) ...[
-          if (narrowed && list.inLibrary > 0)
+          if (narrowed && list.inLibrary > 0 && list.runs.isEmpty)
             Wrap(
               spacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -391,11 +401,21 @@ class _DiscoverPageState extends State<DiscoverPage> {
         },
         onSubmitted: (typed) => _ask(discover.query.copyWith(q: typed)),
         decoration: InputDecoration(
-          labelText: words.browseSearch,
+          // (What is searched: the sites too, where they are ticked.)
+          labelText: switch ((
+            discover.searchesSites &&
+                discover.searchIn.any((place) => place != 'server'),
+            discover.searchIn.contains('server'),
+          )) {
+            (false, _) => words.browseSearch,
+            (true, true) => words.browseSearchEverywhere,
+            (true, false) => words.browseSearchSites,
+          },
           hintText: words.browseSearchHint,
           prefixIcon: const Icon(Icons.search),
         ),
       ),
+      if (discover.searchesSites) const _SearchIn(),
       ExpansionTile(
         initiallyExpanded: folds.isOpen('tips'),
         // (Drawn again: what it is called says which way it goes.)
@@ -486,6 +506,26 @@ class _DiscoverPageState extends State<DiscoverPage> {
             words.browseTitle,
           ]);
           final fandomWidth = Choice.widthFor(context, [words.browseAnyFandom]);
+          // (A box to tick, a gap, and its words.)
+          final completeWidth =
+              widthOfWords(context, [words.completionComplete]) + 64;
+          if (discover.mixed) {
+            // The sites with the catalogue: newest update first, the one
+            // order every place can be asked for.
+            return box.maxWidth < fandomWidth + 12 + completeWidth
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [inFandom, complete],
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(child: inFandom),
+                      const SizedBox(width: 12),
+                      IntrinsicWidth(child: complete),
+                    ],
+                  );
+          }
           if (box.maxWidth < fandomWidth + 12 + orderWidth) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -502,9 +542,6 @@ class _DiscoverPageState extends State<DiscoverPage> {
             const SizedBox(width: 12),
             SizedBox(width: orderWidth, child: inOrder),
           ];
-          // (A box to tick, a gap, and its words.)
-          final completeWidth =
-              widthOfWords(context, [words.completionComplete]) + 64;
           if (box.maxWidth <
               fandomWidth + 12 + orderWidth + 12 + completeWidth) {
             return Column(
@@ -589,6 +626,188 @@ class _OnTheSites extends StatelessWidget {
   }
 }
 
+/// Where Browse searches: the reader's catalogue, and each fic site the
+/// device can read. Remembered; one at least.
+class _SearchIn extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) {
+    final words = AppLocalizations.of(context);
+    final discover = context.watch<Discover>();
+    final ticked = discover.searchIn;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        label: words.browseSearchIn,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ExcludeSemantics(
+              child: Text(
+                words.browseSearchIn,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            Wrap(
+              spacing: 4,
+              children: [
+                for (final place in searchPlaces)
+                  _Tick(
+                    name: placeName(words, place),
+                    on: ticked.contains(place),
+                    // (The last place ticked stays ticked: somewhere is
+                    // searched.)
+                    onChanged: ticked.length == 1 && ticked.contains(place)
+                        ? null
+                        : (on) => unawaited(
+                            discover.searchOnly(
+                              on
+                                  ? {...ticked, place}
+                                  : ({...ticked}..remove(place)),
+                            ),
+                          ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A box to tick and its words, the whole of it pressable, as small as
+/// a finger allows.
+class _Tick extends StatelessWidget {
+  const new({required this.name, required this.on, required this.onChanged});
+
+  final String name;
+  final bool on;
+
+  /// Null: it cannot be changed.
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final changed = onChanged;
+    return MergeSemantics(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: changed == null ? null : () => changed(!on),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Checkbox(
+                  value: on,
+                  onChanged: changed == null
+                      ? null
+                      : (value) => changed(value ?? false),
+                ),
+                Flexible(child: Text(name)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What a place Browse searches is called.
+String placeName(AppLocalizations words, String place) => switch (place) {
+  'server' => words.placeServer,
+  'ao3' => words.siteAo3,
+  _ => words.siteFfn,
+};
+
+/// How far each place searched has got, and what to do where one could
+/// not be read.
+class _Places extends StatelessWidget {
+  const new(this.list);
+
+  final FoundList list;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = AppLocalizations.of(context);
+    final discover = context.read<Discover>();
+    final muted = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(color: HoardColors.of(context).muted);
+    Widget line(PlaceRun run) {
+      final name = placeName(words, run.place);
+      final retry = OutlinedButton(
+        onPressed: run.loading
+            ? null
+            : () => unawaited(discover.retryPlace(run.place)),
+        child: Text(words.placeRetry(name)),
+      );
+      final open = switch (run.address) {
+        final address? => OutsideLink(
+          address,
+          builder: (context, open) => OutlinedButton(
+            onPressed: open,
+            child: Text(words.placeOpen(name)),
+          ),
+        ),
+        null => null,
+      };
+      Widget trouble(String said, List<Widget> buttons) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Problem(said),
+          const SizedBox(height: 6),
+          Wrap(spacing: 8, runSpacing: 8, children: buttons),
+        ],
+      );
+      if (run.failed case final failed?) {
+        return trouble(words.placeFailed(name, failureText(words, failed)), [
+          retry,
+        ]);
+      }
+      if (run.noAnswer) {
+        return trouble(words.placeNoAnswer(name), [retry, ?open]);
+      }
+      if (run.listedNothing) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(words.placeListedNothing(name), style: muted),
+            if (open != null) ...[const SizedBox(height: 6), open],
+          ],
+        );
+      }
+      if (!run.answered) return Text(words.placeLooking(name), style: muted);
+      return Text(
+        run.done
+            ? words.placeAll(name, run.held.length)
+            : words.placeSoFar(name, run.held.length),
+        style: muted,
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final run in list.runs.values)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: line(run),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// A heading within Discover, under the screen's own.
 class _Heading extends StatelessWidget {
   const new(this.text);
@@ -617,6 +836,29 @@ class _Foot extends StatelessWidget {
     final discover = context.watch<Discover>();
     final list = discover.list(view);
     final failed = list.failed;
+    if (list.runs.isNotEmpty) {
+      // The sites with the catalogue: more when the reader asks for it.
+      final said = !list.loaded
+          ? words.discoverLooking
+          : list.loading
+          ? words.discoverLoadingMore
+          : list.done && list.items.length > discover.pageSize
+          ? words.discoverAll
+          : null;
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: list.showsMore
+            ? Center(
+                child: OutlinedButton(
+                  onPressed: () => unawaited(discover.showMore()),
+                  child: Text(words.browseShowMore),
+                ),
+              )
+            : said == null
+            ? const SizedBox(height: 1)
+            : Quiet(said, center: true),
+      );
+    }
     // Only what is near the screen is built: being built is being near.
     if (list.wantsMore) {
       WidgetsBinding.instance.addPostFrameCallback(

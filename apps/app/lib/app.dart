@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fic_hoard/application/account/old_shell.dart';
 import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/discover/discover.dart';
+import 'package:fic_hoard/application/discover/site_lister.dart';
 import 'package:fic_hoard/application/files.dart';
 import 'package:fic_hoard/application/opened_links.dart';
 import 'package:fic_hoard/application/shared_links.dart';
@@ -490,6 +491,7 @@ class _FicHoardAppState extends State<FicHoardApp> {
         ChangeNotifierProvider<BarsGround>.value(value: _bars),
         if (widget.reader case final reader?)
           Provider<ReaderDevice>.value(value: reader),
+        Provider<SiteLister?>.value(value: widget.reader?.lister),
         Provider<PickFile>.value(value: widget.pickFile),
         Provider<SaveFile?>.value(value: widget.saveFile),
         Provider<Now>.value(value: widget.now),

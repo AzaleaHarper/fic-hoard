@@ -1,6 +1,7 @@
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/hoard_api.dart';
 import 'package:fic_hoard/domain/account/account.dart';
+import 'package:fic_hoard/domain/discover/on_the_sites.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_hoard.dart';
+import 'fake_site.dart';
 import 'fics.dart';
 import 'pump_app.dart';
 import 'reader_screens.dart';
@@ -188,6 +190,10 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
         location: place,
       );
     },
+  'Browse, searching the sites with the catalogue': (tester) =>
+      showSitesSearched(tester, words: 'lantern'),
+  'Browse, a site that lists nothing and one that does not answer': (tester) =>
+      showSitesSearched(tester, words: 'treatise', balk: true),
   'the hoard, a fic shaped like a real one opened under Manage':
       (tester) async {
         final hoard = FakeHoard();
@@ -636,4 +642,85 @@ Future<void> _people(WidgetTester tester) async {
     store: phone,
     location: '/account/people',
   );
+}
+
+/// Browse on a phone that reads the sites' searches, [words] searched in
+/// every place: Archive of Our Own and FanFiction.Net list fics shaped
+/// like real ones; or, when [balk], one lists nothing and the other does
+/// not answer.
+Future<void> showSitesSearched(
+  WidgetTester tester, {
+  required String words,
+  bool balk = false,
+}) async {
+  final hoard = FakeHoard();
+  final phone = FakePhone()..lister = FakeLister();
+  if (balk) {
+    phone.lister!.put(siteListing('ffn', words), null);
+  } else {
+    phone.lister!
+      ..put(
+        siteListing('ao3', words),
+        listingOf([
+          {
+            ...fic(
+              id: '40001',
+              title: 'Lantern Season',
+              authors: ['wickandwax', 'second_hand'],
+              fandoms: ['Les Misérables - Victor Hugo'],
+              relationships: ['Enjolras/Grantaire'],
+              tags: ['Fluff', 'Festivals', 'Pining'],
+              summary:
+                  'Every June the city hangs its lanterns, and every June '
+                  'Grantaire says he will not go.',
+              chapters: 3,
+              planned: 5,
+              words: 12480,
+              updatedAt: '2026-06-20',
+            ),
+            'rating': 'General Audiences',
+            'categories': ['M/M'],
+            'warnings': ['No Archive Warnings Apply'],
+            'characters': ['Enjolras', 'Grantaire'],
+            'language': 'English',
+          },
+          {...treatise, 'updatedAt': '2026-06-10'},
+        ]),
+      )
+      ..put(
+        siteListing('ffn', words),
+        listingOf([
+          {
+            ...fic(
+              site: 'ffn',
+              id: '40101',
+              title: 'Kites and Lanterns',
+              authors: ['windrider'],
+              fandoms: ['Avatar: Last Airbender'],
+              relationships: [],
+              tags: ['Friendship', 'Hurt/Comfort'],
+              summary: 'Ba Sing Se, after. Zuko learns to make tea again.',
+              chapters: 7,
+              planned: null,
+              words: 23100,
+              updatedAt: '2026-06-15',
+            ),
+            'rating': 'T',
+            'language': 'English',
+          },
+        ]),
+      );
+  }
+  await pumpApp(
+    tester,
+    hoard: hoard,
+    store: await realShapedPhone(hoard),
+    location: '/discover/browse',
+    reader: phone.reader,
+  );
+  await typeInto(tester, 'Search your server and the sites', words);
+  await tester.testTextInput.receiveAction(TextInputAction.search);
+  // (The sites are asked once the search has stayed as it is.)
+  await tester.pump(const Duration(seconds: 1));
+  await tester.pumpAndSettle();
 }

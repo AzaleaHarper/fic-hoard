@@ -29,7 +29,8 @@ const _steering = 'What steers your suggestions';
 const _onAo3 =
     'https://archiveofourown.org/works/search'
     '?work_search%5Bquery%5D=slow+burn';
-const _onFfn = 'https://www.fanfiction.net/search/?keywords=slow+burn&type=fic';
+const _onFfn =
+    'https://www.fanfiction.net/search/?keywords=slow+burn&ready=1&type=story';
 
 /// "2 suggestions", "1 unhoarded fic": the line that counts a list.
 final _count = RegExp(r'^\d+ (suggestions?|unhoarded fics?)$');

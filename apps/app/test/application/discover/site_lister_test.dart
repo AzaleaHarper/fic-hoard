@@ -1,0 +1,115 @@
+// Reading a site's search out of sight: a list is what it lists; a page
+// that goes on by itself (a site checking first) is waited for; one that
+// stays is the answer; a page that never loads, a window that dies, and a
+// read overtaken by another are no answer.
+
+import 'dart:async';
+
+import 'package:fic_hoard/application/discover/site_lister.dart';
+import 'package:fic_hoard/domain/discover/on_the_sites.dart';
+import 'package:fic_hoard/domain/reader/site_page.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers/fake_site.dart';
+import '../../helpers/fics.dart';
+
+final Uri _search = siteListing('ao3', 'lantern');
+final Uri _checked = Uri.parse('https://archiveofourown.org/works/search?ok=1');
+
+void main() {
+  late List<FakeSite> windows;
+  late HiddenSiteLister lister;
+
+  setUp(() {
+    windows = [];
+    // (Each window made is kept, to be looked at.)
+    lister = HiddenSiteLister(
+      () {
+        final window = FakeSite()..pages.addAll(_pages);
+        windows.add(window);
+        return window;
+      },
+      within: const Duration(milliseconds: 400),
+      settle: const Duration(milliseconds: 60),
+    );
+    _pages.clear();
+  });
+
+  test('a list is what it lists', () async {
+    _pages[_search] = listingOf([longWay]);
+
+    final seen = await lister.read(_search);
+
+    expect(seen, isA<ListingPage>());
+    expect((seen! as ListingPage).fics.single.fic, idOf(longWay));
+    expect(windows.single.history, [_search]);
+  });
+
+  test('a page that is not a list is waited on a moment, and is the answer '
+      'when it stays', () async {
+    final seen = await lister.read(_search);
+    expect(seen, isA<OtherPage>());
+  });
+
+  test('a page that goes on by itself to the list is read there', () async {
+    _pages[_checked] = listingOf([longWay]);
+    unawaited(
+      Future<void>.delayed(
+        const Duration(milliseconds: 20),
+        () => windows.single.leaveFor(_checked),
+      ),
+    );
+
+    final seen = await lister.read(_search);
+
+    expect(seen, isA<ListingPage>());
+  });
+
+  test('a page that never loads is no answer', () async {
+    _pages[_search] = listingOf([longWay]);
+    final read = lister.read(_search);
+    windows.single.slow = true;
+    // (Too late for the first: made slow before the next.)
+    expect(await read, isA<ListingPage>());
+
+    expect(await lister.read(_search), isNull);
+  });
+
+  test('one window for each site, kept; one that dies is made again', () async {
+    _pages[_search] = listingOf([longWay]);
+    await lister.read(_search);
+    await lister.read(siteListing('ffn', 'lantern'));
+    await lister.read(_search);
+    expect(windows, hasLength(2));
+
+    windows.first.die();
+    expect(await lister.read(_search), isA<ListingPage>());
+    expect(windows, hasLength(3));
+  });
+
+  test('a window that dies while its page loads is no answer', () async {
+    _pages[_search] = listingOf([longWay]);
+    await lister.read(_search);
+    windows.single.slow = true;
+    final read = lister.read(_search);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    windows.single.die();
+    expect(await read, isNull);
+  });
+
+  test('a read overtaken by another of the same site is no answer', () async {
+    _pages[_search] = listingOf([longWay]);
+    final first = lister.read(_search);
+    final again = lister.read(_search);
+
+    expect(await first, isNull);
+    expect(await again, isA<ListingPage>());
+  });
+
+  test('only a fic site is read', () async {
+    expect(await lister.read(Uri.parse('https://example.org/search')), isNull);
+    expect(windows, isEmpty);
+  });
+}
+
+final _pages = <Uri, SitePage>{};

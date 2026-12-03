@@ -5,6 +5,7 @@ import 'package:fic_hoard/application/account/old_android_app.dart';
 import 'package:fic_hoard/application/account/old_shell.dart';
 import 'package:fic_hoard/application/account/old_web_app.dart';
 import 'package:fic_hoard/application/account/session.dart';
+import 'package:fic_hoard/application/discover/site_lister.dart';
 import 'package:fic_hoard/infrastructure/api_client.dart';
 import 'package:fic_hoard/infrastructure/browser_kept_stub.dart'
     if (dart.library.js_interop) 'package:fic_hoard/infrastructure/browser_kept_web.dart';
@@ -113,6 +114,9 @@ Future<void> main() async {
               // On Android, what shows a site's page is a part of the
               // phone that can be too old to read one with.
               webView: webViewPartHere,
+              // Windows of their own, never shown, for Browse to read the
+              // sites' searches in.
+              lister: HiddenSiteLister(() => site().view),
             ),
       openedLinks: links,
       pickFile: pickListFile,

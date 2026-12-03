@@ -1199,6 +1199,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseSearch => 'Search the catalogue';
 
   @override
+  String get browseSearchEverywhere => 'Search your server and the sites';
+
+  @override
+  String get browseSearchSites => 'Search the sites';
+
+  @override
   String get browseSearchHint => 'Title, author, fandom, pairing or tag';
 
   @override
@@ -1529,6 +1535,83 @@ class AppLocalizationsEn extends AppLocalizations {
   String browseSearchOn(String site) {
     return 'Search $site';
   }
+
+  @override
+  String get browseSearchIn => 'Search in';
+
+  @override
+  String get placeServer => 'Your server';
+
+  @override
+  String get browseFoundTitle => 'Found';
+
+  @override
+  String browseFoundCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fics, newest update first',
+      one: '1 fic, newest update first',
+      zero: 'Nothing shown yet, newest update first',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String placeLooking(String place) {
+    return '$place: looking…';
+  }
+
+  @override
+  String placeSoFar(String place, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fics so far',
+      one: '1 fic so far',
+    );
+    return '$place: $_temp0';
+  }
+
+  @override
+  String placeAll(String place, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fics, all it has',
+      one: '1 fic, all it has',
+      zero: 'nothing',
+    );
+    return '$place: $_temp0';
+  }
+
+  @override
+  String placeListedNothing(String place) {
+    return '$place listed nothing for this, or wants something first.';
+  }
+
+  @override
+  String placeNoAnswer(String place) {
+    return '$place did not answer.';
+  }
+
+  @override
+  String placeFailed(String place, String why) {
+    return '$place could not be asked: $why';
+  }
+
+  @override
+  String placeOpen(String place) {
+    return 'Open $place’s search';
+  }
+
+  @override
+  String placeRetry(String place) {
+    return 'Ask $place again';
+  }
+
+  @override
+  String get browseShowMore => 'Show more';
 
   @override
   String foundHoardItFor(String title) {

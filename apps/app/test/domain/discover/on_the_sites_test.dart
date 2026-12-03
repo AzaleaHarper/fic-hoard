@@ -32,12 +32,38 @@ void main() {
     );
     expect(
       '${siteSearch('ffn', 'slow burn')}',
-      'https://www.fanfiction.net/search/?keywords=slow+burn&type=fic',
+      'https://www.fanfiction.net/search/?keywords=slow+burn&ready=1&type=story',
     );
     expect(
       '${siteSearch('ao3', '  ')}',
       'https://archiveofourown.org/works/search',
     );
     expect('${siteSearch('ffn', '')}', 'https://www.fanfiction.net/search/');
+  });
+
+  test('the sites searched with the catalogue: newest update first, as '
+      'each site writes it', () {
+    expect(
+      '${siteListing('ao3', ' slow burn ')}',
+      'https://archiveofourown.org/works/search'
+          '?work_search%5Bquery%5D=slow+burn'
+          '&work_search%5Bsort_column%5D=revised_at'
+          '&work_search%5Bsort_direction%5D=desc',
+    );
+    expect(
+      '${siteListing('ao3', 'heist', complete: true, fandom: 'Leverage')}',
+      'https://archiveofourown.org/works/search'
+          '?work_search%5Bquery%5D=heist'
+          '&work_search%5Bsort_column%5D=revised_at'
+          '&work_search%5Bsort_direction%5D=desc'
+          '&work_search%5Bcomplete%5D=T'
+          '&work_search%5Bfandom_names%5D=Leverage',
+    );
+    // (FanFiction.Net's search knows neither.)
+    expect(
+      '${siteListing('ffn', 'slow burn', complete: true, fandom: 'Leverage')}',
+      'https://www.fanfiction.net/search/'
+          '?keywords=slow+burn&ready=1&type=story&sort=dateupdate',
+    );
   });
 }

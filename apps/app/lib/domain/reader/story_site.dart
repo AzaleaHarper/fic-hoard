@@ -34,6 +34,12 @@ WorkId? ficAt(Uri address) {
   return id == null ? null : WorkId(site: site, siteWorkId: id);
 }
 
+/// [fic]'s first page on its site, made from its site and its id alone:
+/// not from what a page says it is.
+Uri ficAddress(WorkId fic) => fic.site == 'ao3'
+    ? Uri.https('archiveofourown.org', '/works/${fic.siteWorkId}')
+    : Uri.https('www.fanfiction.net', '/s/${fic.siteWorkId}/1/');
+
 /// True when [target] is a chapter of [fic] on Archive of Our Own: the only
 /// place a chapter list there may send the reader on to.
 bool leadsOn(Uri target, WorkId fic) =>

@@ -1,11 +1,18 @@
+import 'package:fic_hoard/application/app_store.dart';
+import 'package:fic_hoard/application/discover/site_lister.dart';
 import 'package:fic_hoard/application/hoard/hoard.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/domain/discover/catalogue.dart';
 import 'package:fic_hoard/domain/discover/catalogue_repository.dart';
+import 'package:fic_hoard/domain/discover/on_the_sites.dart';
 import 'package:fic_hoard/domain/discover/steering_repository.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/hoard/hoard_repository.dart';
+import 'package:fic_hoard/domain/reader/site_page.dart';
+import 'package:fic_hoard/domain/reader/story_site.dart';
+import 'package:fic_hoard/domain/work/names.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
+import 'package:fic_hoard/domain/work/work.dart';
 import 'package:flutter/foundation.dart';
 
 /// Discover's two lists.
@@ -71,8 +78,67 @@ class FoundList {
   // before the last change is out of date when it arrives.
   int _changes = 0;
 
+  /// Browse, searching the sites with the catalogue: each place's part
+  /// of the list, by place ([searchPlaces]), in that order. Empty: the
+  /// list is the catalogue's alone.
+  Map<String, PlaceRun> runs = const {};
+
   /// True when there is more to fetch and nothing in the way of fetching.
-  bool get wantsMore => loaded && !loading && !done && failed == null && !stale;
+  /// (Not for the sites: they are asked for more when the reader says.)
+  bool get wantsMore =>
+      runs.isEmpty && loaded && !loading && !done && failed == null && !stale;
+
+  /// True when a place searched has more, and nothing is being fetched.
+  bool get showsMore =>
+      runs.values.any((run) => run.goesOn) &&
+      !runs.values.any((run) => run.loading);
+}
+
+/// Where Browse can search: the reader's catalogue, and the fic sites.
+const searchPlaces = ['server', 'ao3', 'ffn'];
+
+/// One place's part of a search of the sites with the catalogue.
+class PlaceRun {
+  new(this.place, {this.address});
+
+  /// `server`, `ao3` or `ffn`.
+  final String place;
+
+  /// A site's: the page of its own search that was read (to be opened,
+  /// for the reader to see it for themselves).
+  final Uri? address;
+
+  /// What it has given, newest update first. Shown down to where another
+  /// place searched may still have something newer.
+  List<Suggestion> held = const [];
+
+  /// True once its first page is in.
+  bool answered = false;
+
+  /// True while a page is on its way.
+  bool loading = false;
+
+  /// True when it has no more.
+  bool done = false;
+
+  /// True when the site's page listed no fic: none matched, or it asks
+  /// the reader something before it shows them.
+  bool listedNothing = false;
+
+  /// True when the site did not answer in time.
+  bool noAnswer = false;
+
+  /// Why the server could not be asked.
+  ApiFailure? failed;
+
+  Uri? _next;
+  int _fetched = 0;
+
+  /// True when it stopped short of its end: it waits to be asked again.
+  bool get stopped => noAnswer || failed != null;
+
+  /// True when there is more of it to ask for.
+  bool get goesOn => answered && !done && !stopped && !listedNothing;
 }
 
 /// Finding fics: what is suggested, what is in the catalogue, and what the
@@ -85,7 +151,10 @@ class Discover extends ChangeNotifier {
     required this._fics,
     required this._hoard,
     this._onSignedOut,
+    this._lister,
+    this._store,
     this.pageSize = 20,
+    this.siteWait = const Duration(seconds: 1),
   });
 
   final CatalogueRepository _catalogue;
@@ -93,9 +162,30 @@ class Discover extends ChangeNotifier {
   final HoardRepository _fics;
   final Hoard _hoard;
   final void Function()? _onSignedOut;
+  final SiteLister? _lister;
+  final AppStore? _store;
 
   /// How many fics are asked for at a time.
   final int pageSize;
+
+  /// How long a search stays as it is before the sites are asked: a page
+  /// of a site is not loaded for each word on its way to being typed.
+  final Duration siteWait;
+
+  /// True where the device can search the fic sites themselves.
+  bool get searchesSites => _lister != null;
+
+  /// Where Browse searches ([searchPlaces]), as the reader ticked it.
+  Set<String> get searchIn => _searchIn;
+  Set<String> _searchIn = {...searchPlaces};
+  bool _searchInLoaded = false;
+
+  /// True when Browse is a search of the sites with the catalogue: one
+  /// list, newest update first.
+  bool get mixed =>
+      _lister != null &&
+      _query.q.isNotEmpty &&
+      _searchIn.any((place) => place != 'server');
 
   final Map<DiscoverView, FoundList> _lists = {
     DiscoverView.forYou: FoundList(),
@@ -122,6 +212,11 @@ class Discover extends ChangeNotifier {
   List<String> _exclusions = const [];
 
   final _busy = <String>{};
+
+  // The fics a site listed that the catalogue may not have: told to it
+  // when the reader does something to one (not when it is listed, which
+  // would move what the catalogue's own next page starts at).
+  final _listed = <String, Map<String, dynamic>>{};
   bool _disposed = false;
 
   @override
@@ -160,6 +255,9 @@ class Discover extends ChangeNotifier {
       await null;
       if (_disposed) return;
       final list = this.list(view);
+      if (view == DiscoverView.browse && !_searchInLoaded) {
+        await _loadSearchIn();
+      }
       await Future.wait([
         if ((!list.loaded || list.stale) && !list.loading) reload(view),
         if (view == DiscoverView.forYou) loadSteering(),
@@ -191,6 +289,12 @@ class Discover extends ChangeNotifier {
       _fetch(view, fresh: !list(view).loaded);
 
   Future<void> _fetch(DiscoverView view, {required bool fresh}) async {
+    if (view == DiscoverView.browse && mixed) {
+      // (More of a search of the sites is asked for by the reader: see
+      // [showMore].)
+      if (fresh) await _search();
+      return;
+    }
     final list = this.list(view);
     final turn = ++list._turn;
     final changes = list._changes;
@@ -228,6 +332,7 @@ class Discover extends ChangeNotifier {
           if (have.add(item.work.key)) item,
       ];
       list
+        ..runs = const {}
         ..items = fresh ? added : [...list.items, ...added]
         .._fetched = from + page.length
         ..total = total
@@ -252,6 +357,285 @@ class Discover extends ChangeNotifier {
         _changed();
       }
     }
+  }
+
+  // --- searching the sites with the catalogue -------------------------------
+
+  /// Searches only [places] ([searchPlaces]) from now on, and remembers it.
+  /// One place at least is searched.
+  Future<void> searchOnly(Set<String> places) async {
+    final chosen = {
+      for (final place in searchPlaces)
+        if (places.contains(place)) place,
+    };
+    if (chosen.isEmpty || setEquals(chosen, _searchIn)) return;
+    _searchIn = chosen;
+    _searchInLoaded = true;
+    _changed();
+    await _store?.write(StoreKey.searchIn, chosen.join(','));
+    await reload(DiscoverView.browse);
+  }
+
+  Future<void> _loadSearchIn() async {
+    _searchInLoaded = true;
+    final kept = await _store?.read(StoreKey.searchIn);
+    if (kept == null) return;
+    final places = {
+      for (final place in kept.split(','))
+        if (searchPlaces.contains(place)) place,
+    };
+    if (places.isNotEmpty) _searchIn = places;
+  }
+
+  /// Searches every place ticked, from the start: the catalogue at once,
+  /// the sites once the search has stayed as it is for [siteWait].
+  Future<void> _search() async {
+    final list = this.list(DiscoverView.browse);
+    final turn = ++list._turn;
+    final changes = list._changes;
+    final query = _query;
+    final fandom = _fandomName(query.fandom);
+    list
+      ..again = list.loaded
+      ..failed = null
+      ..done = false
+      ..steered = false
+      ..runs = {
+        for (final place in searchPlaces)
+          if (_searchIn.contains(place) && (place == 'server' || mixed))
+            place: PlaceRun(
+              place,
+              address: place == 'server'
+                  ? null
+                  : siteListing(
+                      place,
+                      query.q,
+                      complete: query.complete,
+                      fandom: fandom,
+                    ),
+            ),
+      };
+    final server = list.runs['server'];
+    final sites = [
+      for (final run in list.runs.values)
+        if (run.place != 'server') run,
+    ];
+    _settle(list);
+    _changed();
+    // The catalogue at once; the sites once the reader has stopped typing.
+    await Future.wait([
+      if (server != null) _page(list, server, turn),
+      () async {
+        if (sites.isEmpty) return;
+        if (siteWait > Duration.zero) await Future<void>.delayed(siteWait);
+        if (turn != list._turn) return;
+        await Future.wait([for (final run in sites) _page(list, run, turn)]);
+      }(),
+    ]);
+    if (turn == list._turn) list.stale = changes != list._changes;
+  }
+
+  /// Asks each place searched that has more for its next page: each whose
+  /// part of the list is nearly all shown (the one holding the list back
+  /// always is).
+  Future<void> showMore() async {
+    final list = this.list(DiscoverView.browse);
+    if (!list.showsMore) return;
+    final turn = list._turn;
+    final shown = {for (final item in list.items) item.work.key};
+    await Future.wait([
+      for (final run in list.runs.values)
+        if (run.goesOn &&
+            run.held.where((item) => !shown.contains(item.work.key)).length <
+                pageSize)
+          _page(list, run, turn),
+    ]);
+  }
+
+  /// Asks [place] again, where it stopped short.
+  Future<void> retryPlace(String place) async {
+    final list = this.list(DiscoverView.browse);
+    final run = list.runs[place];
+    if (run == null || !run.stopped || run.loading) return;
+    await _page(list, run, list._turn);
+  }
+
+  Future<void> _page(FoundList list, PlaceRun run, int turn) async {
+    run
+      ..loading = true
+      ..failed = null
+      ..noAnswer = false;
+    _settle(list);
+    _changed();
+    try {
+      final List<Suggestion> got;
+      if (run.place == 'server') {
+        final page = await _catalogue.search(
+          _query.copyWith(sort: BrowseOrder.updated),
+          limit: pageSize,
+          offset: run._fetched,
+        );
+        if (turn != list._turn) return;
+        got = [for (final work in page.works) Suggestion(work: work)];
+        run
+          .._fetched += page.works.length
+          ..done = page.works.isEmpty || run._fetched >= page.total;
+        list.inLibrary = page.inLibrary;
+      } else {
+        final seen = await _lister!.read(run._next ?? run.address!);
+        if (turn != list._turn) return;
+        switch (seen) {
+          case ListingPage(:final fics, :final next):
+            got = await _fromSite(run.place, fics);
+            if (turn != list._turn) return;
+            run
+              .._next = next
+              ..done = next == null;
+          case null:
+            got = const [];
+            run.noAnswer = true;
+          case _:
+            got = const [];
+            // A page after the first that lists nothing: the end.
+            if (run.answered) {
+              run.done = true;
+            } else {
+              run.listedNothing = true;
+            }
+        }
+      }
+      run
+        ..held = [...run.held, ...got]
+        ..answered = run.answered || !run.noAnswer;
+    } on ApiFailure catch (failure) {
+      if (turn != list._turn) return;
+      if (failure is ApiError && failure.signedOut) _onSignedOut?.call();
+      run.failed = failure;
+    } finally {
+      if (turn == list._turn) {
+        run.loading = false;
+        _merge(list);
+        _changed();
+      }
+    }
+  }
+
+  /// What a site listed, as fics: kept to what is asked (FanFiction.Net's
+  /// search cannot be asked for a fandom or for complete fics), and each
+  /// marked with the shelf it is on, if it is hoarded. The server not
+  /// answering takes nothing away.
+  Future<List<Suggestion>> _fromSite(String site, List<Listed> fics) async {
+    final fandom = _query.fandom;
+    final works = <Found>[];
+    for (final listed in fics) {
+      // Which fic, and where it is, from its address on the list: what
+      // the page says of it is the rest.
+      final meta = {
+        ...listed.meta,
+        'site': listed.fic.site,
+        'siteWorkId': listed.fic.siteWorkId,
+        'url': '${ficAddress(listed.fic)}',
+      };
+      final Found work;
+      try {
+        work = Found.fromJson({...meta, 'meta': meta});
+      } on Object {
+        continue;
+      }
+      if (_query.complete && !work.complete) continue;
+      if (fandom != null &&
+          !Details(listed.meta).fandoms
+              .any((name) => fandomKey(name) == fandom)) {
+        continue;
+      }
+      works.add(work);
+      _listed[work.key] = meta;
+    }
+    if (works.isEmpty) return const [];
+    final shelves = <String, Entry>{};
+    try {
+      for (final entry in await _fics.lookup([
+        for (final work in works) work.id,
+      ])) {
+        shelves['${entry.work.site}:${entry.work.siteWorkId}'] = entry;
+      }
+    } on ApiFailure {
+      // Shown all the same: what is not known is not marked.
+    }
+    return [
+      for (final work in works)
+        Suggestion(
+          work: switch (shelves[work.key]) {
+            final entry? => work.copyWith(shelf: entry.status),
+            null => work,
+          },
+        ),
+    ];
+  }
+
+  String? _fandomName(String? key) {
+    if (key == null) return null;
+    for (final fandom in _fandoms) {
+      if (fandom.key == key) return fandom.fandom;
+    }
+    return null;
+  }
+
+  void _settle(FoundList list) {
+    final loading = list.runs.values.any((run) => run.loading);
+    final runs = list.runs.values;
+    list
+      ..loading = loading
+      // In: once a place has answered, or every place has been asked.
+      ..loaded =
+          list.loaded ||
+          runs.any((run) => run.answered) ||
+          (runs.isNotEmpty && !loading)
+      ..again = list.again && loading && !runs.any((run) => run.answered);
+  }
+
+  /// One list from every place's part: newest update first, and only as
+  /// far down as nothing a place has yet to give could be newer. (A place
+  /// still on its first page holds nothing back: the list is put together
+  /// as each comes in.) A fic found in more than one place is shown once,
+  /// as the catalogue has it where it does.
+  void _merge(FoundList list) {
+    final all = <String, Suggestion>{};
+    for (final run in list.runs.values) {
+      for (final item in run.held) {
+        all.putIfAbsent(item.work.key, () => item);
+      }
+    }
+    String? frontier;
+    var everything = true;
+    for (final run in list.runs.values) {
+      if (!run.goesOn) {
+        if (run.loading || run.stopped) everything = false;
+        continue;
+      }
+      everything = false;
+      final dates = [for (final item in run.held) ?item.work.updatedAt];
+      if (dates.isEmpty) continue;
+      final oldest = dates.reduce((a, b) => a.compareTo(b) <= 0 ? a : b);
+      if (frontier == null || oldest.compareTo(frontier) > 0) {
+        frontier = oldest;
+      }
+    }
+    final dated = [
+      for (final item in all.values)
+        if (item.work.updatedAt case final date?)
+          if (frontier == null || date.compareTo(frontier) >= 0) item,
+    ]..sort((a, b) => b.work.updatedAt!.compareTo(a.work.updatedAt!));
+    list
+      ..items = [
+        ...dated,
+        if (everything)
+          for (final item in all.values)
+            if (item.work.updatedAt == null) item,
+      ]
+      ..total = all.length
+      ..done = list.runs.values.every((run) => run.done || run.listedNothing);
+    _settle(list);
   }
 
   /// Asks Browse for something else. Nothing happens when it is what is
@@ -299,13 +683,17 @@ class Discover extends ChangeNotifier {
         // The server's list no longer has it: the next page starts one
         // earlier. The other list catches up at its next visit.
         list._fetched = list._fetched > 0 ? list._fetched - 1 : 0;
+        if (list.runs['server'] case final server?
+            when server.held.any((other) => other.work.key == item.work.key)) {
+          server._fetched = server._fetched > 0 ? server._fetched - 1 : 0;
+        }
         _hoardingFrom = view;
         try {
           _hoard.adopt(entry);
         } finally {
           _hoardingFrom = null;
         }
-        if (view == DiscoverView.browse) {
+        if (view == DiscoverView.browse && list.runs.isEmpty) {
           list
             ..total = list.total > 0 ? list.total - 1 : 0
             ..inLibrary = list.inLibrary + 1;
@@ -341,6 +729,12 @@ class Discover extends ChangeNotifier {
       await _on(item, () async {
         await _steering.hide(item.work.id);
         final list = this.list(view);
+        for (final run in list.runs.values) {
+          run.held = [
+            for (final other in run.held)
+              if (other.work.key != item.work.key) other,
+          ];
+        }
         list
           ..items = [
             for (final other in list.items)
@@ -355,14 +749,18 @@ class Discover extends ChangeNotifier {
       false;
 
   void _replace(Suggestion item, Found work) {
+    List<Suggestion> changed(List<Suggestion> items) => [
+      for (final other in items)
+        if (other.work.key == item.work.key)
+          other.copyWith(work: work)
+        else
+          other,
+    ];
     for (final list in _lists.values) {
-      list.items = [
-        for (final other in list.items)
-          if (other.work.key == item.work.key)
-            other.copyWith(work: work)
-          else
-            other,
-      ];
+      list.items = changed(list.items);
+      for (final run in list.runs.values) {
+        run.held = changed(run.held);
+      }
     }
   }
 
@@ -371,6 +769,10 @@ class Discover extends ChangeNotifier {
   Future<T?> _on<T>(Suggestion item, Future<T> Function() action) async {
     if (!_busy.add(item.work.key)) return null;
     try {
+      if (_listed[item.work.key] case final meta?) {
+        await _catalogue.observe([meta]);
+        _listed.remove(item.work.key);
+      }
       return await action();
     } on ApiError catch (e) {
       if (e.signedOut) _onSignedOut?.call();

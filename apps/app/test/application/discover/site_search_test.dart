@@ -1,0 +1,367 @@
+// Browse searching the sites with the catalogue: one list, newest update
+// first, from every place ticked; each place's part as far as it goes;
+// "Show more" asking only the places that are needed; what a site that
+// lists nothing, or does not answer, leaves; and the ticks remembered.
+
+import 'dart:async';
+
+import 'package:fic_hoard/application/app_store.dart';
+import 'package:fic_hoard/application/discover/discover.dart';
+import 'package:fic_hoard/application/hoard/hoard.dart';
+import 'package:fic_hoard/application/hoard_api.dart';
+import 'package:fic_hoard/domain/discover/catalogue.dart';
+import 'package:fic_hoard/domain/discover/on_the_sites.dart';
+import 'package:fic_hoard/domain/hoard/entry.dart';
+import 'package:fic_hoard/infrastructure/memory_store.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers/fake_hoard.dart';
+import '../../helpers/fake_site.dart';
+import '../../helpers/fics.dart';
+
+const DiscoverView _browse = DiscoverView.browse;
+
+/// A fic of the search's own, on [site], last updated [updated].
+Map<String, dynamic> _lantern(
+  String site,
+  String id,
+  String updated, {
+  List<String> fandoms = const ['Les Misérables - Victor Hugo'],
+  bool complete = false,
+}) => fic(
+  site: site,
+  id: id,
+  title: 'Lantern $id',
+  authors: ['lamplighter'],
+  fandoms: fandoms,
+  relationships: [],
+  tags: [],
+  summary: null,
+  complete: complete,
+  updatedAt: updated,
+);
+
+final Uri _ao3 = siteListing('ao3', 'lantern');
+final Uri _ffn = siteListing('ffn', 'lantern');
+final Uri _ao3Next = Uri.parse(
+  'https://archiveofourown.org/works/search?page=2&work_search[query]=lantern',
+);
+
+void main() {
+  late FakeHoard server;
+  late HoardApi api;
+  late MemoryStore store;
+  late Hoard hoard;
+  late FakeLister sites;
+  late Discover discover;
+
+  Discover make({
+    int pageSize = 20,
+    Duration siteWait = Duration.zero,
+    bool lister = true,
+  }) => Discover(
+    catalogue: api,
+    steering: api,
+    fics: api,
+    hoard: hoard,
+    lister: lister ? sites : null,
+    store: store,
+    pageSize: pageSize,
+    siteWait: siteWait,
+  );
+
+  setUp(() async {
+    server = FakeHoard();
+    store = await stockedPhone(server);
+    stockCatalogue(server);
+    api = server.client(token: await store.read(StoreKey.token));
+    hoard = Hoard(
+      fics: api,
+      steering: api,
+      store: store,
+      now: () => server.now,
+      onChanged: () => discover.shelvesChanged(),
+    );
+    sites = FakeLister();
+    discover = make();
+    await hoard.load();
+  });
+
+  List<String> titles() => [
+    for (final item in discover.list(_browse).items) item.work.title,
+  ];
+
+  PlaceRun run(String place) => discover.list(_browse).runs[place]!;
+
+  Future<void> search(String words, {String? fandom, bool complete = false}) =>
+      discover
+          .visit(_browse)
+          .then(
+            (_) => discover.ask(
+              BrowseQuery(q: words, fandom: fandom, complete: complete),
+            ),
+          );
+
+  test('one list from every place ticked, newest update first, each fic '
+      'once', () async {
+    server
+      ..observe(_lantern('ao3', '901', '2026-05-01'))
+      ..observe(_lantern('ffn', '902', '2026-03-01'));
+    sites
+      ..put(
+        _ao3,
+        listingOf([
+          _lantern('ao3', '911', '2026-06-01'),
+          _lantern('ao3', '901', '2026-05-01'),
+        ]),
+      )
+      ..put(_ffn, listingOf([_lantern('ffn', '921', '2026-04-01')]));
+
+    await search('lantern');
+
+    expect(sites.asked, [_ao3, _ffn]);
+    expect(titles(), [
+      'Lantern 911',
+      'Lantern 901',
+      'Lantern 921',
+      'Lantern 902',
+    ]);
+    expect(discover.list(_browse).runs.keys, ['server', 'ao3', 'ffn']);
+    for (final place in ['server', 'ao3', 'ffn']) {
+      expect(run(place).done, isTrue, reason: place);
+    }
+    expect(discover.list(_browse).showsMore, isFalse);
+    // Where it is on its site comes from its address there, not the page.
+    expect(
+      discover.list(_browse).items.first.work.url,
+      'https://archiveofourown.org/works/911',
+    );
+    // Not told to the catalogue for being listed: its own next page
+    // would start somewhere else.
+    final known = await api.search(const BrowseQuery(q: 'lantern'));
+    expect(
+      {for (final work in known.works) work.title},
+      {'Lantern 901', 'Lantern 902'},
+    );
+  });
+
+  test(
+    'a fic of the hoard that a site lists is marked with its shelf',
+    () async {
+      sites.put(_ao3, listingOf([longWay]));
+
+      await search('lantern');
+
+      final shown = discover.list(_browse).items.single;
+      expect(shown.work.title, 'The Long Way Round');
+      expect(shown.work.shelf, Shelf.reading);
+    },
+  );
+
+  test('the list goes only as far down as nothing still to come could be '
+      'newer; "Show more" asks only the places it needs', () async {
+    discover = make(pageSize: 2);
+    await discover.searchOnly({'server', 'ao3'});
+    server
+      ..observe(_lantern('ao3', '801', '2026-06-05'))
+      ..observe(_lantern('ao3', '802', '2026-04-01'))
+      ..observe(_lantern('ao3', '803', '2026-02-01'));
+    sites
+      ..put(
+        _ao3,
+        listingOf([
+          _lantern('ao3', '811', '2026-06-10'),
+          _lantern('ao3', '812', '2026-06-09'),
+        ], next: _ao3Next),
+      )
+      ..put(
+        _ao3Next,
+        listingOf([
+          _lantern('ao3', '813', '2026-06-08'),
+          _lantern('ao3', '814', '2026-05-01'),
+        ]),
+      );
+
+    await search('lantern');
+
+    // The catalogue's two may yet be preceded by Archive of Our Own's
+    // next page: not shown yet.
+    expect(titles(), ['Lantern 811', 'Lantern 812']);
+    expect(discover.list(_browse).showsMore, isTrue);
+
+    await discover.showMore();
+
+    // Archive of Our Own was what held the list back; the catalogue had
+    // two not shown yet, and was not asked.
+    expect(sites.asked, [_ao3, _ao3Next]);
+    expect(titles(), [
+      'Lantern 811',
+      'Lantern 812',
+      'Lantern 813',
+      'Lantern 801',
+      'Lantern 814',
+      'Lantern 802',
+    ]);
+    expect(run('ao3').done, isTrue);
+    expect(run('server').done, isFalse);
+
+    await discover.showMore();
+
+    expect(titles().last, 'Lantern 803');
+    expect(discover.list(_browse).done, isTrue);
+    expect(discover.list(_browse).showsMore, isFalse);
+  });
+
+  test('a site that lists nothing says so; one that does not answer is '
+      'asked again when the reader says', () async {
+    sites.put(_ffn, null);
+
+    await search('lantern');
+
+    expect(run('ao3').listedNothing, isTrue);
+    expect(run('ao3').address, _ao3);
+    expect(run('ffn').noAnswer, isTrue);
+    expect(run('ffn').goesOn, isFalse);
+    // What the others found is shown all the same.
+    expect(run('server').answered, isTrue);
+
+    sites.put(_ffn, listingOf([_lantern('ffn', '921', '2026-04-01')]));
+    await discover.retryPlace('ffn');
+
+    expect(run('ffn').noAnswer, isFalse);
+    expect(titles(), contains('Lantern 921'));
+  });
+
+  test('FanFiction.Net, which cannot be asked for them, is kept to the '
+      'fandom chosen and to complete fics; Archive of Our Own is asked '
+      'for them', () async {
+    sites.put(
+      _ffn,
+      listingOf([
+        _lantern(
+          'ffn',
+          '931',
+          '2026-04-03',
+          fandoms: ['Les Misérables'],
+          complete: true,
+        ),
+        _lantern(
+          'ffn',
+          '932',
+          '2026-04-02',
+          fandoms: ['Harry Potter'],
+          complete: true,
+        ),
+        _lantern('ffn', '933', '2026-04-01', fandoms: ['Les Misérables']),
+      ]),
+    );
+    await discover.visit(_browse);
+    final lesMis = discover.fandoms.firstWhere(
+      (fandom) => fandom.key == 'les miserables',
+    );
+
+    await discover.ask(
+      BrowseQuery(q: 'lantern', fandom: lesMis.key, complete: true),
+    );
+
+    expect(
+      sites.asked.first,
+      siteListing('ao3', 'lantern', complete: true, fandom: lesMis.fandom),
+    );
+    expect(sites.asked.last, _ffn);
+    expect(titles(), ['Lantern 931']);
+  });
+
+  test('the ticks are remembered; one place at least is searched', () async {
+    await discover.searchOnly({'ao3'});
+    expect(await store.read(StoreKey.searchIn), 'ao3');
+    await discover.searchOnly({});
+    expect(discover.searchIn, {'ao3'});
+
+    sites.put(_ao3, listingOf([_lantern('ao3', '911', '2026-06-01')]));
+    await search('lantern');
+
+    expect(discover.list(_browse).runs.keys, ['ao3']);
+    expect(titles(), ['Lantern 911']);
+
+    // Next time the app is opened.
+    final again = make();
+    await again.visit(_browse);
+    expect(again.searchIn, {'ao3'});
+  });
+
+  test('with no words, or where the device cannot read the sites, Browse '
+      'is the catalogue alone', () async {
+    await discover.visit(_browse);
+    expect(discover.mixed, isFalse);
+    expect(discover.list(_browse).runs, isEmpty);
+    expect(discover.list(_browse).items, isNotEmpty);
+    expect(sites.asked, isEmpty);
+
+    discover = make(lister: false);
+    await search('lantern');
+    expect(discover.searchesSites, isFalse);
+    expect(discover.list(_browse).runs, isEmpty);
+    expect(sites.asked, isEmpty);
+  });
+
+  test('the sites are asked once the search has stayed as it is', () async {
+    discover = make(siteWait: const Duration(milliseconds: 200));
+    await discover.visit(_browse);
+
+    final asked = discover.ask(const BrowseQuery(q: 'lantern'));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(sites.asked, isEmpty);
+    // (The catalogue is not kept waiting.)
+    expect(run('server').answered, isTrue);
+    await asked;
+    expect(sites.asked, [_ao3, _ffn]);
+  });
+
+  test('what a site finds for a search since replaced is dropped', () async {
+    final held = sites.hold = Completer<void>();
+    sites.put(_ao3, listingOf([_lantern('ao3', '911', '2026-06-01')]));
+    await discover.visit(_browse);
+
+    final first = discover.ask(const BrowseQuery(q: 'lantern'));
+    await Future<void>.delayed(Duration.zero);
+    sites.hold = null;
+    await discover.ask(const BrowseQuery(q: 'kites'));
+    held.complete();
+    await first;
+
+    expect(titles(), isNot(contains('Lantern 911')));
+    expect(discover.query.q, 'kites');
+  });
+
+  test(
+    'a fic hoarded from what a site found stays where it is, marked',
+    () async {
+      sites.put(_ao3, listingOf([_lantern('ao3', '911', '2026-06-01')]));
+      await search('lantern');
+
+      final entry = await discover.hoard(
+        _browse,
+        discover
+            .list(_browse)
+            .items
+            .firstWhere((item) => item.work.title == 'Lantern 911'),
+      );
+
+      expect(entry?.status, Shelf.toRead);
+      // The catalogue has it now: what the reader does to a fic is done to
+      // one it knows.
+      final known = await api.search(const BrowseQuery(q: 'lantern'));
+      expect(known.inLibrary, 1);
+      expect(
+        discover
+            .list(_browse)
+            .items
+            .firstWhere((item) => item.work.title == 'Lantern 911')
+            .work
+            .shelf,
+        Shelf.toRead,
+      );
+    },
+  );
+}

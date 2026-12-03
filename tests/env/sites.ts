@@ -41,10 +41,13 @@ const ao3: Route[] = [
   [/^\/works\/\d+\/navigate$/, () => fixture('ao3-navigate.html')],
   [/^\/works\/\d+(\/chapters\/\d+)?\/?$/, () => fixture('ao3-work.html').replace('<p>placeholder</p>', chapterText)],
   [/^\/tags\/[^/]+\/works$/, () => fixture('ao3-listing.html')],
+  // (Its search lists as a tag does.)
+  [/^\/works\/search$/, () => fixture('ao3-listing.html')],
 ];
 
 const ffn: Route[] = [
   [/^\/s\/\d+(\/\d+(\/[^/]*)?)?\/?$/, () => fixture('ffn-work.html')],
+  [/^\/search\/?$/, () => fixture('ffn-listing.html')],
   [/^\/[^/]+\/[^/]+\/?$/, () => fixture('ffn-listing.html')],
 ];
 

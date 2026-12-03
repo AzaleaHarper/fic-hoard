@@ -47,6 +47,13 @@ API, with a token made on the Account screen. A working example is in
   search, and the reader's own fandoms on Archive of Our Own, in the app's
   reader on a phone. A list there says how much of it is hoarded, and
   hoards the rest at once.
+- **While searching from the app:** on a phone, Browse searches the sites
+  with the catalogue. Each site's own search page (newest update first)
+  is loaded in a window of the phone's that is never shown, signed in as
+  the reader's own window on that site is, and read by the same page
+  script that reads the reader's pages. Nothing else asks the sites: the
+  server never does. A fic a site lists is told to the server only when
+  the reader hoards, steers or hides it.
 - **From a bridge**, through the API.
 
 A fic added by link is known only by its address until some client has

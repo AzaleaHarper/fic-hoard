@@ -710,6 +710,8 @@
   "browseAllHoarded": "Nothing left unhoarded: you have everything this server has seen.",
   "browseNothingSeen": "This server has not seen any fics yet.",
   "browseSearch": "Search the catalogue",
+  "browseSearchEverywhere": "Search your server and the sites",
+  "browseSearchSites": "Search the sites",
   "browseSearchHint": "Title, author, fandom, pairing or tag",
   "hideMessage": "Hide this message",
   "navMain": "Main",
@@ -940,6 +942,91 @@
       }
     }
   },
+  "browseSearchIn": "Search in",
+  "placeServer": "Your server",
+  "browseFoundTitle": "Found",
+  "browseFoundCount": "{count, plural, =0{Nothing shown yet, newest update first} =1{1 fic, newest update first} other{{count} fics, newest update first}}",
+  "@browseFoundCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "placeLooking": "{place}: looking…",
+  "@placeLooking": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "placeSoFar": "{place}: {count, plural, =1{1 fic so far} other{{count} fics so far}}",
+  "@placeSoFar": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "placeAll": "{place}: {count, plural, =0{nothing} =1{1 fic, all it has} other{{count} fics, all it has}}",
+  "@placeAll": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "placeListedNothing": "{place} listed nothing for this, or wants something first.",
+  "@placeListedNothing": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "placeNoAnswer": "{place} did not answer.",
+  "@placeNoAnswer": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "placeFailed": "{place} could not be asked: {why}",
+  "@placeFailed": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      },
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "placeOpen": "Open {place}’s search",
+  "@placeOpen": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "placeRetry": "Ask {place} again",
+  "@placeRetry": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "browseShowMore": "Show more",
   "foundHoardItFor": "Hoard it: {title}",
   "@foundHoardItFor": {
     "placeholders": {

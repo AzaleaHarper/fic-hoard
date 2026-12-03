@@ -1570,6 +1570,18 @@ abstract class AppLocalizations {
   /// **'Search the catalogue'**
   String get browseSearch;
 
+  /// No description provided for @browseSearchEverywhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Search your server and the sites'**
+  String get browseSearchEverywhere;
+
+  /// No description provided for @browseSearchSites.
+  ///
+  /// In en, this message translates to:
+  /// **'Search the sites'**
+  String get browseSearchSites;
+
   /// No description provided for @browseSearchHint.
   ///
   /// In en, this message translates to:
@@ -2025,6 +2037,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Search {site}'**
   String browseSearchOn(String site);
+
+  /// No description provided for @browseSearchIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in'**
+  String get browseSearchIn;
+
+  /// No description provided for @placeServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Your server'**
+  String get placeServer;
+
+  /// No description provided for @browseFoundTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Found'**
+  String get browseFoundTitle;
+
+  /// No description provided for @browseFoundCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Nothing shown yet, newest update first} =1{1 fic, newest update first} other{{count} fics, newest update first}}'**
+  String browseFoundCount(int count);
+
+  /// No description provided for @placeLooking.
+  ///
+  /// In en, this message translates to:
+  /// **'{place}: looking…'**
+  String placeLooking(String place);
+
+  /// No description provided for @placeSoFar.
+  ///
+  /// In en, this message translates to:
+  /// **'{place}: {count, plural, =1{1 fic so far} other{{count} fics so far}}'**
+  String placeSoFar(String place, int count);
+
+  /// No description provided for @placeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'{place}: {count, plural, =0{nothing} =1{1 fic, all it has} other{{count} fics, all it has}}'**
+  String placeAll(String place, int count);
+
+  /// No description provided for @placeListedNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'{place} listed nothing for this, or wants something first.'**
+  String placeListedNothing(String place);
+
+  /// No description provided for @placeNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'{place} did not answer.'**
+  String placeNoAnswer(String place);
+
+  /// No description provided for @placeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{place} could not be asked: {why}'**
+  String placeFailed(String place, String why);
+
+  /// No description provided for @placeOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {place}’s search'**
+  String placeOpen(String place);
+
+  /// No description provided for @placeRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask {place} again'**
+  String placeRetry(String place);
+
+  /// No description provided for @browseShowMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show more'**
+  String get browseShowMore;
 
   /// No description provided for @foundHoardItFor.
   ///
