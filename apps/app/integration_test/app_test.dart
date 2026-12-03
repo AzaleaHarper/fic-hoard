@@ -406,7 +406,9 @@ void main() {
     await touchPage(tester);
     await press(tester, find.text('Hoard it'));
     await shows(tester, says('Hoarded: Reading'));
-    await tester.binding.handlePopRoute();
+    // (Out by the menu: Back closes the menu first, where it is open.)
+    if (find.text('Close reader').evaluate().isEmpty) await touchPage(tester);
+    await press(tester, find.text('Close reader'));
     await atHome(tester);
 
     await goTo(tester, 'Hoard');
