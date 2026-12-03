@@ -174,7 +174,15 @@ void main() {
           screen + 100,
     );
 
+    // Back to the chapter and to the reader view: the reader is left as
+    // it was found, for whoever opens a fic next.
+    await page.runJavaScript("location.href='/works/1234567/chapters/333'");
+    await pageSays('location.pathname', (said) => said.contains('/333'));
     await press(tester, find.byTooltip('Open menu'));
+    await press(tester, find.text('Use reader view'));
+    await shows(tester, find.byType(ChapterView));
+    await shows(tester, says('Invented paragraph 1 of a sample chapter'));
+    await touchPage(tester);
     await press(tester, find.text('Close reader'));
     await shows(tester, find.text('Continue at chapter 3'));
   }, skip: !readsFics);

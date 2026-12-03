@@ -238,7 +238,7 @@ if ! { [ "${WEB_VIEW:-0}" -gt 0 ] && [ "${WEB_VIEW:-0}" -lt 105 ]; }; then
   start_env put-away
   # (Signed in without a keyboard: over the app before it, it is, as the update showed.)
   left_by_the_app_before
-  if ! flutter build apk --debug "${DEFINES[@]}" > "$OUT/put-away-build.log" 2>&1; then
+  if ! flutter build apk --debug "${DEFINES[@]}" --dart-define=SCREEN_DESCRIBED=true > "$OUT/put-away-build.log" 2>&1; then
     tail -30 "$OUT/put-away-build.log"
     failed put-away "the app could not be built"
   fi

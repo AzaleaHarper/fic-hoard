@@ -43,9 +43,12 @@ Future<void> main() async {
   final standIns = kReleaseMode
       ? null
       : StandIns.from(const String.fromEnvironment('STAND_INS'));
-  // (Such a build is also looked at from outside, through what the phone
-  // is told is on the screen: it is told from the start, as a browser is.)
-  if (kIsWeb || standIns != null) {
+  // (A build made to be looked at from outside the app, through what the
+  // phone is told is on the screen, tells it from the start, as a browser
+  // is told: `--dart-define=SCREEN_DESCRIBED=true`, never in the app
+  // people install.)
+  if (kIsWeb ||
+      (!kReleaseMode && const bool.fromEnvironment('SCREEN_DESCRIBED'))) {
     SemanticsBinding.instance.ensureSemantics();
   }
   final store = DeviceStore(plain: kIsWeb && !browserIsSecure());
