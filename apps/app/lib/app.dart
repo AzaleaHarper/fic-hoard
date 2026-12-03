@@ -392,7 +392,35 @@ class _FicHoardAppState extends State<FicHoardApp> {
     unawaited(_takeOpened());
   }
 
+  /// Completes once the app knows who is signed in and its places are on
+  /// the screen. Until then nothing goes anywhere: what would be gone to
+  /// would be put on nothing, and be gone again when the places come.
+  Future<void> _placesThere() async {
+    final session = widget.session;
+    if (session.stage == SessionStage.starting) {
+      final known = Completer<void>();
+      void look() {
+        if (session.stage != SessionStage.starting && !known.isCompleted) {
+          known.complete();
+        }
+      }
+
+      session.addListener(look);
+      await known.future;
+      session.removeListener(look);
+    }
+    // (The places come with the next picture drawn, or the one after:
+    // not waited for without end.)
+    for (var frames = 0; frames < 120; frames++) {
+      if (!mounted) return;
+      if (_router.routerDelegate.currentConfiguration.isNotEmpty) return;
+      await WidgetsBinding.instance.endOfFrame;
+    }
+  }
+
   Future<void> _takeOpened() async {
+    await _placesThere();
+    if (!mounted) return;
     final link = Uri.tryParse(await widget.openedLinks?.take() ?? '');
     if (link == null || !mounted) return;
     // Only a fic site's page, and only where there is a reader for it:
@@ -402,6 +430,8 @@ class _FicHoardAppState extends State<FicHoardApp> {
   }
 
   Future<void> _takeShared() async {
+    await _placesThere();
+    if (!mounted) return;
     final text = await widget.sharedLinks?.take();
     if (text == null || !mounted) return;
     _router.go(
@@ -463,9 +493,21 @@ class _FicHoardAppState extends State<FicHoardApp> {
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
         routerConfig: _router,
-        builder: (context, child) => SystemBars(
-          child: StillWhenAsked(child: FocusRing(child: child!)),
-        ),
+        builder: (context, child) {
+          // While the app finds out who is signed in, it shows its name
+          // and none of its places. They come once that is known, where
+          // the reader was (the phone keeps that while the app is out of
+          // its memory): come sooner, they would be turned away at the
+          // door, and what was open over them (a chapter) be lost.
+          final starting = context.select<Session, bool>(
+            (session) => session.stage == SessionStage.starting,
+          );
+          return SystemBars(
+            child: StillWhenAsked(
+              child: FocusRing(child: starting ? const StartPage() : child!),
+            ),
+          );
+        },
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: const [
           AppLocalizations.delegate,

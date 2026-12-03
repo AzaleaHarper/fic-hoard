@@ -1112,6 +1112,70 @@ void main() {
       expectOpenPlace(tester, 'Hoard');
     });
 
+    // (As a phone does it: the app is started anew, and is handed where
+    // the reader was before it has found out who is signed in.)
+    testWidgets('started anew by the phone, the app is back in the chapter '
+        'once it knows who is signed in, with the app still under it', (
+      tester,
+    ) async {
+      chapter(longWay, 5, paragraphs: 60);
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: store,
+        location: '/hoard',
+        reader: phone.reader,
+      );
+      final router = GoRouter.of(tester.element(placesBar));
+      unawaited(router.push(readAddress(chapter(longWay, 4, paragraphs: 60))));
+      await tester.pumpAndSettle();
+      await seconds(tester, 1);
+      expect(find.text('Chapter 4'), findsOneWidget);
+      final kept = await tester.getRestorationData();
+
+      final session = await pumpApp(
+        tester,
+        hoard: hoard,
+        store: store,
+        reader: phone.reader,
+        started: false,
+      );
+      await tester.restoreFrom(kept);
+      await tester.pump();
+      expect(find.text('Chapter 4'), findsNothing);
+      await session.start();
+      await seconds(tester, 2);
+
+      expect(find.text('Chapter 4'), findsOneWidget);
+      await choose(tester, 'Close reader');
+      expectOpenPlace(tester, 'Hoard');
+    });
+
+    testWidgets('a link that starts the app is read in it once the app '
+        'knows who is signed in, and stays; the app is under it', (
+      tester,
+    ) async {
+      final at = chapter(longWay, 4);
+
+      final session = await pumpApp(
+        tester,
+        hoard: hoard,
+        store: store,
+        reader: phone.reader,
+        links: FakeLinks('$at'),
+        started: false,
+      );
+      await seconds(tester, 1);
+      expect(find.text('Chapter 4'), findsNothing);
+      await session.start();
+      // (The places come; then the link is taken; then its page loads.)
+      await seconds(tester, 4);
+
+      expect(find.text('Chapter 4'), findsOneWidget);
+      await choose(tester, 'Close reader');
+      expectOpenPlace(tester, 'Home');
+    });
+
     testWidgets('a link to a fic’s page opened with the app, to start it, '
         'is read in it', (tester) async {
       final at = chapter(longWay, 4);

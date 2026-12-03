@@ -287,6 +287,17 @@ if ! { [ "${WEB_VIEW:-0}" -gt 0 ] && [ "${WEB_VIEW:-0}" -lt 105 ]; }; then
   # (And the app, opened later, is at Home: not in that fic.)
   from_its_picture || failed put-away "the app did not come back"
   on_screen 60 'Continue at chapter 3' || failed put-away "after a fic opened from somewhere else was closed, the app was not at Home"
+
+  # And a link that starts the app (it was not running at all) is read in it, and is still there
+  # once the app has found out who is signed in.
+  adb shell am force-stop "$APP"
+  adb shell am start -W -n "$APP/.MainActivity" -a android.intent.action.VIEW -d 'https://archiveofourown.org/works/1234567/chapters/333' || failed put-away "the link could not start the app"
+  on_screen 180 'Invented paragraph 1 of a sample chapter' || failed put-away "the fic of a link that started the app did not come to the screen"
+  # (By the clock, to see that something does not happen: the chapter is not taken away again.)
+  for _ in 1 2 3 4 5; do
+    sleep 2
+    on_screen 5 'Invented paragraph 1 of a sample chapter' || failed put-away "the fic of a link that started the app did not stay on the screen"
+  done
   adb shell am force-stop "$APP"
   stop_env
 fi
