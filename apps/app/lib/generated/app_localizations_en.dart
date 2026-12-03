@@ -1312,6 +1312,96 @@ class AppLocalizationsEn extends AppLocalizations {
   String get factRating => 'Rating';
 
   @override
+  String get squareComplete => 'Complete work';
+
+  @override
+  String get squareInProgress => 'Work in progress';
+
+  @override
+  String get squareNotRated => 'Not rated';
+
+  @override
+  String squareRating(String name) {
+    return 'Rating: $name';
+  }
+
+  @override
+  String squareRated(String letter) {
+    return 'Rated: $letter';
+  }
+
+  @override
+  String get squareNoCategory => 'No category';
+
+  @override
+  String squareCategory(String names) {
+    return 'Category: $names';
+  }
+
+  @override
+  String get squareWarningsUnknown => 'Archive Warnings not known';
+
+  @override
+  String squareWarnings(String names) {
+    return 'Archive Warnings: $names';
+  }
+
+  @override
+  String get factRated => 'Rated';
+
+  @override
+  String get factArchiveWarnings => 'Archive Warnings';
+
+  @override
+  String get factCategory => 'Category';
+
+  @override
+  String get factCategories => 'Categories';
+
+  @override
+  String get factRelationship => 'Relationship';
+
+  @override
+  String get factRelationships => 'Relationships';
+
+  @override
+  String get factAdditionalTags => 'Additional Tags';
+
+  @override
+  String get factGenres => 'Genres';
+
+  @override
+  String get factWords => 'Words';
+
+  @override
+  String wordsNumber(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString';
+  }
+
+  @override
+  String statsWords(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Words: $countString';
+  }
+
+  @override
+  String statsChapters(String mark) {
+    return 'Chapters: $mark';
+  }
+
+  @override
+  String cardBy(String names) {
+    return 'by $names';
+  }
+
+  @override
   String get factWarnings => 'Warnings';
 
   @override

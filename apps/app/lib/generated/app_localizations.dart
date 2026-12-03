@@ -1786,6 +1786,138 @@ abstract class AppLocalizations {
   /// **'Rating'**
   String get factRating;
 
+  /// No description provided for @squareComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete work'**
+  String get squareComplete;
+
+  /// No description provided for @squareInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Work in progress'**
+  String get squareInProgress;
+
+  /// No description provided for @squareNotRated.
+  ///
+  /// In en, this message translates to:
+  /// **'Not rated'**
+  String get squareNotRated;
+
+  /// No description provided for @squareRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating: {name}'**
+  String squareRating(String name);
+
+  /// No description provided for @squareRated.
+  ///
+  /// In en, this message translates to:
+  /// **'Rated: {letter}'**
+  String squareRated(String letter);
+
+  /// No description provided for @squareNoCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'No category'**
+  String get squareNoCategory;
+
+  /// No description provided for @squareCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category: {names}'**
+  String squareCategory(String names);
+
+  /// No description provided for @squareWarningsUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive Warnings not known'**
+  String get squareWarningsUnknown;
+
+  /// No description provided for @squareWarnings.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive Warnings: {names}'**
+  String squareWarnings(String names);
+
+  /// No description provided for @factRated.
+  ///
+  /// In en, this message translates to:
+  /// **'Rated'**
+  String get factRated;
+
+  /// No description provided for @factArchiveWarnings.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive Warnings'**
+  String get factArchiveWarnings;
+
+  /// No description provided for @factCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get factCategory;
+
+  /// No description provided for @factCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories'**
+  String get factCategories;
+
+  /// No description provided for @factRelationship.
+  ///
+  /// In en, this message translates to:
+  /// **'Relationship'**
+  String get factRelationship;
+
+  /// No description provided for @factRelationships.
+  ///
+  /// In en, this message translates to:
+  /// **'Relationships'**
+  String get factRelationships;
+
+  /// No description provided for @factAdditionalTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Additional Tags'**
+  String get factAdditionalTags;
+
+  /// No description provided for @factGenres.
+  ///
+  /// In en, this message translates to:
+  /// **'Genres'**
+  String get factGenres;
+
+  /// No description provided for @factWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Words'**
+  String get factWords;
+
+  /// No description provided for @wordsNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}'**
+  String wordsNumber(int count);
+
+  /// No description provided for @statsWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Words: {count}'**
+  String statsWords(int count);
+
+  /// No description provided for @statsChapters.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters: {mark}'**
+  String statsChapters(String mark);
+
+  /// No description provided for @cardBy.
+  ///
+  /// In en, this message translates to:
+  /// **'by {names}'**
+  String cardBy(String names);
+
   /// No description provided for @factWarnings.
   ///
   /// In en, this message translates to:

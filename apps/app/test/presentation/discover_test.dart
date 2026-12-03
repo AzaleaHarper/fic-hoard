@@ -146,14 +146,31 @@ void main() {
         'more there is', (tester) async {
       await open(tester);
 
-      expect(
-        onFound(
-          'Barricade Days',
-          'amis, de +1 more · Les Misérables - Victor Hugo +1 more · AO3 · '
-              '9 chapters so far · 48,200 words',
-        ),
-        findsOneWidget,
-      );
+      // As its site lists it: who wrote it, its fandoms, and the line of
+      // numbers a listing ends with.
+      for (final line in [
+        'by amis, de, labc',
+        'Les Misérables - Victor Hugo, Les Misérables (2012)',
+        'AO3 · English · Words: 48,200 · Chapters: 9/?',
+      ]) {
+        expect(onFound('Barricade Days', line), findsOneWidget, reason: line);
+      }
+      // And its squares, each saying what it is.
+      for (final said in [
+        'Rating: Teen And Up Audiences',
+        'No category',
+        'Archive Warnings: Major Character Death',
+        'Work in progress',
+      ]) {
+        expect(
+          find.descendant(
+            of: foundCardOf('Barricade Days'),
+            matching: find.byTooltip(said),
+          ),
+          findsOneWidget,
+          reason: said,
+        );
+      }
       expect(
         onFound('Barricade Days', 'In progress · updated 3 weeks ago'),
         findsOneWidget,
@@ -190,14 +207,13 @@ void main() {
         findsOneWidget,
       );
       await reveal(tester, foundCardOf('Kites Over Ba Sing Se'));
-      expect(
-        onFound(
-          'Kites Over Ba Sing Se',
-          'windrider · Avatar: The Last Airbender · FanFiction.Net · '
-              '1 chapter · 4,000 words',
-        ),
-        findsOneWidget,
-      );
+      for (final line in [
+        'by windrider',
+        'Avatar: The Last Airbender',
+        'FanFiction.Net · Words: 4,000 · Chapters: 1',
+      ]) {
+        expect(onFound('Kites Over Ba Sing Se', line), findsOneWidget);
+      }
       expect(
         onFound(
           'Kites Over Ba Sing Se',
@@ -219,27 +235,37 @@ void main() {
         'again', (tester) async {
       await open(tester);
 
-      // A few of its tags are on the card; the fold says how many more.
+      // Its tags are on the card in its site's order (warnings,
+      // relationships, characters, the rest), as many as fit; the fold
+      // says how many more.
       expect(
         onFound(
           'Barricade Days',
-          'Enjolras/Grantaire · Courfeyrac & Marius · Canon Era · Angst · '
-              'Barricade · Pining',
+          'Major Character Death · Enjolras/Grantaire · Courfeyrac & Marius '
+              '· Joly/Bossuet · Enjolras · Grantaire · Canon Era',
         ),
         findsOneWidget,
       );
-      await pressOn(tester, onFound('Barricade Days', 'Show details, +3 more'));
+      await pressOn(tester, onFound('Barricade Days', 'Show details, +5 more'));
 
+      // By its site's names, in its site's order.
+      const relationships =
+          'Relationships: Enjolras/Grantaire · Courfeyrac & Marius · '
+          'Joly/Bossuet';
+      const tags =
+          'Additional Tags: Canon Era · Angst · Barricade · Pining · Wine · '
+          'June 1832';
       for (final fact in [
-        'Fandoms: Les Misérables - Victor Hugo · Les Misérables (2012)',
-        'Pairings: Enjolras/Grantaire · Courfeyrac & Marius · Joly/Bossuet',
-        'Authors: amis · de · labc',
-        'Characters: Enjolras · Grantaire',
-        'Tags: Canon Era · Angst · Barricade · Pining · Wine · June 1832',
         'Rating: Teen And Up Audiences',
-        'Warnings: Major Character Death',
+        'Archive Warnings: Major Character Death',
+        'Fandoms: Les Misérables - Victor Hugo · Les Misérables (2012)',
+        relationships,
+        'Characters: Enjolras · Grantaire',
+        tags,
+        'Authors: amis · de · labc',
         'Language: English',
-        'Chapters: 9 so far, total not announced',
+        'Words: 48,200',
+        'Chapters: 9/?',
         'First posted: Dec 24, 2025',
         'Last updated: May 20, 2026',
         "The summary is the author's own, as posted.",
@@ -304,7 +330,8 @@ void main() {
         findsOneWidget,
       );
       expect(
-        onFound('Kites Over Ba Sing Se', 'Chapters: 1 of 1'),
+        // (FanFiction.Net says how many there are, not how many to come.)
+        onFound('Kites Over Ba Sing Se', 'Chapters: 1'),
         findsOneWidget,
       );
     });
@@ -871,13 +898,13 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(
-        onFound(
-          'Elsewhere',
-          'Anonymous · Original Work · AO3 · 2 chapters so far',
-        ),
-        findsOneWidget,
-      );
+      for (final line in [
+        'Anonymous',
+        'Original Work',
+        'AO3 · Chapters: 2/?',
+      ]) {
+        expect(onFound('Elsewhere', line), findsOneWidget, reason: line);
+      }
     });
 
     testWidgets('searching waits for the typing to stop, then shows what '

@@ -8,6 +8,13 @@
   first. In the app on a phone they open in the reader: what you have is
   marked, and the rest is hoarded at once. In a browser they open in a tab
   of their own, where the browser script does the same.
+- **Fics look as their sites list them.** Each card starts with the
+  squares Archive of Our Own's listings start with (rating, category,
+  warnings, complete; drawn by the app), or FanFiction.Net's rating
+  letter. Tags come in the site's order, warnings first, and by the
+  site's names (Archive Warnings, Relationships, Additional Tags; Genres
+  on FanFiction.Net), and chapters are counted the site's way
+  ("Chapters: 9/?").
 
 ## 0.14.0
 

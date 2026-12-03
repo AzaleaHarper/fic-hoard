@@ -84,14 +84,12 @@ void main() {
       );
       // No update for over a year: flagged, not hidden.
       expect(find.textContaining('may be abandoned'), findsOneWidget);
-      expect(
-        onCard(
-          'Old Roads',
-          'Anonymous · Sherlock Holmes - Arthur Conan '
-              'Doyle',
-        ),
-        findsOneWidget,
-      );
+      for (final line in [
+        'Anonymous',
+        'Sherlock Holmes - Arthur Conan Doyle',
+      ]) {
+        expect(onCard('Old Roads', line), findsOneWidget, reason: line);
+      }
     });
 
     testWidgets('the shelf chosen is the one shown at the next start', (
@@ -150,10 +148,12 @@ void main() {
 
       await reveal(tester, cardOf(title));
 
-      expect(
-        onCard(title, '<script>alert(2)</script> · <i>Fandom</i> &amp; Co'),
-        findsOneWidget,
-      );
+      for (final line in [
+        'by <script>alert(2)</script>',
+        '<i>Fandom</i> &amp; Co',
+      ]) {
+        expect(onCard(title, line), findsOneWidget, reason: line);
+      }
     });
 
     testWidgets('a fic not begun says so, with how long it is', (tester) async {

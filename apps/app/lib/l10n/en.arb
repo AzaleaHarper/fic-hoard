@@ -760,6 +760,86 @@
   "factAuthors": "Authors",
   "factCharacters": "Characters",
   "factRating": "Rating",
+  "squareComplete": "Complete work",
+  "squareInProgress": "Work in progress",
+  "squareNotRated": "Not rated",
+  "squareRating": "Rating: {name}",
+  "@squareRating": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "squareRated": "Rated: {letter}",
+  "@squareRated": {
+    "placeholders": {
+      "letter": {
+        "type": "String"
+      }
+    }
+  },
+  "squareNoCategory": "No category",
+  "squareCategory": "Category: {names}",
+  "@squareCategory": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "squareWarningsUnknown": "Archive Warnings not known",
+  "squareWarnings": "Archive Warnings: {names}",
+  "@squareWarnings": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "factRated": "Rated",
+  "factArchiveWarnings": "Archive Warnings",
+  "factCategory": "Category",
+  "factCategories": "Categories",
+  "factRelationship": "Relationship",
+  "factRelationships": "Relationships",
+  "factAdditionalTags": "Additional Tags",
+  "factGenres": "Genres",
+  "factWords": "Words",
+  "wordsNumber": "{count}",
+  "@wordsNumber": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "statsWords": "Words: {count}",
+  "@statsWords": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "statsChapters": "Chapters: {mark}",
+  "@statsChapters": {
+    "placeholders": {
+      "mark": {
+        "type": "String"
+      }
+    }
+  },
+  "cardBy": "by {names}",
+  "@cardBy": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
   "factWarnings": "Warnings",
   "factLanguage": "Language",
   "factChapters": "Chapters",

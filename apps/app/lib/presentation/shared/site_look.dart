@@ -1,0 +1,419 @@
+import 'package:fic_hoard/domain/discover/catalogue.dart';
+import 'package:fic_hoard/domain/work/work.dart';
+import 'package:fic_hoard/generated/app_localizations.dart';
+import 'package:fic_hoard/presentation/shared/theme.dart';
+import 'package:fic_hoard/presentation/shared/wording.dart';
+import 'package:material_ui/material_ui.dart';
+
+// A fic shown as its site lists it: on Archive of Our Own, four squares
+// (rating, category, warnings, complete), its tags in the site's order and
+// by the site's names, and "Chapters: 9/?"; on FanFiction.Net, its rating
+// letter and its genres. The squares are drawn here, in the app's own
+// way: the sites' own pictures are theirs.
+
+/// What a site's listing shows of a fic, whether it is in the hoard or
+/// was found in the catalogue.
+typedef ListedFic = ({
+  String site,
+  bool complete,
+  int? chaptersPosted,
+  int? chaptersPlanned,
+  int? words,
+
+  /// False while only its address is known.
+  bool known,
+  Details details,
+});
+
+extension WorkListed on Work {
+  ListedFic get listed => (
+    site: site,
+    complete: complete,
+    chaptersPosted: chaptersPosted,
+    chaptersPlanned: chaptersPlanned,
+    words: words,
+    known: known,
+    details: details,
+  );
+}
+
+extension FoundListed on Found {
+  ListedFic get listed => (
+    site: site,
+    complete: complete,
+    chaptersPosted: chaptersPosted,
+    chaptersPlanned: chaptersPlanned,
+    words: words,
+    known: true,
+    details: details,
+  );
+}
+
+/// One square: what it shows, its colours, and what it says to someone
+/// who cannot see it.
+typedef SiteSquare = ({
+  String sign,
+  IconData? icon,
+  Color fill,
+  Color ink,
+  String said,
+});
+
+// Colours of the squares, the same in the light and the dark: each ink is
+// at least 4.5:1 on its fill.
+const _green = Color(0xFF2E7D32);
+const _yellow = Color(0xFFF9A825);
+const _lime = Color(0xFF7CB342);
+const _orange = Color(0xFFEF6C00);
+const _red = Color(0xFFC62828);
+const _grey = Color(0xFFE0E0E0);
+const _dark = Color(0xFF1B1B1B);
+const _white = Color(0xFFFFFFFF);
+
+/// Archive of Our Own's warnings that are warnings of something (not "none
+/// apply", not "chose not to say").
+const _majorWarnings = {
+  'Graphic Depictions Of Violence',
+  'Major Character Death',
+  'Rape/Non-Con',
+  'Underage',
+  'Underage Sex',
+};
+const _choseNot = 'Creator Chose Not To Use Archive Warnings';
+
+/// The squares at the head of a fic, as its site's listings have them.
+class SiteSquares extends StatelessWidget {
+  const new(this.work, {super.key});
+
+  final ListedFic work;
+
+  /// How wide and high one square is.
+  static const double size = 30;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = AppLocalizations.of(context);
+    final squares = siteSquares(words, work);
+    Widget square(SiteSquare it) => Semantics(
+      label: it.said,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: it.said,
+        child: Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: it.fill,
+            borderRadius: BorderRadius.circular(4),
+            // (A pale square is drawn round, to be seen on a pale card.)
+            border: it.fill == _grey
+                ? Border.all(color: HoardColors.of(context).edge)
+                : null,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(2),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: it.icon != null
+                  ? Icon(it.icon, size: 18, color: it.ink)
+                  : Text(
+                      it.sign,
+                      // (Sized to the square, not to the reader's text
+                      // size: what it says is said in words beside it.)
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(
+                        color: it.ink,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        height: 1,
+                      ),
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+    const gap = SizedBox.square(dimension: 3);
+    // Two by two, as the site has them; two, one over the other, where the
+    // site says less.
+    return squares.length == 4
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [square(squares[0]), gap, square(squares[1])],
+              ),
+              gap,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [square(squares[2]), gap, square(squares[3])],
+              ),
+            ],
+          )
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (n, it) in squares.indexed) ...[
+                if (n > 0) gap,
+                square(it),
+              ],
+            ],
+          );
+  }
+}
+
+/// The squares for [work]: rating, category, warnings and complete on
+/// Archive of Our Own; rating and complete on FanFiction.Net.
+List<SiteSquare> siteSquares(AppLocalizations words, ListedFic work) {
+  final details = work.details;
+  final complete = work.complete
+      ? (
+          sign: '',
+          icon: Icons.check,
+          fill: _green,
+          ink: _white,
+          said: words.squareComplete,
+        )
+      : (
+          sign: '',
+          icon: Icons.more_horiz,
+          fill: _orange,
+          ink: _dark,
+          said: words.squareInProgress,
+        );
+  if (work.site != 'ao3') {
+    return [_ffnRating(words, details.rating), complete];
+  }
+  return [
+    _ao3Rating(words, details.rating),
+    _category(words, details.categories),
+    _warnings(words, details.warnings),
+    complete,
+  ];
+}
+
+SiteSquare _ao3Rating(AppLocalizations words, String? rating) {
+  final said = rating == null
+      ? words.squareNotRated
+      : words.squareRating(rating);
+  return switch (rating) {
+    'General Audiences' => (
+      sign: 'G',
+      icon: null,
+      fill: _green,
+      ink: _white,
+      said: said,
+    ),
+    'Teen And Up Audiences' => (
+      sign: 'T',
+      icon: null,
+      fill: _yellow,
+      ink: _dark,
+      said: said,
+    ),
+    'Mature' => (sign: 'M', icon: null, fill: _orange, ink: _dark, said: said),
+    'Explicit' => (sign: 'E', icon: null, fill: _red, ink: _white, said: said),
+    _ => (sign: '', icon: null, fill: _grey, ink: _dark, said: said),
+  };
+}
+
+SiteSquare _ffnRating(AppLocalizations words, String? rating) {
+  final letter = rating?.trim();
+  final said = letter == null || letter.isEmpty
+      ? words.squareNotRated
+      : words.squareRated(letter);
+  return switch (letter) {
+    'K' => (sign: 'K', icon: null, fill: _green, ink: _white, said: said),
+    'K+' => (sign: 'K+', icon: null, fill: _lime, ink: _dark, said: said),
+    'T' => (sign: 'T', icon: null, fill: _yellow, ink: _dark, said: said),
+    'M' => (sign: 'M', icon: null, fill: _red, ink: _white, said: said),
+    _ => (sign: letter ?? '', icon: null, fill: _grey, ink: _dark, said: said),
+  };
+}
+
+SiteSquare _category(AppLocalizations words, List<String> categories) {
+  if (categories.isEmpty) {
+    return (
+      sign: '',
+      icon: null,
+      fill: _grey,
+      ink: _dark,
+      said: words.squareNoCategory,
+    );
+  }
+  final said = words.squareCategory(categories.join(', '));
+  if (categories.length > 1) {
+    return (
+      sign: 'Multi',
+      icon: null,
+      fill: const Color(0xFF455A64),
+      ink: _white,
+      said: said,
+    );
+  }
+  final (fill, sign) = switch (categories.single) {
+    'F/F' => (const Color(0xFFAD1457), 'F/F'),
+    'F/M' => (const Color(0xFF6A1B9A), 'F/M'),
+    'M/M' => (const Color(0xFF1565C0), 'M/M'),
+    'Gen' => (_green, 'Gen'),
+    'Multi' => (const Color(0xFF455A64), 'Multi'),
+    _ => (const Color(0xFF424242), 'Other'),
+  };
+  return (sign: sign, icon: null, fill: fill, ink: _white, said: said);
+}
+
+SiteSquare _warnings(AppLocalizations words, List<String> warnings) {
+  if (warnings.isEmpty) {
+    return (
+      sign: '',
+      icon: null,
+      fill: _grey,
+      ink: _dark,
+      said: words.squareWarningsUnknown,
+    );
+  }
+  final said = words.squareWarnings(warnings.join(', '));
+  if (warnings.any(_majorWarnings.contains)) {
+    return (sign: '!', icon: null, fill: _red, ink: _white, said: said);
+  }
+  if (warnings.contains(_choseNot)) {
+    return (sign: '?', icon: null, fill: _orange, ink: _dark, said: said);
+  }
+  return (sign: '', icon: null, fill: _grey, ink: _dark, said: said);
+}
+
+/// "9/?", "9/12", "12/12" on Archive of Our Own; "12" on FanFiction.Net,
+/// which does not say how many there will be.
+String chaptersMark(ListedFic work) {
+  final posted = work.chaptersPosted ?? 0;
+  if (work.site != 'ao3') return '$posted';
+  final planned = work.chaptersPlanned ?? (work.complete ? posted : null);
+  return '$posted/${planned ?? '?'}';
+}
+
+/// What a fic's tags are called on its site: "Additional Tags" on Archive
+/// of Our Own, "Genres" on FanFiction.Net.
+String tagsName(AppLocalizations words, String site) =>
+    site == 'ao3' ? words.factAdditionalTags : words.factGenres;
+
+/// "AO3 · English · Words: 48,200 · Chapters: 9/?": the line a site's
+/// listing ends with.
+String statsLine(AppLocalizations words, ListedFic work) {
+  final language = work.details.language;
+  final length = work.words;
+  return [
+    if (work.site == 'ao3') words.siteShortAo3 else siteName(words, work.site),
+    ?language,
+    if (length != null) words.statsWords(length),
+    if (work.known) words.statsChapters(chaptersMark(work)),
+  ].join(' · ');
+}
+
+/// The tags in the order its site lists them: warnings (in bold), then
+/// relationships, characters and the rest; as many as fit in about
+/// [room] letters. With how many were left out.
+({List<InlineSpan> spans, int left}) tagLine(
+  Details details, {
+  int room = 120,
+}) {
+  final warnings = [
+    for (final warning in details.warnings)
+      if (warning != 'No Archive Warnings Apply') warning,
+  ];
+  final all = [
+    for (final warning in warnings) (warning, true),
+    for (final tag in [
+      ...details.relationships,
+      ...details.characters,
+      ...details.tags,
+    ])
+      (tag, false),
+  ];
+  final spans = <InlineSpan>[];
+  var used = 0;
+  var shown = 0;
+  for (final (tag, loud) in all) {
+    if (shown > 0 && used + tag.length > room) break;
+    if (shown > 0) spans.add(const TextSpan(text: ' · '));
+    spans.add(
+      TextSpan(
+        text: tag,
+        style: loud ? const TextStyle(fontWeight: FontWeight.w700) : null,
+      ),
+    );
+    used += tag.length + 3;
+    shown++;
+  }
+  return (spans: spans, left: all.length - shown);
+}
+
+/// A fic's head, as its site's listing starts: the squares, then its
+/// title (with [beside] it, where it fits), who wrote it and its fandoms.
+class SiteHead extends StatelessWidget {
+  const new({required this.work, required this.title, this.beside, super.key});
+
+  final ListedFic work;
+
+  /// The title, already made (it is also the way to the fic's page).
+  final Widget title;
+
+  /// What goes at the far edge of the title: the way to hoard it.
+  final Widget? beside;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = AppLocalizations.of(context);
+    final muted = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(color: HoardColors.of(context).muted);
+    final details = work.details;
+    final authors = details.authors;
+    final fandoms = details.fandoms;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (work.known) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: SiteSquares(work),
+          ),
+          const SizedBox(width: 12),
+        ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [title, ?beside],
+                ),
+              ),
+              if (work.known) ...[
+                Text(
+                  authors.isEmpty
+                      ? words.cardAnonymous
+                      : words.cardBy(_some(words, authors, 3)),
+                  style: muted,
+                ),
+                if (fandoms.isNotEmpty)
+                  Text(_some(words, fandoms, 2), style: muted),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The first [most] of [names], and how many more there are.
+String _some(AppLocalizations words, List<String> names, int most) =>
+    names.length <= most
+    ? names.join(', ')
+    : '${names.take(most).join(', ')} ${words.foundMore(names.length - most)}';

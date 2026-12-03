@@ -9,6 +9,7 @@ import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:fic_hoard/presentation/shared/fic_parts.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
+import 'package:fic_hoard/presentation/shared/site_look.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
@@ -59,14 +60,18 @@ class FicCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (Hoard.hasNews(e)) _News(e),
-                FicTitle(
-                  title: known && work.title.isNotEmpty ? work.title : work.url,
-                  url: work.url,
+                // As its site lists it: the squares, the title, who wrote
+                // it and its fandoms.
+                SiteHead(
+                  work: work.listed,
+                  title: FicTitle(
+                    title: known && work.title.isNotEmpty
+                        ? work.title
+                        : work.url,
+                    url: work.url,
+                  ),
                 ),
-                Text(
-                  known ? _byline(words, work) : words.cardUnknown,
-                  style: muted,
-                ),
+                if (!known) Text(words.cardUnknown, style: muted),
                 if (known)
                   StateLine(complete: work.complete, updatedAt: work.updatedAt),
                 if (position != null)
@@ -154,11 +159,6 @@ class FicCard extends StatelessWidget {
     );
   }
 }
-
-String _byline(AppLocalizations words, Work work) => [
-  if (work.authors.isEmpty) words.cardAnonymous else work.authors.join(', '),
-  if (work.fandoms.isNotEmpty) work.fandoms.take(2).join(', '),
-].join(' · ');
 
 /// Where the reader stopped inside the chapter they are on, when a reader
 /// app has said. Null when they stopped nowhere worth saying.

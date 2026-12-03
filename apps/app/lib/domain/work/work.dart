@@ -73,6 +73,9 @@ extension type const Details(Map<String, dynamic> meta) {
 
   List<String> get warnings => _strings('warnings');
 
+  /// Archive of Our Own's categories: "F/M", "Gen", …
+  List<String> get categories => _strings('categories');
+
   String? get summary => _text('summary');
 
   String? get rating => _text('rating');

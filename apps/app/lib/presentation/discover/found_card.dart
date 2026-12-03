@@ -5,6 +5,7 @@ import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/fic_parts.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
+import 'package:fic_hoard/presentation/shared/site_look.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
@@ -32,30 +33,8 @@ class FoundCard extends StatelessWidget {
     );
     final discover = context.read<Discover>();
     final work = item.work;
-    final details = work.details;
     final shelf = work.shelf;
     final why = _why(words, item.reasons);
-    final posted = work.chaptersPosted ?? 0;
-    final length = work.words;
-
-    // Sites allow any number of fandoms, pairings and tags, some of them
-    // very long: a card shows enough to recognise the fic by, and says how
-    // many more there are.
-    final authors = details.authors;
-    final fandoms = details.fandoms;
-    final about = [
-      if (authors.isEmpty) words.cardAnonymous else _some(words, authors, 2),
-      if (fandoms.isNotEmpty) _some(words, fandoms, 1),
-      if (work.site == 'ao3')
-        words.siteShortAo3
-      else
-        siteName(words, work.site),
-      if (work.complete)
-        words.chapters(posted)
-      else
-        words.chaptersSoFar(posted),
-      if (length != null) words.wordCount(length),
-    ];
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -74,22 +53,15 @@ class FoundCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // The whole width, so that the way to hoard it is at the
-                // far edge when it fits beside the title, and under the
-                // title when it does not.
-                SizedBox(
-                  width: double.infinity,
-                  child: Wrap(
-                    spacing: 12,
-                    runSpacing: 4,
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      FicTitle(title: work.title, url: work.url),
-                      if (shelf != null)
-                        Pill(words.foundHoarded(shelfName(words, shelf)))
-                      else
-                        FilledButton.icon(
+                // As its site lists it. The way to hoard it is at the far
+                // edge when it fits beside the title, and under the title
+                // when it does not.
+                SiteHead(
+                  work: work.listed,
+                  title: FicTitle(title: work.title, url: work.url),
+                  beside: shelf != null
+                      ? Pill(words.foundHoarded(shelfName(words, shelf)))
+                      : FilledButton.icon(
                           onPressed: () => attempt(context, () async {
                             final entry = await discover.hoard(view, item);
                             if (entry == null || !context.mounted) return false;
@@ -107,10 +79,9 @@ class FoundCard extends StatelessWidget {
                             semanticsLabel: words.foundHoardItFor(work.title),
                           ),
                         ),
-                    ],
-                  ),
                 ),
-                Text(about.join(' · '), style: muted),
+                const SizedBox(height: 4),
+                Text(statsLine(words, work.listed), style: muted),
                 StateLine(
                   complete: work.complete,
                   updatedAt: work.updatedAt,
@@ -186,12 +157,6 @@ class FoundCard extends StatelessWidget {
   }
 }
 
-/// The first [most] of [names], and how many more there are.
-String _some(AppLocalizations words, List<String> names, int most) =>
-    names.length <= most
-    ? names.join(', ')
-    : '${names.take(most).join(', ')} ${words.foundMore(names.length - most)}';
-
 /// Why a fic is suggested: one sentence per fic on the reader's side.
 /// "Shares the pairing X and the tag Y with Z."
 List<String> _why(AppLocalizations words, List<Reason> reasons) {
@@ -254,25 +219,15 @@ class _DetailsState extends State<_Details> {
     final work = widget.item.work;
     final details = work.details;
     final summary = details.summary;
-    final posted = work.chaptersPosted ?? 0;
-    final planned = work.chaptersPlanned;
     final published = details.publishedAt;
     final updated = work.updatedAt;
     final rating = details.rating;
     final language = details.language;
 
-    // A few tags above the fold: the fic is recognised by them before
-    // anything is opened.
-    final all = [...details.relationships, ...details.tags];
-    final shown = <String>[];
-    for (final tag in [
-      ...details.relationships.take(2),
-      ...details.tags.take(4),
-    ]) {
-      if (shown.isNotEmpty && shown.join(' · ').length + tag.length > 80) break;
-      shown.add(tag);
-    }
-    final more = all.length - shown.length;
+    // Its tags above the fold, in its site's order, as many as fit in a
+    // line or two: the fic is recognised by them before anything is
+    // opened.
+    final (:spans, left: more) = tagLine(details);
 
     Widget? fact(String label, List<String> values) => values.isEmpty
         ? null
@@ -314,6 +269,17 @@ class _DetailsState extends State<_Details> {
       expandedAlignment: Alignment.topLeft,
       children: [
         if (summary != null) Text(summary),
+        // In the order, and by the names, its site gives them.
+        ?fact(work.site == 'ao3' ? words.factRating : words.factRated, [
+          ?rating,
+        ]),
+        ?fact(words.factArchiveWarnings, details.warnings),
+        ?fact(
+          details.categories.length > 1
+              ? words.factCategories
+              : words.factCategory,
+          details.categories,
+        ),
         ?fact(
           details.fandoms.length > 1
               ? words.factFandomsLabel
@@ -322,25 +288,20 @@ class _DetailsState extends State<_Details> {
         ),
         ?fact(
           details.relationships.length > 1
-              ? words.factPairings
-              : words.factPairing,
+              ? words.factRelationships
+              : words.factRelationship,
           details.relationships,
         ),
+        ?fact(words.factCharacters, details.characters),
+        ?fact(tagsName(words, work.site), details.tags),
         ?fact(
           details.authors.length > 1 ? words.factAuthors : words.factAuthor,
           details.authors,
         ),
-        ?fact(words.factCharacters, details.characters),
-        ?fact(words.tagsLabel, details.tags),
-        ?fact(words.factRating, [?rating]),
-        ?fact(words.factWarnings, details.warnings),
         ?fact(words.factLanguage, [?language]),
-        ?fact(words.factChapters, [
-          if (planned != null)
-            words.chaptersOf(posted, planned)
-          else
-            words.chaptersNotAnnounced(posted),
-        ]),
+        if (work.words != null)
+          ?fact(words.factWords, [words.wordsNumber(work.words!)]),
+        ?fact(words.factChapters, [chaptersMark(work.listed)]),
         ?fact(words.factFirstPosted, [
           if (published != null) longDate(context, published),
         ]),
@@ -377,10 +338,10 @@ class _DetailsState extends State<_Details> {
             padding: const EdgeInsets.only(top: 8),
             child: Text(summary, maxLines: 2, overflow: TextOverflow.ellipsis),
           ),
-        if (shown.isNotEmpty && !_open)
+        if (spans.isNotEmpty && !_open)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(shown.join(' · '), style: muted),
+            child: Text.rich(TextSpan(children: spans), style: muted),
           ),
         fold,
       ],

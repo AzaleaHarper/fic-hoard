@@ -56,13 +56,12 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(
-      onCard(
-        'The Long Way Round',
-        'quillfeather · Sherlock Holmes - Arthur Conan Doyle',
-      ),
-      findsOneWidget,
-    );
+    for (final line in [
+      'by quillfeather',
+      'Sherlock Holmes - Arthur Conan Doyle',
+    ]) {
+      expect(onCard('The Long Way Round', line), findsOneWidget, reason: line);
+    }
 
     await reveal(tester, find.text('Continue reading'));
     expect(
