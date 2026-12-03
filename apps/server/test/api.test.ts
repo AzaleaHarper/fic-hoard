@@ -481,8 +481,18 @@ test('http: unknown routes, wrong methods, bad JSON, preflight', async () => {
   assert.equal(res.status, 400);
 });
 
-test('web app: served outside /v1 with a strict content policy; unknown paths open the app', async () => {
-  const web = loadWeb(new URL('../../web', import.meta.url).pathname, new URL('../../../assets', import.meta.url).pathname);
+/** A web app written by hand (a page, its script, its styles), in a folder that lasts as long as the test. */
+function plainWeb(t: { after(end: () => void): void }) {
+  const dir = mkdtempSync(join(tmpdir(), 'fic-hoard-plain-web-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, 'index.html'), '<!doctype html><title>Fic Hoard</title><link rel="stylesheet" href="/style.css"><div id="app"></div><script src="/app.js"></script>');
+  writeFileSync(join(dir, 'app.js'), "document.getElementById('app').textContent = 'A page.';\n".repeat(200));
+  writeFileSync(join(dir, 'style.css'), 'body { margin: 0; }\n'.repeat(100));
+  return loadWeb(dir, new URL('../../../assets', import.meta.url).pathname);
+}
+
+test('web app: served outside /v1 with a strict content policy; unknown paths open the app', async (t) => {
+  const web = plainWeb(t);
   const app = createApp({ db: openDb(':memory:'), web });
   const get = (path: string) => app.handle(new Request(`http://test${path}`));
   const index = await get('/');
@@ -498,8 +508,8 @@ test('web app: served outside /v1 with a strict content policy; unknown paths op
   assert.deepEqual(await (await get('/v1/health')).json(), { ok: true, signup: 'open', contact: null });
 });
 
-test('web app: a file is sent once, then only when it has changed; a browser that reads brotli is sent less', async () => {
-  const web = loadWeb(new URL('../../web', import.meta.url).pathname, new URL('../../../assets', import.meta.url).pathname);
+test('web app: a file is sent once, then only when it has changed; a browser that reads brotli is sent less', async (t) => {
+  const web = plainWeb(t);
   const app = createApp({ db: openDb(':memory:'), web });
   const get = (path: string, headers: Record<string, string> = {}) => app.handle(new Request(`http://test${path}`, { headers }));
   const first = await get('/app.js');
@@ -529,8 +539,8 @@ test('web app: a file is sent once, then only when it has changed; a browser tha
   assert.equal((await get('/app.js', { 'accept-encoding': 'gzip;q=0.8, BR;q=1.0' })).headers.get('content-encoding'), 'br');
 });
 
-test('web app: a file that is not there is not found, never answered with a page', async () => {
-  const web = loadWeb(new URL('../../web', import.meta.url).pathname, new URL('../../../assets', import.meta.url).pathname);
+test('web app: a file that is not there is not found, never answered with a page', async (t) => {
+  const web = plainWeb(t);
   const app = createApp({ db: openDb(':memory:'), web });
   const get = (path: string) => app.handle(new Request(`http://test${path}`));
   for (const path of ['/main.dart.js', '/assets/fonts/missing.otf', '/canvaskit/canvaskit.wasm', '/favicon.ico']) {

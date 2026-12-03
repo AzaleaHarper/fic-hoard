@@ -258,6 +258,31 @@ void main() {
       expect(find.text('Language: English'), findsNothing);
     });
 
+    testWidgets("the author's summary keeps its paragraphs", (tester) async {
+      const summary =
+          'The first paragraph of it.\n\nAnd a second, after a gap.';
+      hoard.observe(
+        fic(
+          id: '6001',
+          title: 'Two Paragraphs',
+          fandoms: ['Les Misérables - Victor Hugo'],
+          summary: summary,
+        ),
+      );
+      await open(tester);
+
+      await pressOn(
+        tester,
+        find.descendant(
+          of: foundCardOf('Two Paragraphs'),
+          matching: find.textContaining('Show details'),
+        ),
+      );
+
+      await reveal(tester, find.text(summary));
+      expect(onFound('Two Paragraphs', summary), findsOneWidget);
+    });
+
     testWidgets('the details have their own way to the fic', (tester) async {
       await open(tester);
       await pressOn(
@@ -641,6 +666,37 @@ void main() {
       });
     }
 
+    testWidgets('the catalogue comes a page at a time too: it says how many '
+        'there are, fetches more by itself, and the next page is added '
+        'below without moving the reader', (tester) async {
+      await open(tester, at: '/discover/browse');
+      await expectShown(tester, '49 unhoarded fics');
+
+      // The end of what has come says more is coming, while it is.
+      final answer = hoard.holding = Completer<void>();
+      await reveal(tester, find.text('Loading more…'));
+      final position = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      final at = position.pixels;
+      final length = position.maxScrollExtent;
+      expect(find.text('That is all of them.'), findsNothing);
+
+      hoard.holding = null;
+      answer.complete();
+      await tester.pumpAndSettle();
+
+      expect(position.maxScrollExtent, greaterThan(length));
+      expect(position.pixels, at);
+
+      final titles = await foundTitles(tester);
+      expect(titles, hasLength(49));
+      expect(find.text('That is all of them.'), findsOneWidget);
+      // Nothing has been searched for: the sites' own searches are not
+      // offered.
+      await expectNowhere(tester, find.textContaining('Not here?'));
+    });
+
     testWidgets('a short list does not announce its end', (tester) async {
       final few = FakeHoard();
       final store = await stockedPhone(few);
@@ -971,25 +1027,6 @@ void main() {
       expect(find.text('Newest update'), findsNothing);
     });
 
-    for (final (device, sideBySide, inOneRow) in [
-      ('phone', true, false),
-      ('wide', true, true),
-    ]) {
-      testWidgets('the fandom and the order are side by side where there '
-          'is room, so that the list starts high ($device)', (tester) async {
-        await browse(tester, device: device);
-
-        final fandom = tester.getRect(find.text('Fandom'));
-        final order = tester.getRect(find.text('Sort by'));
-        final complete = tester.getRect(find.text('Complete only'));
-        expect(fandom.top == order.top, sideBySide);
-        expect(
-          complete.top < tester.getRect(find.text('Any fandom')).bottom + 8,
-          inOneRow,
-        );
-      });
-    }
-
     testWidgets('with large print they are one under another, each as '
         'wide as the screen', (tester) async {
       useDevice('phone');
@@ -1017,6 +1054,49 @@ void main() {
       expect(find.text('Fandom'), findsOneWidget);
       expect(find.text('Sort by'), findsOneWidget);
       expect(find.textContaining('Filter and sort'), findsNothing);
+    });
+
+    testWidgets('the list refills under the box being typed in: the box is '
+        'not put up again, and the keyboard stays in it', (tester) async {
+      await browse(tester);
+      await searchCatalogue(tester, 'slow');
+      final box = typingIn(tester, 'Search the catalogue');
+      expect(box.widget.focusNode.hasFocus, isTrue);
+
+      await searchCatalogue(tester, 'slow burn');
+
+      expect(find.text('1 unhoarded fic'), findsOneWidget);
+      expect(typingIn(tester, 'Search the catalogue'), same(box));
+      expect(box.widget.focusNode.hasFocus, isTrue);
+      expect(box.textEditingValue.text, 'slow burn');
+    });
+
+    testWidgets('choosing an order, or complete fics only, refills the list '
+        'where the reader is: the screen does not move, and the search box '
+        'is the one that was there', (tester) async {
+      stockMany(45);
+      await browse(tester);
+      final box = typingIn(tester, 'Search the catalogue');
+
+      await reveal(tester, find.text('Sort by'));
+      var at = scrolledTo(tester);
+      final first = tester.widget<FoundCard>(find.byType(FoundCard).first);
+      await choose(tester, 'Sort by', 'Longest first');
+
+      expect(
+        tester.widget<FoundCard>(find.byType(FoundCard).first).item.work.title,
+        isNot(first.item.work.title),
+      );
+      expect(scrolledTo(tester), at);
+      expect(typingIn(tester, 'Search the catalogue'), same(box));
+
+      await reveal(tester, find.text('Complete only'));
+      at = scrolledTo(tester);
+      await press(tester, 'Complete only');
+
+      expect(find.text('2 unhoarded fics'), findsOneWidget);
+      expect(scrolledTo(tester), at);
+      expect(typingIn(tester, 'Search the catalogue'), same(box));
     });
 
     testWidgets('what is shown goes pale while another search is on its '

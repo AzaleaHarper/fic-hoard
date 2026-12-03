@@ -61,6 +61,26 @@ void main() {
       await reveal(tester, find.textContaining('No adverts, no analytics'));
     });
 
+    testWidgets('says who can see the hoard, and what the people running '
+        'the server can see and do', (tester) async {
+      await open(tester);
+
+      await reveal(tester, find.textContaining('Only you.'));
+      await expectShown(
+        tester,
+        'Their screen shows your username, when you joined and were last '
+        'active, who invited you, and the invites you have made with the '
+        'reminders you wrote on them. It does not show your hoard, ratings '
+        'or notes. They can sign you out, suspend your account, or delete '
+        'it with everything in it.',
+      );
+      await expectShown(
+        tester,
+        'Whoever runs a server also controls the computer it is on. Use a '
+        'server run by someone you trust, or run your own.',
+      );
+    });
+
     testWidgets('ends by saying what Fic Hoard is', (tester) async {
       await open(tester);
 

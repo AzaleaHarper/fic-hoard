@@ -456,7 +456,10 @@ class _DiscoverPageState extends State<DiscoverPage> {
       // Always there, under what is searched for: which fandom, what
       // order, and whether only what is finished. Side by side where
       // there is room, so that the list under them starts high on the
-      // screen; one under another where there is not, or print is large.
+      // screen; one under another where there is not. Room is what it
+      // takes to show the order whole whichever is chosen (an order's
+      // name is never cut short), and "any fandom" beside it: measured in
+      // the print in use, so large print gets it too.
       const SizedBox(height: 8),
       LayoutBuilder(
         builder: (context, box) {
@@ -489,8 +492,14 @@ class _DiscoverPageState extends State<DiscoverPage> {
             controlAffinity: ListTileControlAffinity.leading,
             onChanged: (on) => _ask(query.copyWith(complete: on ?? false)),
           );
-          final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-          if (large || box.maxWidth < 340) {
+          final orderWidth = Choice.widthFor(context, [
+            words.sortNewest,
+            words.browseLongest,
+            words.browseShortest,
+            words.browseTitle,
+          ]);
+          final fandomWidth = Choice.widthFor(context, [words.browseAnyFandom]);
+          if (box.maxWidth < fandomWidth + 12 + orderWidth) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -502,11 +511,15 @@ class _DiscoverPageState extends State<DiscoverPage> {
             );
           }
           final both = [
-            Expanded(flex: 3, child: inFandom),
+            Expanded(child: inFandom),
             const SizedBox(width: 12),
-            Expanded(flex: 2, child: inOrder),
+            SizedBox(width: orderWidth, child: inOrder),
           ];
-          if (box.maxWidth < 640) {
+          // (A box to tick, a gap, and its words.)
+          final completeWidth =
+              widthOfWords(context, [words.completionComplete]) + 64;
+          if (box.maxWidth <
+              fandomWidth + 12 + orderWidth + 12 + completeWidth) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

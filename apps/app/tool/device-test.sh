@@ -81,14 +81,42 @@ failed() {
   exit 1
 }
 
-# Runs one file of integration_test/.
-run() {
-  adb logcat -c || true
-  flutter test "integration_test/$1_test.dart" "${DEFINES[@]}" || failed "$1" "integration_test/$1_test.dart"
+# Waits until the device answers again, and has started.
+device_back() {
+  timeout 120 adb wait-for-device || return 1
+  for _ in $(seq 1 120); do
+    [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && return 0
+    sleep 1
+  done
+  return 1
 }
 
+# Runs one file of integration_test/. A machine that runs an emulator sometimes loses it for a
+# moment; when that happens as the test is being put on the device, nothing of the test has run.
+# Then the device is waited for, made as the test expects to find it ($2, what does that), and
+# the test begun once more. A test that began and failed has failed.
+run() {
+  local log="$OUT/$1-run.log" status attempt
+  for attempt in 1 2; do
+    adb logcat -c || true
+    flutter test "integration_test/$1_test.dart" "${DEFINES[@]}" 2>&1 | tee "$log"
+    status="${PIPESTATUS[0]}"
+    [ "$status" -ne 0 ] || return 0
+    if [ "$attempt" -eq 1 ] && grep -q -F 'Failed to start Dart Development Service' "$log"; then
+      echo "The device dropped away before the test began: waiting for it, and beginning again."
+      device_back || failed "$1" "the device did not come back"
+      "$2" || failed "$1" "the device could not be made ready again"
+      continue
+    fi
+    failed "$1" "integration_test/$1_test.dart"
+  done
+}
+
+# A phone the app has never been on.
+never_installed() { adb uninstall "$APP" > /dev/null 2>&1 || true; }
+
 start_env app
-run app
+run app never_installed
 stop_env
 
 [ -n "$OLD_APK" ] || exit 0
@@ -96,6 +124,8 @@ stop_env
 # The app before this one, on the phone of someone who chose their server in it, signed in, and
 # set the reader view to their liking: it kept all of that in one file of settings.
 start_env update
+left_by_the_app_before() {
+never_installed
 adb install -r "$OLD_APK" || failed update "the app before this one could not be installed"
 TOKEN="$(curl -sf -X POST "$API/sessions" -H 'content-type: application/json' -d '{"username":"reader","password":"correct horse battery"}' | node -pe 'JSON.parse(require("fs").readFileSync(0, "utf8")).token')"
 [ -n "$TOKEN" ] || failed update "no sign-in to give the app before this one"
@@ -134,11 +164,32 @@ for _ in $(seq 1 90); do
 done
 [ -n "$HAS_SERVER" ] || failed update "the app before this one did not take the settings written for it"
 adb shell am force-stop "$APP"
+# And in that app's reader they had signed in on a fic site: the site gave the phone's web view
+# a cookie to know them by, which the web view keeps for the app (and so for this one).
+# (A build of that app for testing opens its reader on a page it is given, read as the page of
+# the site it stands in for. Not on a phone whose web view that reader refuses as too old.)
+if ! { [ "${WEB_VIEW:-0}" -gt 0 ] && [ "${WEB_VIEW:-0}" -lt 105 ]; }; then
+  adb shell am start -W -n "$APP/.MainActivity" --es read "http://$HOST:8790/users/login" --es pretend "https://archiveofourown.org/users/login" || failed update "the reader of the app before this one did not start"
+  KEPT=
+  for _ in $(seq 1 120); do
+    # (The web view writes what it keeps to the phone a little after it is given it.)
+    if adb shell "run-as $APP sh -c 'grep -r -l stand_in_reader app_webview 2>/dev/null'" 2>/dev/null | grep -q .; then
+      KEPT=yes
+      break
+    fi
+    calm "$(screen || true)" || true
+    sleep 1
+  done
+  [ -n "$KEPT" ] || failed update "the web view of the app before this one did not keep the fic site's cookie"
+  adb shell am force-stop "$APP"
+fi
 # (So that the app is installed over it whatever was installed here before.)
 adb shell rm -f "/data/local/tmp/sky.$APP.sha1"
+}
+left_by_the_app_before
 
 # Then its update arrives: this app, installed over it.
-run update
+run update left_by_the_app_before
 # It was an update, and not this app put on an emptied phone: the first is kept from then.
 adb shell dumpsys package "$APP" > "$OUT/update-package.txt" 2>&1 || true
 stop_env

@@ -203,7 +203,13 @@ final Map<String, dynamic> elsewhere = fic(
 void stockCatalogue(FakeHoard hoard) =>
     [studyInRain, barricadeDays, kites, elsewhere].forEach(hoard.observe);
 
-const _manyTags = [
+/// One word with no gap to break at, longer than a phone is wide.
+const _unbroken =
+    'Alternate_Universe_Canon_Divergence_After_The_Finale_But_Everyone_Lives_'
+    'And_Nobody_Dies';
+
+const List<String> _manyTags = [
+  _unbroken,
   'Alternate Universe - Coffee Shops & Cafés',
   'Slow Burn',
   'Enemies to Friends to Lovers',

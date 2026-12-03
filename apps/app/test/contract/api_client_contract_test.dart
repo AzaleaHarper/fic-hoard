@@ -1279,6 +1279,35 @@ void _contract(HoardApi Function() connect) {
       expect(quiet.newlyComplete, isFalse);
     });
 
+    test('how many words the unread and the new chapters come to is said, '
+        'where the fic was seen at that length', () async {
+      await api.hoard(id);
+      final whole = await api.entry(id);
+      expect(whole.unreadWords, 41250);
+      expect(whole.newWords, isNull);
+
+      // It was never seen with three chapters: how long it was then is
+      // not known.
+      await api.progress(id, chapter: 3);
+      expect((await api.entry(id)).unreadWords, isNull);
+
+      await api.progress(id, chapter: 5);
+      expect((await api.entry(id)).unreadWords, 0);
+
+      await api.observe([
+        fic(chapters: 7, words: 55900, updatedAt: '2026-03-20'),
+      ]);
+      final news = await api.entry(id);
+      expect(news.newWords, 14650);
+      expect(news.unreadWords, 14650);
+      expect((await api.library()).single.newWords, 14650);
+
+      await api.markSeen(works: [id]);
+      final seen = await api.entry(id);
+      expect(seen.newWords, isNull);
+      expect(seen.unreadWords, 14650);
+    });
+
     test('reading a new chapter is having seen it', () async {
       await api.hoard(id);
       await api.progress(id, chapter: 5);

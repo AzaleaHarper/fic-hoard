@@ -2,6 +2,25 @@ import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// How wide the longest of [names] is on one line, in the print the app's
+/// words are set in and at the size they are being shown here.
+double widthOfWords(BuildContext context, Iterable<String> names) {
+  final style = Theme.of(context).textTheme.bodyLarge;
+  final scaler = MediaQuery.textScalerOf(context);
+  var widest = 0.0;
+  for (final name in names) {
+    final words = TextPainter(
+      text: TextSpan(text: name, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    if (words.width > widest) widest = words.width;
+    words.dispose();
+  }
+  return widest.ceilToDouble();
+}
+
 /// One thing chosen from a few, with its name beside it: read out as one
 /// ("Shelf, Reading"), not as a label and then a nameless list.
 class Choice<T> extends StatelessWidget {
@@ -19,6 +38,18 @@ class Choice<T> extends StatelessWidget {
   /// Each thing that can be chosen, with what it is called.
   final List<(T, String)> options;
   final ValueChanged<T> onChanged;
+
+  /// The room at each side of what is chosen, inside the box.
+  static const _inset = 12.0;
+
+  /// The arrow that says there is a list.
+  static const _arrow = 24.0;
+
+  /// How wide a choice has to be to show any of [names] whole, in the
+  /// print and at the size it is being shown here: what a screen asks
+  /// before it puts a choice beside something else.
+  static double widthFor(BuildContext context, Iterable<String> names) =>
+      widthOfWords(context, names) + _arrow + 2 * _inset;
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +79,7 @@ class Choice<T> extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(horizontal: _inset),
                 child: DropdownButton<T>(
                   value: value,
                   isExpanded: true,

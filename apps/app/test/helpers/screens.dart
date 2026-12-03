@@ -113,6 +113,28 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
     );
     await press(tester, 'New here? Create an account');
   },
+  'creating an account by invite, refused': (tester) async {
+    await pumpApp(
+      tester,
+      hoard: FakeHoard(signup: Signup.invite),
+      store: phoneWithServer(),
+    );
+    await press(tester, 'New here? Create an account');
+    await typeInto(tester, 'Username', 'newcomer');
+    await typeInto(
+      tester,
+      'Password (10 or more characters)',
+      'correct horse battery',
+    );
+    await typeInto(tester, 'Invite code', 'guess');
+    await press(tester, 'Create account');
+  },
+  'creating an account from an invite link, in a browser': (tester) => pumpApp(
+    tester,
+    hoard: FakeHoard(signup: Signup.invite)..invite(code: 'welcome'),
+    inBrowser: true,
+    location: '/?invite=welcome',
+  ),
   'signing in to a closed server': (tester) => pumpApp(
     tester,
     hoard: FakeHoard(signup: Signup.closed),
@@ -341,6 +363,28 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
     hoard.unreachable = true;
     await pressOn(tester, placeCalled('Discover'));
   },
+  for (final at in ['/discover', '/discover/browse'])
+    'the place at $at, a long list, at its end': (tester) async {
+      final hoard = FakeHoard();
+      final phone = await stockedPhone(hoard);
+      stockCatalogue(hoard);
+      // (Of a fandom the reader has finished a fic of: all are suggested.)
+      for (var n = 1; n <= 45; n++) {
+        hoard.observe(
+          fic(
+            id: '${5000 + n}',
+            title: 'Barricade ${'$n'.padLeft(2, '0')}',
+            authors: ['writer$n'],
+            fandoms: ['Les Misérables - Victor Hugo'],
+            relationships: [],
+            tags: [],
+            summary: null,
+          ),
+        );
+      }
+      await pumpApp(tester, hoard: hoard, store: phone, location: at);
+      await reveal(tester, find.text('That is all of them.'));
+    },
   'discover, the catalogue': (tester) =>
       _discover(tester, at: '/discover/browse'),
   'discover, the catalogue searched': (tester) async {

@@ -3,7 +3,10 @@
 // one, with what it keeps once someone has chosen their server, signed in
 // and set the reader view to their liking, and then this one over it.
 //
-// Nobody is asked anything again: that is the whole of this test.
+// Nobody is asked anything again: that is the whole of this test. Not by
+// the app, and not by a fic site they had signed in on.
+
+import 'dart:convert';
 
 import 'package:fic_hoard/main.dart' as app;
 import 'package:fic_hoard/presentation/reader/chapter_view.dart';
@@ -41,6 +44,13 @@ void main() {
 
     // The size of text they had chosen there (the app's own is 18).
     expect(styleOf(tester, 'Invented paragraph 1').fontSize, 24);
+    // The fic site knows them still: where they had signed in on it in
+    // the app before this one, they are signed in here (the page just
+    // read was asked for with what the site gave them then).
+    final known = jsonDecode(
+      await fromOutside('signed-in', 'archiveofourown.org'),
+    );
+    expect(known, contains(startsWith('/works/1234567')));
     // And the sign-in is one the server takes: the fic is theirs.
     await touchPage(tester);
     await shows(tester, find.text('Hoarded: Reading · chapter 2 of 3'));

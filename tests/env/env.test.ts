@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { asked, startHand } from './device.ts';
 import { startHoard } from './hoard.ts';
 import { catalogue, hoarded, sampleFic, seed, seedSample } from './seed.ts';
-import { paragraphs, startSites } from './sites.ts';
+import { paragraphs, signInCookie, signInPath, startSites } from './sites.ts';
 
 test('an environment starts with one account and nothing else, and is gone when closed', async () => {
   const hoard = await startHoard();
@@ -68,6 +68,24 @@ test("the invented fic pages: each site's stand-in gives that site's pages by th
     assert.equal((await page('archiveofourown.org', '/users/someone')).status, 404);
     assert.equal((await page('www.fanfiction.net', '/works/1234567/chapters/333')).status, 404);
     assert.deepEqual(sites.asked.slice(0, 2), ['archiveofourown.org /works/1234567/chapters/333', 'archiveofourown.org /works/1234567/navigate']);
+
+    // A browser that signs in on a stand-in is given a cookie to keep, and is known by it after.
+    assert.deepEqual(sites.signedIn, []);
+    const signIn = await fetch(`${sites.origins['archiveofourown.org']}${signInPath}`);
+    const cookie = signIn.headers.get('set-cookie') ?? '';
+    assert.match(cookie, new RegExp(`^${signInCookie}=[a-z]+; Max-Age=\\d+; Path=/`));
+    await fetch(`${sites.origins['archiveofourown.org']}/works/1234567`, { headers: { cookie: `other=1; ${cookie.split(';')[0]}` } });
+    await fetch(`${sites.origins['archiveofourown.org']}/works/1234567`, { headers: { cookie: 'other=1' } });
+    assert.deepEqual(sites.signedIn, ['archiveofourown.org /works/1234567']);
+    // What a test on a device is told of it, through the hand.
+    const hand = await startHand({ sites, run: async () => '' });
+    try {
+      const told = (host: string) => fetch(`${hand.origin}/signed-in`, { method: 'POST', body: host }).then((answer) => answer.json());
+      assert.deepEqual(await told('archiveofourown.org'), ['/works/1234567']);
+      assert.deepEqual(await told('www.fanfiction.net'), []);
+    } finally {
+      await hand.close();
+    }
 
     // What a test build of the app is given, for a device that reaches this machine by another name.
     const pairs = sites.standIns('10.0.2.2').split(',');

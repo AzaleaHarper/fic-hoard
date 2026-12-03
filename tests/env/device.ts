@@ -3,6 +3,9 @@
 // the app before this one kept. A test of the app asks here (`POST /share`, `POST /open`,
 // `POST /kept`, with the text, the link or the file's name as the body), and then waits for what
 // the app shows, or reads the answer. Asked through adb, of the one device adb sees; this machine only.
+//
+// And one thing asked of the environment itself: which pages of a fic site's stand-in were asked
+// for by a browser signed in there (`POST /signed-in`, with the site's host), as JSON.
 import { execFile } from 'node:child_process';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -37,13 +40,19 @@ export interface Hand {
   close(): Promise<void>;
 }
 
-/** Starts it. [run] is what runs adb (a test gives its own). */
-export async function startHand({ port = 0, run = adb }: { port?: number; run?: (args: string[]) => Promise<string> } = {}): Promise<Hand> {
+/** Starts it. [run] is what runs adb (a test gives its own); [sites] are the fic sites' stand-ins, where there are any. */
+export async function startHand({ port = 0, run = adb, sites }: { port?: number; run?: (args: string[]) => Promise<string>; sites?: { signedIn: string[] } } = {}): Promise<Hand> {
   const server = createServer((request, response) => {
     const chunks: Buffer[] = [];
     request.on('data', (chunk: Buffer) => chunks.push(chunk));
     request.on('end', () => {
-      const args = request.method === 'POST' ? asked((request.url ?? '').slice(1), Buffer.concat(chunks).toString('utf8')) : null;
+      const said = Buffer.concat(chunks).toString('utf8');
+      if (request.method === 'POST' && request.url === '/signed-in' && sites) {
+        const paths = sites.signedIn.filter((page) => page.startsWith(`${said} `)).map((page) => page.slice(said.length + 1));
+        response.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify(paths));
+        return;
+      }
+      const args = request.method === 'POST' ? asked((request.url ?? '').slice(1), said) : null;
       if (!args) {
         response.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' }).end('Not something done here.');
         return;

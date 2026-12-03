@@ -29,15 +29,23 @@ export const test = base.extend<{ hoard: Hoard; seen: Seen }, { web: WebFiles }>
     await hoard.close();
   },
 
-  seen: async ({ page }, use) => {
-    const seen: Seen = { requests: [], complaints: [] };
-    page.on('request', (request) => seen.requests.push(request.url()));
-    page.on('pageerror', (error) => seen.complaints.push(`threw: ${error.message}`));
-    page.on('console', (message) => {
-      if (message.type() === 'error') seen.complaints.push(`logged: ${message.text()}`);
-    });
-    await use(seen);
-  },
+  // Kept for every test, asked for or not: whatever a test is about, nothing in the page may
+  // have thrown, and nothing may have been logged as an error, by the time it ends.
+  seen: [
+    async ({ page }, use) => {
+      const seen: Seen = { requests: [], complaints: [] };
+      page.on('request', (request) => seen.requests.push(request.url()));
+      page.on('pageerror', (error) => seen.complaints.push(`threw: ${error.message}`));
+      page.on('console', (message) => {
+        // (Not the browser's own note that a request was refused: the server refusing one, a
+        // sign-in that has ended say, is what some tests are about, and the app answers it.)
+        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource:')) seen.complaints.push(`logged: ${message.text()}`);
+      });
+      await use(seen);
+      expect(seen.complaints, 'what the page threw or logged as an error').toEqual([]);
+    },
+    { auto: true },
+  ],
 });
 
 export { expect };

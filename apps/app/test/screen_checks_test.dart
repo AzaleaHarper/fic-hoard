@@ -1,0 +1,141 @@
+// The checks every screen is put through (`helpers/screen_checks.dart`)
+// find what they are there to find: a check that cannot fail checks nothing.
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'helpers/pump_app.dart';
+import 'helpers/screen_checks.dart';
+
+void main() {
+  Future<void> show(WidgetTester tester, Widget screen) async {
+    useDevice('phone');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: Center(child: screen)),
+      ),
+    );
+  }
+
+  testWidgets('a screen with nothing wrong has nothing said of it', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      Column(
+        children: [
+          const Text('Nothing here is wrong, truly.'),
+          FilledButton(onPressed: () {}, child: const Text('Hoard it')),
+          Image.asset('assets/icon.png', excludeFromSemantics: true),
+          Image.asset('assets/icon.png', semanticLabel: 'The app’s picture'),
+        ],
+      ),
+    );
+
+    expect(wrongOnScreen(tester), isEmpty);
+  });
+
+  testWidgets('a value shown by its own name is found', (tester) async {
+    for (final (said, stray) in [
+      ('null', true),
+      ('true', true),
+      ('Chapter null of 5', true),
+      ('NaN% through chapter 3', true),
+      ("Instance of 'Entry'", true),
+      ('True North', false),
+      ('Chapter 2 of 5', false),
+      ('A Nullity', false),
+    ]) {
+      await show(tester, Text(said));
+
+      expect(
+        wrongOnScreen(tester),
+        stray ? hasLength(1) : isEmpty,
+        reason: said,
+      );
+    }
+  });
+
+  testWidgets('words cut short on a button are found, and words drawn past '
+      'its edge', (tester) async {
+    await show(
+      tester,
+      SizedBox(
+        width: 90,
+        child: OutlinedButton(
+          onPressed: () {},
+          child: const Text(
+            'Mark every chapter as read',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ),
+    );
+    expect(wrongOnScreen(tester), [contains('cut short')]);
+
+    await show(
+      tester,
+      SizedBox(
+        width: 90,
+        child: OutlinedButton(
+          onPressed: () {},
+          child: const OverflowBox(
+            maxWidth: 400,
+            child: Text('Mark every chapter as read', softWrap: false),
+          ),
+        ),
+      ),
+    );
+    expect(wrongOnScreen(tester), [contains('past the edge')]);
+  });
+
+  testWidgets('a choice with a short name that is cut short is found, and '
+      'one with a long name is not', (tester) async {
+    Widget choice(String name) => SizedBox(
+      width: 110,
+      child: DropdownButton<int>(
+        value: 1,
+        isExpanded: true,
+        items: [
+          DropdownMenuItem(
+            value: 1,
+            child: Text(name, overflow: TextOverflow.ellipsis),
+          ),
+        ],
+        onChanged: (_) {},
+      ),
+    );
+
+    await show(tester, choice('Newest update'));
+    expect(wrongOnScreen(tester), ['a choice cut short: "Newest update"']);
+
+    await show(tester, choice('Title'));
+    expect(wrongOnScreen(tester), isEmpty);
+
+    await show(tester, choice('A Fandom With A Very Long Name (All Media)'));
+    expect(wrongOnScreen(tester), isEmpty);
+  });
+
+  testWidgets('a picture of the app’s own that nothing describes is found', (
+    tester,
+  ) async {
+    await show(tester, Image.asset('assets/icon.png'));
+
+    expect(wrongOnScreen(tester), [contains('a picture nothing describes')]);
+  });
+
+  testWidgets('a bar of places that is not wholly on the screen is found', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      const OverflowBox(
+        maxWidth: 2000,
+        child: SizedBox(key: Key('places'), width: 900, height: 60),
+      ),
+    );
+
+    expect(wrongOnScreen(tester), [contains('the bar of places')]);
+  });
+}

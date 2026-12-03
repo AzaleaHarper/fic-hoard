@@ -188,6 +188,11 @@ void main() {
       await pumpApp(tester, inBrowser: true);
 
       expect(find.text('Sign in'), findsOneWidget);
+      // What this is, for someone who has only the address.
+      expect(
+        find.text('Keep track of the fics you are reading.'),
+        findsOneWidget,
+      );
       expect(find.text('Use another server'), findsNothing);
       expect(find.textContaining('Connected to'), findsNothing);
     });

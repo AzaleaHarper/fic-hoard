@@ -40,7 +40,11 @@ void main() {
     await pumpApp(tester, hoard: hoard, store: phone);
 
     expect(find.text('New since you last looked'), findsOneWidget);
-    expect(onCard('The Long Way Round', '2 new chapters'), findsOneWidget);
+    // What is new, with how much there is of it to read.
+    expect(
+      onCard('The Long Way Round', '2 new chapters · 14,650 words'),
+      findsOneWidget,
+    );
     expect(
       onCard('The Long Way Round', 'Chapter 3 of 7 · 4 chapters to read'),
       findsOneWidget,
@@ -75,6 +79,18 @@ void main() {
       ),
       findsOneWidget,
     );
+
+    // In that order down the screen: what is new leads.
+    final down = [
+      for (final title in [
+        'New since you last looked',
+        'Continue reading',
+        'Just finished: want more like it?',
+      ])
+        await depthOf(tester, find.text(title)),
+    ];
+    expect(down, orderedEquals([...down]..sort()));
+    expect(down.toSet(), hasLength(3));
   });
 
   testWidgets('Home says how many fics have something new', (tester) async {
@@ -294,6 +310,26 @@ void main() {
     await press(tester, 'Try again');
 
     expect(find.text('New since you last looked'), findsOneWidget);
+  });
+
+  testWidgets('signing in again opens the hoard as it comes: nothing '
+      'searched for, no shelf chosen, left over from before', (tester) async {
+    await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+    await pressOn(tester, shelfChip('To read'));
+    await typeInto(tester, 'Search your hoard', 'boats');
+    await tester.pumpAndSettle();
+    expect(find.text('No fics match your search and filters.'), findsOneWidget);
+
+    await pressOn(tester, placeCalled('Account'));
+    await press(tester, 'Sign out');
+    await typeInto(tester, 'Username', 'reader');
+    await typeInto(tester, 'Password', 'correct horse battery');
+    await press(tester, 'Sign in');
+    await pressOn(tester, placeCalled('Hoard'));
+
+    expect(typingIn(tester, 'Search your hoard').textEditingValue.text, '');
+    expect(find.textContaining('Showing'), findsNothing);
+    expect(await allCardTitles(tester), hasLength(5));
   });
 
   testWidgets("the next reader of this phone sees none of the last one's "

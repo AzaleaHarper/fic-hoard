@@ -30,7 +30,7 @@ if (sites) await seedSample(hoard);
 
 const handPort = Number(after('--hand') ?? 0);
 if (!Number.isInteger(handPort) || handPort < 0 || handPort > 65535) throw new Error('--hand needs a port number');
-const hand = args.includes('--hand') ? await startHand({ port: handPort }) : undefined;
+const hand = args.includes('--hand') ? await startHand({ port: handPort, sites }) : undefined;
 
 console.log(`Fic Hoard test environment at ${hoard.origin}${args.includes('--lan') ? ' (and at this machine’s address on the network)' : ''}`);
 console.log(`  sign in as "${reader.username}", password "${reader.password}"`);

@@ -158,10 +158,17 @@ class FakeHoard {
     // A page older than what is held (a site's cached copy) says nothing.
     if (before != null && after != null && after.compareTo(before) < 0) return;
     final first = known.observedAt == null;
+    final was = (known.posted, held['words'], known.complete);
     // What a report leaves out is kept as it was.
     known
       ..meta = {...held, ...meta}
       ..observedAt = _stamp;
+    // How long the fic was at each number of chapters is remembered: it
+    // is what says how many words have been posted since.
+    final words = known.meta['words'];
+    if (first || was != (known.posted, words, known.complete)) {
+      known.lengths.add((chapters: known.posted, words: words as int?));
+    }
     if (!first) return;
     // Learning about a fic for the first time is not news about it.
     for (final hoard in _hoards.values) {
@@ -253,6 +260,28 @@ final Uri _origin = Uri.parse('http://fake.hoard');
 class _Known {
   Map<String, dynamic> meta = {};
   String? observedAt;
+
+  /// Its length each time it was seen to have changed, oldest first.
+  final lengths = <({int? chapters, int? words})>[];
+
+  /// The words posted after chapter [chapter], where what has been seen
+  /// of the fic says: its words now, less its words when it had that many
+  /// chapters.
+  int? wordsAfter(int chapter) {
+    final posted = this.posted;
+    if (posted == null) return null;
+    if (chapter >= posted) return 0;
+    final words = meta['words'] as int?;
+    if (words == null) return null;
+    if (chapter == 0) return words;
+    for (final then in lengths.reversed) {
+      final had = then.words;
+      if (then.chapters == chapter && had != null) {
+        return math.max(0, words - had);
+      }
+    }
+    return null;
+  }
 
   int? get posted => meta['chaptersPosted'] as int?;
 
@@ -1592,7 +1621,11 @@ class _FakeApi implements HoardApi {
       status: held.status,
       lastChapter: held.lastChapter,
       unreadChapters: math.max(0, posted - held.lastChapter),
+      unreadWords: known?.wordsAfter(held.lastChapter),
       newChapters: math.max(0, posted - held.seenChapters),
+      newWords: posted > held.seenChapters && held.seenChapters > 0
+          ? known?.wordsAfter(held.seenChapters)
+          : null,
       newlyComplete: (known?.complete ?? false) && !held.seenComplete,
       place: switch (held.placeChapter) {
         final int chapter when chapter > held.lastChapter => Place(

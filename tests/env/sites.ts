@@ -24,6 +24,11 @@ const chapterText = Array.from(
 
 type Route = [RegExp, () => string];
 
+/** What a stand-in gives a browser that has signed in there, to know it by on its next visits. */
+export const signInCookie = 'stand_in_reader';
+/** Where on a stand-in someone is signed in (by opening it: there is no one to check). */
+export const signInPath = '/users/login';
+
 const ao3: Route[] = [
   // A chapter list opened for one chapter ("Continue at chapter 3").
   [/^\/works\/\d+\/navigate$/, () => fixture('ao3-navigate.html')],
@@ -43,6 +48,8 @@ export interface Sites {
   standIns(host?: string): string;
   /** Every page asked for so far, as `host path`. */
   asked: string[];
+  /** Those of them asked for by a browser that had signed in on that site ({@link signInPath}). */
+  signedIn: string[];
   close(): Promise<void>;
 }
 
@@ -55,11 +62,21 @@ export interface SitesOptions {
 
 export async function startSites({ host = '127.0.0.1', port = 0 }: SitesOptions = {}): Promise<Sites> {
   const asked: string[] = [];
+  const signedIn: string[] = [];
   const serve = (name: string, routes: Route[], at: number): Promise<Server> =>
     new Promise((started, failed) => {
       const server = createServer((request, answer) => {
         const path = new URL(request.url ?? '/', 'http://site').pathname;
         asked.push(`${name} ${path}`);
+        // A site knows a browser that signed in by the cookie it gave it then. Whether the app's
+        // web view still has one it was given, a test sees here.
+        if ((request.headers.cookie ?? '').split(/;\s*/).some((cookie) => cookie.startsWith(`${signInCookie}=`))) signedIn.push(`${name} ${path}`);
+        if (path === signInPath && request.method === 'GET') {
+          answer
+            .writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'set-cookie': `${signInCookie}=someone; Max-Age=31536000; Path=/; HttpOnly` })
+            .end('<!doctype html><title>Signed in</title><p>Signed in, as far as an invented page goes.</p>');
+          return;
+        }
         const page = routes.find(([pattern]) => pattern.test(path))?.[1];
         if (!page || (request.method !== 'GET' && request.method !== 'HEAD')) {
           answer.writeHead(404, { 'content-type': 'text/html; charset=utf-8' }).end('<!doctype html><title>Not here</title><p>No such invented page.</p>');
@@ -82,6 +99,7 @@ export async function startSites({ host = '127.0.0.1', port = 0 }: SitesOptions 
     origins: Object.fromEntries(servers.map(([name, server]) => [name, `http://${here}:${portOf(server)}`])),
     standIns: (device = here) => servers.map(([name, server]) => `${name}=http://${device}:${portOf(server)}`).join(','),
     asked,
+    signedIn,
     close: async () => {
       await Promise.all(
         servers.map(([, server]) => {

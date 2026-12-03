@@ -212,6 +212,30 @@ Future<void> reveal(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
+/// How far down the screen has been scrolled.
+double scrolledTo(WidgetTester tester) => tester
+    .state<ScrollableState>(find.byType(Scrollable).first)
+    .position
+    .pixels;
+
+/// How far down the whole of the screen [target] is (not the part of the
+/// screen that is showing), scrolling to it first if it is further up or
+/// down: what is higher on the screen has the smaller number.
+Future<double> depthOf(WidgetTester tester, Finder target) async {
+  await reveal(tester, target);
+  return scrolledTo(tester) + tester.getTopLeft(target).dy;
+}
+
+/// The box labelled [label] as it is being typed in: the same one for as
+/// long as the screen has not put another in its place.
+EditableTextState typingIn(WidgetTester tester, String label) =>
+    tester.state<EditableTextState>(
+      find.descendant(
+        of: find.widgetWithText(TextField, label),
+        matching: find.byType(EditableText),
+      ),
+    );
+
 /// Expects a screen reader to be told [label] somewhere on the screen,
 /// scrolling to it first if it is further up or down.
 Future<void> expectSaid(WidgetTester tester, String label) async {

@@ -2,40 +2,27 @@
 // a phone and in a wide window. Written to build/screens/ for a person to
 // look at; nothing is compared.
 //
+// And, since here each screen is in the letters a reader sees it in, what
+// would look wrong to them is looked for (`helpers/screen_checks.dart`):
+// words that do not fit, stray words, a picture nothing describes.
+//
 // Run with:  flutter test test/pictures_test.dart
 
 import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'helpers/fonts.dart';
 import 'helpers/pump_app.dart';
+import 'helpers/screen_checks.dart';
 import 'helpers/screens.dart';
 
 void main() {
   // Tests draw every letter as a box unless given the fonts a device has.
-  setUpAll(() async {
-    final fonts =
-        '${Platform.environment['FLUTTER_ROOT']}'
-        '/bin/cache/artifacts/material_fonts';
-    Future<ByteData> font(String file) async =>
-        ByteData.sublistView(await File('$fonts/$file').readAsBytes());
-    final roboto = FontLoader('Roboto');
-    for (final weight in ['Regular', 'Medium', 'Bold']) {
-      roboto.addFont(font('Roboto-$weight.ttf'));
-    }
-    await roboto.load();
-    // A code shown once is set in the device's fixed-width letters, which
-    // a test has none of: here it is drawn in the letters there are, so
-    // that the picture shows where it sits and how it wraps.
-    await (FontLoader('monospace')..addFont(font('Roboto-Regular.ttf'))).load();
-    await (FontLoader(
-      'MaterialIcons',
-    )..addFont(font('MaterialIcons-Regular.otf'))).load();
-  });
+  setUpAll(useDeviceFonts);
 
   for (final MapEntry(key: name, value: show) in screens.entries) {
     for (final brightness in Brightness.values) {
@@ -56,6 +43,7 @@ void main() {
             }
           });
           await tester.pumpAndSettle();
+          expect(wrongOnScreen(tester), isEmpty);
 
           final view = tester.binding.renderViews.single;
           final layer = view.debugLayer! as OffsetLayer;

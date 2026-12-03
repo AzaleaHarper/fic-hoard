@@ -2,6 +2,7 @@
 // to a fic from its card.
 
 import 'package:fic_hoard/application/app_store.dart';
+import 'package:fic_hoard/application/hoard_api.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
@@ -32,6 +33,10 @@ void main() {
 
   Future<Entry> server(Map<String, dynamic> story) =>
       held(hoard, phone, idOf(story));
+
+  /// The server, asked as the reader of the phone.
+  Future<HoardApi> api() async =>
+      hoard.client(token: await phone.read(StoreKey.token));
 
   group('finding a fic', () {
     testWidgets('every shelf says how many fics are on it', (tester) async {
@@ -130,6 +135,59 @@ void main() {
       expect(find.text('Mark chapter 1 read'), findsOneWidget);
     });
 
+    testWidgets('a fic not begun says so, with how long it is', (tester) async {
+      final story = fic(
+        id: '4040',
+        title: 'Unread Yet',
+        chapters: 4,
+        planned: null,
+        words: 9000,
+      );
+      await (await api()).observe([story]);
+      await (await api()).hoard(idOf(story));
+      await open(tester);
+
+      await reveal(tester, cardOf('Unread Yet'));
+
+      expect(
+        onCard('Unread Yet', 'Not started · 4 chapters so far · 9,000 words'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a card says how far into the next chapter the reader '
+        'stopped', (tester) async {
+      await (await api()).keepPlace(
+        idOf(paperBoats),
+        chapter: 3,
+        fraction: 0.2,
+      );
+      await open(tester);
+
+      await reveal(tester, cardOf('Paper Boats'));
+
+      expect(
+        onCard(
+          'Paper Boats',
+          'Chapter 2 of 10 · 20% through chapter 3 · 8 chapters to read',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a complete fic says so, with the day of its last chapter', (
+      tester,
+    ) async {
+      await open(tester);
+
+      await reveal(tester, cardOf('Three Rooms'));
+
+      expect(
+        onCard('Three Rooms', 'Complete · last chapter Nov 30, 2025'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('searching looks in titles, writers, fandoms and tags, for '
         'every word typed', (tester) async {
       await open(tester);
@@ -139,6 +197,14 @@ void main() {
 
       expect(cardTitles(tester), ['Paper Boats']);
       expect(find.text('Showing 1 of 5 fics'), findsOneWidget);
+      // The list changed under the box being typed in: the box is the same
+      // one, and the keyboard is still in it.
+      final box = typingIn(tester, 'Search your hoard');
+      expect(box.widget.focusNode.hasFocus, isTrue);
+      await typeInto(tester, 'Search your hoard', 'boats');
+      await tester.pumpAndSettle();
+      expect(typingIn(tester, 'Search your hoard'), same(box));
+      expect(box.widget.focusNode.hasFocus, isTrue);
 
       await typeInto(tester, 'Search your hoard', 'slow burn');
       await tester.pumpAndSettle();
@@ -191,6 +257,21 @@ void main() {
       expect(cardTitles(tester), ['Paper Boats']);
     });
 
+    testWidgets('what is still being written, of one fandom', (tester) async {
+      await (await api()).observe([studyInRain]);
+      await (await api()).hoard(idOf(studyInRain));
+      await open(tester);
+
+      await press(tester, 'Filter and sort');
+      await choose(tester, 'Completion', 'In progress only');
+      await choose(tester, 'Fandom', 'Sherlock Holmes - Arthur Conan Doyle');
+
+      expect(find.text('Filter and sort (2 on)'), findsOneWidget);
+      // (Not the complete fic of that fandom, nor one in progress of
+      // another.)
+      expect(await allCardTitles(tester), ['The Long Way Round', 'Old Roads']);
+    });
+
     testWidgets('the hoard can be put in another order', (tester) async {
       await open(tester);
 
@@ -207,6 +288,16 @@ void main() {
 
         expect(cardTitles(tester).first, first, reason: order);
       }
+
+      // By title: a fic known by its link alone is placed by its link.
+      await choose(tester, 'Sort by', 'Title');
+      expect(await allCardTitles(tester), [
+        '',
+        'Old Roads',
+        'Paper Boats',
+        'The Long Way Round',
+        'Three Rooms',
+      ]);
     });
   });
 
