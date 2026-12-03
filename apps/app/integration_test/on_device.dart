@@ -75,7 +75,11 @@ Future<void> press(WidgetTester tester, Finder what) async {
   await shows(tester, what);
   await tester.ensureVisible(what.first);
   await tester.pump();
-  await tester.tap(what.first);
+  // (While the screen is still moving, as when a keyboard comes up, what
+  // is there may be under something else for a moment: it is pressed once
+  // a press would reach it.)
+  await shows(tester, what.hitTestable());
+  await tester.tap(what.hitTestable().first);
   await tester.pump();
 }
 
