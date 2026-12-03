@@ -56,6 +56,37 @@ const ao3: Route[] = [
   [/^\/works\/search$/, ao3Listing],
 ];
 
+/** How many threadmarks the stand-in forum's one story has: a reader page of 10, and one of 4. */
+export const forumChapters = 14;
+
+/**
+ * A page of the story forum's reader mode (`/threads/<id>/reader/page-P`): its threadmarks
+ * 10(P-1)+1 to 10P, each a post as the forum draws one, from the invented fixture; a "Next" to
+ * the page after, where there is one. The first page has the box that says how many there are.
+ */
+const forumReader = (url: URL): string => {
+  const page = Number(/\/reader\/page-(\d+)/.exec(url.pathname)?.[1] ?? '1');
+  const html = fixture('sb-reader.html');
+  const post = /<article class="message message--post hasThreadmark[\s\S]*?<\/article>\n?/.exec(html)![0];
+  const first = (page - 1) * 10 + 1;
+  const last = Math.min(page * 10, forumChapters);
+  const posts = Array.from({ length: Math.max(0, last - first + 1) }, (_, at) => {
+    const n = first + at;
+    return post.replaceAll('Chapter 11', `Chapter ${n}`).replaceAll('post-9011', `post-90${n}`).replace('Invented text of chapter 11.', `Invented text of chapter ${n}.${chapterText}`);
+  }).join('');
+  const box = page === 1 ? '<div class="block threadmarkListingHeader"><dl><dt>Status</dt><dd>Ongoing</dd></dl><dl><dt>Threadmarks</dt><dd>14</dd></dl></div>' : '';
+  const next = last < forumChapters ? `<a class="pageNav-jump pageNav-jump--next" href="/threads/the-lantern-keeper-original-fantasy.4242/reader/page-${page + 1}">Next</a>` : '';
+  const start = html.indexOf('<ul class="pageNav-main">');
+  const end = html.lastIndexOf('</article>') + '</article>'.length;
+  return html.slice(0, start) + box + next + posts + html.slice(end);
+};
+
+const sb: Route[] = [
+  [/^\/threads\/[^/]+\/reader\/?(page-\d+\/?)?$/, forumReader],
+  [/^\/threads\/[^/]+\/?$/, () => fixture('sb-thread.html')],
+  [/^\/library\/stories\/?$/, () => fixture('sb-listing.html')],
+];
+
 const ffn: Route[] = [
   [/^\/s\/\d+(\/\d+(\/[^/]*)?)?\/?$/, () => fixture('ffn-work.html')],
   [/^\/search\/?$/, () => fixture('ffn-listing.html')],
@@ -112,6 +143,7 @@ export async function startSites({ host = '127.0.0.1', port = 0 }: SitesOptions 
     ['archiveofourown.org', ao3],
     ['www.fanfiction.net', ffn],
     ['m.fanfiction.net', ffn],
+    ['forums.spacebattles.com', sb],
   ];
   const servers: [string, Server][] = [];
   for (const [index, [name, routes]] of sites.entries()) servers.push([name, await serve(name, routes, port === 0 ? 0 : port + index)]);

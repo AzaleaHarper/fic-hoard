@@ -31,15 +31,15 @@ echo "This device's web view: version ${WEB_VIEW:-unknown}"
 DEFINES=(
   --dart-define=TEST_WEB_VIEW="${WEB_VIEW:-0}"
   --dart-define=TEST_SERVER="http://$HOST:8787"
-  --dart-define=TEST_HAND="http://$HOST:8793"
-  --dart-define=STAND_INS="archiveofourown.org=http://$HOST:8790,www.fanfiction.net=http://$HOST:8791,m.fanfiction.net=http://$HOST:8792"
+  --dart-define=TEST_HAND="http://$HOST:8799"
+  --dart-define=STAND_INS="archiveofourown.org=http://$HOST:8790,www.fanfiction.net=http://$HOST:8791,m.fanfiction.net=http://$HOST:8792,forums.spacebattles.com=http://$HOST:8793"
 )
 ENV_PID=
 
 # A test environment of its own for each part: nothing one part did is there for the next.
 # (The server alone, unless the part says it wants the app's pages served too.)
 start_env() {
-  (cd ../.. && exec node tests/env/start.ts --empty --port 8787 --sites 8790 --hand 8793 "${2:---api-only}") > "$OUT/env-$1.log" 2>&1 &
+  (cd ../.. && exec node tests/env/start.ts --empty --port 8787 --sites 8790 --hand 8799 "${2:---api-only}") > "$OUT/env-$1.log" 2>&1 &
   ENV_PID=$!
   for _ in $(seq 1 60); do
     curl -sf "$API/health" > /dev/null && return 0

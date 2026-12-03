@@ -375,6 +375,34 @@ void main() {
 
   // (Last: closing a reader opened this way puts the app behind the one
   // the link was pressed in, and a test has nothing to look at there.)
+  testWidgets("a story forum's fic is read a chapter at a time from the "
+      "forum's reader pages: on to the next page, and on inside a page", (
+    tester,
+  ) async {
+    await app.main();
+    await atHome(tester);
+
+    await fromOutside(
+      'open',
+      'https://forums.spacebattles.com/threads/'
+          'the-lantern-keeper-original-fantasy.4242/reader/#chapter-10',
+    );
+    await shows(tester, find.byType(ChapterView));
+    await shows(tester, says('Invented text of chapter 10.'));
+    expect(says('Invented text of chapter 9.'), findsNothing);
+
+    // Chapter 11 is on the next reader page: loaded.
+    await press(tester, find.text('Go to next chapter'));
+    await shows(tester, says('Invented text of chapter 11.'));
+    // Chapter 12 is on that same page: only the "#" changes, nothing loads.
+    await press(tester, find.text('Go to next chapter'));
+    await shows(tester, says('Invented text of chapter 12.'));
+    expect(says('Invented text of chapter 11.'), findsNothing);
+
+    await press(tester, find.text('Go to previous chapter'));
+    await shows(tester, says('Invented text of chapter 11.'));
+  }, skip: !readsFics);
+
   testWidgets('a link to a fic opened with the app from another app is '
       'read in it', (tester) async {
     await app.main();

@@ -93,7 +93,7 @@ test("the invented fic pages: each site's stand-in gives that site's pages by th
 
     // What a test build of the app is given, for a device that reaches this machine by another name.
     const pairs = sites.standIns('10.0.2.2').split(',');
-    assert.deepEqual(pairs.map((pair) => pair.split('=')[0]), ['archiveofourown.org', 'www.fanfiction.net', 'm.fanfiction.net']);
+    assert.deepEqual(pairs.map((pair) => pair.split('=')[0]), ['archiveofourown.org', 'www.fanfiction.net', 'm.fanfiction.net', 'forums.spacebattles.com']);
     for (const pair of pairs) assert.match(pair, /=http:\/\/10\.0\.2\.2:\d+$/);
   } finally {
     await sites.close();

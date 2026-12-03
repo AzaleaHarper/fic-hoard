@@ -8,7 +8,7 @@
 //   npm run env -- --api-only      the server alone, even where the app has been built for the browser
 //   npm run env -- --sites 8790    also invented pages standing in for the fic sites, at that port and
 //                                  the two after it, for a test build of the app on a device (sites.ts)
-//   npm run env -- --hand 8793     also what a test on a device asks to have shared to the app, or
+//   npm run env -- --hand 8799     also what a test on a device asks to have shared to the app, or
 //                                  opened with it, from outside it (device.ts: through adb)
 import { startHand } from './device.ts';
 import { isBuilt, reader, readWeb, startHoard } from './hoard.ts';
