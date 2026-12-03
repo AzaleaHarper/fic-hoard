@@ -243,9 +243,14 @@ void main() {
 
     await touchPage(tester);
     await press(tester, find.text('Close reader'));
-    // Its card says so at once: nothing is left to carry on with.
-    await shows(tester, find.text('An Invented Title'));
-    await gone(tester, find.text('Continue at chapter 3'));
+    // Home says so at once: nothing is left to carry on with. (Not the
+    // fic's title: that is on the reader's own page too, as it closes.)
+    await gone(tester, find.byType(ChapterView));
+    await shows(
+      tester,
+      find.text('You are caught up on everything you are reading.'),
+    );
+    expect(find.text('Continue at chapter 3'), findsNothing);
   }, skip: !readsFics);
 
   // (The app built again inside the same process: what it shows comes
