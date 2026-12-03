@@ -191,8 +191,7 @@ void main() {
 
     // And to the reader view: the reader is left as it was found, for
     // whoever opens a fic next.
-    await press(tester, find.byTooltip('Open menu'));
-    await press(tester, find.text('Use reader view'));
+    await press(tester, onTop('Use reader view'));
     await shows(tester, find.byType(ChapterView));
     await shows(tester, says('Invented paragraph 1 of a sample chapter'));
     await touchPage(tester);
@@ -238,8 +237,7 @@ void main() {
     await shows(tester, find.byType(WebViewWidget));
     expect(find.byType(ChapterView), findsNothing);
 
-    await press(tester, find.byTooltip('Open menu'));
-    await press(tester, find.text('Use reader view'));
+    await press(tester, onTop('Use reader view'));
     await shows(tester, find.byType(ChapterView));
     await shows(tester, says('Invented paragraph'));
 

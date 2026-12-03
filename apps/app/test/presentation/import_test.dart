@@ -627,8 +627,8 @@ void main() {
       ]);
     });
 
-    testWidgets('the name is kept on the device for the next time, and '
-        'forgotten when the reader signs out', (tester) async {
+    testWidgets('the name is kept on the device for the next time, also '
+        'when the reader signs out', (tester) async {
       await open(tester);
       await typeInto(tester, 'Your name on Archive of Our Own', 'quill');
       await tester.pumpAndSettle();
@@ -642,7 +642,7 @@ void main() {
       await press(tester, 'Go back to Account');
       await press(tester, 'Sign out');
 
-      expect(await phone.read(StoreKey.ao3Name), isNull);
+      expect(await phone.read(StoreKey.ao3Name), 'quill');
     });
   });
 }

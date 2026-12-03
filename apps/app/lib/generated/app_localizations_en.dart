@@ -2461,6 +2461,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readerUseReader => 'Use reader view';
 
   @override
+  String get readerGoBack => 'Go back';
+
+  @override
+  String get readerMenuHint =>
+      'Touch the page for the menu: text, the site\'s page, closing the reader and more.';
+
+  @override
   String get readerOpenBrowser => 'Open in browser';
 
   @override

@@ -111,12 +111,13 @@ class Session extends ChangeNotifier {
   var _over = false;
 
   /// What on this device is one reader's own, and goes when they sign
-  /// out. (How the reader view's text is set is the device's: it stays.)
+  /// out. (How the reader view's text is set is the device's: it stays.
+  /// So does the name on Archive of Our Own typed for Import, as it did in
+  /// the app before this one: whoever signs in next finds it filled in.)
   static const List<StoreKey> _ofReader = [
     StoreKey.token,
     StoreKey.hoardView,
     StoreKey.asked,
-    StoreKey.ao3Name,
   ];
 
   /// True when a sign-in is kept on this device, good or not.
@@ -226,9 +227,14 @@ class Session extends ChangeNotifier {
     }
   }
 
+  /// How the server lets people in, asked now where it had not answered
+  /// when the way in was shown.
+  Future<void> _knowServer() async => _health ??= await _api!.health();
+
   Future<void> signIn({required String username, required String password}) =>
       _ask(() async {
         _notice = null;
+        await _knowServer();
         await _take(
           await _api!.signIn(
             username: username,
@@ -244,6 +250,7 @@ class Session extends ChangeNotifier {
     String? invite,
   }) => _ask(() async {
     _notice = null;
+    await _knowServer();
     await _take(
       await _api!.createAccount(
         username: username,
@@ -320,7 +327,8 @@ class Session extends ChangeNotifier {
 
   /// Nothing of the last reader stays on the device: not the sign-in, not
   /// how they had their hoard shown, not their answers. How the reader
-  /// view's text is set is the device's, and stays.
+  /// view's text is set is the device's, and stays, and so does the name
+  /// typed for Import.
   Future<void> _forget({SessionNotice? notice}) async {
     _api!.token = null;
     _account = null;
@@ -350,6 +358,12 @@ class Session extends ChangeNotifier {
     } on ApiFailure catch (e) {
       if (e is ApiError && e.signedOut) {
         return await _forget(notice: SessionNotice.wasSignedOut);
+      }
+      // Nobody is signed in here: the way in is shown, as the app before
+      // this one showed it, and says what is wrong when it is tried.
+      if (api.token == null) {
+        _health = null;
+        return _become(SessionStage.signedOut);
       }
       // Whether the sign-in is still good is not known: it is kept.
       _why = e;

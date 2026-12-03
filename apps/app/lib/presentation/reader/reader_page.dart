@@ -93,10 +93,23 @@ class _ReaderPageState extends State<ReaderPage>
   /// What shows of the menu. A chapter opens with none of it.
   _Menu _menu = _Menu.away;
 
+  /// True while the reader is told, the first time a chapter is read on
+  /// this device, that touching the page brings the menu.
+  var _hinting = false;
+
   /// The kind of line last said, and the kinds the reader has been shown
-  /// without asking.
+  /// without asking in this chapter.
   Type? _said;
   final _told = <Type>{};
+
+  /// The chapter those were said in.
+  String? _toldIn;
+
+  /// Which chapter is in front: of the reader view's, or of the site's page.
+  String? get _chapterHere => switch (_reader?.chapter) {
+    final chapter? => '${chapter.site} ${chapter.title} ${chapter.here}',
+    null => _at.value,
+  };
 
   /// True where the chapter is all there is on the screen: the menu is
   /// then away until asked for. Not for someone finding their way with a
@@ -194,10 +207,17 @@ class _ReaderPageState extends State<ReaderPage>
       return;
     }
     // A line that has something for the reader to do comes by itself:
-    // what went wrong, whenever it does; and once each while the reader is
-    // here, that the fic is not hoarded, that nobody is signed in, that
-    // they were taken to where they stopped. Nothing else does: a chapter
-    // marked read is not news to someone reading it.
+    // what went wrong, whenever it does; and once in each chapter, as it
+    // did in the app before this one, that the fic is not hoarded, that
+    // nobody is signed in, that they were taken to where they stopped.
+    // Nothing else does: a chapter marked read is not news to someone
+    // reading it.
+    final chapter = _chapterHere;
+    if (chapter != _toldIn) {
+      _toldIn = chapter;
+      _told.clear();
+      _said = null;
+    }
     final line = _reader?.line;
     final news =
         line.runtimeType != _said &&
@@ -217,6 +237,7 @@ class _ReaderPageState extends State<ReaderPage>
   /// The chapter was touched where nothing on it is pressed: the menu
   /// comes down, or goes away again.
   void _touched() => setState(() {
+    _hinting = false;
     if (_adjusting) {
       _adjusting = false;
     } else {
@@ -230,6 +251,8 @@ class _ReaderPageState extends State<ReaderPage>
         moved.metrics.axis == Axis.vertical &&
         _menu != _Menu.away) {
       setState(() => _menu = _Menu.away);
+    } else if (moved.direction != ScrollDirection.idle && _hinting) {
+      setState(() => _hinting = false);
     }
     return false;
   }
@@ -298,7 +321,11 @@ class _ReaderPageState extends State<ReaderPage>
     // is over: nothing can be redrawn while the screen is being taken
     // down).
     scheduleMicrotask(_closed.closed);
-    scheduleMicrotask(() => _bars.ask(null));
+    scheduleMicrotask(
+      () => _bars
+        ..ask(null)
+        ..hide(false),
+    );
     super.dispose();
   }
 
@@ -534,12 +561,26 @@ class _ReaderPageState extends State<ReaderPage>
       onBrowser: _openInBrowser,
       onClose: _leave,
     );
+    // The first chapter read on this device, once nothing else is said:
+    // how the menu comes. Said once.
+    if (alone &&
+        chapter != null &&
+        !adjusting &&
+        _menu == _Menu.away &&
+        settings != null &&
+        !settings.menuHinted) {
+      // (Once this is drawn: what is kept tells whoever listens.)
+      settings.hintedMenu();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _menu == _Menu.away) setState(() => _hinting = true);
+      });
+    }
     // What is over the page: nothing while a chapter is being read.
     final over = adjusting
         ? null
         : alone
         ? switch (_menu) {
-            _Menu.away => null,
+            _Menu.away => _hinting ? const _MenuHint() : null,
             _Menu.line => status,
             _Menu.open => Column(
               mainAxisSize: MainAxisSize.min,
@@ -554,9 +595,17 @@ class _ReaderPageState extends State<ReaderPage>
     // Behind the phone's own bars: the chapter's paper while it is read.
     // (Asked once this is drawn: nothing else can be redrawn meanwhile.)
     final behind = showsChapter ? ground : null;
-    if (_bars.asked != behind) {
+    // While the chapter is all there is, the phone's own bars are put
+    // away too; they are back with the menu, and over a site's page.
+    final barsAway =
+        showsChapter && chapter != null && alone && over == null && !adjusting;
+    if (_bars.asked != behind || _bars.hidden != barsAway) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _bars.ask(behind);
+        if (mounted) {
+          _bars
+            ..ask(behind)
+            ..hide(barsAway);
+        }
       });
     }
     return PopScope<void>(
@@ -570,6 +619,15 @@ class _ReaderPageState extends State<ReaderPage>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Over a site's page, what there is to do with it is one
+              // press away, along the top, as in the app before this one.
+              if (!showsChapter)
+                _SiteRow(
+                  canSwitch: reader?.canSwitch ?? false,
+                  onBack: () => unawaited(_back()),
+                  onSwitch: items.onSwitch,
+                  onBrowser: _openInBrowser,
+                ),
               if (!alone) ?status,
               Expanded(
                 child: ClipRect(
@@ -693,6 +751,84 @@ class _ReaderPageState extends State<ReaderPage>
 void _warn(ScaffoldMessengerState messenger, String text) =>
     say(messenger, text, bad: true);
 
+/// How the menu comes, said over the top of the first chapter read.
+class _MenuHint extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = HoardColors.of(context);
+    return Material(
+      color: colors.brand,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              AppLocalizations.of(context).readerMenuHint,
+              style: TextStyle(color: colors.onBrand, fontSize: 15),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Along the top of a site's page: back, to the reader view, and out to
+/// the browser.
+class _SiteRow extends StatelessWidget {
+  const new({
+    required this.canSwitch,
+    required this.onBack,
+    required this.onSwitch,
+    required this.onBrowser,
+  });
+
+  final bool canSwitch;
+  final VoidCallback onBack;
+  final VoidCallback onSwitch;
+  final VoidCallback onBrowser;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = AppLocalizations.of(context);
+    final colors = HoardColors.of(context);
+    final plain = TextButton.styleFrom(
+      foregroundColor: colors.onBrand,
+      iconColor: colors.onBrand,
+      minimumSize: const Size(48, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 15),
+    );
+    Widget button(String label, VoidCallback onPressed) =>
+        TextButton(style: plain, onPressed: onPressed, child: Text(label));
+    // All three on the screen at any size of text: the row goes on to a
+    // second line before anything is cut off.
+    return Material(
+      key: const ValueKey('site row'),
+      color: colors.brand,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Wrap(
+          children: [
+            TextButton.icon(
+              style: plain,
+              onPressed: onBack,
+              icon: const Icon(Icons.arrow_back, size: 20),
+              label: Text(words.readerGoBack),
+            ),
+            if (canSwitch) button(words.readerUseReader, onSwitch),
+            button(words.readerOpenBrowser, onBrowser),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Everything there is to do in the reader, one under another: the menu.
 class _Items extends StatelessWidget {
   const new({
@@ -753,13 +889,11 @@ class _Items extends StatelessWidget {
           ),
           if (showsChapter)
             item(Icons.text_fields, words.readerAdjust, onAdjust),
-          if (canSwitch)
-            item(
-              showsChapter ? Icons.public : Icons.chrome_reader_mode_outlined,
-              showsChapter ? words.readerViewSite : words.readerUseReader,
-              onSwitch,
-            ),
-          item(Icons.open_in_browser, words.readerOpenBrowser, onBrowser),
+          // (Over a site's page these two are in the row along its top.)
+          if (canSwitch && showsChapter)
+            item(Icons.public, words.readerViewSite, onSwitch),
+          if (showsChapter)
+            item(Icons.open_in_browser, words.readerOpenBrowser, onBrowser),
           if (hoarded)
             item(Icons.bookmark_remove_outlined, words.unhoard, onUnhoard),
           item(Icons.close, words.readerClose, onClose),

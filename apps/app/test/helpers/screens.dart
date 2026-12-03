@@ -43,6 +43,8 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
   'the reader view, choosing a typeface': (tester) =>
       showReaderView(tester, panel: true, faces: true),
   'the reader, a chapter of a fic in the hoard': showReader,
+  'the reader, the first chapter read on a phone': (tester) =>
+      showReader(tester, firstTime: true),
   'the reader, the menu over a chapter': (tester) =>
       showReader(tester, reading: true, touched: true),
   'the reader, a chapter marked read': (tester) =>

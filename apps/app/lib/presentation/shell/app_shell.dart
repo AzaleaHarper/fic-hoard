@@ -98,8 +98,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   final _before = <int>[];
   var _goingBack = false;
 
-  // Told when the reader presses the place that is open, or the app's
-  // name while at Home: the screen goes back to its top.
+  // Told when the reader goes to a place, presses the place that is
+  // open, or the app's name while at Home: the screen goes to its top.
   final _toTop = _Asked();
 
   @override
@@ -107,6 +107,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     super.didUpdateWidget(old);
     final from = old.place.currentIndex;
     if (from == widget.place.currentIndex) return;
+    // A place is gone to at its top, as in the app before this one: once
+    // it is the one showing.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _toTop.ask();
+    });
     if (_goingBack) {
       _goingBack = false;
     } else {

@@ -2,6 +2,35 @@
 
 ## 0.14.0
 
+- **One app, rebuilt.** The Android app and the web app are now one app,
+  written once and the same on a phone and in a browser. It installs over the Android app before it as an update: the
+  server, your sign-in, how your reader view was set and your sign-ins on
+  the fic sites all stay. Nothing was dropped on the way; what follows is
+  what is new or different.
+- **Reading.** The chapter is drawn by the app itself: tables, typed text,
+  coloured and sized text, small words over a word and pictures (SVG ones
+  too) as the writer had them. While a chapter is all there is, the
+  phone's own bars are put away; touching the page brings the menu, and
+  the first chapter you read says so once. Over a site's own page, "Go
+  back", "Use reader view" and "Open in browser" are along the top.
+- **Typefaces.** The reader view carries its own: Atkinson Hyperlegible
+  Next (the default), Literata, OpenDyslexic and more, with their
+  licences under Account.
+- **Coming back.** If the phone ends the app while you are away from it,
+  you come back to the chapter you were in, where you were in it, also
+  when your server does not answer at that moment. Opened again after
+  being closed, the app is at Home, with what you were reading first.
+- **Keyboards.** Page Down, Space, the arrows, Home and End scroll every
+  screen and the chapter, in the browser and with a keyboard or page
+  turner on a phone.
+- **Screen readers** are told each part of a fic's card on its own: its
+  title, how far you are, and each button.
+- A phone whose Chrome is what shows web pages in apps (Android 7 to 9)
+  is told to update Chrome, by that name, when it is too old to read with.
+- The name you type for Archive of Our Own's lists stays on the device
+  when you sign out. Signed out while your server does not answer, you
+  still see the sign-in form.
+
 - **A chapter opens where you stopped.** Leave a chapter part-way and the
   Android app's reader and the browser script bring you back to that place
   the next time, on any of your devices, and say so ("Back where you

@@ -294,14 +294,29 @@ void main() {
       });
     }
 
-    testWidgets('offers no signing out to someone who is not signed in', (
-      tester,
-    ) async {
-      hoard.unreachable = true;
+    testWidgets('is no reason not to show the way in to someone who is not '
+        'signed in: trying it says the server did not answer, and it works '
+        'once it does', (tester) async {
+      hoard
+        ..join('reader')
+        ..unreachable = true;
       await pumpApp(tester, hoard: hoard, inBrowser: true);
 
-      expect(find.text('Try again'), findsOneWidget);
-      expect(find.textContaining('Sign out of this'), findsNothing);
+      expect(find.text('Fic Hoard could not reach your server'), findsNothing);
+      await typeInto(tester, 'Username', 'reader');
+      await typeInto(tester, 'Password', 'correct horse battery');
+      await press(tester, 'Sign in');
+      expect(
+        find.text(
+          'The server did not answer. Check your connection and try again.',
+        ),
+        findsOneWidget,
+      );
+
+      hoard.unreachable = false;
+      await press(tester, 'Sign in');
+
+      expect(placesBar, findsOneWidget);
     });
   });
 
@@ -939,18 +954,23 @@ void main() {
       expect(scrolled(tester), 0);
     });
 
-    testWidgets('each place is otherwise where the reader left it', (
-      tester,
-    ) async {
+    testWidgets('a place gone to from another is at its top, as in the '
+        'app before this one; also by the phone’s Back', (tester) async {
       useDevice('phone');
       await pumpApp(tester, hoard: hoard, store: phone, location: '/account');
       await scrollDown(tester);
-      final left = scrolled(tester);
+      expect(scrolled(tester), greaterThan(0));
 
       await pressOn(tester, placeCalled('Home'));
+      await scrollDown(tester);
       await pressOn(tester, placeCalled('Account'));
 
-      expect(scrolled(tester), left);
+      expect(scrolled(tester), 0);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(scrolled(tester), 0);
     });
   });
 

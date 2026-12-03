@@ -3376,6 +3376,18 @@ abstract class AppLocalizations {
   /// **'Use reader view'**
   String get readerUseReader;
 
+  /// No description provided for @readerGoBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back'**
+  String get readerGoBack;
+
+  /// No description provided for @readerMenuHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch the page for the menu: text, the site\'s page, closing the reader and more.'**
+  String get readerMenuHint;
+
   /// No description provided for @readerOpenBrowser.
   ///
   /// In en, this message translates to:

@@ -3,6 +3,7 @@
 // ignore_for_file: missing_whitespace_between_adjacent_strings
 
 import 'package:fic_hoard/app.dart';
+import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/domain/reader/chapter.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
@@ -178,7 +179,8 @@ final Chapter _chapter = sampleChapter();
 /// later; then, if [reading], with the chapter moved as someone reading
 /// does, and if [touched], touched after that (the menu comes down); then
 /// with each of [presses] pressed in turn (by its words, or by its name
-/// where it is a picture).
+/// where it is a picture). With [firstTime], on a phone that has not
+/// read in the reader view before.
 Future<void> showReader(
   WidgetTester tester, {
   bool hoarded = true,
@@ -189,11 +191,13 @@ Future<void> showReader(
   List<String> presses = const [],
   bool reading = false,
   bool touched = false,
+  bool firstTime = false,
   int? webView,
 }) async {
   await tester.runAsync(ReaderFonts.loadAll);
   final hoard = FakeHoard();
-  final store = await stockedPhone(hoard);
+  final store = signedIn ? await stockedPhone(hoard) : phoneWithServer();
+  if (!firstTime) await store.write(StoreKey.menuHint, 'shown');
   stockCatalogue(hoard);
   final phone = FakePhone();
   if (webView != null) {
@@ -233,7 +237,7 @@ Future<void> showReader(
   await pumpApp(
     tester,
     hoard: hoard,
-    store: signedIn ? store : phoneWithServer(),
+    store: store,
     location: readAddress(page),
     reader: phone.reader,
   );

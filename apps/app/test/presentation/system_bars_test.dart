@@ -2,11 +2,14 @@
 // app's dark purple is behind them with light marks on it, as the app has
 // always had them; a chapter being read has its paper there instead.
 
+import 'dart:async';
+
 import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/presentation/reader/chapter_view.dart';
 import 'package:fic_hoard/presentation/shared/system_bars.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/fake_hoard.dart';
@@ -127,5 +130,75 @@ void main() {
     await press(tester, 'Close reader');
     await tester.pumpAndSettle();
     expect(behind(tester), _brand);
+  });
+
+  testWidgets('while a chapter is all there is on the screen, the bars are '
+      'put away; the menu, the site’s page and leaving have them back', (
+    tester,
+  ) async {
+    withBars(tester);
+    final asked = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method.startsWith('SystemChrome.setEnabledSystemUI')) {
+          asked.add('${call.method} ${call.arguments}');
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    const away =
+        'SystemChrome.setEnabledSystemUIMode SystemUiMode.immersiveSticky';
+    bool shown(String call) =>
+        call.startsWith('SystemChrome.setEnabledSystemUIOverlays') ||
+        call.contains('SystemUiMode.manual');
+    final hoard = FakeHoard();
+    final store = await stockedPhone(hoard);
+    final phone = FakePhone();
+    final at = ao3Chapter(longWay, 4);
+    phone.site.put(
+      at,
+      storyPage(longWay, here: 4),
+      chapter: chapterOf(longWay, 4, paragraphs: 40),
+    );
+
+    await pumpApp(
+      tester,
+      hoard: hoard,
+      store: store,
+      location: '/hoard',
+      reader: phone.reader,
+    );
+    expect(asked, isEmpty);
+    unawaited(GoRouter.of(tester.element(placesBar)).push(readAddress(at)));
+    for (var second = 0; second < 3; second++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await tester.pumpAndSettle();
+    // (The hoard's line comes first; read on, it goes.)
+    await tester.drag(find.byType(ChapterView), const Offset(0, -60));
+    await tester.pumpAndSettle();
+    expect(asked.last, away);
+
+    await tester.tapAt(tester.getRect(find.byType(ChapterView)).center);
+    await tester.pumpAndSettle();
+    expect(shown(asked.last), isTrue, reason: asked.last);
+
+    await tester.tapAt(tester.getRect(find.byType(ChapterView)).center);
+    await tester.pumpAndSettle();
+    expect(asked.last, away);
+
+    await tester.tapAt(tester.getRect(find.byType(ChapterView)).center);
+    await tester.pumpAndSettle();
+    await press(tester, 'Close reader');
+    await tester.pumpAndSettle();
+    expect(shown(asked.last), isTrue, reason: asked.last);
+    expectOpenPlace(tester, 'Hoard');
   });
 }

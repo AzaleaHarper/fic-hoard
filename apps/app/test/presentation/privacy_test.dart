@@ -269,10 +269,7 @@ void main() {
 
       await press(tester, 'Go back to sign in');
 
-      expect(
-        find.text('Fic Hoard could not reach your server'),
-        findsOneWidget,
-      );
+      expect(find.widgetWithText(TextField, 'Username'), findsOneWidget);
     });
 
     testWidgets('someone signed in whose server does not answer is told '

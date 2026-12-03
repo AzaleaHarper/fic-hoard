@@ -208,21 +208,17 @@ void main() {
     Future<void> expectDeviceKept() async {
       expect(await store.read(StoreKey.readerLook), look);
       expect(await store.read(StoreKey.readerView), 'site');
+      expect(await store.read(StoreKey.ao3Name), 'reader_on_ao3');
     }
 
     Future<void> expectReaderGone() async {
-      for (final key in [
-        StoreKey.token,
-        StoreKey.hoardView,
-        StoreKey.asked,
-        StoreKey.ao3Name,
-      ]) {
+      for (final key in [StoreKey.token, StoreKey.hoardView, StoreKey.asked]) {
         expect(await store.read(key), isNull, reason: key.name);
       }
     }
 
     test('signing out forgets the reader, and keeps how the reader view’s '
-        'text is set', () async {
+        'text is set and the name typed for Import', () async {
       final s = await signedIn();
 
       await s.signOut();
@@ -376,6 +372,7 @@ void main() {
   test('why the server could not be asked is known while it cannot be, '
       'and not after', () async {
     await store.write(StoreKey.server, 'https://hoard.example');
+    await store.write(StoreKey.token, hoard.join('reader'));
     hoard.unreachable = true;
     final s = session();
 
@@ -387,8 +384,32 @@ void main() {
     hoard.unreachable = false;
     await s.retry();
 
-    expect(s.stage, SessionStage.signedOut);
+    expect(s.stage, SessionStage.signedIn);
     expect(s.unreachableWhy, isNull);
+  });
+
+  test('with nobody signed in, a server that does not answer is no reason '
+      'not to show the way in; signing in then asks it again', () async {
+    await store.write(StoreKey.server, 'https://hoard.example');
+    hoard
+      ..join('reader')
+      ..unreachable = true;
+    final s = session();
+
+    await s.start();
+
+    expect(s.stage, SessionStage.signedOut);
+    await expectLater(
+      s.signIn(username: 'reader', password: _password),
+      throwsA(isA<Unreachable>()),
+    );
+    expect(s.stage, SessionStage.signedOut);
+
+    hoard.unreachable = false;
+    await s.signIn(username: 'reader', password: _password);
+
+    expect(s.stage, SessionStage.signedIn);
+    expect(s.health, isNotNull);
   });
 
   test('a refusal for want of a sign-in says nothing to someone who was '

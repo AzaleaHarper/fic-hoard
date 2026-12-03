@@ -101,10 +101,15 @@ site's own decoration of a fic (an AO3 work skin) is not carried over;
 "View site page" shows the chapter as the site draws it.
 
 At the foot of a chapter is the way to the next one. Nothing else is on the
-screen while reading. Touching the page brings a menu down over it: whether
-the fic is hoarded and where the reader is in it, "Hoard it", the chapter
-just marked read with Undo, "Adjust text", "View site page", and the way
-out.
+screen while reading, not even the phone's own bars (a swipe in from the
+edge brings them back for a moment). Touching the page brings a menu down
+over it: whether the fic is hoarded and where the reader is in it, "Hoard
+it", the chapter just marked read with Undo, "Adjust text", "View site
+page", and the way out. The first chapter read on a phone says so, once.
+A line that asks something of the reader comes by itself, once in each
+chapter: that the fic is not hoarded ("Hoard it"), that nobody is signed
+in, that they were taken back to where they stopped ("Start chapter
+again"). It goes when they read on.
 
 Where the text comes from: the phone loads the fic's own page from its own
 site, as a browser would, and keeps it behind the reader view. A small
@@ -118,7 +123,10 @@ Fic Hoard's included.
 
 The site's page is shown instead whenever it is not a chapter: a listing
 (with the same marks as the browser script draws), a sign-in, or something
-the site asks first. Once a chapter is on it, the reader view returns.
+the site asks first. Once a chapter is on it, the reader view returns. Over
+the site's page, along the top, are "Go back", "Use reader view" and "Open
+in browser"; the line about the fic is under them, and the menu holds the
+rest.
 
 The site's page belongs to the site, and the site's scripts run in it, so
 it is given nothing worth taking. It gets no server address and no sign-in,

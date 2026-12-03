@@ -21,7 +21,9 @@ class ReaderSettings extends ChangeNotifier {
       // Nothing kept, or not what this keeps: the usual.
     }
     final view = await store.read(StoreKey.readerView);
-    return ReaderSettings._(store, look, view != 'site');
+    final hint = await store.read(StoreKey.menuHint);
+    return ReaderSettings._(store, look, view != 'site')
+      .._menuHinted = hint != null;
   }
 
   final AppStore _store;
@@ -33,6 +35,18 @@ class ReaderSettings extends ChangeNotifier {
   /// it.
   bool get prefersReaderView => _prefersReaderView;
   bool _prefersReaderView;
+
+  /// True once the reader has been told that touching the page brings the
+  /// menu: it is said once on a device.
+  bool get menuHinted => _menuHinted;
+  var _menuHinted = false;
+
+  /// The reader has been told it. (Nothing to redraw: only kept.)
+  void hintedMenu() {
+    if (_menuHinted) return;
+    _menuHinted = true;
+    _kept = _kept.then((_) => _store.write(StoreKey.menuHint, 'shown'));
+  }
 
   /// Completes when the last change has been kept.
   Future<void> get kept => _kept;

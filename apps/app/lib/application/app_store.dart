@@ -21,7 +21,8 @@ enum StoreKey {
   asked,
 
   /// The reader's name on Archive of Our Own, typed to make the links to
-  /// their lists there. Never sent to the server.
+  /// their lists there. Never sent to the server. It stays on the device
+  /// when they sign out.
   ao3Name,
 
   /// How the reader view's text is set: typeface, size, paper.
@@ -30,6 +31,10 @@ enum StoreKey {
   /// `site` when the reader would rather see a chapter as its site shows
   /// it than in the reader view.
   readerView,
+
+  /// `shown` once the reader view has said, the first time a chapter was
+  /// read in it, that touching the page brings the menu.
+  menuHint,
 
   /// What is kept for servers this device was disconnected from while
   /// signed in: the sign-in to each, and how its reader had things. Kept

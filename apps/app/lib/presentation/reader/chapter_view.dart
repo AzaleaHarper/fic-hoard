@@ -9,12 +9,27 @@ import 'package:fic_hoard/presentation/reader/reader_fonts.dart';
 import 'package:fic_hoard/presentation/shared/key_scroll.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Where a picture in a chapter comes from. (A test gives its own.)
 typedef PictureOf = ImageProvider Function(Uri address);
 
 ImageProvider _fromTheWeb(Uri address) => NetworkImage(address.toString());
+
+/// Where a picture drawn from lines and shapes (an SVG) is had from.
+typedef DrawingOf = BytesLoader Function(Uri address);
+
+BytesLoader _drawingFromTheWeb(Uri address) => switch (address.data) {
+  final data? => SvgBytesLoader(data.contentAsBytes()),
+  null => SvgNetworkLoader(address.toString()),
+};
+
+/// True for a picture drawn from lines and shapes: an SVG, which a
+/// browser draws, and which is not an image of dots.
+bool _isDrawing(Uri address) =>
+    address.data?.mimeType == 'image/svg+xml' ||
+    (!address.isScheme('data') && address.path.toLowerCase().endsWith('.svg'));
 
 /// Where the reader is in the chapter a [ChapterView] shows, and the way
 /// to take them somewhere in it. One is made by whoever shows the view and
@@ -75,6 +90,7 @@ class ChapterView extends StatefulWidget {
     this.onLaidOut,
     this.onTap,
     this.pictureOf = _fromTheWeb,
+    this.drawingOf = _drawingFromTheWeb,
     super.key,
   });
 
@@ -97,7 +113,10 @@ class ChapterView extends StatefulWidget {
   /// The page was touched and let go, where nothing on it is to be
   /// pressed and with no words chosen.
   final VoidCallback? onTap;
+
+  /// Where the chapter's pictures are had from: the web, but for a test.
   final PictureOf pictureOf;
+  final DrawingOf drawingOf;
 
   @override
   State<ChapterView> createState() => _ChapterViewState();
@@ -201,6 +220,7 @@ class _ChapterViewState extends State<ChapterView> {
       words: words,
       onLink: widget.onLink,
       pictureOf: widget.pictureOf,
+      drawingOf: widget.drawingOf,
     );
     Widget column(List<Widget> children) => Center(
       child: ConstrainedBox(
@@ -396,6 +416,7 @@ class _Setting {
     required this.words,
     required this.onLink,
     required this.pictureOf,
+    required this.drawingOf,
   }) : ink = Color(0xFF000000 | colours.ink),
        quiet = Color(0xFF000000 | colours.quiet),
        rule = Color(0xFF000000 | colours.rule),
@@ -408,6 +429,7 @@ class _Setting {
       words = of.words,
       onLink = of.onLink,
       pictureOf = of.pictureOf,
+      drawingOf = of.drawingOf,
       ink = of.quiet,
       quiet = of.quiet,
       rule = of.rule,
@@ -428,6 +450,7 @@ class _Setting {
   final AppLocalizations words;
   final ValueChanged<Uri> onLink;
   final PictureOf pictureOf;
+  final DrawingOf drawingOf;
   final Color ink;
   final Color quiet;
   final Color rule;
@@ -1124,20 +1147,29 @@ class _PictureBoxState extends State<_PictureBox> {
         child: const SizedBox.square(dimension: 1),
       );
     }
-    final picture = ClipRRect(
-      borderRadius: BorderRadius.circular(4),
-      child: Image(
-        image: set.pictureOf(widget.address),
-        semanticLabel: says.isEmpty ? null : says,
-        // A picture that will not come is what it was of, in words.
-        errorBuilder: (context, error, stack) => Text(
+    // A picture that will not come is what it was of, in words.
+    Widget missing(BuildContext context, Object error, StackTrace? stack) =>
+        Text(
           says.isEmpty ? set.words.readerPictureMissing : says,
           style: set.body.copyWith(
             color: set.quiet,
             fontStyle: FontStyle.italic,
           ),
-        ),
-      ),
+        );
+    final picture = ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: _isDrawing(widget.address)
+          // Drawn as a browser draws it, as the app before this one did.
+          ? SvgPicture(
+              set.drawingOf(widget.address),
+              semanticsLabel: says.isEmpty ? null : says,
+              errorBuilder: missing,
+            )
+          : Image(
+              image: set.pictureOf(widget.address),
+              semanticLabel: says.isEmpty ? null : says,
+              errorBuilder: missing,
+            ),
     );
     final link = widget.link;
     if (link == null) return picture;

@@ -1581,6 +1581,8 @@
   "readerAdjust": "Adjust text",
   "readerViewSite": "View site page",
   "readerUseReader": "Use reader view",
+  "readerGoBack": "Go back",
+  "readerMenuHint": "Touch the page for the menu: text, the site's page, closing the reader and more.",
   "readerOpenBrowser": "Open in browser",
   "readerMenuOpen": "Open menu",
   "readerMenuClose": "Close menu",

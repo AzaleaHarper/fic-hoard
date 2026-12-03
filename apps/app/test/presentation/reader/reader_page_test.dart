@@ -43,6 +43,9 @@ void main() {
     useDevice('phone');
     hoard = FakeHoard();
     store = await stockedPhone(hoard);
+    // (A phone that has read in the reader view before: the hint of how
+    // the menu comes was said then. Its own tests start without.)
+    await store.write(StoreKey.menuHint, 'shown');
     stockCatalogue(hoard);
     phone = FakePhone();
   });
@@ -105,6 +108,26 @@ void main() {
     }
     await press(tester, item);
   }
+
+  /// Presses [label] in the row along the top of a site's page.
+  Future<void> onTop(WidgetTester tester, String label) => pressOn(
+    tester,
+    find.descendant(
+      of: find.byKey(const ValueKey('site row')),
+      matching: find.text(label),
+    ),
+  );
+
+  /// What the row along the top of a site's page holds, in order.
+  List<String> onTopIs(WidgetTester tester) => [
+    for (final words in tester.widgetList<Text>(
+      find.descendant(
+        of: find.byKey(const ValueKey('site row')),
+        matching: find.byType(Text),
+      ),
+    ))
+      words.data ?? '',
+  ];
 
   /// What the menu holds, in order.
   List<String> items(WidgetTester tester) => [
@@ -178,8 +201,8 @@ void main() {
     });
 
     testWidgets('of a fic not in the hoard opens with a line over it that '
-        'says so, which goes when the reader reads on, and does not come '
-        'back with every chapter', (tester) async {
+        'says so, which goes when the reader reads on, and comes back with '
+        'every chapter', (tester) async {
       await read(tester, chapter(studyInRain, 3, paragraphs: 60));
       chapter(studyInRain, 4, paragraphs: 60);
       final whole = tester.getRect(find.byType(MaterialApp));
@@ -200,11 +223,46 @@ void main() {
       await press(tester, 'Go to next chapter');
       await seconds(tester, 2);
       expect(find.text('Chapter 4'), findsOneWidget);
+      expect(find.text(line), findsOneWidget);
+      expect(find.text('Hoard it'), findsOneWidget);
+
+      // Once in a chapter: read on, it does not come again.
+      await readOn(tester);
+      await seconds(tester, 2);
+      expect(find.byKey(const ValueKey('menu')), findsNothing);
+    });
+
+    testWidgets('read for the first time on this device, says once that '
+        'touching the page brings the menu; touched, the menu comes, and '
+        'it is not said again', (tester) async {
+      const hint =
+          "Touch the page for the menu: text, the site's page, closing the "
+          'reader and more.';
+      final fresh = await stockedPhone(hoard);
+      await read(tester, chapter(longWay, 4, paragraphs: 60), kept: fresh);
+
+      expect(find.text(hint), findsOneWidget);
+      expect(await fresh.read(StoreKey.menuHint), 'shown');
+
+      await touchPage(tester);
+      expect(find.text(hint), findsNothing);
+      expect(find.text('Close reader'), findsOneWidget);
+      await touchPage(tester);
       expect(find.byKey(const ValueKey('menu')), findsNothing);
 
-      // It is there when asked for.
-      await touchPage(tester);
-      expect(find.text(line), findsOneWidget);
+      await read(tester, chapter(longWay, 4, paragraphs: 60), kept: fresh);
+      expect(find.text(hint), findsNothing);
+      expect(find.byKey(const ValueKey('menu')), findsNothing);
+    });
+
+    testWidgets('the hint goes when the reader reads on', (tester) async {
+      final fresh = await stockedPhone(hoard);
+      await read(tester, chapter(longWay, 4, paragraphs: 60), kept: fresh);
+      expect(find.byKey(const ValueKey('menu')), findsOneWidget);
+
+      await readOn(tester);
+
+      expect(find.byKey(const ValueKey('menu')), findsNothing);
     });
 
     testWidgets('touched, has the menu come down over it, and touched '
@@ -586,12 +644,8 @@ void main() {
       );
 
       await pressOn(tester, find.byTooltip('Open menu'));
-      expect(items(tester), [
-        'Use reader view',
-        'Open in browser',
-        'Unhoard',
-        'Close reader',
-      ]);
+      // (What is along the top is not said again in it.)
+      expect(items(tester), ['Unhoard', 'Close reader']);
       // Touching the page puts the menu away, and nothing else.
       await tester.tapAt(
         tester.getRect(find.byType(FakeWindow)).bottomCenter -
@@ -601,18 +655,46 @@ void main() {
       expect(find.text('Close reader'), findsNothing);
       expect(line, findsOneWidget);
 
-      await choose(tester, 'Use reader view');
+      // One press away, along the top, as in the app before this one.
+      final row = find.byKey(const ValueKey('site row'));
+      expect(
+        tester.getRect(row).bottom,
+        lessThanOrEqualTo(tester.getRect(line).top),
+      );
+      for (final label in ['Go back', 'Use reader view', 'Open in browser']) {
+        expect(
+          find.descendant(of: row, matching: find.text(label)).hitTestable(),
+          findsOneWidget,
+          reason: label,
+        );
+      }
+
+      await onTop(tester, 'Use reader view');
 
       expect(find.byType(ChapterView), findsOneWidget);
       expect((await ReaderSettings.load(store)).prefersReaderView, isTrue);
       expect(find.text('Close reader'), findsNothing);
+      expect(row, findsNothing);
+    });
+
+    testWidgets('has "Go back" along its top: back in the site’s pages, and '
+        'from the first, out of the reader', (tester) async {
+      final at = chapter(longWay, 4);
+      await read(tester, at);
+      await choose(tester, 'View site page');
+
+      await onTop(tester, 'Go back');
+      await seconds(tester, 1);
+
+      expect(find.byType(ReaderPage), findsNothing);
+      expectOpenPlace(tester, 'Home');
     });
 
     testWidgets('is opened in the phone’s browser when asked', (tester) async {
       await read(tester, chapter(longWay, 4));
       await choose(tester, 'View site page');
 
-      await choose(tester, 'Open in browser');
+      await onTop(tester, 'Open in browser');
 
       expect(phone.inBrowser, [ao3Chapter(longWay, 4)]);
       expect(phone.outside, isEmpty);
@@ -633,7 +715,7 @@ void main() {
       await read(tester, chapter(longWay, 4));
       await choose(tester, 'View site page');
 
-      await choose(tester, 'Open in browser');
+      await onTop(tester, 'Open in browser');
 
       expect(
         find.text('No app on this device can open that link.'),
@@ -657,8 +739,9 @@ void main() {
         ),
         findsOneWidget,
       );
+      expect(onTopIs(tester), ['Go back', 'Open in browser']);
       await pressOn(tester, find.byTooltip('Open menu'));
-      expect(items(tester), ['Open in browser', 'Close reader']);
+      expect(items(tester), ['Close reader']);
     });
 
     testWidgets('has what it wants said or asked put to the reader', (
@@ -750,8 +833,9 @@ void main() {
       );
       expect(find.text('Hoard the other 3'), findsOneWidget);
       expect(phone.site.marks!.keys, {'1234567', '31'});
+      expect(onTopIs(tester), ['Go back', 'Open in browser']);
       await pressOn(tester, find.byTooltip('Open menu'));
-      expect(items(tester), ['Open in browser', 'Close reader']);
+      expect(items(tester), ['Close reader']);
     });
 
     testWidgets('is hoarded whole, on the shelf the reader chooses', (

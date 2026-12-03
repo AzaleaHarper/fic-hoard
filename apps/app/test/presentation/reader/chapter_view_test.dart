@@ -11,6 +11,7 @@ import 'package:fic_hoard/domain/reader/chapter.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
 import 'package:fic_hoard/infrastructure/reader/chapter_reader.dart';
 import 'package:fic_hoard/presentation/reader/chapter_view.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -78,6 +79,7 @@ Future<_Shown> _show(
   TextLook look = const TextLook(),
   _Shown? shown,
   PictureOf? pictureOf,
+  DrawingOf? drawingOf,
 }) async {
   final to = shown ?? _Shown();
   if (shown == null) addTearDown(to.place.dispose);
@@ -95,6 +97,12 @@ Future<_Shown> _show(
       onLaidOut: () => to.laidOut++,
       onTap: () => to.touched++,
       pictureOf: pictureOf ?? (address) => _dot,
+      drawingOf:
+          drawingOf ??
+          (address) => const SvgStringLoader(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20">'
+            '<rect width="40" height="20" fill="#336"/></svg>',
+          ),
     ),
   );
   return to;
@@ -382,6 +390,47 @@ void main() {
 
       expect(find.bySemanticsLabel('A map'), findsOneWidget);
       expect(find.byType(Image), findsOneWidget);
+    });
+
+    testWidgets('a picture drawn from lines and shapes (an SVG) is drawn, '
+        'as a browser draws it; one that will not draw is its words', (
+      tester,
+    ) async {
+      final asked = <Uri>[];
+      await _show(
+        tester,
+        _chapter(
+          text:
+              '<p><img src="https://example.org/crest.SVG" alt="A crest"></p>'
+              '<p><img src="https://example.org/map.png" alt="A map"></p>',
+        ),
+        drawingOf: (address) {
+          asked.add(address);
+          return const SvgStringLoader(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20">'
+            '<rect width="40" height="20" fill="#336"/></svg>',
+          );
+        },
+      );
+      await tester.pumpAndSettle();
+
+      expect(asked, [Uri.parse('https://example.org/crest.SVG')]);
+      expect(find.byType(SvgPicture), findsOneWidget);
+      expect(find.bySemanticsLabel('A crest'), findsOneWidget);
+      expect(find.text('A crest'), findsNothing);
+      expect(find.byType(Image), findsOneWidget);
+
+      await _show(
+        tester,
+        _chapter(
+          text:
+              '<p><img src="https://example.org/crest.svg" alt="A crest"></p>',
+        ),
+        drawingOf: (address) => const SvgStringLoader('not a drawing'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('A crest'), findsOneWidget);
     });
 
     testWidgets('a picture that does not come is what it was of, in words', (

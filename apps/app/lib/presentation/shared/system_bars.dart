@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:fic_hoard/presentation/shared/theme.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -15,6 +18,30 @@ class BarsGround extends ChangeNotifier {
   void ask(Color? ground) {
     if (_over || ground == _asked) return;
     _asked = ground;
+    notifyListeners();
+  }
+
+  /// True while the bars are put away: a chapter is being read, and
+  /// nothing else is on the screen. A swipe in from the edge of the
+  /// screen brings them back for a moment.
+  bool get hidden => _hidden;
+  var _hidden = false;
+
+  /// Puts the bars away, or has them back.
+  void hide(bool hidden) {
+    if (_over || hidden == _hidden) return;
+    _hidden = hidden;
+    // (A browser has no such bars.)
+    if (!kIsWeb) {
+      unawaited(
+        hidden
+            ? SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky)
+            : SystemChrome.setEnabledSystemUIMode(
+                SystemUiMode.manual,
+                overlays: SystemUiOverlay.values,
+              ),
+      );
+    }
     notifyListeners();
   }
 

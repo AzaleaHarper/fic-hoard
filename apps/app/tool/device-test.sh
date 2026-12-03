@@ -298,6 +298,16 @@ if ! { [ "${WEB_VIEW:-0}" -gt 0 ] && [ "${WEB_VIEW:-0}" -lt 105 ]; }; then
     sleep 2
     on_screen 5 'Invented paragraph 1 of a sample chapter' || failed put-away "the fic of a link that started the app did not stay on the screen"
   done
+
+  # Closed by the reader (swiped away: nothing of it is kept) and opened again from its picture: Home,
+  # with the fic that was being read first, a press from its chapter.
+  adb shell am force-stop "$APP"
+  from_its_picture
+  on_screen 120 'Continue reading' || failed put-away "opened again after being closed, the app was not at Home"
+  on_screen 10 'Continue at chapter 3' || failed put-away "opened again after being closed, Home did not offer the fic being read"
+  adb exec-out screencap -p > "$OUT/put-away-reopened.png" || true
+  press 'Continue at chapter 3'
+  on_screen 120 'Invented paragraph 1 of a sample chapter' || failed put-away "Continue did not open the chapter"
   adb shell am force-stop "$APP"
   stop_env
 fi
