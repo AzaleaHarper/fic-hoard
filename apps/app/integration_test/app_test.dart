@@ -396,20 +396,17 @@ void main() {
     await app.main();
     await atHome(tester);
 
-    // Into the hoard from the reader: the forum thread of 14 chapters.
+    // Into the hoard by a share: the forum thread of 14 chapters. (Not by
+    // opening it from outside: closing that reader puts the app behind the
+    // one the link came from, and the tests after this one have nothing to
+    // look at there.)
     await fromOutside(
-      'open',
-      'https://forums.spacebattles.com/threads/'
-          'the-lantern-keeper-original-fantasy.4242/reader/',
+      'share',
+      'The Lantern Keeper (Original/Fantasy) '
+          'https://forums.spacebattles.com/threads/'
+          'the-lantern-keeper-original-fantasy.4242/',
     );
-    await shows(tester, says('Invented text of chapter 1.'));
-    await touchPage(tester);
-    await press(tester, find.text('Hoard it'));
-    await shows(tester, says('Hoarded: Reading'));
-    // (Out by the menu: Back closes the menu first, where it is open.)
-    if (find.text('Close reader').evaluate().isEmpty) await touchPage(tester);
-    await press(tester, find.text('Close reader'));
-    await atHome(tester);
+    await shows(tester, find.text('Hoarded: To read.'));
 
     await goTo(tester, 'Hoard');
     await shows(tester, find.widgetWithText(TextField, 'Search your hoard'));
