@@ -95,7 +95,12 @@ GoRouter buildRouter(
       if (here == readPath) {
         return canRead && readTarget(state.uri) != null ? null : '/';
       }
-      final front = Front.forStage(session.stage);
+      // A reader who is signed in and whose server does not answer is not
+      // turned away from where they are: they are told so there (see
+      // [_Places]), and a chapter open over it stays open.
+      final front = _waitsWhereTheyAre(session)
+          ? null
+          : Front.forStage(session.stage);
       if (front == null) {
         if (!Front.all.contains(here)) lastInside = '${state.uri}';
         // The addresses these had before they were parts of Account.
@@ -170,8 +175,9 @@ GoRouter buildRouter(
         ),
       ),
       StatefulShellRoute.indexedStack(
-        builder: (_, state, place) =>
-            AppShell(place: place, at: state.uri.path),
+        builder: (_, state, place) => _Places(
+          child: AppShell(place: place, at: state.uri.path),
+        ),
         branches: [
           _place('/', (_) => const HomePage()),
           _place(
@@ -211,6 +217,29 @@ GoRouter buildRouter(
       ),
     ],
   );
+}
+
+/// True for a reader who is signed in as far as the app knows, and whose
+/// server does not answer.
+bool _waitsWhereTheyAre(Session session) =>
+    session.stage == SessionStage.unreachable && session.holdsSignIn;
+
+/// The app's places; in their stead, while the server of someone signed
+/// in does not answer, that it does not, with a way forward. The places
+/// come, as they were, when it answers. This is said where the reader is
+/// and not at an address of its own: sent elsewhere, what they had open
+/// over the places (a chapter, which needs no server to be read) would
+/// be closed.
+class _Places extends StatelessWidget {
+  const new({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      context.select<Session, bool>(_waitsWhereTheyAre)
+      ? const UnreachablePage()
+      : child;
 }
 
 /// [address] if it is one of the app's own screens for a reader who is
@@ -392,17 +421,16 @@ class _FicHoardAppState extends State<FicHoardApp> {
     unawaited(_takeOpened());
   }
 
-  /// Completes once the app knows who is signed in and its places are on
-  /// the screen. Until then nothing goes anywhere: what would be gone to
-  /// would be put on nothing, and be gone again when the places come.
+  /// Completes once the app's places are on the screen. Until then
+  /// nothing goes anywhere: what would be gone to would be put on nothing,
+  /// and be gone again when the places come.
   Future<void> _placesThere() async {
     final session = widget.session;
-    if (session.stage == SessionStage.starting) {
+    bool waiting() => session.stage == SessionStage.starting;
+    if (waiting()) {
       final known = Completer<void>();
       void look() {
-        if (session.stage != SessionStage.starting && !known.isCompleted) {
-          known.complete();
-        }
+        if (!waiting() && !known.isCompleted) known.complete();
       }
 
       session.addListener(look);

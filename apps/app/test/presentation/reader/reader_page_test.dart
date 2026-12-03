@@ -1151,6 +1151,46 @@ void main() {
       expectOpenPlace(tester, 'Hoard');
     });
 
+    testWidgets('started anew by the phone while the server does not '
+        'answer, the reader is still back in the chapter; under it the app '
+        'says the server does not answer, and its places are there when it '
+        'does', (tester) async {
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: store,
+        location: '/hoard',
+        reader: phone.reader,
+      );
+      final router = GoRouter.of(tester.element(placesBar));
+      unawaited(router.push(readAddress(chapter(longWay, 4, paragraphs: 60))));
+      await tester.pumpAndSettle();
+      await seconds(tester, 1);
+      expect(find.text('Chapter 4'), findsOneWidget);
+      final kept = await tester.getRestorationData();
+
+      hoard.unreachable = true;
+      final session = await pumpApp(
+        tester,
+        hoard: hoard,
+        store: store,
+        reader: phone.reader,
+        started: false,
+      );
+      await tester.restoreFrom(kept);
+      await session.start();
+      await seconds(tester, 2);
+
+      expect(find.text('Chapter 4'), findsOneWidget);
+      await choose(tester, 'Close reader');
+      expect(find.text('Fic Hoard could not reach your server'), findsOne);
+
+      hoard.unreachable = false;
+      await press(tester, 'Try again');
+      await seconds(tester, 1);
+      expectOpenPlace(tester, 'Hoard');
+    });
+
     testWidgets('a link that starts the app is read in it once the app '
         'knows who is signed in, and stays; the app is under it', (
       tester,
