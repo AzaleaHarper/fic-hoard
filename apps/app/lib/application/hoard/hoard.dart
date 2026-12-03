@@ -178,6 +178,25 @@ class Hoard extends ChangeNotifier {
       {...?_entries?.expand((e) => e.work.fandoms)}.toList()
         ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
 
+  /// The fandoms of the reader's fics on [site], the one they keep most
+  /// fics of first (then by name), at most [most] of them.
+  List<String> fandomsOn(String site, {int most = 6}) {
+    final kept = <String, int>{};
+    for (final e in _entries ?? const <Entry>[]) {
+      if (e.work.site != site) continue;
+      for (final fandom in e.work.fandoms) {
+        kept[fandom] = (kept[fandom] ?? 0) + 1;
+      }
+    }
+    return (kept.keys.toList()..sort(
+          (a, b) => kept[a] != kept[b]
+              ? kept[b]!.compareTo(kept[a]!)
+              : a.toLowerCase().compareTo(b.toLowerCase()),
+        ))
+        .take(most)
+        .toList();
+  }
+
   /// Every site the hoard has fics from.
   List<String> get sites => {...?_entries?.map((e) => e.work.site)}.toList();
 

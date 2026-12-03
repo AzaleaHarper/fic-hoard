@@ -728,7 +728,24 @@
   "browseShortest": "Shortest first",
   "browseTitle": "Title, A to Z",
   "browseSeeHoard": "See them in your hoard",
-  "browseElsewhere": "Not here? Look for it where it is posted:",
+  "browseOnSitesTitle": "On the sites",
+  "browseYourFandoms": "Your fandoms, newest first on {site}:",
+  "@browseYourFandoms": {
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "browseFandom": "Browse {fandom}",
+  "@browseFandom": {
+    "placeholders": {
+      "fandom": {
+        "type": "String"
+      }
+    }
+  },
+  "browseSeenTitle": "Already seen by your server",
   "foundHoardIt": "Hoard it",
   "foundNotInterested": "Not interested",
   "foundHidden": "You will not be shown this one again.",
@@ -835,7 +852,7 @@
       }
     }
   },
-  "browseSearchOn": "Search on {site}",
+  "browseSearchOn": "Search {site}",
   "@browseSearchOn": {
     "placeholders": {
       "site": {

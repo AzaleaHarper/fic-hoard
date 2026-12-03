@@ -1678,11 +1678,29 @@ abstract class AppLocalizations {
   /// **'See them in your hoard'**
   String get browseSeeHoard;
 
-  /// No description provided for @browseElsewhere.
+  /// No description provided for @browseOnSitesTitle.
   ///
   /// In en, this message translates to:
-  /// **'Not here? Look for it where it is posted:'**
-  String get browseElsewhere;
+  /// **'On the sites'**
+  String get browseOnSitesTitle;
+
+  /// No description provided for @browseYourFandoms.
+  ///
+  /// In en, this message translates to:
+  /// **'Your fandoms, newest first on {site}:'**
+  String browseYourFandoms(String site);
+
+  /// No description provided for @browseFandom.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse {fandom}'**
+  String browseFandom(String fandom);
+
+  /// No description provided for @browseSeenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Already seen by your server'**
+  String get browseSeenTitle;
 
   /// No description provided for @foundHoardIt.
   ///
@@ -1873,7 +1891,7 @@ abstract class AppLocalizations {
   /// No description provided for @browseSearchOn.
   ///
   /// In en, this message translates to:
-  /// **'Search on {site}'**
+  /// **'Search {site}'**
   String browseSearchOn(String site);
 
   /// No description provided for @foundHoardItFor.

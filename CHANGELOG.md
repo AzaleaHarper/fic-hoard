@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Browse the sites from the app.** Discover › Browse now has **On the
+  sites**: "Search Archive of Our Own" and "Search FanFiction.Net" with the
+  words you typed, and your own fandoms on Archive of Our Own, newest fics
+  first. In the app on a phone they open in the reader: what you have is
+  marked, and the rest is hoarded at once. In a browser they open in a tab
+  of their own, where the browser script does the same.
+
 ## 0.14.0
 
 - **One app, rebuilt.** The Android app and the web app are now one app,

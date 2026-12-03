@@ -43,6 +43,10 @@ API, with a token made on the Account screen. A working example is in
 - **By link:** pasted into the web app, or shared to it from a phone.
 - **From the site:** the browser script adds "+ Hoard" beside each fic on a
   listing, and "Track this fic" on a fic page.
+- **While browsing the sites:** Discover › Browse opens the sites' own
+  search, and the reader's own fandoms on Archive of Our Own, in the app's
+  reader on a phone. A list there says how much of it is hoarded, and
+  hoards the rest at once.
 - **From a bridge**, through the API.
 
 A fic added by link is known only by its address until some client has

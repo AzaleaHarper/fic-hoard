@@ -938,10 +938,57 @@ void main() {
       await browse(tester);
       await searchCatalogue(tester, 'slow burn');
 
-      await press(tester, 'Search on Archive of Our Own');
-      await press(tester, 'Search on FanFiction.Net');
+      await press(tester, 'Search Archive of Our Own');
+      await press(tester, 'Search FanFiction.Net');
 
       expect(opened, [_onAo3, _onFfn]);
+    });
+
+    testWidgets("with nothing typed, the sites' own search is a press "
+        'away, to be filled in there', (tester) async {
+      await browse(tester);
+
+      expect(find.text('On the sites'), findsOneWidget);
+      await press(tester, 'Search Archive of Our Own');
+      await press(tester, 'Search FanFiction.Net');
+
+      expect(opened, [
+        'https://archiveofourown.org/works/search',
+        'https://www.fanfiction.net/search/',
+      ]);
+    });
+
+    testWidgets("the reader's own fandoms on Archive of Our Own, the one "
+        'with most fics in the hoard first, each open at its newest fics '
+        'there', (tester) async {
+      await browse(tester);
+
+      await expectShown(
+        tester,
+        'Your fandoms, newest first on Archive of Our Own:',
+      );
+      final fandoms = [
+        for (final button in tester.widgetList<OutlinedButton>(
+          find.ancestor(
+            of: find.textContaining(RegExp('^Browse ')),
+            matching: find.byType(OutlinedButton),
+          ),
+        ))
+          (button.child! as Text).data!,
+      ];
+      // (A fandom only read on FanFiction.Net is not one: its page there
+      // cannot be told from its name.)
+      expect(fandoms, [
+        'Browse Sherlock Holmes - Arthur Conan Doyle',
+        'Browse Les Misérables - Victor Hugo',
+      ]);
+
+      await press(tester, 'Browse Les Misérables - Victor Hugo');
+
+      const lesMis =
+          'https://archiveofourown.org/tags/Les%20Mis%C3%A9rables'
+          '%20-%20Victor%20Hugo/works';
+      expect(opened, [lesMis]);
     });
 
     testWidgets('nothing matching says so, without claiming there is '
@@ -1076,17 +1123,18 @@ void main() {
         'is the one that was there', (tester) async {
       stockMany(45);
       await browse(tester);
+      final first = (await foundTitles(tester)).first;
+      // (Back up to the box, from the foot of the list.)
+      await reveal(
+        tester,
+        find.widgetWithText(TextField, 'Search the catalogue'),
+      );
       final box = typingIn(tester, 'Search the catalogue');
 
       await reveal(tester, find.text('Sort by'));
       var at = scrolledTo(tester);
-      final first = tester.widget<FoundCard>(find.byType(FoundCard).first);
       await choose(tester, 'Sort by', 'Longest first');
 
-      expect(
-        tester.widget<FoundCard>(find.byType(FoundCard).first).item.work.title,
-        isNot(first.item.work.title),
-      );
       expect(scrolledTo(tester), at);
       expect(typingIn(tester, 'Search the catalogue'), same(box));
 
@@ -1094,9 +1142,12 @@ void main() {
       at = scrolledTo(tester);
       await press(tester, 'Complete only');
 
-      expect(find.text('2 unhoarded fics'), findsOneWidget);
       expect(scrolledTo(tester), at);
       expect(typingIn(tester, 'Search the catalogue'), same(box));
+      await expectShown(tester, '2 unhoarded fics');
+      // (Read last: reading the list goes down it. Longest first, of the
+      // complete ones.)
+      expect((await foundTitles(tester)).first, isNot(first));
     });
 
     testWidgets('what is shown goes pale while another search is on its '
@@ -1110,6 +1161,9 @@ void main() {
           )
           .map((pale) => pale.opacity);
       await browse(tester);
+      // (Under where the sites are offered, on a phone.)
+      await reveal(tester, foundCardOf('Barricade Days'));
+      expect(shown(), isNotEmpty);
       expect(shown(), everyElement(1));
       final answer = hoard.holding = Completer<void>();
 
@@ -1241,12 +1295,9 @@ void main() {
         location: '/discover/browse',
       );
 
-      expect(
-        find.text(
-          'Nothing left unhoarded: you have everything this server has '
-          'seen.',
-        ),
-        findsOneWidget,
+      await expectShown(
+        tester,
+        'Nothing left unhoarded: you have everything this server has seen.',
       );
     });
   });

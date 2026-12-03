@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fic_hoard/application/discover/discover.dart';
 import 'package:fic_hoard/application/hoard/hoard.dart';
 import 'package:fic_hoard/domain/discover/catalogue.dart';
+import 'package:fic_hoard/domain/discover/on_the_sites.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/discover/found_card.dart';
@@ -171,8 +172,24 @@ class _DiscoverPageState extends State<DiscoverPage> {
         const SizedBox(height: 6),
         if (view == DiscoverView.forYou)
           _steering(context, discover)
-        else
+        else ...[
           ..._filters(context, discover),
+          // (What is in the box as it is typed, not what was last asked:
+          // the sites can be asked at once.)
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _search,
+            builder: (context, typed, _) => _OnTheSites(
+              words: typed.text,
+              // To start from: once something is typed, what matches it
+              // is what the reader is looking for, and it is not pushed
+              // down.
+              fandoms: typed.text.trim().isEmpty
+                  ? hoard.fandomsOn('ao3')
+                  : const [],
+            ),
+          ),
+          _Heading(words.browseSeenTitle),
+        ],
         if (list.loaded)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
@@ -219,36 +236,6 @@ class _DiscoverPageState extends State<DiscoverPage> {
                     child: Text(words.browseSeeHoard),
                   ),
                 ),
-              ],
-            ),
-          if (query.q.isNotEmpty)
-            Wrap(
-              spacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(words.browseElsewhere, style: muted),
-                for (final (site, address) in [
-                  (
-                    words.siteAo3,
-                    Uri.https('archiveofourown.org', '/works/search', {
-                      'work_search[query]': query.q,
-                    }),
-                  ),
-                  (
-                    words.siteFfn,
-                    Uri.https('www.fanfiction.net', '/search/', {
-                      'keywords': query.q,
-                      'type': 'fic',
-                    }),
-                  ),
-                ])
-                  OutsideLink(
-                    address,
-                    builder: (context, open) => TextButton(
-                      onPressed: open,
-                      child: Text(words.browseSearchOn(site)),
-                    ),
-                  ),
               ],
             ),
         ],
@@ -545,6 +532,80 @@ class _DiscoverPageState extends State<DiscoverPage> {
 /// The end of a list: where it says it is looking, that there is no more,
 /// or why it could not go on. Coming near it is what fetches the next
 /// page.
+/// The fic sites themselves, from Browse: the same words searched there,
+/// and the reader's own fandoms, newest first. A fic site's page opens in
+/// the reader where the device has one (what is hoarded is marked, and
+/// the rest is a press away); elsewhere, in a browser of its own.
+class _OnTheSites extends StatelessWidget {
+  const new({required this.words, required this.fandoms});
+
+  /// What is typed in the search box.
+  final String words;
+
+  /// The reader's fandoms on Archive of Our Own, most kept first.
+  final List<String> fandoms;
+
+  @override
+  Widget build(BuildContext context) {
+    final said = AppLocalizations.of(context);
+    Widget link(Uri address, String name) => OutsideLink(
+      address,
+      builder: (context, open) =>
+          OutlinedButton(onPressed: open, child: Text(name)),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _Heading(said.browseOnSitesTitle),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (site, name) in [
+                ('ao3', said.siteAo3),
+                ('ffn', said.siteFfn),
+              ])
+                link(siteSearch(site, words), said.browseSearchOn(name)),
+            ],
+          ),
+          if (fandoms.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(said.browseYourFandoms(said.siteAo3)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final fandom in fandoms)
+                  link(ao3Fandom(fandom), said.browseFandom(fandom)),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A heading within Discover, under the screen's own.
+class _Heading extends StatelessWidget {
+  const new(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 4, bottom: 8),
+    child: Semantics(
+      header: true,
+      headingLevel: 3,
+      child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+    ),
+  );
+}
+
 class _Foot extends StatelessWidget {
   const new(this.view);
 

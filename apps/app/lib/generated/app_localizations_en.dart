@@ -1254,7 +1254,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseSeeHoard => 'See them in your hoard';
 
   @override
-  String get browseElsewhere => 'Not here? Look for it where it is posted:';
+  String get browseOnSitesTitle => 'On the sites';
+
+  @override
+  String browseYourFandoms(String site) {
+    return 'Your fandoms, newest first on $site:';
+  }
+
+  @override
+  String browseFandom(String fandom) {
+    return 'Browse $fandom';
+  }
+
+  @override
+  String get browseSeenTitle => 'Already seen by your server';
 
   @override
   String get foundHoardIt => 'Hoard it';
@@ -1424,7 +1437,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String browseSearchOn(String site) {
-    return 'Search on $site';
+    return 'Search $site';
   }
 
   @override

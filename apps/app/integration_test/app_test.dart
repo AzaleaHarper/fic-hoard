@@ -199,6 +199,25 @@ void main() {
     await shows(tester, find.text('Continue at chapter 3'));
   }, skip: !readsFics);
 
+  testWidgets('Browse opens a fandom of the reader’s on its site, in the '
+      'reader: the fics there not hoarded can be hoarded at once; "Go back" '
+      'is Browse again', (tester) async {
+    await app.main();
+    await goTo(tester, 'Discover');
+    await press(tester, find.text('Browse'));
+
+    await press(tester, find.text('Browse Example Fandom'));
+
+    await shows(tester, find.byType(WebViewWidget));
+    // (The invented fandom page lists two fics, neither in the hoard. They
+    // are not hoarded here: the tests after this one count the hoard.)
+    await shows(tester, find.text('Hoard all 2'));
+
+    await press(tester, onTop('Go back'));
+    await shows(tester, find.text('On the sites'));
+    expect(find.byType(WebViewWidget), findsNothing);
+  }, skip: !readsFics);
+
   testWidgets('on a phone whose web view is too old to read a fic site’s '
       'page with, a fic opened says what to update, and no page is left '
       'loading; Back leaves it', (tester) async {

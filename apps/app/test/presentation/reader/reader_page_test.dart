@@ -9,6 +9,7 @@ import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/reader/reader_settings.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
+import 'package:fic_hoard/domain/discover/on_the_sites.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
@@ -836,6 +837,47 @@ void main() {
       expect(onTopIs(tester), ['Go back', 'Open in browser']);
       await pressOn(tester, find.byTooltip('Open menu'));
       expect(items(tester), ['Close reader']);
+    });
+
+    testWidgets("is reached from Browse: a fandom of the reader's opens "
+        'in the reader, not a browser, and "Go back" is Browse again', (
+      tester,
+    ) async {
+      final fandom = ao3Fandom('Sherlock Holmes - Arthur Conan Doyle');
+      phone.site.put(
+        fandom,
+        ListingPage(
+          site: 'ao3',
+          fics: [for (final fic in listed) Listed(idOf(fic), fic)],
+        ),
+      );
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: store,
+        location: '/discover/browse',
+        reader: phone.reader,
+      );
+
+      await press(tester, 'Browse Sherlock Holmes - Arthur Conan Doyle');
+      await seconds(tester, 2);
+
+      expect(find.byType(ReaderPage), findsOneWidget);
+      expect(
+        find.text('The site’s page at $fandom').hitTestable(),
+        findsOneWidget,
+      );
+      expect(
+        find.text('2 of the 5 fics on this page are hoarded.'),
+        findsOneWidget,
+      );
+      expect(phone.inBrowser, isEmpty);
+
+      await onTop(tester, 'Go back');
+
+      expect(find.byType(ReaderPage), findsNothing);
+      expectOpenPlace(tester, 'Discover');
+      expect(find.text('On the sites'), findsOneWidget);
     });
 
     testWidgets('is hoarded whole, on the shelf the reader chooses', (
