@@ -1,0 +1,117 @@
+import 'package:fic_hoard/application/reader/hidden_window.dart';
+import 'package:fic_hoard/application/reader/site_view.dart';
+import 'package:fic_hoard/domain/reader/chapter.dart';
+import 'package:fic_hoard/domain/reader/site_page.dart';
+import 'package:fic_hoard/domain/reader/story_site.dart';
+
+/// What came of reading a chapter's page out of sight.
+sealed class Fetched {
+  const new();
+}
+
+/// The chapter, as its page told it ([answer], to be kept) and as it is
+/// drawn ([chapter]); [page] is what the page said of the fic.
+final class FetchedChapter extends Fetched {
+  const new({required this.answer, required this.chapter, required this.page});
+
+  final String answer;
+  final Chapter chapter;
+  final StoryPage page;
+}
+
+/// The page is not a chapter that can be read: the site asks something
+/// first (to sign in; whether the reader is old enough), or there is no
+/// such fic.
+final class NoChapter extends Fetched {
+  const new(this.page);
+
+  final SitePage page;
+}
+
+/// Reads a chapter's page on its site out of the reader's sight: on the
+/// reader's own phone, signed in as they are there. The server never asks
+/// a site for anything.
+abstract interface class ChapterFetcher {
+  /// The chapter at [address]. Null: the site did not answer in time.
+  Future<Fetched?> fetch(Uri address);
+}
+
+/// A [ChapterFetcher] over windows that are never shown, one for each
+/// site, made when it is first asked for.
+class HiddenChapterFetcher implements ChapterFetcher {
+  new(
+    this._window, {
+    this.within = const Duration(seconds: 40),
+    this.settle = const Duration(seconds: 3),
+  });
+
+  final SiteView Function() _window;
+
+  /// How long a page has to show its chapter.
+  final Duration within;
+
+  /// How long a page that is not a chapter is given to go on to another
+  /// by itself (a site checking that a person is asking) before it is
+  /// taken as the answer.
+  final Duration settle;
+
+  final _windows = <String, HiddenWindow>{};
+
+  @override
+  Future<Fetched?> fetch(Uri address) async {
+    if (!isStorySite(address)) return null;
+    final site = siteOf(address);
+    // (A window the device ended is made again.)
+    final window = switch (_windows[site]) {
+      final kept? when !kept.died => kept,
+      _ => _windows[site] = HiddenWindow(_window()),
+    };
+    final until = DateTime.now().add(within);
+    Duration left() => until.difference(DateTime.now());
+
+    final started = window.starts;
+    final finished = window.finishes;
+    final before = await window.view.address();
+    await window.view.open(address);
+    // Its page loads, unless only the "#" changed (a forum's next chapter
+    // on the same page): then nothing loads, and it is there already.
+    final samePage =
+        before != null &&
+        before != address &&
+        before.removeFragment() == address.removeFragment();
+    if (!samePage &&
+        !await window.until(
+          () => window.starts > started && window.finishes > finished,
+          left(),
+        )) {
+      return null;
+    }
+    SitePage? seen;
+    while (!window.died && left() > Duration.zero) {
+      final moved = window.starts;
+      final loaded = window.finishes;
+      seen = await window.view.look();
+      if (seen is StoryPage) {
+        final kept = await window.view.chapterToKeep();
+        if (kept != null) {
+          return FetchedChapter(
+            answer: kept.answer,
+            chapter: kept.chapter,
+            page: seen,
+          );
+        }
+      }
+      // Not a chapter (yet): given a moment to go on to another page, or
+      // to finish drawing this one.
+      final wait = left() < settle ? left() : settle;
+      if (!await window.until(() => window.starts > moved, wait)) {
+        if (seen is StoryPage) continue;
+        break;
+      }
+      if (!await window.until(() => window.finishes > loaded, left())) {
+        return null;
+      }
+    }
+    return seen == null || window.died ? null : NoChapter(seen);
+  }
+}

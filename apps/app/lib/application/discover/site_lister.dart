@@ -1,5 +1,4 @@
-import 'dart:async';
-
+import 'package:fic_hoard/application/reader/hidden_window.dart';
 import 'package:fic_hoard/application/reader/site_view.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/reader/story_site.dart';
@@ -47,7 +46,7 @@ class HiddenSiteLister implements SiteLister {
   /// page) before it is taken as the answer.
   final Duration settle;
 
-  final _windows = <String, _Window>{};
+  final _windows = <String, HiddenWindow>{};
   final _turns = <String, int>{};
 
   @override
@@ -65,7 +64,7 @@ class HiddenSiteLister implements SiteLister {
     // (A window the device ended is made again.)
     final window = switch (_windows[site]) {
       final kept? when !kept.died => kept,
-      _ => _windows[site] = _Window(_window()),
+      _ => _windows[site] = HiddenWindow(_window()),
     };
     final until = DateTime.now().add(within);
     Duration left() => until.difference(DateTime.now());
@@ -96,65 +95,4 @@ class HiddenSiteLister implements SiteLister {
     }
     return overtaken() || window.died ? null : seen;
   }
-}
-
-/// A hidden window, and what has happened in it.
-class _Window implements SiteEvents {
-  new(this.view) {
-    view.events = this;
-  }
-
-  final SiteView view;
-  int starts = 0;
-  int finishes = 0;
-  bool died = false;
-  final _happened = StreamController<void>.broadcast(sync: true);
-
-  /// Waits for [done] to be true, for no longer than [within]. False: it
-  /// was not, or the window died.
-  Future<bool> until(bool Function() done, Duration within) async {
-    if (done()) return true;
-    if (died || within <= Duration.zero) return false;
-    final ready = Completer<bool>();
-    final timer = Timer(within, () {
-      if (!ready.isCompleted) ready.complete(false);
-    });
-    final listening = _happened.stream.listen((_) {
-      if (ready.isCompleted) return;
-      if (died) {
-        ready.complete(false);
-      } else if (done()) {
-        ready.complete(true);
-      }
-    });
-    try {
-      return await ready.future;
-    } finally {
-      timer.cancel();
-      await listening.cancel();
-    }
-  }
-
-  @override
-  void pageStarted() {
-    starts++;
-    _happened.add(null);
-  }
-
-  @override
-  void pageFinished() {
-    finishes++;
-    _happened.add(null);
-  }
-
-  @override
-  void pageDied() {
-    died = true;
-    _happened.add(null);
-  }
-
-  // A page out of sight that tries to go elsewhere is stopped, as the
-  // reader's is; nobody is told.
-  @override
-  void wentOutside(Uri address, {bool? pressed}) {}
 }

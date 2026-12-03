@@ -1,0 +1,243 @@
+import 'package:fic_hoard/application/offline/chapter_fetcher.dart';
+import 'package:fic_hoard/application/offline/downloads.dart';
+import 'package:fic_hoard/domain/hoard/entry.dart';
+import 'package:fic_hoard/domain/offline/kept_copy.dart';
+import 'package:fic_hoard/domain/reader/chapter.dart';
+import 'package:fic_hoard/domain/reader/site_page.dart';
+import 'package:fic_hoard/domain/work/work.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers/fics.dart';
+
+/// A site's chapters, read out of sight: each address the test puts.
+class _Site implements ChapterFetcher {
+  final pages = <Uri, Fetched?>{};
+  final asked = <Uri>[];
+
+  @override
+  Future<Fetched?> fetch(Uri address) async {
+    asked.add(address);
+    return pages[address];
+  }
+}
+
+/// The phone's keeping, in memory.
+class _Kept implements CopyStore {
+  final kept = <WorkId, KeptCopy>{};
+  final text = <String, String>{};
+  bool full = false;
+
+  @override
+  Future<List<KeptCopy>> copies() async => kept.values.toList();
+
+  @override
+  Future<void> keep(KeptCopy copy) async => kept[copy.fic] = copy;
+
+  @override
+  Future<void> keepChapter(WorkId fic, int here, String answer) async {
+    if (full) throw Exception('no room');
+    text['${fic.site}:${fic.siteWorkId}:$here'] = answer;
+  }
+
+  @override
+  Future<String?> chapter(WorkId fic, int here) async =>
+      text['${fic.site}:${fic.siteWorkId}:$here'];
+
+  @override
+  Future<void> forget(WorkId fic) async {
+    kept.remove(fic);
+    text.removeWhere(
+      (key, _) => key.startsWith('${fic.site}:${fic.siteWorkId}:'),
+    );
+  }
+}
+
+void main() {
+  final longWay = fic(id: '4040', chapters: 3, planned: 3);
+  final id = idOf(longWay);
+  Uri first() => Uri.parse('https://archiveofourown.org/works/4040');
+  Uri at(int n) =>
+      Uri.parse('https://archiveofourown.org/works/4040/chapters/${n * 10}');
+
+  late _Site site;
+  late _Kept kept;
+  late List<Duration> paused;
+  late Downloads downloads;
+
+  /// Chapter [n] of the fic, read from [address], leading on to [next].
+  FetchedChapter chapter(int n, {Uri? next, WorkId? of}) => FetchedChapter(
+    answer: 'chapter $n as told',
+    chapter: Chapter(
+      site: 'ao3',
+      title: 'The Long Way Round',
+      authors: const ['quillfeather'],
+      here: n,
+      of: 3,
+      parts: [ChapterPart(title: 'Chapter $n', text: const [])],
+      next: next,
+    ),
+    page: StoryPage(
+      fic: of ?? id,
+      meta: longWay,
+      here: n,
+      whole: false,
+      atEnd: false,
+      through: 0,
+    ),
+  );
+
+  void postAll(int count) {
+    site.pages[first()] = chapter(1, next: count > 1 ? at(2) : null);
+    for (var n = 2; n <= count; n++) {
+      site.pages[at(n)] = chapter(n, next: n < count ? at(n + 1) : null);
+    }
+  }
+
+  Future<void> settled() async {
+    for (var i = 0; i < 50; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+  }
+
+  setUp(() {
+    site = _Site();
+    kept = _Kept();
+    paused = [];
+    downloads = Downloads(
+      kept,
+      site,
+      now: () => DateTime.utc(2026, 12, 3, 12),
+      pause: (gap) async => paused.add(gap),
+    );
+  });
+
+  test('a fic is downloaded a chapter at a time, from the first, following '
+      'each page on to the next, with a pause between pages', () async {
+    postAll(3);
+    downloads.download(id);
+    await settled();
+
+    expect(site.asked, [first(), at(2), at(3)]);
+    expect(paused, hasLength(2), reason: 'none before the first page');
+    final copy = downloads.copyOf(id)!;
+    expect(copy.count, 3);
+    expect(copy.title, 'The Long Way Round');
+    expect(copy.chapters.map((c) => c.address), [first(), at(2), at(3)]);
+    expect(copy.chapter(2)!.title, 'Chapter 2');
+    expect(await kept.chapter(id, 3), 'chapter 3 as told');
+    expect(kept.kept[id]!.count, 3, reason: 'kept on the phone as it goes');
+    expect(downloads.running(id), isNull);
+    expect(downloads.trouble(id), isNull);
+  });
+
+  test('brought up to date: its last kept chapter is read again (it says '
+      'what comes after it), then only the new ones', () async {
+    postAll(2);
+    downloads.download(id);
+    await settled();
+    expect(downloads.copyOf(id)!.count, 2);
+
+    postAll(3);
+    site.asked.clear();
+    downloads.download(id);
+    await settled();
+
+    expect(site.asked, [at(2), at(3)]);
+    expect(downloads.copyOf(id)!.count, 3);
+  });
+
+  test('a site that asks something first stops it, and says why; what '
+      'was kept stays', () async {
+    postAll(3);
+    site.pages[at(2)] = const NoChapter(OtherPage(ofFic: true));
+    downloads.download(id);
+    await settled();
+
+    expect(downloads.trouble(id), DownloadTrouble.siteAsks);
+    expect(downloads.copyOf(id)!.count, 1);
+  });
+
+  test('a page of another fic, or not the chapter that comes next, is '
+      'never kept', () async {
+    postAll(3);
+    site.pages[at(2)] = chapter(3);
+    downloads.download(id);
+    await settled();
+    expect(downloads.trouble(id), DownloadTrouble.notTheChapter);
+    expect(downloads.copyOf(id)!.count, 1);
+
+    final other = setUpOther();
+    site.pages[first()] = chapter(1, of: other);
+    await downloads.forget(id);
+    downloads.download(id);
+    await settled();
+    expect(downloads.copyOf(id), isNull);
+    expect(downloads.trouble(id), DownloadTrouble.notTheChapter);
+  });
+
+  test('no answer, and no room on the phone, each say so', () async {
+    downloads.download(id);
+    await settled();
+    expect(downloads.trouble(id), DownloadTrouble.noAnswer);
+
+    postAll(1);
+    kept.full = true;
+    downloads.download(id);
+    await settled();
+    expect(downloads.trouble(id), DownloadTrouble.notKept);
+  });
+
+  test('taken off the phone: every chapter goes', () async {
+    postAll(2);
+    downloads.download(id);
+    await settled();
+    await downloads.forget(id);
+
+    expect(downloads.copyOf(id), isNull);
+    expect(kept.kept, isEmpty);
+    expect(kept.text, isEmpty);
+  });
+
+  test('kept up to date: what is not kept yet, and what has more chapters '
+      'posted than are kept; one at a time', () async {
+    postAll(3);
+    Entry reading(Map<String, dynamic> work) => Entry(
+      work: Work.fromJson({
+        ...work,
+        'url': 'https://archiveofourown.org/works/4040',
+        'readUrl': 'https://archiveofourown.org/works/4040',
+      }),
+      status: Shelf.reading,
+      lastChapter: 0,
+      unreadChapters: 0,
+      newChapters: 0,
+      newlyComplete: false,
+      addedAt: '2026-01-01',
+    );
+    downloads.keepUpToDate([reading(longWay)]);
+    expect(downloads.waiting(id) || downloads.running(id) != null, isTrue);
+    await settled();
+    expect(downloads.copyOf(id)!.count, 3);
+
+    site.asked.clear();
+    downloads.keepUpToDate([reading(longWay)]);
+    await settled();
+    expect(site.asked, isEmpty, reason: 'all three kept: nothing to do');
+  });
+
+  test('what was kept is there again when the app starts', () async {
+    postAll(2);
+    downloads.download(id);
+    await settled();
+
+    final again = Downloads(kept, site);
+    await again.load();
+    expect(again.copyOf(id)!.count, 2);
+    expect(
+      KeptCopy.fromJson(again.copyOf(id)!.toJson())!.chapters.last.address,
+      at(2),
+    );
+  });
+}
+
+WorkId setUpOther() => const WorkId(site: 'ao3', siteWorkId: '5050');

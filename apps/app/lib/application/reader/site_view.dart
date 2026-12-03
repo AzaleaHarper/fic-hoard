@@ -17,6 +17,11 @@ abstract interface class SiteView {
   /// of it.
   Future<Chapter?> chapter();
 
+  /// The chapter on the page showing, as the page told it (the `answer`,
+  /// to be kept on the phone and read again from there) and as it is
+  /// drawn. Null: there is none to be read out of it.
+  Future<KeepableChapter?> chapterToKeep();
+
   /// Scrolls the page to [fraction] of the way through its chapter.
   Future<void> goTo(double fraction);
 
@@ -69,3 +74,8 @@ abstract interface class SiteEvents {
   /// showing it.
   void pageDied();
 }
+
+/// A chapter as a page told it (`answer`: what the page script said, with
+/// every address the site's own) and as it is drawn (`chapter`: the
+/// answer read, and checked, by the app).
+typedef KeepableChapter = ({String answer, Chapter chapter});

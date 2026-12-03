@@ -264,6 +264,17 @@ class FakeSite implements SiteView {
   @override
   Future<Chapter?> chapter() async => chapters[showing];
 
+  /// What a page's script tells of its chapter, where a test says; else
+  /// words that name the page, for a test to know it by.
+  final answers = <Uri, String>{};
+
+  @override
+  Future<KeepableChapter?> chapterToKeep() async {
+    final chapter = chapters[showing];
+    if (chapter == null) return null;
+    return (answer: answers[showing] ?? 'told at $showing', chapter: chapter);
+  }
+
   @override
   Future<void> goTo(double fraction) async {
     wentTo = fraction;

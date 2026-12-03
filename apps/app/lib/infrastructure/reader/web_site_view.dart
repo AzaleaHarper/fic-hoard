@@ -149,12 +149,17 @@ class WebSiteView implements SiteView {
   }
 
   @override
-  Future<Chapter?> chapter() async {
+  Future<Chapter?> chapter() async => (await chapterToKeep())?.chapter;
+
+  @override
+  Future<KeepableChapter?> chapterToKeep() async {
     final at = await _storyAddress();
     if (at == null) return null;
-    final answer = await _ask('FicHoardPage.chapter(${_as(at)})');
-    if (answer == null || await address() != at) return null;
-    return chapterFrom(_standIns?.realIn(answer) ?? answer, address: at);
+    final told = await _ask('FicHoardPage.chapter(${_as(at)})');
+    if (told == null || await address() != at) return null;
+    final answer = _standIns?.realIn(told) ?? told;
+    final chapter = chapterFrom(answer, address: at);
+    return chapter == null ? null : (answer: answer, chapter: chapter);
   }
 
   Future<Uri?> _storyAddress() async {
