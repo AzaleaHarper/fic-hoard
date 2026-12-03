@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.16.0
 
 - **Offline reading (Android).** Download a fic from **Manage** on its
   card, and read it where there is no connection: opened with none, it

@@ -7,9 +7,10 @@ shows when fics you follow get new chapters or are finished, and suggests
 what to read next. It works with Archive of Our Own (AO3), FanFiction.Net,
 and the story threads of SpaceBattles and Sufficient Velocity.
 
-Fic Hoard is free and open source, and you can run your own server. It keeps
-a fic's details, the author's summary and a link to it, never the fic's
-text.
+Fic Hoard is free and open source, and you can run your own server. The
+server keeps a fic's details, the author's summary and a link to it, never
+the fic's text. (A fic you download in the Android app, to read with no
+connection, is kept on your phone alone.)
 
 What there is today:
 
@@ -23,7 +24,8 @@ What there is today:
 - **An Android app**: the same app on your phone. Fics open inside it in a
   reader view: the chapter alone, in colours and type you choose. Leave a
   chapter part-way and it opens there the next time, on any of your
-  devices. "Share" from a browser adds a fic.
+  devices. "Share" from a browser adds a fic. Download a fic to read it
+  with no connection, or save it as an EPUB for another reader.
 
 Not built yet: the server checking sites for updates by itself, the browser
 extension, and reading statistics. See
