@@ -236,7 +236,17 @@ void main() {
     await shows(tester, find.text('Archive of Our Own: 2 fics so far'));
     await shows(tester, find.text('FanFiction.Net: 2 fics, all it has'));
     await shows(tester, find.text('First Listed'));
-    await shows(tester, find.text('A Favourite'));
+    // (Further down: the screen builds only what is near it.)
+    await tester.scrollUntilVisible(
+      find.text('A Favourite'),
+      300,
+      scrollable: find
+          .ancestor(
+            of: find.text('First Listed'),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     expect(find.byType(WebViewWidget), findsNothing);
   }, skip: !readsFics);
 
