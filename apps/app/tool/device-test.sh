@@ -77,6 +77,8 @@ calm() {
 failed() {
   echo "FAILED: $2"
   adb exec-out screencap -p > "$OUT/$1-failed.png" || true
+  # (And the screen as Android describes it: what `screen` was looking through.)
+  screen > "$OUT/$1-failed-screen.xml" 2>/dev/null || true
   adb logcat -d > "$OUT/$1-logcat.txt" || true
   exit 1
 }
@@ -223,12 +225,13 @@ for _ in $(seq 1 180); do
   sleep 1
 done
 [ -n "$TOLD" ] || failed old-shell "inside the app before this one, this app did not say who is signed in"
-# And it is on the screen there: the Home of someone whose hoard is empty, as the phone itself
-# describes the screen (what a screen reader would be given). A picture is kept, for review.
+# And it is on the screen there: Home, with the fic the test environment's reader is reading, as
+# the phone itself describes the screen (what a screen reader would be given). A picture is kept,
+# for review.
 DRAWN=
 for _ in $(seq 1 90); do
   NOW="$(screen || true)"
-  if printf '%s' "$NOW" | grep -q -F 'Your hoard is empty'; then
+  if printf '%s' "$NOW" | grep -q -F 'Continue at chapter 3'; then
     DRAWN=yes
     break
   fi
