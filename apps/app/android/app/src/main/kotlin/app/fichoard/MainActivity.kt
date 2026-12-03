@@ -132,6 +132,12 @@ class MainActivity : FlutterActivity() {
                 // The app's own folder on the phone, which nothing else can read: where downloaded
                 // fics are kept.
                 "home" -> result.success(filesDir.absolutePath)
+                // Whether the phone is on a connection at all.
+                "online" -> {
+                    val connections = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                    val now = connections.getNetworkCapabilities(connections.activeNetwork)
+                    result.success(now != null && now.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
+                }
                 // Whether the phone is on a connection that costs nothing to use (Wi-Fi, as a rule).
                 "unmetered" -> {
                     val connections = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager

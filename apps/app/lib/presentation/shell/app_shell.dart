@@ -7,6 +7,8 @@ import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/discover/discover.dart';
 import 'package:fic_hoard/application/discover/site_lister.dart';
 import 'package:fic_hoard/application/hoard/hoard.dart';
+import 'package:fic_hoard/application/offline/offline_device.dart';
+import 'package:fic_hoard/application/offline/shelf_keeper.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/account/import_page.dart';
 import 'package:fic_hoard/presentation/hoard/add_dialog.dart';
@@ -158,12 +160,29 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
     _mine = MyAccount(account: server, server: server.server, session: session);
     _people = People(people: server, session: session);
+    // On a phone that keeps fics for reading offline: the Reading shelf
+    // kept downloaded, where the reader chose that, each time the hoard
+    // is fetched.
+    if (context.read<OfflineDevice?>() case final offline?) {
+      final keeper = ShelfKeeper(
+        store: session.store,
+        downloads: offline.downloads,
+        onWifi: offline.onWifi,
+        now: context.read<Now>(),
+      );
+      _keeper = keeper;
+      void look() => unawaited(keeper.look(_hoard.entries));
+      _hoard.addListener(look);
+      keeper.addListener(look);
+      unawaited(keeper.load());
+    }
     unawaited(_hoard.load());
     WidgetsBinding.instance.addObserver(this);
     _read = context.read<ReaderClosed>()..addListener(_afterReading);
   }
 
   late final ReaderClosed _read;
+  ShelfKeeper? _keeper;
 
   // Back from reading a fic on its site: what was read there is fetched,
   // as it is when the reader comes back from another app.
@@ -194,6 +213,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _first.dispose();
     _selecting.dispose();
     _discover.dispose();
+    _keeper?.dispose();
     _hoard.dispose();
     _toTop.dispose();
     super.dispose();
@@ -231,6 +251,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         ChangeNotifierProvider<MyAccount>.value(value: _mine),
         ChangeNotifierProvider<People>.value(value: _people),
         Provider<Folds>.value(value: _folds),
+        if (_keeper case final keeper?)
+          ChangeNotifierProvider<ShelfKeeper>.value(value: keeper),
         Provider<ImportDraft>.value(value: _importing),
         Provider<Drafts>.value(value: _drafts),
       ],

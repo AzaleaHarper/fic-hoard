@@ -40,6 +40,9 @@ enum StoreKey {
   /// `ffn`, separated by commas.
   searchIn,
 
+  /// `on` when the reader keeps their Reading shelf downloaded on Wi-Fi.
+  keepReading,
+
   /// What is kept for servers this device was disconnected from while
   /// signed in: the sign-in to each, and how its reader had things. Kept
   /// in the device's secure storage.

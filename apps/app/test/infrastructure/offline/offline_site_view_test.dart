@@ -125,6 +125,18 @@ void main() {
     expect(await here(), 2);
   });
 
+  test('"go on at chapter 3", as the server writes it, opens chapter 3; '
+      'one not kept yet opens the last kept', () async {
+    await view.open(
+      Uri.parse('https://archiveofourown.org/works/4040/navigate#chapter-3'),
+    );
+    expect(await here(), 3);
+    await view.open(
+      Uri.parse('https://archiveofourown.org/works/4040/navigate#chapter-9'),
+    );
+    expect(await here(), 3);
+  });
+
   test('anything else is not opened: nothing is fetched', () async {
     await view.open(Uri.parse('https://archiveofourown.org/works/5050'));
     await view.open(Uri.parse('https://example.org/'));

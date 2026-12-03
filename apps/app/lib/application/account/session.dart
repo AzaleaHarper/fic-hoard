@@ -118,6 +118,7 @@ class Session extends ChangeNotifier {
     StoreKey.token,
     StoreKey.hoardView,
     StoreKey.asked,
+    StoreKey.keepReading,
   ];
 
   /// True when a sign-in is kept on this device, good or not.

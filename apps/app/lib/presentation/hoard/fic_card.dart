@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:fic_hoard/application/hoard/hoard.dart';
+import 'package:fic_hoard/application/offline/offline_device.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/domain/work/work.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
+import 'package:fic_hoard/presentation/hoard/download_part.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:fic_hoard/presentation/shared/fic_parts.dart';
@@ -337,7 +339,12 @@ class _Manage extends StatelessWidget {
       key: ValueKey('manage ${e.key}'),
       initiallyExpanded: folds.isOpen(e.key),
       onExpansionChanged: (open) => folds.set(e.key, open),
-      title: Text(words.manage, style: muted),
+      title: Text(
+        context.read<OfflineDevice?>() == null
+            ? words.manage
+            : words.manageOnPhone,
+        style: muted,
+      ),
       tilePadding: EdgeInsets.zero,
       childrenPadding: const EdgeInsets.only(bottom: 4),
       shape: const Border(),
@@ -397,6 +404,7 @@ class _Manage extends StatelessWidget {
               ),
           ],
         ),
+        DownloadPart(e),
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,

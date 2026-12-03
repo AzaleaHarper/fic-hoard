@@ -13,6 +13,8 @@ import 'package:fic_hoard/infrastructure/device_links.dart';
 import 'package:fic_hoard/infrastructure/device_old_app.dart';
 import 'package:fic_hoard/infrastructure/device_shares.dart';
 import 'package:fic_hoard/infrastructure/device_store.dart';
+import 'package:fic_hoard/infrastructure/offline/offline_here.dart'
+    if (dart.library.io) 'package:fic_hoard/infrastructure/offline/offline_here_io.dart';
 import 'package:fic_hoard/infrastructure/old_shell_stub.dart'
     if (dart.library.js_interop) 'package:fic_hoard/infrastructure/old_shell_web.dart';
 import 'package:fic_hoard/infrastructure/pick_file.dart';
@@ -93,6 +95,11 @@ Future<void> main() async {
     }
   }
   final site = await siteWindowHere(standIns: standIns);
+  // Fics downloaded for reading where there is no connection: read out of
+  // sight in windows of their own, as Browse reads the sites.
+  final offline = await offlineHere(
+    window: site == null ? null : () => site().view,
+  );
   final links = openedLinksHere();
   runApp(
     FicHoardApp(
@@ -120,6 +127,7 @@ Future<void> main() async {
                 () => site().view,
                 webView: webViewPartHere,
               ),
+              offline: offline,
             ),
       openedLinks: links,
       pickFile: pickListFile,

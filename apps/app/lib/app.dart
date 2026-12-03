@@ -5,6 +5,8 @@ import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/discover/discover.dart';
 import 'package:fic_hoard/application/discover/site_lister.dart';
 import 'package:fic_hoard/application/files.dart';
+import 'package:fic_hoard/application/offline/downloads.dart';
+import 'package:fic_hoard/application/offline/offline_device.dart';
 import 'package:fic_hoard/application/opened_links.dart';
 import 'package:fic_hoard/application/shared_links.dart';
 import 'package:fic_hoard/domain/reader/story_site.dart';
@@ -169,6 +171,7 @@ GoRouter buildRouter(
           // second reader, not the first one told to go elsewhere.
           key: ValueKey(state.uri),
           address: readTarget(state.uri)!,
+          copy: state.uri.queryParameters['copy'] == '1',
           // Opened from another app, leaving it is going back to that
           // app: the reader was sent here, and goes back where they were.
           onLeft: state.uri.queryParameters['from'] == _fromOutside
@@ -286,10 +289,16 @@ const _fromOutside = 'outside';
 
 /// The address of the reader, opened on [page]. [fromOutside]: by a link
 /// pressed in another app, which is where leaving the reader goes back to.
-String readAddress(Uri page, {bool fromOutside = false}) => Uri(
-  path: readPath,
-  queryParameters: {'url': '$page', if (fromOutside) 'from': _fromOutside},
-).toString();
+/// [copy]: on the fic's copy downloaded to the phone, not on its site.
+String readAddress(Uri page, {bool fromOutside = false, bool copy = false}) =>
+    Uri(
+      path: readPath,
+      queryParameters: {
+        'url': '$page',
+        if (fromOutside) 'from': _fromOutside,
+        if (copy) 'copy': '1',
+      },
+    ).toString();
 
 /// The page [address] asks the reader for, if it is a fic site's.
 Uri? readTarget(Uri address) {
@@ -385,7 +394,16 @@ class _FicHoardAppState extends State<FicHoardApp> {
   /// has one, and anything else where the device opens such things.
   Future<void> _open(Uri address) async {
     if (widget.reader != null && isStorySite(address)) {
-      unawaited(_router.push<void>(readAddress(address)));
+      // Where there is no connection, a fic downloaded to the phone is
+      // read from there.
+      final offline = widget.reader?.offline;
+      final fic = ficAt(address);
+      final copy =
+          offline != null &&
+          fic != null &&
+          (offline.downloads.copyOf(fic)?.count ?? 0) > 0 &&
+          !await offline.online();
+      unawaited(_router.push<void>(readAddress(address, copy: copy)));
       return;
     }
     // (The words for it, looked up before the wait.)
@@ -492,6 +510,9 @@ class _FicHoardAppState extends State<FicHoardApp> {
         if (widget.reader case final reader?)
           Provider<ReaderDevice>.value(value: reader),
         Provider<SiteLister?>.value(value: widget.reader?.lister),
+        Provider<OfflineDevice?>.value(value: widget.reader?.offline),
+        if (widget.reader?.offline case final offline?)
+          ChangeNotifierProvider<Downloads>.value(value: offline.downloads),
         Provider<PickFile>.value(value: widget.pickFile),
         Provider<SaveFile?>.value(value: widget.saveFile),
         Provider<Now>.value(value: widget.now),

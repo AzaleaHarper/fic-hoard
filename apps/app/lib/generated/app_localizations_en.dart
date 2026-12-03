@@ -559,6 +559,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manage => 'Manage: shelf, chapter, rating, note, unhoard';
 
   @override
+  String get manageOnPhone =>
+      'Manage: shelf, chapter, download, rating, note, unhoard';
+
+  @override
   String get manageShelf => 'Shelf';
 
   @override
@@ -2449,6 +2453,107 @@ class AppLocalizationsEn extends AppLocalizations {
   String personDeletedNames(String names) {
     return 'Deleted $names.';
   }
+
+  @override
+  String get downloadTitle => 'On this phone';
+
+  @override
+  String get downloadNone =>
+      'Not downloaded. Download it to read it where there is no connection.';
+
+  @override
+  String get downloadStart => 'Download for offline reading';
+
+  @override
+  String get downloadAgain => 'Try the download again';
+
+  @override
+  String downloadRunning(int got, int of) {
+    return 'Downloading: $got of $of chapters';
+  }
+
+  @override
+  String get downloadWaiting => 'Waiting to download, after the fics before it';
+
+  @override
+  String downloadKept(int count, String day) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Downloaded: $count chapters, $day',
+      one: 'Downloaded: 1 chapter, $day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get downloadSiteAsks =>
+      'The site asked something first (to sign in, or to say you are old enough). Open the fic once in the reader and answer it, then try again.';
+
+  @override
+  String get downloadNoAnswer =>
+      'The site did not answer. Try again when you have a connection.';
+
+  @override
+  String get downloadNotTheChapter =>
+      'The site showed something other than the next chapter, so the download stopped.';
+
+  @override
+  String get downloadNotKept => 'Your phone had no room to keep it.';
+
+  @override
+  String get downloadStop => 'Stop the download';
+
+  @override
+  String get downloadRead => 'Read the downloaded copy';
+
+  @override
+  String get downloadUpdate => 'Check for new chapters';
+
+  @override
+  String downloadNew(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Download the $count new chapters',
+      one: 'Download the new chapter',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get downloadExport => 'Export as EPUB';
+
+  @override
+  String get downloadRemove => 'Remove the download';
+
+  @override
+  String get exportSaved => 'Saved as an EPUB.';
+
+  @override
+  String get exportNotSaved => 'The EPUB could not be saved there.';
+
+  @override
+  String get exportBroken =>
+      'A chapter of the download could not be read. Remove the download and download it again.';
+
+  @override
+  String get offlineTitle => 'Offline reading';
+
+  @override
+  String get offlineHelp =>
+      'A fic downloaded to this phone can be read where there is no connection: open it from your hoard as usual. Download one from Manage on its card. The text is kept only on this phone, never on the server.';
+
+  @override
+  String get offlineKeepReading => 'Keep my Reading shelf downloaded';
+
+  @override
+  String get offlineKeepReadingHelp =>
+      'On Wi-Fi, every fic on Reading is downloaded, and its new chapters as they are posted.';
+
+  @override
+  String get readerCopyNoSitePage =>
+      'This is the copy downloaded to your phone. The fic\'s own page on its site needs a connection.';
 
   @override
   String get readerNext => 'Go to next chapter';

@@ -4,6 +4,7 @@ import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/application/account/my_account.dart';
 import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/files.dart';
+import 'package:fic_hoard/application/offline/shelf_keeper.dart';
 import 'package:fic_hoard/domain/account/account.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/account/delete_dialog.dart';
@@ -541,6 +542,22 @@ class _AccountPageState extends State<AccountPage> with Visits {
             ),
           ],
         ),
+        // On a phone that keeps fics for reading offline.
+        if (context.watch<ShelfKeeper?>() case final keeper?)
+          Section(
+            title: words.offlineTitle,
+            children: [
+              Quiet(words.offlineHelp),
+              const SizedBox(height: 4),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(words.offlineKeepReading),
+                subtitle: Text(words.offlineKeepReadingHelp),
+                value: keeper.on,
+                onChanged: (on) => unawaited(keeper.choose(on: on)),
+              ),
+            ],
+          ),
         // On a device that chose its server: which, and the way to another.
         if (session.choosesServer || about.shell != null)
           Section(

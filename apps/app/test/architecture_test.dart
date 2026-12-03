@@ -30,6 +30,7 @@ const _domain = {
   'hoard': {'work'},
   'discover': {'work', 'hoard'},
   'reader': {'work', 'hoard'},
+  'offline': {'work'},
 };
 
 /// The files of `lib` that are ours to lay out, and what each imports.

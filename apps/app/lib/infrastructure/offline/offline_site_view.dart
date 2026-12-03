@@ -98,6 +98,13 @@ class OfflineSiteView implements SiteView {
       if (shown.previous == address) return _copy.chapter(here.here - 1);
     }
     if (ficAt(address) != _copy.fic) return null;
+    // "Go on at chapter 6", as the server writes it for a site whose
+    // chapters cannot be told by number (`…/navigate#chapter-6`): that one,
+    // or the last kept where it is not kept yet.
+    final named = RegExp(r'^chapter-(\d{1,6})$').firstMatch(address.fragment);
+    if (named != null && _copy.count > 0) {
+      return _copy.chapter(int.parse(named.group(1)!).clamp(1, _copy.count));
+    }
     // A page of the fic that does not say which chapter.
     return _copy.chapter(start.clamp(1, _copy.count));
   }
@@ -116,4 +123,13 @@ class OfflineSiteView implements SiteView {
         : (answer: answer, chapter: drawn);
     events?.pageFinished();
   }
+}
+
+/// Chapter [here] of [copy], as kept in [store] and as the app draws it.
+/// Null: it is not kept, or what is kept cannot be read.
+Future<Chapter?> readKept(CopyStore store, KeptCopy copy, int here) async {
+  final chapter = copy.chapter(here);
+  if (chapter == null) return null;
+  final answer = await store.chapter(copy.fic, here);
+  return answer == null ? null : chapterFrom(answer, address: chapter.address);
 }

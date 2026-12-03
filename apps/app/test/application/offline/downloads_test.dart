@@ -1,10 +1,13 @@
+import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/offline/chapter_fetcher.dart';
 import 'package:fic_hoard/application/offline/downloads.dart';
+import 'package:fic_hoard/application/offline/shelf_keeper.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/offline/kept_copy.dart';
 import 'package:fic_hoard/domain/reader/chapter.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/work/work.dart';
+import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/fics.dart';
@@ -237,6 +240,101 @@ void main() {
       KeptCopy.fromJson(again.copyOf(id)!.toJson())!.chapters.last.address,
       at(2),
     );
+  });
+
+  group('the Reading shelf kept downloaded', () {
+    Entry on(Shelf shelf, {int posted = 3}) => Entry(
+      work: Work.fromJson({
+        ...longWay,
+        'chaptersPosted': posted,
+        'url': 'https://archiveofourown.org/works/4040',
+        'readUrl': 'https://archiveofourown.org/works/4040',
+      }),
+      status: shelf,
+      lastChapter: 0,
+      unreadChapters: 0,
+      newChapters: 0,
+      newlyComplete: false,
+      addedAt: '2026-01-01',
+    );
+    late MemoryStore store;
+    late bool wifi;
+    late DateTime clock;
+    late ShelfKeeper keeper;
+
+    setUp(() {
+      store = MemoryStore();
+      wifi = true;
+      clock = DateTime.utc(2026, 12, 3, 12);
+      keeper = ShelfKeeper(
+        store: store,
+        downloads: downloads,
+        onWifi: () async => wifi,
+        now: () => clock,
+      );
+      postAll(3);
+    });
+
+    test('not chosen: nothing is downloaded', () async {
+      await keeper.look([on(Shelf.reading)]);
+      await settled();
+      expect(site.asked, isEmpty);
+    });
+
+    test('chosen: on Wi-Fi, what is on Reading is downloaded, and nothing '
+        'else; the choice is kept on the phone', () async {
+      await keeper.choose(on: true);
+      expect(await store.read(StoreKey.keepReading), 'on');
+      await keeper.look([on(Shelf.toRead)]);
+      await settled();
+      expect(site.asked, isEmpty, reason: 'not on Reading');
+
+      await keeper.look([on(Shelf.reading)]);
+      await settled();
+      expect(downloads.copyOf(id)!.count, 3);
+
+      final again = ShelfKeeper(
+        store: store,
+        downloads: downloads,
+        onWifi: () async => wifi,
+      );
+      await again.load();
+      expect(again.on, isTrue);
+    });
+
+    test('off Wi-Fi, nothing is downloaded until it is on it', () async {
+      await keeper.choose(on: true);
+      wifi = false;
+      await keeper.look([on(Shelf.reading)]);
+      await settled();
+      expect(site.asked, isEmpty);
+
+      wifi = true;
+      await keeper.look([on(Shelf.reading)]);
+      await settled();
+      expect(downloads.copyOf(id)!.count, 3);
+    });
+
+    test('the site is not asked again for the same shelf until a while has '
+        'passed, but is at once for a new chapter', () async {
+      postAll(2);
+      await keeper.choose(on: true);
+      // (The server says 3 are posted; the site shows 2 so far.)
+      await keeper.look([on(Shelf.reading)]);
+      await settled();
+      expect(downloads.copyOf(id)!.count, 2);
+
+      site.asked.clear();
+      clock = clock.add(const Duration(minutes: 5));
+      await keeper.look([on(Shelf.reading)]);
+      await settled();
+      expect(site.asked, isEmpty);
+
+      postAll(4);
+      await keeper.look([on(Shelf.reading, posted: 4)]);
+      await settled();
+      expect(downloads.copyOf(id)!.count, 4);
+    });
   });
 }
 

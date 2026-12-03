@@ -6,6 +6,7 @@ import 'package:fic_hoard/application/reader/reader_settings.dart';
 import 'package:fic_hoard/application/reader/site_view.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
+import 'package:fic_hoard/domain/offline/kept_copy.dart';
 import 'package:fic_hoard/domain/reader/story_site.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
 import 'package:fic_hoard/domain/reader/web_view_part.dart';
@@ -29,10 +30,13 @@ import 'package:provider/provider.dart';
 /// is in a menu that comes down over the chapter when the reader touches
 /// it.
 class ReaderPage extends StatefulWidget {
-  const new({required this.address, this.onLeft, super.key});
+  const new({required this.address, this.onLeft, this.copy = false, super.key});
 
   /// The page of a fic site to open.
   final Uri address;
+
+  /// True to read the fic's copy downloaded to the phone, not its site.
+  final bool copy;
 
   /// Called once the reader has been left, where leaving it goes on
   /// somewhere: back to the app a link was opened from.
@@ -61,7 +65,25 @@ class _ReaderPageState extends State<ReaderPage>
   static const _every = Duration(seconds: 1);
 
   late final ReaderDevice _device = context.read<ReaderDevice>();
-  late final SiteWindow _site = _device.openSite();
+  late final SiteWindow _site = _window();
+
+  /// The fic's copy on the phone, where it is read from there.
+  late final KeptCopy? _copy = widget.copy
+      ? switch (ficAt(widget.address)) {
+          final fic? => _device.offline?.downloads.copyOf(fic),
+          null => null,
+        }
+      : null;
+
+  /// The site's page; or, reading a downloaded copy, the copy in its
+  /// place (it has no page to show: the chapter is all there is).
+  SiteWindow _window() => switch ((_copy, _device.offline)) {
+    (final copy?, final offline?) => (
+      view: offline.openCopy(copy),
+      window: const _NoSitePage(),
+    ),
+    _ => _device.openSite(),
+  };
   final _place = ChapterPlace();
   ReaderSettings? _settings;
   Reader? _reader;
@@ -152,8 +174,8 @@ class _ReaderPageState extends State<ReaderPage>
     final session = context.read<Session>();
     final now = context.read<Now>();
     // Before a window on the site is made: one that cannot read a page
-    // is not opened to wait on for ever.
-    final part = await _device.webView?.call();
+    // is not opened to wait on for ever. (A copy on the phone needs none.)
+    final part = _copy == null ? await _device.webView?.call() : null;
     if (!mounted) return;
     if (part != null && part.tooOld) {
       setState(() => _tooOld = part);
@@ -176,6 +198,7 @@ class _ReaderPageState extends State<ReaderPage>
       openOutside: _outside,
       now: now,
       onSignedOut: session.signedOutElsewhere,
+      chapterOnly: _copy != null,
     );
     _site.view.dialogs = this;
     settings.addListener(_changed);
@@ -892,7 +915,7 @@ class _Items extends StatelessWidget {
           // (Over a site's page these two are in the row along its top.)
           if (canSwitch && showsChapter)
             item(Icons.public, words.readerViewSite, onSwitch),
-          if (showsChapter)
+          if (showsChapter && canSwitch)
             item(Icons.open_in_browser, words.readerOpenBrowser, onBrowser),
           if (hoarded)
             item(Icons.bookmark_remove_outlined, words.unhoard, onUnhoard),
@@ -1052,4 +1075,21 @@ class _Status extends StatelessWidget {
       ),
     );
   }
+}
+
+/// In place of a site's page, reading a fic downloaded to the phone: there
+/// is none, only the chapter.
+class _NoSitePage extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Text(
+        AppLocalizations.of(context).readerCopyNoSitePage,
+        textAlign: TextAlign.center,
+      ),
+    ),
+  );
 }

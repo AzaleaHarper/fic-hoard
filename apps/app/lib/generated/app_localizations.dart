@@ -760,6 +760,12 @@ abstract class AppLocalizations {
   /// **'Manage: shelf, chapter, rating, note, unhoard'**
   String get manage;
 
+  /// No description provided for @manageOnPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage: shelf, chapter, download, rating, note, unhoard'**
+  String get manageOnPhone;
+
   /// No description provided for @manageShelf.
   ///
   /// In en, this message translates to:
@@ -3255,6 +3261,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Deleted {names}.'**
   String personDeletedNames(String names);
+
+  /// No description provided for @downloadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'On this phone'**
+  String get downloadTitle;
+
+  /// No description provided for @downloadNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Not downloaded. Download it to read it where there is no connection.'**
+  String get downloadNone;
+
+  /// No description provided for @downloadStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Download for offline reading'**
+  String get downloadStart;
+
+  /// No description provided for @downloadAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try the download again'**
+  String get downloadAgain;
+
+  /// No description provided for @downloadRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading: {got} of {of} chapters'**
+  String downloadRunning(int got, int of);
+
+  /// No description provided for @downloadWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting to download, after the fics before it'**
+  String get downloadWaiting;
+
+  /// No description provided for @downloadKept.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Downloaded: 1 chapter, {day}} other{Downloaded: {count} chapters, {day}}}'**
+  String downloadKept(int count, String day);
+
+  /// No description provided for @downloadSiteAsks.
+  ///
+  /// In en, this message translates to:
+  /// **'The site asked something first (to sign in, or to say you are old enough). Open the fic once in the reader and answer it, then try again.'**
+  String get downloadSiteAsks;
+
+  /// No description provided for @downloadNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'The site did not answer. Try again when you have a connection.'**
+  String get downloadNoAnswer;
+
+  /// No description provided for @downloadNotTheChapter.
+  ///
+  /// In en, this message translates to:
+  /// **'The site showed something other than the next chapter, so the download stopped.'**
+  String get downloadNotTheChapter;
+
+  /// No description provided for @downloadNotKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Your phone had no room to keep it.'**
+  String get downloadNotKept;
+
+  /// No description provided for @downloadStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop the download'**
+  String get downloadStop;
+
+  /// No description provided for @downloadRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the downloaded copy'**
+  String get downloadRead;
+
+  /// No description provided for @downloadUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for new chapters'**
+  String get downloadUpdate;
+
+  /// No description provided for @downloadNew.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Download the new chapter} other{Download the {count} new chapters}}'**
+  String downloadNew(int count);
+
+  /// No description provided for @downloadExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export as EPUB'**
+  String get downloadExport;
+
+  /// No description provided for @downloadRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the download'**
+  String get downloadRemove;
+
+  /// No description provided for @exportSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved as an EPUB.'**
+  String get exportSaved;
+
+  /// No description provided for @exportNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The EPUB could not be saved there.'**
+  String get exportNotSaved;
+
+  /// No description provided for @exportBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'A chapter of the download could not be read. Remove the download and download it again.'**
+  String get exportBroken;
+
+  /// No description provided for @offlineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline reading'**
+  String get offlineTitle;
+
+  /// No description provided for @offlineHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'A fic downloaded to this phone can be read where there is no connection: open it from your hoard as usual. Download one from Manage on its card. The text is kept only on this phone, never on the server.'**
+  String get offlineHelp;
+
+  /// No description provided for @offlineKeepReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep my Reading shelf downloaded'**
+  String get offlineKeepReading;
+
+  /// No description provided for @offlineKeepReadingHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'On Wi-Fi, every fic on Reading is downloaded, and its new chapters as they are posted.'**
+  String get offlineKeepReadingHelp;
+
+  /// No description provided for @readerCopyNoSitePage.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the copy downloaded to your phone. The fic\'s own page on its site needs a connection.'**
+  String get readerCopyNoSitePage;
 
   /// No description provided for @readerNext.
   ///

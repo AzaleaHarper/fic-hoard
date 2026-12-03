@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_hoard.dart';
+import 'fake_offline.dart';
 import 'fake_site.dart';
 import 'fics.dart';
 import 'pump_app.dart';
@@ -281,6 +282,29 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
       ),
     );
     await reveal(tester, find.text('Unhoard'));
+  },
+  'a fic being read, downloaded to the phone, under Manage': showDownloaded,
+  'a fic downloading': (tester) => showDownloaded(tester, stallAt: 3),
+  'a downloaded fic read with no connection': (tester) async {
+    final keeping = await showDownloaded(tester);
+    keeping.online = false;
+    await pressOn(tester, find.text('Continue at chapter 4'));
+    for (var second = 0; second < 2; second++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await tester.pumpAndSettle();
+  },
+  'account on a phone that keeps downloads': (tester) async {
+    final hoard = FakeHoard();
+    final store = await stockedPhone(hoard);
+    await pumpApp(
+      tester,
+      hoard: hoard,
+      store: store,
+      location: '/account',
+      reader: (FakePhone()..keeping = FakeKeeping()).reader,
+    );
+    await reveal(tester, find.text('Keep my Reading shelf downloaded'));
   },
   'hoarding a fic': (tester) async {
     final hoard = FakeHoard();
@@ -803,4 +827,38 @@ Future<void> showSitesSearched(
   // (The sites are asked once the search has stayed as it is.)
   await tester.pump(const Duration(seconds: 1));
   await tester.pumpAndSettle();
+}
+
+/// The hoard on a phone that keeps downloads, the fic being read opened
+/// under Manage after it was downloaded: all seven chapters, or (with
+/// [stallAt]) as far as the one before that, still going.
+Future<FakeKeeping> showDownloaded(WidgetTester tester, {int? stallAt}) async {
+  final hoard = FakeHoard();
+  final store = await stockedPhone(hoard);
+  await store.write(StoreKey.menuHint, 'shown');
+  final keeping = FakeKeeping()
+    ..post(longWay, 7)
+    ..stallAt = stallAt;
+  await pumpApp(
+    tester,
+    hoard: hoard,
+    store: store,
+    location: '/hoard',
+    reader: (FakePhone()..keeping = keeping).reader,
+  );
+  await pressOn(tester, shelfChip('Reading'));
+  await pressOn(
+    tester,
+    find.descendant(
+      of: cardOf('The Long Way Round'),
+      matching: find.textContaining('Manage'),
+    ),
+  );
+  await pressOn(tester, find.text('Download for offline reading'));
+  for (var i = 0; i < 20; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+  await tester.pumpAndSettle();
+  await reveal(tester, find.text('On this phone'));
+  return keeping;
 }

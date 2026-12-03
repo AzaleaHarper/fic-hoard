@@ -109,11 +109,16 @@ class Reader extends ChangeNotifier implements SiteEvents {
     required this._openOutside,
     this._now = DateTime.now,
     this._onSignedOut,
+    this.chapterOnly = false,
   }) {
     _site.events = this;
-    _showsChapter = _settings.prefersReaderView;
+    _showsChapter = chapterOnly || _settings.prefersReaderView;
     _end = EndWatch(_now());
   }
+
+  /// True where there is no site's page to show, only the chapter: a fic
+  /// read from its copy on the phone.
+  final bool chapterOnly;
 
   /// How long after a touch the page is taken to be doing what the reader
   /// asked for: leaving for another site, or hoarding from a list.
@@ -159,7 +164,7 @@ class Reader extends ChangeNotifier implements SiteEvents {
 
   /// True where the reader can choose between the two views: a chapter
   /// has been read out of the page, or its view shows (waiting for one).
-  bool get canSwitch => _showsChapter || _chapter != null;
+  bool get canSwitch => !chapterOnly && (_showsChapter || _chapter != null);
 
   ReaderLine? get line => _line;
   ReaderLine? _line;
@@ -380,7 +385,7 @@ class Reader extends ChangeNotifier implements SiteEvents {
         _showsChapter = false;
       } else {
         _chapter = chapter;
-        _showsChapter = _settings.prefersReaderView;
+        _showsChapter = chapterOnly || _settings.prefersReaderView;
         // The time a chapter has to be there to count as read runs from
         // when it can be read.
         _end.restart(_now());
@@ -727,6 +732,7 @@ class Reader extends ChangeNotifier implements SiteEvents {
   /// The view shown is put where the one left was in the chapter, so the
   /// reader's place is not lost (or told wrong) by looking at the other.
   Future<void> switchView() async {
+    if (chapterOnly) return;
     final seen = _story;
     final from = _showsChapter ? _screen.through : seen?.through;
     if (_showsChapter) _leftAt = from;

@@ -11,6 +11,7 @@ import 'package:fic_hoard/presentation/reader/reader_device.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'fake_offline.dart';
 import 'fics.dart';
 
 /// A phone that can show a fic site's page inside the app: the site is
@@ -47,6 +48,10 @@ class FakePhone {
   /// does not (to be set before [reader] is first asked for).
   FakeLister? lister;
 
+  /// Where this phone keeps fics for reading offline. Null: it keeps none
+  /// (to be set before [reader] is first asked for).
+  FakeKeeping? keeping;
+
   late final ReaderDevice reader = ReaderDevice(
     openSite: () {
       windows++;
@@ -65,6 +70,7 @@ class FakePhone {
     // (Asked each time; a phone that has no such part is not asked.)
     webView: webView == null ? null : () async => webView,
     lister: lister,
+    offline: keeping?.device,
   );
 }
 

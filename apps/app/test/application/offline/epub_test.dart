@@ -1,0 +1,102 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:fic_hoard/application/offline/epub.dart';
+import 'package:fic_hoard/domain/offline/kept_copy.dart';
+import 'package:fic_hoard/domain/reader/chapter.dart';
+import 'package:fic_hoard/domain/work/work.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// The files in a zip [bytes] holds, read the way any unzipper does: from
+/// the list at its end.
+Map<String, String> _unzip(List<int> bytes) {
+  final data = ByteData.sublistView(Uint8List.fromList(bytes));
+  final end = bytes.length - 22;
+  expect(data.getUint32(end, Endian.little), 0x06054b50);
+  final count = data.getUint16(end + 10, Endian.little);
+  var at = data.getUint32(end + 16, Endian.little);
+  final files = <String, String>{};
+  for (var n = 0; n < count; n++) {
+    expect(data.getUint32(at, Endian.little), 0x02014b50);
+    final size = data.getUint32(at + 20, Endian.little);
+    final nameLength = data.getUint16(at + 28, Endian.little);
+    final local = data.getUint32(at + 42, Endian.little);
+    final name = utf8.decode(bytes.sublist(at + 46, at + 46 + nameLength));
+    final localName = data.getUint16(local + 26, Endian.little);
+    final start = local + 30 + localName;
+    files[name] = utf8.decode(bytes.sublist(start, start + size));
+    at += 46 + nameLength;
+  }
+  return files;
+}
+
+void main() {
+  final copy = KeptCopy(
+    fic: const WorkId(site: 'ao3', siteWorkId: '4040'),
+    title: 'The Long Way Round: <Part 1>',
+    authors: const ['quillfeather', 'inkwell'],
+    chapters: [
+      KeptChapter(
+        here: 1,
+        address: Uri.parse('https://archiveofourown.org/works/4040'),
+      ),
+      KeptChapter(
+        here: 2,
+        address: Uri.parse('https://archiveofourown.org/works/4040/chapters/2'),
+      ),
+    ],
+    keptAt: DateTime.utc(2026, 12, 3),
+  );
+  Chapter chapter(int here, List<Block> text, {String? title}) => Chapter(
+    site: 'ao3',
+    title: 'The Long Way Round',
+    authors: const ['quillfeather'],
+    here: here,
+    parts: [ChapterPart(title: title, text: text)],
+  );
+
+  test('a downloaded fic is an EPUB: its type first and not compressed, '
+      'a page for each chapter in order, its contents listed', () {
+    final bytes = epubOf(copy, [
+      chapter(1, const [
+        Paragraph([Words('Rain & '), Words('more', How(italic: true))]),
+        Rule(),
+      ], title: 'Chapter 1: Arrival'),
+      chapter(2, const [
+        Items(
+          [
+            Item([
+              Paragraph([Words('one')]),
+            ]),
+          ],
+          numbered: true,
+          from: 3,
+        ),
+      ]),
+    ], at: DateTime.utc(2026, 12, 3));
+
+    // What tells a reader it is an EPUB, where it looks for it.
+    expect(utf8.decode(bytes.sublist(30, 38)), 'mimetype');
+    expect(utf8.decode(bytes.sublist(38, 58)), 'application/epub+zip');
+
+    final files = _unzip(bytes);
+    expect(files.keys.first, 'mimetype');
+    expect(files['META-INF/container.xml'], contains('OEBPS/content.opf'));
+    final opf = files['OEBPS/content.opf']!;
+    expect(opf, contains('<dc:title>The Long Way Round: &lt;Part 1&gt;'));
+    expect(opf, contains('<dc:creator opf:role="aut">inkwell</dc:creator>'));
+    expect(opf.indexOf('idref="c1"'), lessThan(opf.indexOf('idref="c2"')));
+    final c1 = files['OEBPS/c1.xhtml']!;
+    expect(c1, contains('<h2>Chapter 1: Arrival</h2>'));
+    expect(c1, contains('<p>Rain &amp; <i>more</i></p>'));
+    expect(c1, contains('<hr/>'));
+    // A chapter with no title of its own is named by its number.
+    expect(files['OEBPS/c2.xhtml'], contains('<h2>Chapter 2</h2>'));
+    expect(files['OEBPS/c2.xhtml'], contains('<ol start="3">'));
+    expect(files['OEBPS/toc.ncx'], contains('Chapter 1: Arrival'));
+  });
+
+  test('its file name is the title, with nothing a name cannot hold', () {
+    expect(epubName(copy), 'The Long Way Round Part 1.epub');
+  });
+}
