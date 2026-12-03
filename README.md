@@ -4,7 +4,8 @@
 
 A reading tracker for fanfiction. It remembers where you are in every fic,
 shows when fics you follow get new chapters or are finished, and suggests
-what to read next. It works with Archive of Our Own (AO3) and FanFiction.Net.
+what to read next. It works with Archive of Our Own (AO3), FanFiction.Net,
+and the story threads of SpaceBattles and Sufficient Velocity.
 
 Fic Hoard is free and open source, and you can run your own server. It keeps
 a fic's details, the author's summary and a link to it, never the fic's
@@ -29,7 +30,8 @@ extension, and reading statistics. See
 [CHANGELOG.md](CHANGELOG.md) and [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 
 Fic Hoard is unofficial. It is not connected to, or endorsed by, Archive of
-Our Own, the Organization for Transformative Works or FanFiction.Net.
+Our Own, the Organization for Transformative Works, FanFiction.Net,
+SpaceBattles or Sufficient Velocity.
 
 ## Words
 

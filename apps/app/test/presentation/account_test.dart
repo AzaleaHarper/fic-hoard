@@ -1037,7 +1037,7 @@ void main() {
           'goes from its site to your screen and nowhere else. Your sign-in '
           'for a fic site stays between you and that site: Fic Hoard never '
           'sees it. Fic Hoard is unofficial: it is not connected to Archive '
-          'of Our Own or FanFiction.Net.';
+          'of Our Own, FanFiction.Net, SpaceBattles or Sufficient Velocity.';
       await open(tester);
       await expectNowhere(tester, find.text(reader));
 

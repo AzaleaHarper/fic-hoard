@@ -3019,7 +3019,7 @@ abstract class AppLocalizations {
   /// No description provided for @thisAppReader.
   ///
   /// In en, this message translates to:
-  /// **'Fics open inside the app as their text alone, in colours and type you choose, and your place is kept as you read. The text goes from its site to your screen and nowhere else. Your sign-in for a fic site stays between you and that site: Fic Hoard never sees it. Fic Hoard is unofficial: it is not connected to Archive of Our Own or FanFiction.Net.'**
+  /// **'Fics open inside the app as their text alone, in colours and type you choose, and your place is kept as you read. The text goes from its site to your screen and nowhere else. Your sign-in for a fic site stays between you and that site: Fic Hoard never sees it. Fic Hoard is unofficial: it is not connected to Archive of Our Own, FanFiction.Net, SpaceBattles or Sufficient Velocity.'**
   String get thisAppReader;
 
   /// No description provided for @homeEmptyShare.

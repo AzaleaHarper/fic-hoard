@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+- **SpaceBattles and Sufficient Velocity.** A story thread on either forum
+  is a fic: hoard it, read it in the app, and have your place kept, as on
+  Archive of Our Own and FanFiction.Net. Its chapters are the posts its
+  writer threadmarked, read one at a time from the forum's reader pages;
+  the next chapter on the same page opens without loading anything. A
+  thread's link can be opened with the app, and the browser script runs
+  on both forums.
+- Browse can search them too: tick **SB** or **SV** under **Search in**.
+  Browse reads each forum's story library (by fandom, where one is
+  chosen) and keeps it to the words typed, because a guest's search there
+  is of every thread, stories or not. They start unticked: each place
+  ticked is a page read out of sight at every search.
+- **Search in** is a row of small chips with short names (Your server,
+  AO3, FFN, SB, SV), filled where ticked; the sites' own search buttons
+  say the short names too.
+- A forum's card says only what the forum does: no rating squares, its
+  words and threadmarks, the day of its newest threadmark (not of the
+  latest reply), and no "In progress", which the forums' lists do not
+  say.
+- Server: a report that says nothing of how many chapters there are to be
+  (a forum's later reader pages and its lists) no longer makes a finished
+  fic unfinished.
+
 ## 0.15.0
 
 - **Browse the sites from the app.** Discover › Browse now has **On the

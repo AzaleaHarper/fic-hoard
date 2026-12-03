@@ -36,7 +36,7 @@ Anywhere a work is named, send either form:
 ```
 
 Any URL of the work is fine (a chapter page, a mobile address). Supported
-sites: `ao3`, `ffn`.
+sites: `ao3` (Archive of Our Own), `ffn` (FanFiction.Net), `sb` (SpaceBattles), `sv` (Sufficient Velocity).
 
 ## Reporting progress: `POST /v1/progress`
 
