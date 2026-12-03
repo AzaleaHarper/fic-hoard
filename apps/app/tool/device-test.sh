@@ -61,13 +61,22 @@ trap stop_env EXIT
 # What is on the screen, as Android describes it.
 screen() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb shell cat /sdcard/ui.xml; }
 
-# On a slow machine the emulator's own launcher can stop answering, and Android lays an "isn't
-# responding" box over whatever is in front. That is not this app, and it hides this app from
-# `screen`: the box is told to wait. True if there was one.
+# What Android lays over whatever is in front, and that hides this app from `screen`, is answered
+# as a person answers it. True if there was something.
+# - On a slow machine the emulator's own launcher can stop answering: its "isn't responding" box
+#   is told to wait.
+# - The first time an app puts the phone's bars away (the reader does, while a chapter is all
+#   there is), Android says once how to bring them back ("Viewing full screen"): "Got it".
 calm() {
-  local at
-  printf '%s' "$1" | grep -q 't responding' || return 1
-  at="$(printf '%s' "$1" | sed 's/>/>\n/g' | grep -F 'text="Wait"' | grep -o -E 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | tr -c '0-9\n' ' ' | awk '$3 > $1 && $4 > $2 { print int(($1 + $3) / 2), int(($2 + $4) / 2); exit }')"
+  local at answer
+  if printf '%s' "$1" | grep -q 't responding'; then
+    answer='text="Wait"'
+  elif printf '%s' "$1" | grep -q -F 'Viewing full screen'; then
+    answer='text="Got it"'
+  else
+    return 1
+  fi
+  at="$(printf '%s' "$1" | sed 's/>/>\n/g' | grep -F "$answer" | grep -o -E 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | tr -c '0-9\n' ' ' | awk '$3 > $1 && $4 > $2 { print int(($1 + $3) / 2), int(($2 + $4) / 2); exit }')"
   # shellcheck disable=SC2086
   [ -z "$at" ] || adb shell input tap $at || true
   return 0

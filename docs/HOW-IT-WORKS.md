@@ -102,7 +102,8 @@ site's own decoration of a fic (an AO3 work skin) is not carried over;
 
 At the foot of a chapter is the way to the next one. Nothing else is on the
 screen while reading, not even the phone's own bars (a swipe in from the
-edge brings them back for a moment). Touching the page brings a menu down
+edge brings them back for a moment; the first time, Android itself says
+so, once). Touching the page brings a menu down
 over it: whether the fic is hoarded and where the reader is in it, "Hoard
 it", the chapter just marked read with Undo, "Adjust text", "View site
 page", and the way out. The first chapter read on a phone says so, once.
