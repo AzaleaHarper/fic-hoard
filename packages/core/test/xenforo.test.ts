@@ -52,7 +52,7 @@ test('forums: the thread page gives the fic, its kinds of tag, and how far it ha
   assert.equal(w.chaptersPlanned, 12);
   assert.equal(w.complete, true, 'the status box says Complete; a writer\'s own "Incomplete" in a post changes nothing');
   assert.equal(w.publishedAt, '2023-04-01');
-  assert.equal(w.updatedAt, '2024-02-01', 'the newest threadmark listed');
+  assert.equal(w.updatedAt, undefined, 'the thread page does not say when its newest threadmark was');
   assert.equal(read.chapterIndex, undefined, 'a thread page is not one chapter');
   assert.equal(read.entireWork, false);
 });
@@ -64,6 +64,10 @@ test('forums: a reader page is read one chapter at a time', () => {
   assert.equal(read?.chapterIndex, 12);
   assert.equal(read?.work.chaptersPosted, undefined, 'a later reader page does not say how many');
   assert.equal(read?.work.chaptersPlanned, undefined, '... nor whether it is complete: nothing is said');
+  assert.equal(read?.work.updatedAt, undefined, 'a reader page with a page after it does not have the newest threadmark');
+  const lastPage = readFileSync(new URL('./fixtures/sb-reader.html', import.meta.url), 'utf8').replace(/<a class="pageNav-jump pageNav-jump--next"[^>]*>Next<\/a>/, '');
+  const last = parseHTML(lastPage).document as unknown as Document;
+  assert.equal(sb.parseWorkPage(last, at('#chapter-12'))?.work.updatedAt, '2024-01-10', 'the last reader page: the day of its newest threadmarked post');
   assert.equal(sb.parseWorkPage(d, at(''))?.chapterIndex, 11, 'no chapter named: the first on the page');
   assert.equal(sb.parseWorkPage(d, at('#chapter-40'))?.chapterIndex, 11, 'a chapter not on this page: the first on it');
 
@@ -100,6 +104,7 @@ test('forums: a forum list and a search are listings; the pinned rules are not f
   assert.equal(first!.words, 130_000);
   assert.equal(first!.wordsRounded, true, '"130k" is a rounded count');
   assert.equal(first!.chaptersPosted, 14);
+  assert.equal(first!.summary, 'A keeper of a lighthouse at the edge of the invented world finds that the light calls ships no map has drawn.', 'the whole summary, not the snippet');
   assert.equal(first!.chaptersPlanned, undefined, 'a list does not say whether a fic is complete');
   assert.deepEqual(second!.authors.map((a) => a.name), ['Plumtree']);
   assert.deepEqual(sb.listingAnchors(d).map((a) => a.siteWorkId), ['1', '4242', '5151'], 'every row is marked, the rules too: marks say only what is hoarded');

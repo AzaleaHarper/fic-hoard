@@ -85,10 +85,29 @@ function rowPairs(row: Element): Map<string, string> {
 /** The latest of the moments (unix seconds) found under `root`. */
 function latest(root: ParentNode | null | undefined, selector = 'time[data-timestamp]'): string | undefined {
   if (!root) return undefined;
-  const times = [...root.querySelectorAll(selector)]
-    .filter((t) => !t.closest('.structItem-cell--latest, .structItem-latest-reply'))
-    .map((t) => Number(t.getAttribute('data-timestamp') ?? t.getAttribute('data-time'))).filter((n) => n > 0);
-  return times.length ? unixToIsoDate(Math.max(...times)) : undefined;
+  return newest([...root.querySelectorAll(selector)]);
+}
+
+/** The latest of these moments, as a day. */
+function newest(times: Element[]): string | undefined {
+  const at = times.map((t) => Number(t.getAttribute('data-timestamp') ?? t.getAttribute('data-time'))).filter((n) => n > 0);
+  return at.length ? unixToIsoDate(Math.max(...at)) : undefined;
+}
+
+/**
+ * The newest day a list row tells of a story itself: when it began, and its threadmarks (a story
+ * library's row lists its latest ones, each a little row of its own, with its day). Not the
+ * latest reply: readers' comments are no update to the story.
+ */
+function rowUpdated(row: Element): string | undefined {
+  return newest(
+    [...row.querySelectorAll('time[data-timestamp]')].filter((t) => {
+      if (t.classList.contains('structItem-latestDate') || t.closest('.structItem-latest-reply')) return false;
+      // The row's own "latest" cell is its latest reply; a threadmark's, within it, is that threadmark's day.
+      const cell = t.closest('.structItem-cell--latest');
+      return !cell || cell.closest('.structItem') !== row;
+    }),
+  );
 }
 
 export function xenforo(forum: Forum): SiteAdapter {
@@ -210,8 +229,12 @@ export function xenforo(forum: Forum): SiteAdapter {
         chaptersPlanned: status ? (complete ? count : null) : undefined,
         complete,
         publishedAt: latest(created) ?? latest(own(doc, '.p-description')),
-        // The newest threadmark the forum lists in its menu of them, where the page has one.
-        updatedAt: latest(own(doc, '.block-outer-recent-threadmarks')),
+        // The reader's last page has the newest threadmark: its day is the fic's last update. (No
+        // other page says: the thread's menu of threadmarks gives no days.)
+        updatedAt:
+          readerPage(u.pathname) != null && !own(doc, 'a.pageNav-jump--next')
+            ? newest(marked(doc).flatMap((post) => [...post.querySelectorAll('[class*="message-attribution"] time[data-timestamp]')].filter((t) => !t.closest('.bbWrapper')).slice(0, 1)))
+            : undefined,
         series: [],
       };
       const here = placed(doc, u);
@@ -267,6 +290,8 @@ export function xenforo(forum: Forum): SiteAdapter {
         // A story library's row says how long the story is, and how many threadmarks it has.
         const about = rowPairs(row);
         const words = forumCount(about.get('words'));
+        // (The library's row has the writer's summary, whole, folded under its first lines.)
+        const summary = clean(own(row, '.structItem-story--summary .full-story-content')?.textContent);
         out.push({
           ...ref(id),
           title,
@@ -279,8 +304,8 @@ export function xenforo(forum: Forum): SiteAdapter {
           words: words.n,
           ...(words.n != null && words.rounded ? { wordsRounded: true } : {}),
           chaptersPosted: forumCount(about.get('threadmarks')).n,
-          // (Not the latest reply: readers' comments are no update to the story.)
-          updatedAt: latest(row, 'time[data-timestamp]:not(.structItem-latestDate)'),
+          ...(summary ? { summary } : {}),
+          updatedAt: rowUpdated(row),
           series: [],
         });
       }
