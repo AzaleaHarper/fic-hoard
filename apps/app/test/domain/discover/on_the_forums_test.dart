@@ -24,21 +24,6 @@ void main() {
     expect(siteSearchesWords('ffn'), isTrue);
   });
 
-  test("a forum's own search button: its library, or its title search", () {
-    expect(
-      siteSearch('sb', ''),
-      Uri.parse('https://forums.spacebattles.com/library/stories/'),
-    );
-    expect(
-      siteSearch('sv', 'lantern keeper'),
-      Uri.https('forums.sufficientvelocity.com', '/search/search', {
-        'keywords': 'lantern keeper',
-        'c[title_only]': '1',
-        'o': 'date',
-      }),
-    );
-  });
-
   test('the words are kept to by every word, whatever case and accents', () {
     const fic = 'The Lantern Keeper Quillfeather lighthouse world mira vell';
     expect(mentionsAll(fic, 'lantern'), isTrue);

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:fic_hoard/application/discover/discover.dart';
 import 'package:fic_hoard/application/hoard/hoard.dart';
 import 'package:fic_hoard/domain/discover/catalogue.dart';
-import 'package:fic_hoard/domain/discover/on_the_sites.dart';
+import 'package:fic_hoard/domain/discover/filters.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/discover/browse_filters.dart';
@@ -175,23 +175,27 @@ class _DiscoverPageState extends State<DiscoverPage> {
           _steering(context, discover)
         else ...[
           ..._filters(context, discover),
-          // (What is in the box as it is typed, not what was last asked:
-          // the sites can be asked at once.)
-          // (Not while the sites' own lists are the list: what each found
-          // is in it, and a site that found nothing offers its own page.)
-          if (list.runs.isEmpty || !discover.mixed)
-            ValueListenableBuilder<TextEditingValue>(
-              valueListenable: _search,
-              builder: (context, typed, _) => _OnTheSites(
-                words: typed.text,
-                // To start from: once something is typed, what matches it
-                // is what the reader is looking for, and it is not pushed
-                // down.
-                fandoms: typed.text.trim().isEmpty
-                    ? hoard.fandomsOn('ao3')
-                    : const [],
-              ),
-            ),
+          // Browse is one search, of every place ticked. To start from,
+          // the reader's own fandoms: one pressed is the search's fandom.
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _search,
+            builder: (context, typed, _) {
+              final chosen = Filters.parse(discover.query.filters);
+              final fandoms = typed.text.trim().isEmpty && chosen.fandom == null
+                  ? hoard.fandomsOn(null)
+                  : const <String>[];
+              return fandoms.isEmpty
+                  ? const SizedBox.shrink()
+                  : _YourFandoms(
+                      fandoms: fandoms,
+                      onChosen: (fandom) => _ask(
+                        discover.query.copyWith(
+                          filters: chosen.withFandom(fandom).line,
+                        ),
+                      ),
+                    );
+            },
+          ),
           if (list.runs.isNotEmpty && discover.mixed)
             const SizedBox(height: 12),
           _Heading(
@@ -485,58 +489,35 @@ class _DiscoverPageState extends State<DiscoverPage> {
 /// The end of a list: where it says it is looking, that there is no more,
 /// or why it could not go on. Coming near it is what fetches the next
 /// page.
-/// The fic sites themselves, from Browse: the same words searched there,
-/// and the reader's own fandoms, newest first. A fic site's page opens in
-/// the reader where the device has one (what is hoarded is marked, and
-/// the rest is a press away); elsewhere, in a browser of its own.
-class _OnTheSites extends StatelessWidget {
-  const new({required this.words, required this.fandoms});
+/// The reader's own fandoms, most kept first: one pressed is what Browse
+/// searches for, everywhere it searches.
+class _YourFandoms extends StatelessWidget {
+  const new({required this.fandoms, required this.onChosen});
 
-  /// What is typed in the search box.
-  final String words;
-
-  /// The reader's fandoms on Archive of Our Own, most kept first.
   final List<String> fandoms;
+  final ValueChanged<String> onChosen;
 
   @override
   Widget build(BuildContext context) {
     final said = AppLocalizations.of(context);
-    Widget link(Uri address, String name) => OutsideLink(
-      address,
-      builder: (context, open) =>
-          OutlinedButton(onPressed: open, child: Text(name)),
-    );
     return Padding(
       padding: const EdgeInsets.only(top: 12, bottom: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _Heading(said.browseOnSitesTitle),
+          Text(said.browseYourFandoms),
+          const SizedBox(height: 6),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              // (Short names: four sites' buttons stay one or two rows.)
-              for (final site in searchPlaces.where((p) => p != 'server'))
-                link(
-                  siteSearch(site, words),
-                  said.browseSearchOn(placeShortName(said, site)),
+              for (final fandom in fandoms)
+                OutlinedButton(
+                  onPressed: () => onChosen(fandom),
+                  child: Text(said.browseFandom(fandom)),
                 ),
             ],
           ),
-          if (fandoms.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(said.browseYourFandoms(said.siteAo3)),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final fandom in fandoms)
-                  link(ao3Fandom(fandom), said.browseFandom(fandom)),
-              ],
-            ),
-          ],
         ],
       ),
     );

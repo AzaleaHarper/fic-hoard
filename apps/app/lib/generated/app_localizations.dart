@@ -1702,17 +1702,11 @@ abstract class AppLocalizations {
   /// **'See them in your hoard'**
   String get browseSeeHoard;
 
-  /// No description provided for @browseOnSitesTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'On the sites'**
-  String get browseOnSitesTitle;
-
   /// No description provided for @browseYourFandoms.
   ///
   /// In en, this message translates to:
-  /// **'Your fandoms, newest first on {site}:'**
-  String browseYourFandoms(String site);
+  /// **'Your fandoms:'**
+  String get browseYourFandoms;
 
   /// No description provided for @browseFandom.
   ///
@@ -2067,12 +2061,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 match is} other{{count} matches are}} already in your hoard.'**
   String browseHave(int count);
-
-  /// No description provided for @browseSearchOn.
-  ///
-  /// In en, this message translates to:
-  /// **'Search {site}'**
-  String browseSearchOn(String site);
 
   /// No description provided for @browseSearchIn.
   ///

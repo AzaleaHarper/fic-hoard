@@ -115,14 +115,17 @@ StoryPage storyPage(
 );
 
 /// A chapter as read out of a page: two lines, or [paragraphs] of them
-/// for one longer than a screen.
+/// for one longer than a screen. The chapters either side are [at] their
+/// addresses (Archive of Our Own's, unless said).
 Chapter chapterOf(
   Map<String, dynamic> fic,
   int here, {
   bool whole = false,
   int paragraphs = 2,
+  Uri Function(int chapter)? at,
 }) {
   final posted = fic['chaptersPosted'] as int;
+  final address = at ?? (int chapter) => ao3Chapter(fic, chapter);
   ChapterPart part(int number) => ChapterPart(
     title: 'Chapter $number',
     text: [
@@ -144,8 +147,8 @@ Chapter chapterOf(
     here: here,
     of: posted,
     parts: whole ? [for (var at = 1; at <= here; at++) part(at)] : [part(here)],
-    previous: !whole && here > 1 ? ao3Chapter(fic, here - 1) : null,
-    next: !whole && here < posted ? ao3Chapter(fic, here + 1) : null,
+    previous: !whole && here > 1 ? address(here - 1) : null,
+    next: !whole && here < posted ? address(here + 1) : null,
   );
 }
 
@@ -291,9 +294,17 @@ class FakeSite implements SiteView {
   }
 
   void _show(Uri address) {
+    final before = showing;
     history.add(address);
     shown.value = address;
     wentTo = null;
+    // Only the "#" changing is the same page: as on a phone, nothing says
+    // a page started or finished.
+    if (before != null &&
+        before != address &&
+        before.removeFragment() == address.removeFragment()) {
+      return;
+    }
     events?.pageStarted();
     if (!slow) events?.pageFinished();
   }

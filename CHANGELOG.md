@@ -14,13 +14,18 @@
   chosen) and keeps it to the words typed, because a guest's search there
   is of every thread, stories or not. They start unticked: each place
   ticked is a page read out of sight at every search.
-- **Search in** is a row of small chips with short names (Your server,
-  AO3, FFN, SB, SV), filled where ticked; the sites' own search buttons
-  say the short names too.
+- **Browse is one search.** It searches every place ticked under
+  **Search in** (a row of small chips: Your server, AO3, FFN, SB, SV) and
+  lists what they found together. The separate "Search AO3" / "Search
+  FFN" buttons are gone. **Your fandoms** (from every site, most kept
+  first) now set the fandom of that one search instead of opening a site.
 - A forum's card says only what the forum does: no rating squares, its
   words and threadmarks, the day of its newest threadmark (not of the
   latest reply), and no "In progress", which the forums' lists do not
   say.
+- The reader: going on to a chapter on the same page of a forum (where
+  only the "#" of the address changes and nothing loads) now shows that
+  chapter.
 - Server: a report that says nothing of how many chapters there are to be
   (a forum's later reader pages and its lists) no longer makes a finished
   fic unfinished.

@@ -202,9 +202,13 @@ class Reader extends ChangeNotifier implements SiteEvents {
 
   // --- the page ---
 
+  /// Where the page was at the last look.
+  Uri? _lookedAt;
+
   @override
   void pageStarted() {
     _page++;
+    _lookedAt = null;
     _finished = false;
     _askedChapter = false;
     _asked = false;
@@ -303,9 +307,21 @@ class Reader extends ChangeNotifier implements SiteEvents {
   }
 
   Future<void> _look() async {
-    final page = _page;
+    var page = _page;
     final address = await _site.address();
     if (_gone(page) || address == null || !isStorySite(address)) return;
+    // Another chapter on the same page (a forum's reader: only the "#"
+    // changes) loads nothing, so nothing says a page started: it is a new
+    // page all the same, and already loaded.
+    final before = _lookedAt;
+    if (before != null &&
+        before != address &&
+        before.removeFragment() == address.removeFragment()) {
+      pageStarted();
+      _finished = true;
+      page = _page;
+    }
+    _lookedAt = address;
     final seen = await _site.look();
     if (_gone(page) || seen == null) return;
     switch (seen) {

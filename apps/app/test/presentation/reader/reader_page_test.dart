@@ -9,7 +9,6 @@ import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/reader/reader_settings.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
-import 'package:fic_hoard/domain/discover/on_the_sites.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
@@ -529,6 +528,37 @@ void main() {
       expect(phone.site.showing, ao3Chapter(longWay, 5));
     });
 
+    testWidgets('goes on to the next chapter on the same page of a story '
+        'forum, where only the "#" changes and nothing loads', (tester) async {
+      final thread = fic(
+        site: 'sb',
+        id: '4242',
+        title: 'The Lantern Keeper',
+        chapters: 14,
+        planned: null,
+      );
+      Uri on(int n) => Uri.parse(
+        'https://forums.spacebattles.com/threads/4242/reader/page-2'
+        '#chapter-$n',
+      );
+      for (final n in [11, 12]) {
+        phone.site.put(
+          on(n),
+          storyPage(thread, here: n),
+          chapter: chapterOf(thread, n, at: on),
+        );
+      }
+      await read(tester, on(11));
+      expect(find.text('Chapter 11'), findsOneWidget);
+
+      await press(tester, 'Go to next chapter');
+      await seconds(tester, 2);
+
+      expect(phone.site.showing, on(12));
+      expect(find.text('Chapter 12'), findsOneWidget);
+      expect(find.text('Chapter 11'), findsNothing);
+    });
+
     testWidgets('says “Loading…” until there is a chapter to draw', (
       tester,
     ) async {
@@ -837,47 +867,6 @@ void main() {
       expect(onTopIs(tester), ['Go back', 'Open in browser']);
       await pressOn(tester, find.byTooltip('Open menu'));
       expect(items(tester), ['Close reader']);
-    });
-
-    testWidgets("is reached from Browse: a fandom of the reader's opens "
-        'in the reader, not a browser, and "Go back" is Browse again', (
-      tester,
-    ) async {
-      final fandom = ao3Fandom('Sherlock Holmes - Arthur Conan Doyle');
-      phone.site.put(
-        fandom,
-        ListingPage(
-          site: 'ao3',
-          fics: [for (final fic in listed) Listed(idOf(fic), fic)],
-        ),
-      );
-      await pumpApp(
-        tester,
-        hoard: hoard,
-        store: store,
-        location: '/discover/browse',
-        reader: phone.reader,
-      );
-
-      await press(tester, 'Browse Sherlock Holmes - Arthur Conan Doyle');
-      await seconds(tester, 2);
-
-      expect(find.byType(ReaderPage), findsOneWidget);
-      expect(
-        find.text('The site’s page at $fandom').hitTestable(),
-        findsOneWidget,
-      );
-      expect(
-        find.text('2 of the 5 fics on this page are hoarded.'),
-        findsOneWidget,
-      );
-      expect(phone.inBrowser, isEmpty);
-
-      await onTop(tester, 'Go back');
-
-      expect(find.byType(ReaderPage), findsNothing);
-      expectOpenPlace(tester, 'Discover');
-      expect(find.text('On the sites'), findsOneWidget);
     });
 
     testWidgets('is hoarded whole, on the shelf the reader chooses', (

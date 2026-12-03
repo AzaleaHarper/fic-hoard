@@ -1,5 +1,5 @@
-/// Where something looked for is found on the fic sites themselves: their
-/// own search, and a fandom's own list of fics.
+/// Where Browse reads the fic sites' own lists: their searches, and a
+/// fandom's own list of fics.
 library;
 
 import 'package:fic_hoard/domain/discover/filters.dart';
@@ -15,39 +15,6 @@ const _forums = {
 /// cannot (a guest's search there is of every thread, stories or not):
 /// what it lists is kept to the words by the app.
 bool siteSearchesWords(String site) => !_forums.containsKey(site);
-
-/// The site's own search for [words] (`ao3`, `ffn`, `sb`, `sv`); with no
-/// words, the site's search page, to be filled in there.
-Uri siteSearch(String site, String words) {
-  final typed = words.trim();
-  final forum = _forums[site];
-  if (forum != null) {
-    // Its story library to browse; with words, its own search (of titles,
-    // newest first), as its search box would.
-    return typed.isEmpty
-        ? Uri.https(forum, '/library/stories/')
-        : Uri.https(forum, '/search/search', {
-            'keywords': typed,
-            'c[title_only]': '1',
-            'o': 'date',
-          });
-  }
-  // (No words, no query at all: not even an empty one.)
-  return site == 'ao3'
-      ? Uri.https(
-          'archiveofourown.org',
-          '/works/search',
-          typed.isEmpty ? null : {'work_search[query]': typed},
-        )
-      : Uri.https(
-          'www.fanfiction.net',
-          '/search/',
-          // (As the site's own search form asks: `ready` says it was sent.)
-          typed.isEmpty
-              ? null
-              : {'keywords': typed, 'ready': '1', 'type': 'story'},
-        );
-}
 
 /// The site's own search for [words], newest update first: what is read
 /// out of sight to search the sites with the reader's catalogue.

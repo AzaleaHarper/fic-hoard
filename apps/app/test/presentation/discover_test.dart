@@ -26,11 +26,6 @@ const _barricadeWhy =
     'Shares the fandom Les Misérables - Victor Hugo and the fandom '
     'Les Misérables (2012) with Three Rooms.';
 const _steering = 'What steers your suggestions';
-const _onAo3 =
-    'https://archiveofourown.org/works/search'
-    '?work_search%5Bquery%5D=slow+burn';
-const _onFfn =
-    'https://www.fanfiction.net/search/?keywords=slow+burn&ready=1&type=story';
 
 /// "2 suggestions", "1 unhoarded fic": the line that counts a list.
 final _count = RegExp(r'^\d+ (suggestions?|unhoarded fics?)$');
@@ -960,41 +955,25 @@ void main() {
       );
     });
 
-    testWidgets('a search can be carried on where the fics are posted', (
-      tester,
-    ) async {
+    testWidgets('Browse is one search: no button sends the reader off to '
+        'search one site on its own', (tester) async {
       await browse(tester);
+      expect(find.text('On the sites'), findsNothing);
       await searchCatalogue(tester, 'slow burn');
 
-      await press(tester, 'Search AO3');
-      await press(tester, 'Search FFN');
-
-      expect(opened, [_onAo3, _onFfn]);
-    });
-
-    testWidgets("with nothing typed, the sites' own search is a press "
-        'away, to be filled in there', (tester) async {
-      await browse(tester);
-
-      expect(find.text('On the sites'), findsOneWidget);
-      await press(tester, 'Search AO3');
-      await press(tester, 'Search FFN');
-
-      expect(opened, [
-        'https://archiveofourown.org/works/search',
-        'https://www.fanfiction.net/search/',
-      ]);
-    });
-
-    testWidgets("the reader's own fandoms on Archive of Our Own, the one "
-        'with most fics in the hoard first, each open at its newest fics '
-        'there', (tester) async {
-      await browse(tester);
-
-      await expectShown(
-        tester,
-        'Your fandoms, newest first on Archive of Our Own:',
+      expect(
+        find.textContaining(RegExp('^Search (AO3|FFN|SB|SV)')),
+        findsNothing,
       );
+      expect(opened, isEmpty);
+    });
+
+    testWidgets("the reader's own fandoms, from every site, the one with "
+        'most fics in the hoard first: one pressed is the fandom searched '
+        'for, everywhere Browse searches', (tester) async {
+      await browse(tester);
+
+      await expectShown(tester, 'Your fandoms:');
       final fandoms = [
         for (final button in tester.widgetList<OutlinedButton>(
           find.ancestor(
@@ -1004,19 +983,25 @@ void main() {
         ))
           (button.child! as Text).data!,
       ];
-      // (A fandom only read on FanFiction.Net is not one: its page there
-      // cannot be told from its name.)
-      expect(fandoms, [
-        'Browse Sherlock Holmes - Arthur Conan Doyle',
-        'Browse Les Misérables - Victor Hugo',
-      ]);
+      expect(fandoms, contains('Browse Les Misérables - Victor Hugo'));
 
       await press(tester, 'Browse Les Misérables - Victor Hugo');
 
-      const lesMis =
-          'https://archiveofourown.org/tags/Les%20Mis%C3%A9rables'
-          '%20-%20Victor%20Hugo/works';
-      expect(opened, [lesMis]);
+      expect(opened, isEmpty, reason: 'no site opens on its own');
+      await tester.pumpAndSettle();
+      // (The filters say so, as if it had been chosen there.)
+      expect(find.text('Filters (1 chosen)'), findsOneWidget);
+      await openFilters(tester);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is TextField &&
+              w.controller?.text == 'fandom:"Les Misérables - Victor Hugo"',
+        ),
+        findsOneWidget,
+      );
+      // (Chosen, it is the search's: the shortcuts step aside.)
+      expect(find.text('Your fandoms:'), findsNothing);
     });
 
     testWidgets('nothing matching says so, without claiming there is '

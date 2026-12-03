@@ -1266,12 +1266,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseSeeHoard => 'See them in your hoard';
 
   @override
-  String get browseOnSitesTitle => 'On the sites';
-
-  @override
-  String browseYourFandoms(String site) {
-    return 'Your fandoms, newest first on $site:';
-  }
+  String get browseYourFandoms => 'Your fandoms:';
 
   @override
   String browseFandom(String fandom) {
@@ -1547,11 +1542,6 @@ class AppLocalizationsEn extends AppLocalizations {
       one: '1 match is',
     );
     return '$_temp0 already in your hoard.';
-  }
-
-  @override
-  String browseSearchOn(String site) {
-    return 'Search $site';
   }
 
   @override

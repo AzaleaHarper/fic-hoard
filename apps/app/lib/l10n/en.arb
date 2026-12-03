@@ -732,15 +732,7 @@
   "browseShortest": "Shortest first",
   "browseTitle": "Title, A to Z",
   "browseSeeHoard": "See them in your hoard",
-  "browseOnSitesTitle": "On the sites",
-  "browseYourFandoms": "Your fandoms, newest first on {site}:",
-  "@browseYourFandoms": {
-    "placeholders": {
-      "site": {
-        "type": "String"
-      }
-    }
-  },
+  "browseYourFandoms": "Your fandoms:",
   "browseFandom": "Browse {fandom}",
   "@browseFandom": {
     "placeholders": {
@@ -937,14 +929,6 @@
       "count": {
         "type": "int",
         "format": "decimalPattern"
-      }
-    }
-  },
-  "browseSearchOn": "Search {site}",
-  "@browseSearchOn": {
-    "placeholders": {
-      "site": {
-        "type": "String"
       }
     }
   },
