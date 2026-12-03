@@ -244,10 +244,13 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('A Favourite'),
       300,
+      // (The page's own: found again at every step, as the one around
+      // "First Listed" would not be once that has scrolled away.)
       scrollable: find
-          .ancestor(
-            of: find.text('First Listed'),
-            matching: find.byType(Scrollable),
+          .byWidgetPredicate(
+            (widget) =>
+                widget is Scrollable &&
+                widget.axisDirection == AxisDirection.down,
           )
           .first,
     );
