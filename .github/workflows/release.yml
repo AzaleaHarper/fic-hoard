@@ -50,6 +50,9 @@ jobs:
           distribution: temurin
           # (What checks a release build needs this one or newer to run on.)
           java-version: '21'
+      # What Gradle fetches comes from main's runs where it can (a tag reads main's cache); a
+      # source that turns the build away is asked again (tool/fetch-retry.sh).
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -59,7 +62,7 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           test "$(sed -n 's/^version: \([^+]*\)+.*/\1/p' pubspec.yaml)" = "$version" || { echo "apps/app/pubspec.yaml is not version $version"; exit 1; }
       - run: flutter pub get --enforce-lockfile
-      - run: flutter build apk --release
+      - run: bash tool/fetch-retry.sh flutter build apk --release
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: app-built

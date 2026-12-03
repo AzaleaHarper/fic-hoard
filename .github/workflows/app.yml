@@ -164,18 +164,19 @@ jobs:
             tests/script/out
           if-no-files-found: ignore
           retention-days: 14
-      - run: flutter build apk --debug
+      # (Each Gradle build through tool/fetch-retry.sh: tried again when Maven turns it away.)
+      - run: bash tool/fetch-retry.sh flutter build apk --debug
       # The little that only Android can do for the app (taking what is shared to it, saving a
       # file where the reader chooses) is the app's own code: its tests.
       - name: The app's own Android code
-        run: ./gradlew :app:testDebugUnitTest
+        run: bash ../tool/fetch-retry.sh ./gradlew :app:testDebugUnitTest
         working-directory: apps/app/android
       # The app as a release makes it: built with no key near it, then signed and checked by the
       # script the release uses (tool/sign-apk.sh), here with a key made for this run and thrown
       # away with it. A key other than the one named must be refused, and nothing handed back.
       - name: The app as released, signed as the release signs it
         run: |
-          flutter build apk --release
+          bash tool/fetch-retry.sh flutter build apk --release
           built=build/app/outputs/flutter-apk/app-release.apk
           export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/run-only.keystore" ANDROID_KEYSTORE_PASSWORD=run-only ANDROID_KEY_ALIAS=fichoard ANDROID_KEY_PASSWORD=run-only
           keytool -genkeypair -keystore "$ANDROID_KEYSTORE_FILE" -storepass run-only -keypass run-only -alias fichoard -keyalg RSA -keysize 2048 -validity 2 -dname "CN=run only"
@@ -254,7 +255,7 @@ jobs:
       # The app before this one (apps/android), built for testing, at the version people have:
       # the test installs it, and then this app over it, as its update will arrive on a phone.
       - name: Build the app before this one
-        run: npm run build && gradle -p apps/android :app:assembleDebug -PappVersion=0.13.0 --no-daemon
+        run: npm run build && bash apps/app/tool/fetch-retry.sh gradle -p apps/android :app:assembleDebug -PappVersion=0.13.0 --no-daemon
       # This app for the browser, as the server serves it: the app before this one shows the
       # server's pages, so on a phone its update has not reached it shows this.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
