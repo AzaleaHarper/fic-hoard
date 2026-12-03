@@ -305,6 +305,22 @@ void main() {
     expect(sites.asked, isEmpty);
   });
 
+  test('where what reads a page is too old to, the sites are not '
+      'searched; once it is updated, they are', () async {
+    sites.readable = false;
+    await search('lantern');
+    expect(discover.searchesSites, isFalse);
+    expect(discover.list(_browse).runs, isEmpty);
+    expect(sites.asked, isEmpty);
+
+    // Updated from the phone's store meanwhile: the next visit asks.
+    sites.readable = true;
+    await discover.visit(_browse);
+    expect(discover.searchesSites, isTrue);
+    await discover.reload(_browse);
+    expect(sites.asked, [_ao3, _ffn]);
+  });
+
   test('the sites are asked once the search has stayed as it is', () async {
     discover = make(siteWait: const Duration(milliseconds: 200));
     await discover.visit(_browse);

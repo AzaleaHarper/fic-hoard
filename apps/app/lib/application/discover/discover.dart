@@ -172,8 +172,10 @@ class Discover extends ChangeNotifier {
   /// of a site is not loaded for each word on its way to being typed.
   final Duration siteWait;
 
-  /// True where the device can search the fic sites themselves.
-  bool get searchesSites => _lister != null;
+  /// True where the device can search the fic sites themselves: it has
+  /// what reads their pages, new enough to read them with.
+  bool get searchesSites => _lister != null && _sitesReadable;
+  bool _sitesReadable = false;
 
   /// Where Browse searches ([searchPlaces]), as the reader ticked it.
   Set<String> get searchIn => _searchIn;
@@ -183,7 +185,7 @@ class Discover extends ChangeNotifier {
   /// True when Browse is a search of the sites with the catalogue: one
   /// list, newest update first.
   bool get mixed =>
-      _lister != null &&
+      searchesSites &&
       _query.q.isNotEmpty &&
       _searchIn.any((place) => place != 'server');
 
@@ -255,8 +257,15 @@ class Discover extends ChangeNotifier {
       await null;
       if (_disposed) return;
       final list = this.list(view);
-      if (view == DiscoverView.browse && !_searchInLoaded) {
-        await _loadSearchIn();
+      if (view == DiscoverView.browse) {
+        if (!_searchInLoaded) await _loadSearchIn();
+        // (Asked at each visit: what reads the pages may have been
+        // updated since.)
+        final readable = await _lister?.usable() ?? false;
+        if (readable != _sitesReadable) {
+          _sitesReadable = readable;
+          _changed();
+        }
       }
       await Future.wait([
         if ((!list.loaded || list.stale) && !list.loading) reload(view),

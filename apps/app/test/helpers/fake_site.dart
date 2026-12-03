@@ -330,6 +330,12 @@ class FakeLister implements SiteLister {
   /// While set, every read waits for it.
   Completer<void>? hold;
 
+  /// False: what reads a page on this phone is too old to.
+  bool readable = true;
+
+  @override
+  Future<bool> usable() async => readable;
+
   /// Puts [page] at [address]; null: the site does not answer there.
   void put(Uri address, SitePage? page) => _pages[address] = page;
 

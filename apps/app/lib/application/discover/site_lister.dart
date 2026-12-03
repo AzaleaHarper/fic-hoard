@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fic_hoard/application/reader/site_view.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/reader/story_site.dart';
+import 'package:fic_hoard/domain/reader/web_view_part.dart';
 
 /// Reads a fic site's own list of fics (its search) out of the reader's
 /// sight, as the reader's window on the site would read it: on the
@@ -14,6 +15,11 @@ abstract interface class SiteLister {
   /// something first). Null: it did not answer in time, or the same site
   /// was asked for another page meanwhile.
   Future<SitePage?> read(Uri address);
+
+  /// True when the device can read a site's page now. (On Android, what
+  /// shows a page can be too old to run what reads it; it can be updated
+  /// at any time.)
+  Future<bool> usable();
 }
 
 /// A [SiteLister] over windows on the sites that are never shown: one for
@@ -22,11 +28,16 @@ abstract interface class SiteLister {
 class HiddenSiteLister implements SiteLister {
   new(
     this._window, {
+    this._webView,
     this.within = const Duration(seconds: 20),
     this.settle = const Duration(seconds: 3),
   });
 
   final SiteView Function() _window;
+
+  /// What shows a site's page on this device, where it is a part with a
+  /// version of its own (Android's): asked each time.
+  final Future<WebViewPart?> Function()? _webView;
 
   /// How long a site has to show its list.
   final Duration within;
@@ -38,6 +49,12 @@ class HiddenSiteLister implements SiteLister {
 
   final _windows = <String, _Window>{};
   final _turns = <String, int>{};
+
+  @override
+  Future<bool> usable() async {
+    final part = await _webView?.call();
+    return part == null || !part.tooOld;
+  }
 
   @override
   Future<SitePage?> read(Uri address) async {

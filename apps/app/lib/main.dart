@@ -116,7 +116,10 @@ Future<void> main() async {
               webView: webViewPartHere,
               // Windows of their own, never shown, for Browse to read the
               // sites' searches in.
-              lister: HiddenSiteLister(() => site().view),
+              lister: HiddenSiteLister(
+                () => site().view,
+                webView: webViewPartHere,
+              ),
             ),
       openedLinks: links,
       pickFile: pickListFile,
