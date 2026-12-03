@@ -176,12 +176,14 @@ class AWholeRun(unittest.TestCase):
         app.executescript("""
             CREATE TABLE user (id INTEGER PRIMARY KEY, name TEXT);
             CREATE TABLE kobo_reading_state (id INTEGER PRIMARY KEY, user_id INTEGER, book_id INTEGER, last_modified TEXT);
-            CREATE TABLE kobo_bookmark (id INTEGER PRIMARY KEY, kobo_reading_state_id INTEGER, progress_percent REAL);
+            CREATE TABLE kobo_bookmark (id INTEGER PRIMARY KEY, kobo_reading_state_id INTEGER, progress_percent REAL,
+                                        location_source TEXT, content_source_progress_percent REAL);
             CREATE TABLE book_read_link (id INTEGER PRIMARY KEY, book_id INTEGER, user_id INTEGER, read_status INTEGER);
             INSERT INTO user (id, name) VALUES (1, 'reader'), (2, 'somebody else');
             INSERT INTO kobo_reading_state (id, user_id, book_id, last_modified) VALUES
               (10, 1, 1, '2026-03-04 05:06:07.000000'), (11, 1, 2, '2026-03-05 05:06:07.000000'), (12, 2, 7, '2026-03-06 05:06:07.000000');
-            INSERT INTO kobo_bookmark (kobo_reading_state_id, progress_percent) VALUES (10, 50.0), (11, 100.0), (12, 80.0);
+            INSERT INTO kobo_bookmark (kobo_reading_state_id, progress_percent, location_source, content_source_progress_percent) VALUES
+              (10, 50.0, 'OEBPS/file0003.xhtml', 40.0), (11, 100.0, 'OEBPS/file0010.xhtml', 91.0), (12, 80.0, 'OEBPS/file0002.xhtml', 10.0);
             INSERT INTO book_read_link (book_id, user_id, read_status) VALUES (1, 1, 2), (2, 1, 1), (7, 2, 2);
         """)
         app.commit()
@@ -221,7 +223,10 @@ class AWholeRun(unittest.TestCase):
         self.dir.cleanup()
 
     def by_fic(self):
-        return {b["work"]["siteWorkId"]: (m, p, b) for m, p, b in self.sent}
+        return {b["work"]["siteWorkId"]: (m, p, b) for m, p, b in self.sent if not p.endswith("/place")}
+
+    def places(self):
+        return [(p, b) for m, p, b in self.sent if m == "PUT" and p.endswith("/place")]
 
     def test_what_is_reported_for_each_book(self):
         state = {}
@@ -246,6 +251,31 @@ class AWholeRun(unittest.TestCase):
         self.assertEqual((method, path), ("PUT", "/library"))
         self.assertEqual(sorted(theirs), ["meta", "work"])
 
+    def test_where_inside_its_chapter_a_book_is_open_is_sent_too(self):
+        kb.run({}, dry=False)
+        # 101 is open in its third chapter's file, 40% through it. 202 is finished: no place. 707
+        # is somebody else's reading: nothing of it.
+        self.assertEqual(self.places(), [("/library/ao3/101/place", {"chapter": 3, "fraction": 0.4, "at": "2026-03-04T05:06:07Z"})])
+        # After the progress it goes with.
+        self.assertEqual([p for _, p, b in self.sent if b.get("work", {}).get("siteWorkId") == "101" or p.endswith("/101/place")], ["/progress", "/library/ao3/101/place"])
+
+    def test_a_file_that_is_not_a_chapter_says_nothing_of_a_place(self):
+        for source in ("OEBPS/title_page.xhtml", "OEBPS/file0009.xhtml", "text/part0003.html", ""):
+            self.assertIsNone(kb.place_in(source, 50.0, 4), source)  # (file0009: this copy has 4 chapters)
+        self.assertEqual(kb.place_in("OEBPS/file0004.xhtml", 100.0, 4), (4, 1.0))
+        self.assertIsNone(kb.place_in("OEBPS/file0002.xhtml", None, 4))
+
+    def test_reading_on_inside_a_chapter_is_sent_on_the_next_run(self):
+        state = {}
+        kb.run(state, dry=False)
+        self.sent.clear()
+        app = sqlite3.connect(os.environ["CALIBRE_WEB_DB"])
+        app.execute("UPDATE kobo_bookmark SET content_source_progress_percent = 82.0 WHERE kobo_reading_state_id = 10")
+        app.commit()
+        app.close()
+        kb.run(state, dry=False)
+        self.assertEqual(self.places(), [("/library/ao3/101/place", {"chapter": 3, "fraction": 0.82, "at": "2026-03-04T05:06:07Z"})])
+
     def test_what_describes_a_fic_is_sent_and_nothing_about_the_reader(self):
         kb.run({}, dry=False)
         meta = self.by_fic()["101"][2]["meta"]
@@ -269,7 +299,7 @@ class AWholeRun(unittest.TestCase):
         app.commit()
         app.close()
         kb.run(state, dry=False)
-        self.assertEqual([(b["work"]["siteWorkId"], b["fraction"]) for _, _, b in self.sent], [("101", 0.75)])
+        self.assertEqual([(b["work"]["siteWorkId"], b["fraction"]) for _, p, b in self.sent if not p.endswith("/place")], [("101", 0.75)])
 
     def test_a_dry_run_sends_nothing_and_remembers_nothing(self):
         state = {}
@@ -288,7 +318,8 @@ class AWholeRun(unittest.TestCase):
             self.call.start()
         self.assertEqual(state, {})
         self.assertEqual(kb.run(state, dry=False), 0)
-        self.assertEqual(len(self.sent), 4)
+        self.assertEqual(len(self.by_fic()), 4)
+        self.assertEqual(len(self.places()), 1)
 
     def test_a_user_calibre_web_does_not_have_stops_the_run(self):
         with mock.patch.dict(os.environ, {"CALIBRE_WEB_USER": "nobody"}):

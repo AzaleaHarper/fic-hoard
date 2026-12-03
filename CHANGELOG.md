@@ -26,6 +26,8 @@
 - The reader: going on to a chapter on the same page of a forum (where
   only the "#" of the address changes and nothing loads) now shows that
   chapter.
+- Kobo bridge: where you are inside a chapter is sent as well as how far
+  through the book, so the app opens the chapter where the Kobo left it.
 - Server: a report that says nothing of how many chapters there are to be
   (a forum's later reader pages and its lists) no longer makes a finished
   fic unfinished.

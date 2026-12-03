@@ -19,6 +19,9 @@ makes are all a bridge needs ([docs/API.md](../../docs/API.md)).
 - A fanfiction book you have started on the Kobo is reported with how far
   through it you are. The server turns that into a chapter. Progress only
   ever moves forward, so a late sync cannot undo reading done elsewhere.
+- Where you are inside the chapter is sent too (in a copy FanFicFare made,
+  each chapter is a file of its own, and the Kobo says how far through
+  that file you are), so the app opens the chapter where you stopped.
 - A book you have finished is marked finished.
 - A book on the Kobo that you have not opened is put on your To read shelf.
   The bridge takes that to be every fic in the calibre library (calibre-web
@@ -74,8 +77,8 @@ To withdraw the bridge's access, remove its token on the Account screen.
 To your Fic Hoard server, over the address you give it, and nowhere else:
 
 - which fic (site and fic number), how far through your copy you are,
-  how many chapters your copy has, when the Kobo last synced it, and the
-  word "kobo-bridge";
+  how many chapters your copy has, which chapter you are in and how far
+  through it, when the Kobo last synced it, and the word "kobo-bridge";
 - what describes the fic, so the server knows it without visiting the
   site: title, authors, fandoms, pairings, characters, tags, warnings,
   rating, language, word and chapter counts, the dates it was posted and

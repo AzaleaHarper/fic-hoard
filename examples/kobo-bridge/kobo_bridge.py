@@ -41,6 +41,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
 from pathlib import Path
@@ -172,8 +173,28 @@ def calibre_books():
     return {b: k for b, k in books.items() if k}
 
 
+# FanFicFare writes chapter N of a fic as its own file, OEBPS/file000N.xhtml.
+CHAPTER_FILE = re.compile(r"(?:^|/)file(\d{4})\.xhtml$")
+
+
+def place_in(source, percent, chapters):
+    """Where in the fic the Kobo has the reader: (chapter, fraction through it), or None.
+
+    The Kobo says which file of the book it is in and how far through that file. In a copy
+    FanFicFare made, a file is a chapter; anything else (the title page, a book some other
+    tool made) says nothing about a chapter, and nothing is sent."""
+    m = CHAPTER_FILE.search(source or "")
+    if not m or percent is None:
+        return None
+    chapter = int(m.group(1))
+    if not 1 <= chapter <= chapters:
+        return None
+    return chapter, max(0.0, min(1.0, percent / 100))
+
+
 def kobo_rows():
-    """[(site, id), percent or None, last synced, read status] for every such book."""
+    """[(site, id), percent or None, last synced, read status, (file, percent through it) or None]
+    for every such book."""
     books = calibre_books()
     if not books:
         return []
@@ -183,17 +204,20 @@ def kobo_rows():
         sys.exit("CALIBRE_WEB_USER: calibre-web has no user of that name.")
     user = row[0]
     marks = ",".join("?" * len(books))
+    # Where in the book, file and all: calibre-web keeps it beside the percentage (older ones do not).
+    columns = {r[1] for r in app.execute("PRAGMA table_info(kobo_bookmark)")}
+    within = "b.location_source, b.content_source_progress_percent" if {"location_source", "content_source_progress_percent"} <= columns else "NULL, NULL"
     progress = {
-        b: (pct, mod)
-        for b, pct, mod in app.execute(
-            "SELECT rs.book_id, b.progress_percent, rs.last_modified FROM kobo_reading_state rs "
+        b: (pct, mod, None if source is None else (source, through))
+        for b, pct, mod, source, through in app.execute(
+            f"SELECT rs.book_id, b.progress_percent, rs.last_modified, {within} FROM kobo_reading_state rs "
             "JOIN kobo_bookmark b ON b.kobo_reading_state_id = rs.id "
             f"WHERE rs.user_id = ? AND rs.book_id IN ({marks})", (user, *books))
     }
     # calibre-web read_status: 0 unread, 1 finished, 2 in progress
     status = dict(app.execute(f"SELECT book_id, read_status FROM book_read_link WHERE user_id = ? AND book_id IN ({marks})", (user, *books)))
     app.close()
-    return [(key, *progress.get(b, (None, None)), status.get(b, 0)) for b, key in books.items()]
+    return [(key, *progress.get(b, (None, None, None))[:2], status.get(b, 0), progress.get(b, (None, None, None))[2]) for b, key in books.items()]
 
 
 def call(tok, method, path, body=None):
@@ -308,12 +332,13 @@ def run(state, dry):
     details = story_details()
     tok = token()
     sent = failed = 0
-    for key, pct, mod, read in kobo_rows():
+    for key, pct, mod, read, where in kobo_rows():
         known = details.get(key)
         if not known:
             continue  # no metadata file: nothing reliable to say about its chapters
         meta, chapters, mtime = known
-        sig = [pct, read, mtime]
+        place = place_in(*where, chapters) if where and read != 1 and (pct or 0) > 0 else None
+        sig = [pct, read, mtime] + ([list(place)] if place else [])
         name = f"{key[0]}:{key[1]}"
         if state.get(name) == sig:
             continue
@@ -333,13 +358,20 @@ def run(state, dry):
             body = {"work": work, "meta": meta}  # on the Kobo, unread: make sure it is in the hoard
             method, path = "PUT", "/library"
         if dry:
-            log(f"DRY {method} {path} {name} " + json.dumps({k: v for k, v in body.items() if k not in ("meta", "work")}))
+            log(f"DRY {method} {path} {name} " + json.dumps({k: v for k, v in body.items() if k not in ("meta", "work")}) + (f" + place ch {place[0]} at {round(place[1] * 100)}%" if place else ""))
             continue
         try:
             r = call(tok, method, path, body)
+            said = f"{name}: {r['status']} ch {r['lastChapter']}/{r['work']['chaptersPosted']}" + (" (moved)" if r.get("moved") else "")
+            if place:
+                # Where inside the chapter: the app opens it there. (Not progress: it marks nothing read.)
+                chapter, through = place
+                at = {"chapter": chapter, "fraction": round(through, 4), **({"at": iso(mod)} if iso(mod) else {})}
+                call(tok, "PUT", f"/library/{urllib.parse.quote(key[0], safe='')}/{urllib.parse.quote(key[1], safe='')}/place", at)
+                said += f", in ch {chapter} at {round(through * 100)}%"
             state[name] = sig
             sent += 1
-            log(f"{name}: {r['status']} ch {r['lastChapter']}/{r['work']['chaptersPosted']}" + (" (moved)" if r.get("moved") else ""))
+            log(said)
         except (RuntimeError, OSError) as e:
             failed += 1
             log(f"REPORT FAILED {name}: {e}")
