@@ -225,10 +225,14 @@ void main() {
     await goTo(tester, 'Discover');
     await press(tester, find.text('Browse'));
 
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Search your server and the sites'),
-      'listed',
+    // (Whether this phone can read the sites is asked as Browse opens: the
+    // box says it searches them once the answer is in.)
+    final box = find.widgetWithText(
+      TextField,
+      'Search your server and the sites',
     );
+    await shows(tester, box);
+    await tester.enterText(box, 'listed');
     await tester.testTextInput.receiveAction(TextInputAction.search);
 
     // (The invented search pages list two fics each; Archive of Our Own's

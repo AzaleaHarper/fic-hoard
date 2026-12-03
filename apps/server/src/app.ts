@@ -2,7 +2,7 @@ import type { WorkMeta, WorkRef } from '@fic-hoard/core';
 import { authenticate, countInvitesBy, createInvite, deleteInvite, hashPassword, issueToken, listInvites, unusedInvite, useInvite, verifyPasswordOf } from './auth.ts';
 import type { User } from './auth.ts';
 import { observe } from './catalogue.ts';
-import { ASPECTS, SIGNALS, clearSignal, getExclusions, listFandoms, listSignals, recommend, searchCatalogue, setExclusions, setSignal } from './discover.ts';
+import { ASPECTS, SIGNALS, clearSignal, getExclusions, listFandoms, listNames, listSignals, recommend, searchCatalogue, setExclusions, setSignal } from './discover.ts';
 import { tx } from './db.ts';
 import type { Db } from './db.ts';
 import { HttpError, RateLimiter, Router, bad, json, notFound } from './http.ts';
@@ -380,6 +380,18 @@ export function createApp(opts: AppOptions) {
   });
 
   router.on('GET', '/v1/discover/fandoms', () => ({ fandoms: listFandoms(db) }));
+
+  router.on('GET', '/v1/discover/names', ({ url }) => {
+    const q = url.searchParams;
+    return {
+      names: listNames(db, {
+        kind: oneOf(q.get('kind') ?? '', 'kind', ['character', 'relationship', 'tag', 'category', 'warning'] as const),
+        fandom: q.get('fandom') || undefined,
+        q: q.get('q') ?? undefined,
+        limit: page(q.get('limit'), 12, 1, 50),
+      }),
+    };
+  });
 
   router.on('GET', '/v1/discover/recommendations', ({ user, url }) => {
     const complete = url.searchParams.get('complete');

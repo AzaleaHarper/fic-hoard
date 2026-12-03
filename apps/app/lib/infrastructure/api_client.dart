@@ -447,15 +447,38 @@ class ApiClient implements HoardApi {
           'limit': '$limit',
           'offset': '$offset',
           'sort': query.sort.name,
-          if (query.q.trim().isNotEmpty) 'q': query.q.trim(),
-          'fandom': ?query.fandom,
-          if (query.complete) 'complete': '1',
+          // The words and the filters, as one search.
+          if (query.asked.isNotEmpty) 'q': query.asked,
           // What is in the hoard is counted, not listed: Browse is for
           // finding what the reader does not have.
           'hideMine': '1',
         },
       ),
     ),
+  );
+
+  @override
+  Future<List<CatalogueName>> names(
+    String kind, {
+    String? fandom,
+    String typed = '',
+    int limit = 12,
+  }) => _shaped(
+    () async => [
+      for (final name
+          in (await _object(
+                'GET',
+                '/discover/names',
+                query: {
+                  'kind': kind,
+                  'fandom': ?fandom,
+                  if (typed.trim().isNotEmpty) 'q': typed.trim(),
+                  'limit': '$limit',
+                },
+              ))['names']
+              as List<dynamic>)
+        CatalogueName.fromJson(name as Map<String, dynamic>),
+    ],
   );
 
   @override

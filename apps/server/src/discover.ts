@@ -118,24 +118,75 @@ export interface ParsedQuery {
   complete?: boolean;
   minWords?: number;
   maxWords?: number;
-  rating?: string;
+  /** Ratings asked for (any of them), and ratings left out, as each site writes them. */
+  ratings: string[];
+  ratingsNot: string[];
   language?: string;
 }
 
 const FIELD_KINDS: Record<string, string> = {
   fandom: 'fandom', pairing: 'relationship', ship: 'relationship', relationship: 'relationship',
   character: 'character', char: 'character', tag: 'tag', author: 'author', by: 'author',
+  // FanFiction.Net's genres are its tags; on Archive of Our Own the same words are tags too.
+  genre: 'tag',
+  // Archive of Our Own's categories (F/M, Gen, ...) and warnings.
+  category: 'category', warning: 'warning',
 };
+
+/**
+ * One rating, as both sites write it: "rating:teen" is Archive of Our Own's "Teen And Up
+ * Audiences" and FanFiction.Net's "T". FanFiction.Net's K and K+ are general audiences.
+ */
+export const RATINGS: Record<string, string[]> = {
+  general: ['General Audiences', 'K', 'K+'],
+  teen: ['Teen And Up Audiences', 'T'],
+  mature: ['Mature', 'M'],
+  explicit: ['Explicit', 'MA'],
+  unrated: ['Not Rated'],
+};
+const RATING_WORDS: Record<string, string> = { g: 'general', t: 'teen', m: 'mature', e: 'explicit', 'not rated': 'unrated', notrated: 'unrated', none: 'unrated' };
+
+/**
+ * One language, as both sites write it: Archive of Our Own in the language's own words, FanFiction.Net
+ * in English ("language:spanish" is "Español" and "Spanish").
+ */
+export const LANGUAGES: Record<string, string[]> = {
+  english: ['English'],
+  spanish: ['Español', 'Spanish'],
+  french: ['Français', 'French'],
+  german: ['Deutsch', 'German'],
+  portuguese: ['Português brasileiro', 'Português europeu', 'Portuguese'],
+  italian: ['Italiano', 'Italian'],
+  russian: ['Русский', 'Russian'],
+  chinese: ['中文-普通话 國語', '中文-广东话 粵語', 'Chinese'],
+  japanese: ['日本語', 'Japanese'],
+  polish: ['Polski', 'Polish'],
+  indonesian: ['Bahasa Indonesia', 'Indonesian'],
+  vietnamese: ['Tiếng Việt', 'Vietnamese'],
+};
+
+/** What a rating word stands for, as the sites write it ("teen" -> both sites' names for it). */
+function ratingNames(word: string): string[] {
+  const w = word.trim().toLowerCase();
+  const key = Object.hasOwn(RATINGS, w) ? w : RATING_WORDS[w];
+  if (key) return RATINGS[key]!;
+  for (const names of Object.values(RATINGS)) {
+    const found = names.find((n) => n.toLowerCase() === w);
+    if (found) return [found];
+  }
+  return [];
+}
 const amount = (digits: string, k: string | undefined) => Number(digits.replace(/,/g, '')) * (k ? 1000 : 1);
 
 /**
  * Take a search apart. Plain words search everything; a word can be aimed:
  *   fandom:"harry potter"   pairing:hermione/draco   character:luz   tag:"slow burn"   author:someone
  *   site:ao3   complete:yes   words>50k   words<5000   rating:teen   language:english
+ *   rating:general,teen   genre:romance   category:f/f   -warning:"major character death"
  * A leading "-" means "without": -tag:angst, -crossover. Anything not understood is a plain word.
  */
 export function parseQuery(q: string): ParsedQuery {
-  const out: ParsedQuery = { words: [], fields: [] };
+  const out: ParsedQuery = { words: [], fields: [], ratings: [], ratingsNot: [] };
   for (const m of q.matchAll(/(-?)(?:([A-Za-z]+)(:|[<>]=?))?(?:"([^"]*)"|(\S+))/g)) {
     if (out.words.length + out.fields.length >= 12) break;
     const not = m[1] === '-';
@@ -150,7 +201,10 @@ export function parseQuery(q: string): ParsedQuery {
     } else if (key && op === ':' && Object.hasOwn(FIELD_KINDS, key)) out.fields.push({ kind: FIELD_KINDS[key]!, value, not });
     else if (key === 'site' && op === ':' && adapterFor(value.toLowerCase())) out.site = value.toLowerCase();
     else if (key === 'complete' && op === ':' && /^(yes|no|true|false)$/i.test(value)) out.complete = /^(yes|true)$/i.test(value) !== not;
-    else if (key === 'rating' && op === ':') out.rating = value;
+    else if (key === 'rating' && op === ':' && value.split(',').every((each) => ratingNames(each).length > 0)) {
+      // rating:general,teen - any of them; -rating:explicit - none of it.
+      for (const each of value.split(',')) (not ? out.ratingsNot : out.ratings).push(...ratingNames(each));
+    }
     else if ((key === 'language' || key === 'lang') && op === ':') out.language = value;
     else out.words.push({ text: (key ? `${m[2]}${op}` : '') + value, not });
   }
@@ -158,6 +212,8 @@ export function parseQuery(q: string): ParsedQuery {
 }
 
 const like = (text: string) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
+/** A LIKE pattern for [text] as whole words, in a value written between spaces. */
+const word = (text: string) => `% ${text.replace(/[\\%_]/g, '\\$&')} %`;
 
 export function searchCatalogue(db: Db, userId: number, o: SearchOptions): { total: number; inLibrary: number; works: Found[] } {
   const where = ["w.observed_at IS NOT NULL", "w.title <> ''"];
@@ -173,14 +229,18 @@ export function searchCatalogue(db: Db, userId: number, o: SearchOptions): { tot
       OR json_extract(w.meta, '$.summary') LIKE ? ESCAPE '\\')`);
     args.push(like(word.text), like(word.text), ...(key ? [like(key)] : []), like(word.text));
   }
-  // An aimed word must match one tag of its kind: by what the site wrote, or by its key, which is
-  // the same on every site. A pairing matches when one pairing has everyone named, in any order.
+  // An aimed word must match one tag of its kind, in whole words: by what the site wrote, or by its
+  // key, which is the same on every site ("character:eda" is not Luz Noceda; "character:luz" is). A
+  // pairing matches when one pairing has everyone named, in any order.
   for (const f of parsed.fields) {
     const parts = f.kind === 'relationship' ? f.value.split(/\/|\s&\s/).map((p) => p.trim()).filter(Boolean) : [f.value];
-    const each = parts.map(() => "(t.tag LIKE ? ESCAPE '\\' OR t.norm LIKE ? ESCAPE '\\')").join(' AND ');
+    const each = parts.map(() => "((' ' || lower(t.tag) || ' ') LIKE ? ESCAPE '\\' OR (' ' || replace(t.norm, '/', ' ') || ' ') LIKE ? ESCAPE '\\')").join(' AND ');
     where.push(`${f.not ? 'NOT ' : ''}EXISTS (SELECT 1 FROM work_tags t WHERE t.work_id = w.id AND t.kind = ? AND ${each})`);
     args.push(f.kind);
-    for (const p of parts) args.push(like(p), like((f.kind === 'relationship' ? personKey(p) : nameKey(f.kind, p)) || p));
+    for (const p of parts) {
+      const key = (f.kind === 'relationship' ? personKey(p) : nameKey(f.kind, p)) || fold(p);
+      args.push(word(p.toLowerCase()), word(key));
+    }
   }
   if (o.fandom) {
     // The fandom filter is by key, so one choice covers every site's name for that fandom.
@@ -205,10 +265,21 @@ export function searchCatalogue(db: Db, userId: number, o: SearchOptions): { tot
     where.push('w.words <= ?');
     args.push(parsed.maxWords);
   }
-  for (const [field, value] of [['rating', parsed.rating], ['language', parsed.language]] as const) {
-    if (!value) continue;
-    where.push(`json_extract(w.meta, '$.${field}') LIKE ? ESCAPE '\\'`);
-    args.push(like(value));
+  for (const [names, not] of [[parsed.ratings, false], [parsed.ratingsNot, true]] as const) {
+    if (names.length === 0) continue;
+    const marks = names.map(() => '?').join(', ');
+    where.push(not ? `COALESCE(json_extract(w.meta, '$.rating'), '') NOT IN (${marks})` : `json_extract(w.meta, '$.rating') IN (${marks})`);
+    args.push(...names);
+  }
+  if (parsed.language) {
+    const names = LANGUAGES[parsed.language.toLowerCase()];
+    if (names) {
+      where.push(`json_extract(w.meta, '$.language') IN (${names.map(() => '?').join(', ')})`);
+      args.push(...names);
+    } else {
+      where.push(`json_extract(w.meta, '$.language') LIKE ? ESCAPE '\\'`);
+      args.push(like(parsed.language));
+    }
   }
   const order = { updated: 'w.site_updated_at DESC', longest: 'w.words DESC', shortest: 'w.words ASC', title: 'w.title COLLATE NOCASE ASC' }[o.sort ?? 'updated'];
   const mine = 'EXISTS (SELECT 1 FROM library l WHERE l.user_id = ? AND l.work_id = w.id)';
@@ -225,6 +296,30 @@ export function searchCatalogue(db: Db, userId: number, o: SearchOptions): { tot
  * Fandoms in the catalogue, most fics first: for the browse filter. One entry per fandom,
  * however many names the sites have for it; shown under the name most fics use.
  */
+/**
+ * Names of one kind (character, relationship, tag, category, warning) the catalogue's fics carry,
+ * most fics first: what a reader typing into a filter box is offered. `fandom` (a fandom's key, or
+ * any site's name for it) keeps it to that fandom's fics; `q` to names that have it in them.
+ */
+export function listNames(db: Db, o: { kind: string; fandom?: string; q?: string; limit: number }): { name: string; works: number }[] {
+  const where = ['t.kind = ?'];
+  const args: (string | number)[] = [o.kind];
+  if (o.fandom) {
+    where.push("EXISTS (SELECT 1 FROM work_tags f WHERE f.work_id = t.work_id AND f.kind = 'fandom' AND f.norm = ?)");
+    args.push(fandomKey(o.fandom));
+  }
+  const typed = o.q?.trim();
+  if (typed) {
+    const key = nameKey(o.kind, typed);
+    where.push(`(t.tag LIKE ? ESCAPE '\\'${key ? " OR t.norm LIKE ? ESCAPE '\\'" : ''})`);
+    args.push(like(typed), ...(key ? [like(key)] : []));
+  }
+  return db.prepare(`SELECT t.tag AS name, COUNT(DISTINCT t.work_id) AS works FROM work_tags t
+      JOIN works w ON w.id = t.work_id AND w.observed_at IS NOT NULL
+      WHERE ${where.join(' AND ')} GROUP BY t.tag ORDER BY works DESC, t.tag COLLATE NOCASE LIMIT ?`)
+    .all(...args, o.limit) as unknown as { name: string; works: number }[];
+}
+
 export function listFandoms(db: Db): { key: string; fandom: string; works: number; names: number }[] {
   // One pass over the fandom tags, counted per name; the names are then gathered per fandom here.
   // (Asking the database for "the most used name" once per fandom read every fandom tag each time:
@@ -309,7 +404,10 @@ export function recommend(db: Db, userId: number, opts: { limit: number; offset?
   // site each fic is on. `tag` is the site's own wording, kept for showing why.
   const tagsFor = db.prepare('SELECT kind, tag, norm FROM work_tags WHERE work_id = ?');
   const featuresOf = (id: number, words: number | null): [string, string, string][] => {
-    const f = (tagsFor.all(id) as unknown as { kind: string; tag: string; norm: string }[]).map((t) => [t.kind, t.tag, t.norm || t.tag.toLowerCase()] as [string, string, string]);
+    // (Only the kinds that say something about taste: categories and warnings are for filters.)
+    const f = (tagsFor.all(id) as unknown as { kind: string; tag: string; norm: string }[])
+      .filter((t) => Object.hasOwn(KIND_WEIGHT, t.kind))
+      .map((t) => [t.kind, t.tag, t.norm || t.tag.toLowerCase()] as [string, string, string]);
     const bucket = lengthBucket(words);
     if (bucket) f.push(['length', bucket, bucket]);
     return f;

@@ -20,6 +20,17 @@ abstract interface class CatalogueRepository {
   /// The fandoms of the catalogue, most fics first.
   Future<List<Fandom>> fandoms();
 
+  /// Names of one [kind] (character, relationship, tag) that fics of the
+  /// catalogue carry, most fics first: what a filter box offers as it is
+  /// typed into. [fandom] (a name or key) keeps it to that fandom's fics;
+  /// [typed] to names that have it in them.
+  Future<List<CatalogueName>> names(
+    String kind, {
+    String? fandom,
+    String typed = '',
+    int limit = 12,
+  });
+
   /// Reports what a reader app can see of fics on a page that is open: how
   /// the catalogue learns titles and new chapters. Each is the `WorkMeta`
   /// shape of `packages/core`.

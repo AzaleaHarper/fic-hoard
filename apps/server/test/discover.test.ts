@@ -180,6 +180,9 @@ test('one name for one thing: fics are found, filtered and suggested across site
   assert.deepEqual(await found('pokemon'), ['Elsewhere']);
   assert.deepEqual(await found('lighthouse letter'), ['Archive Side']);
   assert.deepEqual(await found('re:zero'), [], 'something that only looks like an aimed word is a plain word');
+  // Whole words: a part of a word is not a name.
+  assert.deepEqual(await found('character:mione'), []);
+  assert.deepEqual(await found('character:granger'), ['Archive Side'], 'a surname, where the site wrote it');
 
   // Suggestions: hoarding the AO3 fic makes the FanFiction.Net one a match, by fandom and pairing.
   await s.call('PUT', '/v1/library', { work: ref(mine), status: 'finished' }, t);
@@ -187,4 +190,62 @@ test('one name for one thing: fics are found, filtered and suggested across site
   assert.deepEqual(titles(recs).sort(), ['Archive Side', 'Net Side']);
   const net = recs.body.recommendations.find((r: { work: { title: string } }) => r.work.title === 'Net Side');
   assert.deepEqual(net.reasons.map((r: { kind: string; tag: string }) => [r.kind, r.tag]).sort(), [['fandom', 'Harry Potter'], ['relationship', 'Draco M./Hermione G.']], 'the reason is given in the suggested fic\'s own wording');
+});
+
+test('the filters: a rating is the same on both sites, several can be asked for or left out; genres, categories and warnings', async () => {
+  const s = setup();
+  const t = await s.signUp('reader');
+  const teenAo3 = { ...fic('Teen Archive', { tags: ['Romance'] }), rating: 'Teen And Up Audiences', categories: ['F/F'], warnings: ['No Archive Warnings Apply'] };
+  const teenFfn = { ...fic('Teen Net', { site: 'ffn', tags: ['Romance', 'Angst'] }), rating: 'T' };
+  const general = { ...fic('Kids Net', { site: 'ffn', tags: ['Humor'] }), rating: 'K+' };
+  const explicit = { ...fic('Grown Archive'), rating: 'Explicit', categories: ['M/M'], warnings: ['Major Character Death'] };
+  const none = fic('Unsaid');
+  await s.call('POST', '/v1/observations', { works: [teenAo3, teenFfn, general, explicit, none] }, t);
+  const found = async (q: string) => (await s.call('GET', `/v1/discover/search?sort=title&q=${encodeURIComponent(q)}`, undefined, t)).body.works.map((w: { title: string }) => w.title);
+
+  assert.deepEqual(await found('rating:teen'), ['Teen Archive', 'Teen Net'], 'Archive of Our Own\'s "Teen And Up Audiences" and FanFiction.Net\'s "T"');
+  assert.deepEqual(await found('rating:general,teen'), ['Kids Net', 'Teen Archive', 'Teen Net'], 'K+ is for general audiences');
+  assert.deepEqual(await found('-rating:explicit'), ['Kids Net', 'Teen Archive', 'Teen Net', 'Unsaid'], 'a fic with no rating is not left out by leaving one out');
+  assert.deepEqual(await found('rating:T'), ['Teen Archive', 'Teen Net'], 'a site\'s own letter works too');
+  assert.deepEqual(await found('rating:soon'), [], 'not a rating: a plain word');
+  assert.deepEqual(await found('genre:romance -genre:angst'), ['Teen Archive']);
+  assert.deepEqual(await found('category:f/f'), ['Teen Archive']);
+  assert.deepEqual(await found('-warning:"major character death"'), ['Kids Net', 'Teen Archive', 'Teen Net', 'Unsaid']);
+});
+
+test('the filters: a language is the same on both sites, however each writes it', async () => {
+  const s = setup();
+  const t = await s.signUp('reader');
+  await s.call('POST', '/v1/observations', {
+    works: [
+      { ...fic('En Archivo'), language: 'Español' },
+      { ...fic('En la Red', { site: 'ffn' }), language: 'Spanish' },
+      { ...fic('In English'), language: 'English' },
+    ],
+  }, t);
+  const found = async (q: string) => (await s.call('GET', `/v1/discover/search?sort=title&q=${encodeURIComponent(q)}`, undefined, t)).body.works.map((w: { title: string }) => w.title);
+  assert.deepEqual(await found('language:spanish'), ['En Archivo', 'En la Red']);
+  assert.deepEqual(await found('language:español'), ['En Archivo'], 'a site\'s own word for it is that site\'s');
+});
+
+test('names for the filter boxes: of one kind, most fics first, within a fandom, matching what is typed', async () => {
+  const s = setup();
+  const t = await s.signUp('reader');
+  const owl = (title: string, characters: string[], ship?: string) => ({ ...fic(title, { fandom: 'The Owl House (Cartoon)', ship }), characters });
+  await s.call('POST', '/v1/observations', {
+    works: [
+      owl('One', ['Luz Noceda', 'Amity Blight'], 'Amity Blight/Luz Noceda'),
+      owl('Two', ['Luz Noceda', 'Eda Clawthorne']),
+      owl('Three', ['Luz Noceda'], 'Amity Blight/Luz Noceda'),
+      { ...fic('Elsewhere', { fandom: 'Gravity Falls' }), characters: ['Dipper Pines'] },
+    ],
+  }, t);
+  const names = async (query: string) => (await s.call('GET', `/v1/discover/names?${query}`, undefined, t)).body.names.map((n: { name: string; works: number }) => `${n.name} ${n.works}`);
+
+  assert.deepEqual(await names('kind=character'), ['Luz Noceda 3', 'Amity Blight 1', 'Dipper Pines 1', 'Eda Clawthorne 1']);
+  assert.deepEqual(await names('kind=character&fandom=owl%20house'), ['Luz Noceda 3', 'Amity Blight 1', 'Eda Clawthorne 1'], 'the fandom by its key');
+  assert.deepEqual(await names('kind=character&fandom=The%20Owl%20House%20(Cartoon)&q=am'), ['Amity Blight 1'], 'or by a site\'s name for it');
+  assert.deepEqual(await names('kind=relationship&q=luz'), ['Amity Blight/Luz Noceda 2']);
+  assert.deepEqual(await names('kind=character&limit=1'), ['Luz Noceda 3']);
+  assert.equal((await s.call('GET', '/v1/discover/names?kind=password', undefined, t)).status, 400, 'only the kinds a filter asks for');
 });

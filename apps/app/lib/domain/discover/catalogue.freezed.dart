@@ -1771,13 +1771,287 @@ as int,
 
 }
 
+
+/// @nodoc
+mixin _$CatalogueName {
+
+ String get name; int get works;
+/// Create a copy of CatalogueName
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CatalogueNameCopyWith<CatalogueName> get copyWith => _$CatalogueNameCopyWithImpl<CatalogueName>(this as CatalogueName, _$identity);
+
+  /// Serializes this CatalogueName to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as CatalogueName;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CatalogueName&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.works, _this.works) || other.works == _this.works));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as CatalogueName;
+  return Object.hash(runtimeType,_this.name,_this.works);
+}
+
+@override
+String toString() {
+  final _this = this as CatalogueName;
+  return 'CatalogueName(name: ${_this.name}, works: ${_this.works})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CatalogueNameCopyWith<$Res>  {
+  factory $CatalogueNameCopyWith(CatalogueName value, $Res Function(CatalogueName) _then) = _$CatalogueNameCopyWithImpl;
+@useResult
+$Res call({
+ String name, int works
+});
+
+
+
+
+}
+/// @nodoc
+class _$CatalogueNameCopyWithImpl<$Res>
+    implements $CatalogueNameCopyWith<$Res> {
+  _$CatalogueNameCopyWithImpl(this._self, this._then);
+
+  final CatalogueName _self;
+  final $Res Function(CatalogueName) _then;
+
+/// Create a copy of CatalogueName
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? works = null,}) {
+  return _then(CatalogueName(
+name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,works: null == works ? _self.works : works // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [CatalogueName].
+extension CatalogueNamePatterns on CatalogueName {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _CatalogueName value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _CatalogueName() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _CatalogueName value)  $default,){
+final _that = this;
+switch (_that) {
+case _CatalogueName():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _CatalogueName value)?  $default,){
+final _that = this;
+switch (_that) {
+case _CatalogueName() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  int works)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _CatalogueName() when $default != null:
+return $default(_that.name,_that.works);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  int works)  $default,) {final _that = this;
+switch (_that) {
+case _CatalogueName():
+return $default(_that.name,_that.works);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  int works)?  $default,) {final _that = this;
+switch (_that) {
+case _CatalogueName() when $default != null:
+return $default(_that.name,_that.works);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _CatalogueName implements CatalogueName {
+  const _CatalogueName({required this.name, required this.works});
+  factory _CatalogueName.fromJson(Map<String, dynamic> json) => _$CatalogueNameFromJson(json);
+
+@override final  String name;
+@override final  int works;
+
+/// Create a copy of CatalogueName
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$CatalogueNameCopyWith<_CatalogueName> get copyWith => __$CatalogueNameCopyWithImpl<_CatalogueName>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$CatalogueNameToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CatalogueName&&(identical(other.name, name) || other.name == name)&&(identical(other.works, works) || other.works == works));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,name,works);
+}
+
+@override
+String toString() {
+    return 'CatalogueName(name: $name, works: $works)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$CatalogueNameCopyWith<$Res> implements $CatalogueNameCopyWith<$Res> {
+  factory _$CatalogueNameCopyWith(_CatalogueName value, $Res Function(_CatalogueName) _then) = __$CatalogueNameCopyWithImpl;
+@override @useResult
+$Res call({
+ String name, int works
+});
+
+
+
+
+}
+/// @nodoc
+class __$CatalogueNameCopyWithImpl<$Res>
+    implements _$CatalogueNameCopyWith<$Res> {
+  __$CatalogueNameCopyWithImpl(this._self, this._then);
+
+  final _CatalogueName _self;
+  final $Res Function(_CatalogueName) _then;
+
+/// Create a copy of CatalogueName
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? works = null,}) {
+  return _then(_CatalogueName(
+name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,works: null == works ? _self.works : works // ignore: cast_nullable_to_non_nullable
+as int,
+  ));
+}
+
+
+}
+
 /// @nodoc
 mixin _$BrowseQuery {
 
-/// Words, and words aimed at a kind of tag (`pairing:a/b`).
- String get q;/// A [Fandom.key]; null: any fandom.
- String? get fandom;/// True: only fics that are complete.
- bool get complete; BrowseOrder get sort;
+/// What the reader typed into the search box: words, and words aimed
+/// at a kind of tag (`pairing:a/b`).
+ String get q;/// What the search is narrowed by: a [Filters] line
+/// (`rating:teen fandom:"The Owl House"`), chosen in the form or typed.
+ String get filters; BrowseOrder get sort;
 /// Create a copy of BrowseQuery
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1789,20 +2063,20 @@ $BrowseQueryCopyWith<BrowseQuery> get copyWith => _$BrowseQueryCopyWithImpl<Brow
 @override
 bool operator ==(Object other) {
   final _this = this as BrowseQuery;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is BrowseQuery&&(identical(other.q, _this.q) || other.q == _this.q)&&(identical(other.fandom, _this.fandom) || other.fandom == _this.fandom)&&(identical(other.complete, _this.complete) || other.complete == _this.complete)&&(identical(other.sort, _this.sort) || other.sort == _this.sort));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is BrowseQuery&&(identical(other.q, _this.q) || other.q == _this.q)&&(identical(other.filters, _this.filters) || other.filters == _this.filters)&&(identical(other.sort, _this.sort) || other.sort == _this.sort));
 }
 
 
 @override
 int get hashCode {
   final _this = this as BrowseQuery;
-  return Object.hash(runtimeType,_this.q,_this.fandom,_this.complete,_this.sort);
+  return Object.hash(runtimeType,_this.q,_this.filters,_this.sort);
 }
 
 @override
 String toString() {
   final _this = this as BrowseQuery;
-  return 'BrowseQuery(q: ${_this.q}, fandom: ${_this.fandom}, complete: ${_this.complete}, sort: ${_this.sort})';
+  return 'BrowseQuery(q: ${_this.q}, filters: ${_this.filters}, sort: ${_this.sort})';
 }
 
 
@@ -1813,7 +2087,7 @@ abstract mixin class $BrowseQueryCopyWith<$Res>  {
   factory $BrowseQueryCopyWith(BrowseQuery value, $Res Function(BrowseQuery) _then) = _$BrowseQueryCopyWithImpl;
 @useResult
 $Res call({
- String q, String? fandom, bool complete, BrowseOrder sort
+ String q, String filters, BrowseOrder sort
 });
 
 
@@ -1830,12 +2104,11 @@ class _$BrowseQueryCopyWithImpl<$Res>
 
 /// Create a copy of BrowseQuery
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? q = null,Object? fandom = freezed,Object? complete = null,Object? sort = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? q = null,Object? filters = null,Object? sort = null,}) {
   return _then(BrowseQuery(
 q: null == q ? _self.q : q // ignore: cast_nullable_to_non_nullable
-as String,fandom: freezed == fandom ? _self.fandom : fandom // ignore: cast_nullable_to_non_nullable
-as String?,complete: null == complete ? _self.complete : complete // ignore: cast_nullable_to_non_nullable
-as bool,sort: null == sort ? _self.sort : sort // ignore: cast_nullable_to_non_nullable
+as String,filters: null == filters ? _self.filters : filters // ignore: cast_nullable_to_non_nullable
+as String,sort: null == sort ? _self.sort : sort // ignore: cast_nullable_to_non_nullable
 as BrowseOrder,
   ));
 }
@@ -1921,10 +2194,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String q,  String? fandom,  bool complete,  BrowseOrder sort)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String q,  String filters,  BrowseOrder sort)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _BrowseQuery() when $default != null:
-return $default(_that.q,_that.fandom,_that.complete,_that.sort);case _:
+return $default(_that.q,_that.filters,_that.sort);case _:
   return orElse();
 
 }
@@ -1942,10 +2215,10 @@ return $default(_that.q,_that.fandom,_that.complete,_that.sort);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String q,  String? fandom,  bool complete,  BrowseOrder sort)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String q,  String filters,  BrowseOrder sort)  $default,) {final _that = this;
 switch (_that) {
 case _BrowseQuery():
-return $default(_that.q,_that.fandom,_that.complete,_that.sort);case _:
+return $default(_that.q,_that.filters,_that.sort);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1962,10 +2235,10 @@ return $default(_that.q,_that.fandom,_that.complete,_that.sort);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String q,  String? fandom,  bool complete,  BrowseOrder sort)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String q,  String filters,  BrowseOrder sort)?  $default,) {final _that = this;
 switch (_that) {
 case _BrowseQuery() when $default != null:
-return $default(_that.q,_that.fandom,_that.complete,_that.sort);case _:
+return $default(_that.q,_that.filters,_that.sort);case _:
   return null;
 
 }
@@ -1977,15 +2250,15 @@ return $default(_that.q,_that.fandom,_that.complete,_that.sort);case _:
 
 
 class _BrowseQuery implements BrowseQuery {
-  const _BrowseQuery({this.q = '', this.fandom, this.complete = false, this.sort = BrowseOrder.updated});
+  const _BrowseQuery({this.q = '', this.filters = '', this.sort = BrowseOrder.updated});
   
 
-/// Words, and words aimed at a kind of tag (`pairing:a/b`).
+/// What the reader typed into the search box: words, and words aimed
+/// at a kind of tag (`pairing:a/b`).
 @override@JsonKey() final  String q;
-/// A [Fandom.key]; null: any fandom.
-@override final  String? fandom;
-/// True: only fics that are complete.
-@override@JsonKey() final  bool complete;
+/// What the search is narrowed by: a [Filters] line
+/// (`rating:teen fandom:"The Owl House"`), chosen in the form or typed.
+@override@JsonKey() final  String filters;
 @override@JsonKey() final  BrowseOrder sort;
 
 /// Create a copy of BrowseQuery
@@ -1998,18 +2271,18 @@ _$BrowseQueryCopyWith<_BrowseQuery> get copyWith => __$BrowseQueryCopyWithImpl<_
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BrowseQuery&&(identical(other.q, q) || other.q == q)&&(identical(other.fandom, fandom) || other.fandom == fandom)&&(identical(other.complete, complete) || other.complete == complete)&&(identical(other.sort, sort) || other.sort == sort));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BrowseQuery&&(identical(other.q, q) || other.q == q)&&(identical(other.filters, filters) || other.filters == filters)&&(identical(other.sort, sort) || other.sort == sort));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,q,fandom,complete,sort);
+    return Object.hash(runtimeType,q,filters,sort);
 }
 
 @override
 String toString() {
-    return 'BrowseQuery(q: $q, fandom: $fandom, complete: $complete, sort: $sort)';
+    return 'BrowseQuery(q: $q, filters: $filters, sort: $sort)';
 }
 
 
@@ -2020,7 +2293,7 @@ abstract mixin class _$BrowseQueryCopyWith<$Res> implements $BrowseQueryCopyWith
   factory _$BrowseQueryCopyWith(_BrowseQuery value, $Res Function(_BrowseQuery) _then) = __$BrowseQueryCopyWithImpl;
 @override @useResult
 $Res call({
- String q, String? fandom, bool complete, BrowseOrder sort
+ String q, String filters, BrowseOrder sort
 });
 
 
@@ -2037,12 +2310,11 @@ class __$BrowseQueryCopyWithImpl<$Res>
 
 /// Create a copy of BrowseQuery
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? q = null,Object? fandom = freezed,Object? complete = null,Object? sort = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? q = null,Object? filters = null,Object? sort = null,}) {
   return _then(_BrowseQuery(
 q: null == q ? _self.q : q // ignore: cast_nullable_to_non_nullable
-as String,fandom: freezed == fandom ? _self.fandom : fandom // ignore: cast_nullable_to_non_nullable
-as String?,complete: null == complete ? _self.complete : complete // ignore: cast_nullable_to_non_nullable
-as bool,sort: null == sort ? _self.sort : sort // ignore: cast_nullable_to_non_nullable
+as String,filters: null == filters ? _self.filters : filters // ignore: cast_nullable_to_non_nullable
+as String,sort: null == sort ? _self.sort : sort // ignore: cast_nullable_to_non_nullable
 as BrowseOrder,
   ));
 }

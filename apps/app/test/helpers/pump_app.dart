@@ -150,6 +150,12 @@ Future<void> typeInto(WidgetTester tester, String label, String text) async {
   await tester.enterText(box, text);
 }
 
+/// Unfolds Browse's filters, if they are folded.
+Future<void> openFilters(WidgetTester tester) async {
+  if (find.text('Rating').evaluate().isNotEmpty) return;
+  await pressOn(tester, find.textContaining(RegExp('^Filters')));
+}
+
 /// Presses the thing that says [text], and waits for all that follows.
 Future<void> press(WidgetTester tester, String text) =>
     pressOn(tester, find.text(text));

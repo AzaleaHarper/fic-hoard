@@ -1,3 +1,4 @@
+import 'package:fic_hoard/domain/discover/filters.dart';
 import 'package:fic_hoard/domain/discover/on_the_sites.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -51,19 +52,40 @@ void main() {
           '&work_search%5Bsort_direction%5D=desc',
     );
     expect(
-      '${siteListing('ao3', 'heist', complete: true, fandom: 'Leverage')}',
+      '${siteListing('ao3', 'heist', filters: _leverage)}',
       'https://archiveofourown.org/works/search'
           '?work_search%5Bquery%5D=heist'
           '&work_search%5Bsort_column%5D=revised_at'
           '&work_search%5Bsort_direction%5D=desc'
           '&work_search%5Bcomplete%5D=T'
-          '&work_search%5Bfandom_names%5D=Leverage',
+          '&work_search%5Bfandom_names%5D=Leverage'
+          '&work_search%5Bcharacter_names%5D=Parker%2CEliot+Spencer'
+          '&work_search%5Brelationship_names%5D=Parker%2FEliot'
+          '&work_search%5Bfreeform_names%5D=Romance%2CHeist'
+          '&work_search%5Bword_count%5D=10000-50000',
     );
-    // (FanFiction.Net's search knows neither.)
+    // (What its form cannot be asked for is not asked: the app keeps to
+    // it after.)
     expect(
-      '${siteListing('ffn', 'slow burn', complete: true, fandom: 'Leverage')}',
+      '${siteListing('ao3', 'heist', filters: _notAsked)}',
+      'https://archiveofourown.org/works/search'
+          '?work_search%5Bquery%5D=heist'
+          '&work_search%5Bsort_column%5D=revised_at'
+          '&work_search%5Bsort_direction%5D=desc'
+          '&work_search%5Bword_count%5D=%3E5000',
+    );
+    // (FanFiction.Net's search knows none of them.)
+    expect(
+      '${siteListing('ffn', 'slow burn', filters: _leverage)}',
       'https://www.fanfiction.net/search/'
           '?keywords=slow+burn&ready=1&type=story&sort=dateupdate',
     );
   });
 }
+
+final Filters _leverage = Filters.parse(
+  'fandom:Leverage complete:yes character:Parker character:"Eliot Spencer" '
+  'pairing:Parker/Eliot genre:romance tag:Heist words>10k words<50k',
+);
+
+final Filters _notAsked = Filters.parse('rating:teen -tag:angst words>5k');

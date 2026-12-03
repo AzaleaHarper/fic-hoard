@@ -14,7 +14,7 @@
  */
 
 /** Bump when the rules below change, so servers rebuild their keys. */
-export const NAMES_VERSION = 1;
+export const NAMES_VERSION = 2;
 
 /** Lower case, no accents, no punctuation, single spaces. "&" reads as "and". */
 export function fold(s: string): string {

@@ -1,3 +1,4 @@
+import 'package:fic_hoard/domain/discover/filters.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/domain/work/work.dart';
@@ -118,6 +119,15 @@ abstract class Fandom with _$Fandom {
   factory fromJson(Map<String, dynamic> json) => _$FandomFromJson(json);
 }
 
+/// A name fics of the catalogue carry (a character, a pairing, a tag),
+/// and how many fics carry it.
+@freezed
+abstract class CatalogueName with _$CatalogueName {
+  const factory({required String name, required int works}) = _CatalogueName;
+
+  factory fromJson(Map<String, dynamic> json) => _$CatalogueNameFromJson(json);
+}
+
 /// The orders a search of the catalogue can come in.
 enum BrowseOrder { updated, longest, shortest, title }
 
@@ -125,14 +135,27 @@ enum BrowseOrder { updated, longest, shortest, title }
 @freezed
 abstract class BrowseQuery with _$BrowseQuery {
   const factory({
-    /// Words, and words aimed at a kind of tag (`pairing:a/b`).
+    /// What the reader typed into the search box: words, and words aimed
+    /// at a kind of tag (`pairing:a/b`).
     @Default('') String q,
 
-    /// A [Fandom.key]; null: any fandom.
-    String? fandom,
-
-    /// True: only fics that are complete.
-    @Default(false) bool complete,
+    /// What the search is narrowed by: a [Filters] line
+    /// (`rating:teen fandom:"The Owl House"`), chosen in the form or typed.
+    @Default('') String filters,
     @Default(BrowseOrder.updated) BrowseOrder sort,
   }) = _BrowseQuery;
+}
+
+/// A search of the catalogue, read.
+extension BrowseQueryParts on BrowseQuery {
+  /// The filters, taken apart.
+  Filters get chosen => Filters.parse(filters);
+
+  /// The whole search, as the server takes it: the words, then the
+  /// filters.
+  String get asked =>
+      [q.trim(), filters.trim()].where((part) => part.isNotEmpty).join(' ');
+
+  /// True when anything narrows the search.
+  bool get narrowed => asked.isNotEmpty;
 }

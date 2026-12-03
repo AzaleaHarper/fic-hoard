@@ -10,9 +10,7 @@ import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/hoard/hoard_repository.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/reader/story_site.dart';
-import 'package:fic_hoard/domain/work/names.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
-import 'package:fic_hoard/domain/work/work.dart';
 import 'package:flutter/foundation.dart';
 
 /// Discover's two lists.
@@ -204,6 +202,22 @@ class Discover extends ChangeNotifier {
   List<Fandom> get fandoms => _fandoms;
   List<Fandom> _fandoms = const [];
   bool _fandomsLoaded = false;
+
+  /// Names of one [kind] (character, relationship, tag) the catalogue's
+  /// fics carry that have [typed] in them, most fics first; within
+  /// [fandom] when there is one. What a filter box offers. Nothing when
+  /// the server does not answer: what is typed can still be chosen.
+  Future<List<CatalogueName>> names(
+    String kind, {
+    String? fandom,
+    String typed = '',
+  }) async {
+    try {
+      return await _catalogue.names(kind, fandom: fandom, typed: typed);
+    } on ApiFailure {
+      return const [];
+    }
+  }
 
   /// Everything the reader has said about single fics, newest first.
   List<Found> get signals => _signals;
@@ -403,7 +417,6 @@ class Discover extends ChangeNotifier {
     final turn = ++list._turn;
     final changes = list._changes;
     final query = _query;
-    final fandom = _fandomName(query.fandom);
     list
       ..again = list.loaded
       ..failed = null
@@ -416,12 +429,7 @@ class Discover extends ChangeNotifier {
               place,
               address: place == 'server'
                   ? null
-                  : siteListing(
-                      place,
-                      query.q,
-                      complete: query.complete,
-                      fandom: fandom,
-                    ),
+                  : siteListing(place, query.q, filters: query.chosen),
             ),
       };
     final server = list.runs['server'];
@@ -529,12 +537,12 @@ class Discover extends ChangeNotifier {
     }
   }
 
-  /// What a site listed, as fics: kept to what is asked (FanFiction.Net's
-  /// search cannot be asked for a fandom or for complete fics), and each
+  /// What a site listed, as fics: kept to the filters (a site's search
+  /// cannot be asked for all of them; FanFiction.Net's for none), and each
   /// marked with the shelf it is on, if it is hoarded. The server not
   /// answering takes nothing away.
   Future<List<Suggestion>> _fromSite(String site, List<Listed> fics) async {
-    final fandom = _query.fandom;
+    final chosen = _query.chosen;
     final works = <Found>[];
     for (final listed in fics) {
       // Which fic, and where it is, from its address on the list: what
@@ -551,12 +559,7 @@ class Discover extends ChangeNotifier {
       } on Object {
         continue;
       }
-      if (_query.complete && !work.complete) continue;
-      if (fandom != null &&
-          !Details(listed.meta).fandoms
-              .any((name) => fandomKey(name) == fandom)) {
-        continue;
-      }
+      if (!chosen.accepts(work)) continue;
       works.add(work);
       _listed[work.key] = meta;
     }
@@ -580,14 +583,6 @@ class Discover extends ChangeNotifier {
           },
         ),
     ];
-  }
-
-  String? _fandomName(String? key) {
-    if (key == null) return null;
-    for (final fandom in _fandoms) {
-      if (fandom.key == key) return fandom.fandom;
-    }
-    return null;
   }
 
   void _settle(FoundList list) {

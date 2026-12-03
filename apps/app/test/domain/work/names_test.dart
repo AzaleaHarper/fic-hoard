@@ -51,4 +51,20 @@ void main() {
     expect(fandomKey('Spider-Man - All Media Types'), 'spider man');
     expect(fold('  Pokémon: Sword & Shield!  '), 'pokemon sword and shield');
   });
+
+  test('one name for one person, and for one pairing in any order: the '
+      "server's own rules", () {
+    for (final name in [
+      'Hermione Granger',
+      'Hermione G.',
+      'Hermione Granger (Harry Potter)',
+    ]) {
+      expect(personKey(name), 'hermione g', reason: name);
+    }
+    expect(personKey('Original Female Character'), 'original female character');
+    expect(personKey('Luz'), 'luz');
+    expect(pairingKey('Hermione Granger/Draco Malfoy'), 'draco m/hermione g');
+    expect(pairingKey('Draco M./Hermione G.'), 'draco m/hermione g');
+    expect(pairingKey('Luz Noceda & Willow Park'), 'luz n & willow p');
+  });
 }

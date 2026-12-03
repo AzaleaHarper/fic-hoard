@@ -2,6 +2,8 @@
 /// own search, and a fandom's own list of fics.
 library;
 
+import 'package:fic_hoard/domain/discover/filters.dart';
+
 /// The site's own search for [words] (`ao3` or `ffn`); with no words, the
 /// site's search page, to be filled in there.
 Uri siteSearch(String site, String words) {
@@ -25,23 +27,36 @@ Uri siteSearch(String site, String words) {
 
 /// The site's own search for [words], newest update first: what is read
 /// out of sight to search the sites with the reader's catalogue.
-/// Archive of Our Own is asked for only complete fics when [complete],
-/// and for [fandom]'s alone when there is one; FanFiction.Net's search
-/// has neither (what it finds is kept to them after).
-Uri siteListing(
-  String site,
-  String words, {
-  bool complete = false,
-  String? fandom,
-}) {
+/// Archive of Our Own is asked for what of [filters] its search form
+/// takes; the rest, and all of them on FanFiction.Net, is kept to after.
+Uri siteListing(String site, String words, {Filters filters = Filters.none}) {
   final typed = words.trim();
+  // Archive of Our Own's search form takes names; what it cannot be asked
+  // for (ratings, genres, what to leave out) is kept to by the app, as it
+  // is for everything on FanFiction.Net, whose search takes only words.
+  String? names(List<String> each) => each.isEmpty ? null : each.join(',');
+  final min = filters.minWords;
+  final max = filters.maxWords;
   return site == 'ao3'
       ? Uri.https('archiveofourown.org', '/works/search', {
           'work_search[query]': typed,
           'work_search[sort_column]': 'revised_at',
           'work_search[sort_direction]': 'desc',
-          if (complete) 'work_search[complete]': 'T',
-          'work_search[fandom_names]': ?fandom,
+          if (filters.complete) 'work_search[complete]': 'T',
+          'work_search[fandom_names]': ?filters.fandom,
+          'work_search[character_names]': ?names(filters.characters),
+          'work_search[relationship_names]': ?names(filters.relationships),
+          'work_search[freeform_names]': ?names([
+            ...filters.genres,
+            ...filters.tagsIn,
+          ]),
+          if (min != null || max != null)
+            'work_search[word_count]': switch ((min, max)) {
+              (final min?, final max?) => '$min-$max',
+              (final min?, null) => '>$min',
+              (null, final max?) => '<$max',
+              _ => '',
+            },
         })
       : Uri.https('www.fanfiction.net', '/search/', {
           'keywords': typed,

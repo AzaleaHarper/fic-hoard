@@ -3819,6 +3819,186 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Read the licences'**
   String get licencesRead;
+
+  /// No description provided for @browseFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Filters} other{Filters ({count} chosen)}}'**
+  String browseFilters(int count);
+
+  /// No description provided for @filterLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter string'**
+  String get filterLine;
+
+  /// No description provided for @filterLineHint.
+  ///
+  /// In en, this message translates to:
+  /// **'rating:teen genre:romance'**
+  String get filterLineHint;
+
+  /// No description provided for @filterLineHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'What the filters below write. Type here too: what the form has no place for is kept.'**
+  String get filterLineHelp;
+
+  /// No description provided for @filterRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Rating'**
+  String get filterRating;
+
+  /// No description provided for @ratingName.
+  ///
+  /// In en, this message translates to:
+  /// **'{rating, select, general{General} teen{Teen} mature{Mature} explicit{Explicit} unrated{Not rated} other{{rating}}}'**
+  String ratingName(String rating);
+
+  /// No description provided for @filterGenres.
+  ///
+  /// In en, this message translates to:
+  /// **'Genres'**
+  String get filterGenres;
+
+  /// No description provided for @filterAllGenres.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all genres'**
+  String get filterAllGenres;
+
+  /// No description provided for @filterFewerGenres.
+  ///
+  /// In en, this message translates to:
+  /// **'Show fewer genres'**
+  String get filterFewerGenres;
+
+  /// No description provided for @filterClearFandom.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the fandom'**
+  String get filterClearFandom;
+
+  /// No description provided for @filterYourFandoms.
+  ///
+  /// In en, this message translates to:
+  /// **'Your fandoms'**
+  String get filterYourFandoms;
+
+  /// No description provided for @filterCharacters.
+  ///
+  /// In en, this message translates to:
+  /// **'Characters'**
+  String get filterCharacters;
+
+  /// No description provided for @filterRelationships.
+  ///
+  /// In en, this message translates to:
+  /// **'Relationships'**
+  String get filterRelationships;
+
+  /// No description provided for @filterTagsIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags to include'**
+  String get filterTagsIn;
+
+  /// No description provided for @filterTagsOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags to leave out'**
+  String get filterTagsOut;
+
+  /// No description provided for @filterTypeName.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a name'**
+  String get filterTypeName;
+
+  /// No description provided for @filterRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}'**
+  String filterRemove(String name);
+
+  /// No description provided for @filterCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories (Archive of Our Own)'**
+  String get filterCategories;
+
+  /// No description provided for @filterWarningsOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Warnings to leave out (Archive of Our Own)'**
+  String get filterWarningsOut;
+
+  /// No description provided for @filterWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Words'**
+  String get filterWords;
+
+  /// No description provided for @filterWordsFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get filterWordsFrom;
+
+  /// No description provided for @filterWordsTo.
+  ///
+  /// In en, this message translates to:
+  /// **'To'**
+  String get filterWordsTo;
+
+  /// No description provided for @filterWordsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'50k'**
+  String get filterWordsHint;
+
+  /// No description provided for @filterLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get filterLanguage;
+
+  /// No description provided for @filterAnyLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Any language'**
+  String get filterAnyLanguage;
+
+  /// No description provided for @languageName.
+  ///
+  /// In en, this message translates to:
+  /// **'{language, select, english{English} spanish{Spanish} french{French} german{German} portuguese{Portuguese} italian{Italian} russian{Russian} chinese{Chinese} japanese{Japanese} polish{Polish} indonesian{Indonesian} vietnamese{Vietnamese} other{{language}}}'**
+  String languageName(String language);
+
+  /// No description provided for @filterClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filters'**
+  String get filterClear;
+
+  /// No description provided for @tipRating.
+  ///
+  /// In en, this message translates to:
+  /// **'teen or mature, a romance (the filters write these)'**
+  String get tipRating;
+
+  /// What a key in the filter string takes, beside it where it is offered as the line is typed into.
+  ///
+  /// In en, this message translates to:
+  /// **'{key, select, fandom{a fandom} rating{teen, mature, …; several: teen,mature} genre{a genre} character{a character} pairing{a relationship: a/b, either way round} tag{a tag} category{f/f, f/m, gen, m/m, multi or other} warning{an Archive Warning; -warning: leaves it out} wordsOver{at least this long: 10k} wordsUnder{at most this long} complete{yes or no} language{a language} author{a writer} site{ao3 or ffn} other{}}'**
+  String filterKeyNote(String key);
+
+  /// How many fics a name offered in the filter string has.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 fic} other{{count} fics}}'**
+  String filterFics(int count);
 }
 
 class _AppLocalizationsDelegate

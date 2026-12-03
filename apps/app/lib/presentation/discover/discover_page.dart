@@ -6,6 +6,7 @@ import 'package:fic_hoard/domain/discover/catalogue.dart';
 import 'package:fic_hoard/domain/discover/on_the_sites.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
+import 'package:fic_hoard/presentation/discover/browse_filters.dart';
 import 'package:fic_hoard/presentation/discover/found_card.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
@@ -112,8 +113,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
     final view = widget.view;
     final list = discover.list(view);
     final query = discover.query;
-    final narrowed =
-        query.q.isNotEmpty || query.fandom != null || query.complete;
+    final narrowed = query.narrowed;
 
     final String empty;
     if (view == DiscoverView.forYou) {
@@ -383,10 +383,6 @@ class _DiscoverPageState extends State<DiscoverPage> {
       color: HoardColors.of(context).muted,
     );
     final query = discover.query;
-    // A fandom chosen before the list of fandoms arrived (or one the
-    // catalogue no longer has) is still what is asked for: it is offered.
-    final fandom = query.fandom;
-    final known = discover.fandoms.any((each) => each.key == fandom);
     return [
       TextField(
         controller: _search,
@@ -416,6 +412,9 @@ class _DiscoverPageState extends State<DiscoverPage> {
         ),
       ),
       if (discover.searchesSites) const _SearchIn(),
+      BrowseFilters(
+        onChanged: (line) => _ask(discover.query.copyWith(filters: line)),
+      ),
       ExpansionTile(
         initiallyExpanded: folds.isOpen('tips'),
         // (Drawn again: what it is called says which way it goes.)
@@ -439,6 +438,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
             ('tag:"slow burn" -tag:angst', words.tipTag),
             ('author:someone', words.tipAuthor),
             ('words>50k  words<5000', words.tipWords),
+            ('rating:teen,mature genre:romance', words.tipRating),
             ('complete:yes site:ao3', words.tipComplete),
           ])
             Padding(
@@ -460,108 +460,23 @@ class _DiscoverPageState extends State<DiscoverPage> {
             ),
         ],
       ),
-      // Always there, under what is searched for: which fandom, what
-      // order, and whether only what is finished. Side by side where
-      // there is room, so that the list under them starts high on the
-      // screen; one under another where there is not. Room is what it
-      // takes to show the order whole whichever is chosen (an order's
-      // name is never cut short), and "any fandom" beside it: measured in
-      // the print in use, so large print gets it too.
-      const SizedBox(height: 8),
-      LayoutBuilder(
-        builder: (context, box) {
-          final inFandom = Choice<String?>(
-            label: words.filterFandom,
-            value: fandom,
-            options: [
-              (null, words.browseAnyFandom),
-              if (fandom != null && !known) (fandom, fandom),
-              for (final each in discover.fandoms)
-                (each.key, words.browseFandomCount(each.fandom, each.works)),
-            ],
-            onChanged: (to) => _ask(query.copyWith(fandom: to)),
-          );
-          final inOrder = Choice<BrowseOrder>(
-            label: words.filterSort,
-            value: query.sort,
-            options: [
-              (BrowseOrder.updated, words.sortNewest),
-              (BrowseOrder.longest, words.browseLongest),
-              (BrowseOrder.shortest, words.browseShortest),
-              (BrowseOrder.title, words.browseTitle),
-            ],
-            onChanged: (to) => _ask(query.copyWith(sort: to)),
-          );
-          final complete = CheckboxListTile(
-            value: query.complete,
-            title: Text(words.completionComplete),
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            onChanged: (on) => _ask(query.copyWith(complete: on ?? false)),
-          );
-          final orderWidth = Choice.widthFor(context, [
-            words.sortNewest,
-            words.browseLongest,
-            words.browseShortest,
-            words.browseTitle,
-          ]);
-          final fandomWidth = Choice.widthFor(context, [words.browseAnyFandom]);
-          // (A box to tick, a gap, and its words.)
-          final completeWidth =
-              widthOfWords(context, [words.completionComplete]) + 64;
-          if (discover.mixed) {
-            // The sites with the catalogue: newest update first, the one
-            // order every place can be asked for.
-            return box.maxWidth < fandomWidth + 12 + completeWidth
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [inFandom, complete],
-                  )
-                : Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(child: inFandom),
-                      const SizedBox(width: 12),
-                      IntrinsicWidth(child: complete),
-                    ],
-                  );
-          }
-          if (box.maxWidth < fandomWidth + 12 + orderWidth) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                inFandom,
-                const SizedBox(height: 8),
-                inOrder,
-                complete,
-              ],
-            );
-          }
-          final both = [
-            Expanded(child: inFandom),
-            const SizedBox(width: 12),
-            SizedBox(width: orderWidth, child: inOrder),
-          ];
-          if (box.maxWidth <
-              fandomWidth + 12 + orderWidth + 12 + completeWidth) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(crossAxisAlignment: CrossAxisAlignment.end, children: both),
-                complete,
-              ],
-            );
-          }
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              ...both,
-              const SizedBox(width: 12),
-              IntrinsicWidth(child: complete),
-            ],
-          );
-        },
-      ),
+      // Under the filters, the order (not while the sites are searched
+      // with the catalogue: newest update first is the one order every
+      // place can be asked for).
+      if (!discover.mixed) ...[
+        const SizedBox(height: 8),
+        Choice<BrowseOrder>(
+          label: words.filterSort,
+          value: query.sort,
+          options: [
+            (BrowseOrder.updated, words.sortNewest),
+            (BrowseOrder.longest, words.browseLongest),
+            (BrowseOrder.shortest, words.browseShortest),
+            (BrowseOrder.title, words.browseTitle),
+          ],
+          onChanged: (to) => _ask(query.copyWith(sort: to)),
+        ),
+      ],
     ];
   }
 }

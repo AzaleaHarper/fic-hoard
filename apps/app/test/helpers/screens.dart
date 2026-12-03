@@ -4,7 +4,6 @@ import 'package:fic_hoard/domain/account/account.dart';
 import 'package:fic_hoard/domain/discover/on_the_sites.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
-import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -405,16 +404,52 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
   },
   'discover, a fandom to choose': (tester) async {
     await _discover(tester, at: '/discover/browse');
-    await pressOn(
-      tester,
-      find.descendant(
-        of: find.ancestor(
-          of: find.text('Fandom'),
-          matching: find.byWidgetPredicate((widget) => widget is Choice),
-        ),
-        matching: find.byWidgetPredicate((widget) => widget is DropdownButton),
-      ),
+    await openFilters(tester);
+    await typeInto(tester, 'Any fandom', 'a');
+    // (The box is brought up the screen to give what it offers room.)
+    await tester.pumpAndSettle();
+  },
+  'discover, the filter string offering keys': (tester) async {
+    await _discover(tester, at: '/discover/browse');
+    await openFilters(tester);
+    await pressOn(tester, find.widgetWithText(TextField, 'Filter string'));
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Filter string'),
+      'rating:teen ',
     );
+    await tester.pumpAndSettle();
+  },
+  'discover, the filter string offering fandoms': (tester) async {
+    await _discover(tester, at: '/discover/browse');
+    await openFilters(tester);
+    await pressOn(tester, find.widgetWithText(TextField, 'Filter string'));
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Filter string'),
+      'rating:teen fandom:',
+    );
+    await tester.pumpAndSettle();
+  },
+  'discover, the filters with things chosen': (tester) async {
+    await _discover(tester, at: '/discover/browse');
+    await openFilters(tester);
+    await press(tester, 'Teen');
+    await press(tester, 'Hurt/Comfort');
+    await typeInto(tester, 'Any fandom', 'avat');
+    await press(tester, 'Avatar: The Last Airbender (2)');
+    await reveal(tester, find.textContaining(RegExp('^Filters')));
+  },
+  'discover, the filters further down': (tester) async {
+    await _discover(tester, at: '/discover/browse');
+    await openFilters(tester);
+    await typeInto(
+      tester,
+      'Filter string',
+      'fandom:"Avatar: The Last Airbender" character:Zuko -tag:angst '
+          'category:gen words>10k complete:yes',
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    await reveal(tester, find.text('Tags to leave out'));
   },
   'discover, nothing matches': (tester) async {
     await _discover(tester, at: '/discover/browse');

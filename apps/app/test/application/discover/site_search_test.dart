@@ -10,6 +10,7 @@ import 'package:fic_hoard/application/discover/discover.dart';
 import 'package:fic_hoard/application/hoard/hoard.dart';
 import 'package:fic_hoard/application/hoard_api.dart';
 import 'package:fic_hoard/domain/discover/catalogue.dart';
+import 'package:fic_hoard/domain/discover/filters.dart';
 import 'package:fic_hoard/domain/discover/on_the_sites.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
@@ -93,14 +94,9 @@ void main() {
 
   PlaceRun run(String place) => discover.list(_browse).runs[place]!;
 
-  Future<void> search(String words, {String? fandom, bool complete = false}) =>
-      discover
-          .visit(_browse)
-          .then(
-            (_) => discover.ask(
-              BrowseQuery(q: words, fandom: fandom, complete: complete),
-            ),
-          );
+  Future<void> search(String words, {String filters = ''}) => discover
+      .visit(_browse)
+      .then((_) => discover.ask(BrowseQuery(q: words, filters: filters)));
 
   test('one list from every place ticked, newest update first, each fic '
       'once', () async {
@@ -234,7 +230,7 @@ void main() {
 
   test('FanFiction.Net, which cannot be asked for them, is kept to the '
       'fandom chosen and to complete fics; Archive of Our Own is asked '
-      'for them', () async {
+      'for what its search takes', () async {
     sites.put(
       _ffn,
       listingOf([
@@ -260,13 +256,13 @@ void main() {
       (fandom) => fandom.key == 'les miserables',
     );
 
-    await discover.ask(
-      BrowseQuery(q: 'lantern', fandom: lesMis.key, complete: true),
-    );
+    // (A fandom chosen is written by its name.)
+    final filters = 'fandom:"${lesMis.fandom}" complete:yes';
+    await discover.ask(BrowseQuery(q: 'lantern', filters: filters));
 
     expect(
       sites.asked.first,
-      siteListing('ao3', 'lantern', complete: true, fandom: lesMis.fandom),
+      siteListing('ao3', 'lantern', filters: Filters.parse(filters)),
     );
     expect(sites.asked.last, _ffn);
     expect(titles(), ['Lantern 931']);

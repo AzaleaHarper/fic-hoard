@@ -402,10 +402,12 @@ void main() {
     });
 
     test('narrows by fandom, by completeness, and puts in order', () async {
-      await discover.ask(const BrowseQuery(fandom: 'avatar last airbender'));
+      await discover.ask(
+        const BrowseQuery(filters: 'fandom:"avatar last airbender"'),
+      );
       expect(titles(_browse), ['Kites Over Ba Sing Se']);
 
-      await discover.ask(const BrowseQuery(complete: true));
+      await discover.ask(const BrowseQuery(filters: 'complete:yes'));
       expect(titles(_browse), ['A Study in Rain', 'Kites Over Ba Sing Se']);
 
       await discover.ask(const BrowseQuery(sort: BrowseOrder.title));

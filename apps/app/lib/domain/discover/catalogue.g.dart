@@ -131,3 +131,12 @@ Map<String, dynamic> _$FandomToJson(_Fandom instance) => <String, dynamic>{
   'fandom': instance.fandom,
   'works': instance.works,
 };
+
+_CatalogueName _$CatalogueNameFromJson(Map<String, dynamic> json) =>
+    _CatalogueName(
+      name: json['name'] as String,
+      works: (json['works'] as num).toInt(),
+    );
+
+Map<String, dynamic> _$CatalogueNameToJson(_CatalogueName instance) =>
+    <String, dynamic>{'name': instance.name, 'works': instance.works};

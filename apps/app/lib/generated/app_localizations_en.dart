@@ -2801,4 +2801,159 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get licencesRead => 'Read the licences';
+
+  @override
+  String browseFilters(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Filters ($count chosen)',
+      zero: 'Filters',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get filterLine => 'Filter string';
+
+  @override
+  String get filterLineHint => 'rating:teen genre:romance';
+
+  @override
+  String get filterLineHelp =>
+      'What the filters below write. Type here too: what the form has no place for is kept.';
+
+  @override
+  String get filterRating => 'Rating';
+
+  @override
+  String ratingName(String rating) {
+    String _temp0 = intl.Intl.selectLogic(rating, {
+      'general': 'General',
+      'teen': 'Teen',
+      'mature': 'Mature',
+      'explicit': 'Explicit',
+      'unrated': 'Not rated',
+      'other': '$rating',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get filterGenres => 'Genres';
+
+  @override
+  String get filterAllGenres => 'Show all genres';
+
+  @override
+  String get filterFewerGenres => 'Show fewer genres';
+
+  @override
+  String get filterClearFandom => 'Clear the fandom';
+
+  @override
+  String get filterYourFandoms => 'Your fandoms';
+
+  @override
+  String get filterCharacters => 'Characters';
+
+  @override
+  String get filterRelationships => 'Relationships';
+
+  @override
+  String get filterTagsIn => 'Tags to include';
+
+  @override
+  String get filterTagsOut => 'Tags to leave out';
+
+  @override
+  String get filterTypeName => 'Type a name';
+
+  @override
+  String filterRemove(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String get filterCategories => 'Categories (Archive of Our Own)';
+
+  @override
+  String get filterWarningsOut => 'Warnings to leave out (Archive of Our Own)';
+
+  @override
+  String get filterWords => 'Words';
+
+  @override
+  String get filterWordsFrom => 'From';
+
+  @override
+  String get filterWordsTo => 'To';
+
+  @override
+  String get filterWordsHint => '50k';
+
+  @override
+  String get filterLanguage => 'Language';
+
+  @override
+  String get filterAnyLanguage => 'Any language';
+
+  @override
+  String languageName(String language) {
+    String _temp0 = intl.Intl.selectLogic(language, {
+      'english': 'English',
+      'spanish': 'Spanish',
+      'french': 'French',
+      'german': 'German',
+      'portuguese': 'Portuguese',
+      'italian': 'Italian',
+      'russian': 'Russian',
+      'chinese': 'Chinese',
+      'japanese': 'Japanese',
+      'polish': 'Polish',
+      'indonesian': 'Indonesian',
+      'vietnamese': 'Vietnamese',
+      'other': '$language',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get filterClear => 'Clear filters';
+
+  @override
+  String get tipRating => 'teen or mature, a romance (the filters write these)';
+
+  @override
+  String filterKeyNote(String key) {
+    String _temp0 = intl.Intl.selectLogic(key, {
+      'fandom': 'a fandom',
+      'rating': 'teen, mature, …; several: teen,mature',
+      'genre': 'a genre',
+      'character': 'a character',
+      'pairing': 'a relationship: a/b, either way round',
+      'tag': 'a tag',
+      'category': 'f/f, f/m, gen, m/m, multi or other',
+      'warning': 'an Archive Warning; -warning: leaves it out',
+      'wordsOver': 'at least this long: 10k',
+      'wordsUnder': 'at most this long',
+      'complete': 'yes or no',
+      'language': 'a language',
+      'author': 'a writer',
+      'site': 'ao3 or ffn',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String filterFics(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fics',
+      one: '1 fic',
+    );
+    return '$_temp0';
+  }
 }

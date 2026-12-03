@@ -53,7 +53,11 @@ API, with a token made on the Account screen. A working example is in
   the reader's own window on that site is, and read by the same page
   script that reads the reader's pages. Nothing else asks the sites: the
   server never does. A fic a site lists is told to the server only when
-  the reader hoards, steers or hides it.
+  the reader hoards, steers or hides it. Browse's filters are asked of
+  Archive of Our Own by its own search's names for them (fandom,
+  characters, relationships, tags, length, complete); FanFiction.Net is
+  asked for the words only. Whatever a site lists, the phone keeps to the
+  filters itself, by the same rules the server uses on its catalogue.
 - **From a bridge**, through the API.
 
 A fic added by link is known only by its address until some client has
@@ -201,7 +205,11 @@ site's own wording.
 So one search covers every site: words are looked for in titles, tags,
 authors and summaries, and a word can be aimed (`pairing:hermione/draco`,
 `character:"luz noceda"`, `fandom:"owl house"`, `-tag:angst`, `words>50k`,
-`complete:yes`, `site:ao3`). The full list is in [API.md](API.md).
+`complete:yes`, `site:ao3`, `rating:teen`). An aimed word matches whole
+words of a name: `character:eda` finds Eda Clawthorne, not Luz Noceda. A
+rating is one thing on every site ("Teen And Up Audiences" on Archive of
+Our Own is "T" on FanFiction.Net), and so is a language. The full list is
+in [API.md](API.md). Browse's **Filters** form writes these same words.
 
 The rules are simple on purpose. They do not know nicknames, ship names
 ("Dramione") or translated titles, and they do not yet notice the same fic

@@ -1314,9 +1314,10 @@ class _FakeApi implements HoardApi {
       });
 
   /// A search by plain words (each somewhere in the title, a tag or the
-  /// summary; a leading "-" means without), fandom and completeness. Words
-  /// aimed at a kind of tag (`pairing:a/b`, `words>50k`) are the real
-  /// server's own, and its tests': here they are plain words.
+  /// summary; a leading "-" means without), and by the filters the form
+  /// chooses, as the app keeps what a site lists to them. Other aimed
+  /// words (`author:x`, `site:ao3`) are the real server's own, and its
+  /// tests': here they are plain words.
   @override
   Future<SearchPage> search(
     BrowseQuery query, {
@@ -1324,9 +1325,10 @@ class _FakeApi implements HoardApi {
     int offset = 0,
   }) => _answer(() {
     final hoard = _hoard;
-    final words = query.q.toLowerCase().split(RegExp(r'\s+'))
-      ..removeWhere((word) => word.isEmpty || word == '-');
-    final fandom = query.fandom;
+    final chosen = query.chosen;
+    final words =
+        [query.q, ...chosen.rest].join(' ').toLowerCase().split(RegExp(r'\s+'))
+          ..removeWhere((word) => word.isEmpty || word == '-');
     final catalogue = _at._catalogue;
     final order = catalogue.keys.toList();
     bool matches(String key) {
@@ -1342,11 +1344,7 @@ class _FakeApi implements HoardApi {
                 ? !text.contains(word.substring(1))
                 : text.contains(word),
           ) &&
-          (fandom == null ||
-              tags.any(
-                (tag) => tag.$1 == 'fandom' && tag.$3 == _fandomKey(fandom),
-              )) &&
-          (!query.complete || catalogue[key]!.complete);
+          chosen.accepts(_found(key));
     }
 
     // What is not known (a length, a date) comes last either way; fics
@@ -1391,6 +1389,54 @@ class _FakeApi implements HoardApi {
           _found(key),
       ],
     );
+  });
+
+  @override
+  Future<List<CatalogueName>> names(
+    String kind, {
+    String? fandom,
+    String typed = '',
+    int limit = 12,
+  }) => _answer(() {
+    _reader;
+    if (!const {'character', 'relationship', 'tag'}.contains(kind)) {
+      throw const ApiError(
+        status: 400,
+        code: 'bad_request',
+        message: '"kind" is not one of the kinds a filter asks for.',
+      );
+    }
+    final want = _fold(typed);
+    final counts = <String, int>{};
+    for (final key in _seen) {
+      final tags = _tags(key);
+      if (fandom != null &&
+          !tags.any(
+            (tag) => tag.$1 == 'fandom' && tag.$3 == _fandomKey(fandom),
+          )) {
+        continue;
+      }
+      for (final name in {
+        for (final (each, tag, norm) in tags)
+          if (each == kind &&
+              (want.isEmpty ||
+                  tag.toLowerCase().contains(typed.trim().toLowerCase()) ||
+                  norm.contains(want)))
+            tag,
+      }) {
+        counts[name] = (counts[name] ?? 0) + 1;
+      }
+    }
+    final sorted = counts.entries.toList()
+      ..sort(
+        (a, b) => a.value != b.value
+            ? b.value - a.value
+            : a.key.toLowerCase().compareTo(b.key.toLowerCase()),
+      );
+    return [
+      for (final entry in sorted.take(limit))
+        CatalogueName(name: entry.key, works: entry.value),
+    ];
   });
 
   @override

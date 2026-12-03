@@ -178,7 +178,7 @@ export function openDb(path: string): Db {
 }
 
 /** The tags of one work, as (kind, tag) pairs. `meta` is the stored WorkMeta. */
-export function tagsOf(meta: { fandoms?: string[]; relationships?: string[]; characters?: string[]; tags?: string[]; authors?: { name: string }[] }): [string, string][] {
+export function tagsOf(meta: { fandoms?: string[]; relationships?: string[]; characters?: string[]; tags?: string[]; categories?: string[]; warnings?: string[]; authors?: { name: string }[] }): [string, string][] {
   const out: [string, string][] = [];
   const add = (kind: string, list: (string | undefined)[] | undefined) => {
     for (const t of list ?? []) if (t && t.trim()) out.push([kind, t.trim()]);
@@ -188,6 +188,9 @@ export function tagsOf(meta: { fandoms?: string[]; relationships?: string[]; cha
   add('character', meta.characters);
   add('tag', meta.tags);
   add('author', meta.authors?.map((a) => a.name));
+  // Archive of Our Own's categories and warnings, for the filters that ask for them (names v2).
+  add('category', meta.categories);
+  add('warning', meta.warnings);
   return out;
 }
 

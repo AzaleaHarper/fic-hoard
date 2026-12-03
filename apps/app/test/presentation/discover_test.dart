@@ -1030,48 +1030,30 @@ void main() {
       expect(find.textContaining('already in your hoard'), findsNothing);
     });
 
-    testWidgets('narrows to a fandom, named with how many fics it has', (
-      tester,
-    ) async {
+    testWidgets('narrows to a fandom typed into the fandom box, offered '
+        'with how many fics it has', (tester) async {
       await browse(tester);
+      await openFilters(tester);
 
-      await choose(tester, 'Fandom', 'Avatar: The Last Airbender (2)');
+      await typeInto(tester, 'Any fandom', 'avat');
+      await press(tester, 'Avatar: The Last Airbender (2)');
 
       expect(await foundTitles(tester), ['Kites Over Ba Sing Se']);
       await expectShown(tester, '1 unhoarded fic');
 
-      await choose(tester, 'Fandom', 'Any fandom');
+      await pressOn(tester, find.byTooltip('Clear the fandom'));
 
       await expectShown(tester, '4 unhoarded fics');
     });
 
-    testWidgets('typing while the list of fandoms is open goes to the '
-        'fandom that begins with it, and Enter chooses it', (tester) async {
+    testWidgets('Enter in the fandom box chooses what it offers first', (
+      tester,
+    ) async {
       await browse(tester, device: 'wide');
-      await pressOn(
-        tester,
-        find.descendant(
-          of: find.ancestor(
-            of: find.text('Fandom'),
-            matching: find.byWidgetPredicate((widget) => widget is Choice),
-          ),
-          matching: find.byWidgetPredicate((w) => w is DropdownButton),
-        ),
-      );
-      bool isOn(String fandom) => FocusManager.instance.primaryFocus!.rect
-          .contains(tester.getCenter(find.text(fandom).last));
+      await openFilters(tester);
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyA, character: 'a');
-      await tester.pumpAndSettle();
-      // (The first that begins with it: "Any fandom" is one.)
-      expect(isOn('Any fandom'), isTrue);
-
-      // The same letter again goes on to the next that begins with it.
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyA, character: 'a');
-      await tester.pumpAndSettle();
-      expect(isOn('Avatar: The Last Airbender (2)'), isTrue);
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await typeInto(tester, 'Any fandom', 'avatar');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
       await tester.pumpAndSettle();
 
       expect(await foundTitles(tester), ['Kites Over Ba Sing Se']);
@@ -1117,18 +1099,17 @@ void main() {
       await reveal(tester, find.text('Sort by'));
       expect(
         tester.getRect(find.text('Sort by')).top,
-        greaterThan(tester.getRect(find.text('Fandom')).bottom),
+        greaterThan(tester.getRect(find.text('Filters')).bottom),
       );
     });
 
-    testWidgets('the fandom, the order and "Complete only" are there '
-        'without unfolding anything', (tester) async {
+    testWidgets('the order is there without unfolding anything; the '
+        'filters are folded under the search box', (tester) async {
       await browse(tester);
 
-      await expectShown(tester, 'Complete only');
-      expect(find.text('Fandom'), findsOneWidget);
-      expect(find.text('Sort by'), findsOneWidget);
-      expect(find.textContaining('Filter and sort'), findsNothing);
+      await expectShown(tester, 'Sort by');
+      expect(find.text('Filters'), findsOneWidget);
+      expect(find.text('Complete only'), findsNothing);
     });
 
     testWidgets('the list refills under the box being typed in: the box is '
@@ -1166,12 +1147,14 @@ void main() {
       expect(scrolledTo(tester), at);
       expect(typingIn(tester, 'Search the catalogue'), same(box));
 
+      // (Further down, in the filters: the box is off the screen there,
+      // and what is checked is that the screen stays where it is.)
+      await openFilters(tester);
       await reveal(tester, find.text('Complete only'));
       at = scrolledTo(tester);
       await press(tester, 'Complete only');
 
       expect(scrolledTo(tester), at);
-      expect(typingIn(tester, 'Search the catalogue'), same(box));
       await expectShown(tester, '2 unhoarded fics');
       // (Read last: reading the list goes down it. Longest first, of the
       // complete ones.)
@@ -1193,9 +1176,12 @@ void main() {
       await reveal(tester, foundCardOf('Barricade Days'));
       expect(shown(), isNotEmpty);
       expect(shown(), everyElement(1));
+      await openFilters(tester);
       final answer = hoard.holding = Completer<void>();
 
       await press(tester, 'Complete only');
+      // (Down past the filters, to the list.)
+      await reveal(tester, foundCardOf('Barricade Days'));
 
       expect(shown(), isNotEmpty);
       expect(shown(), everyElement(0.5));
@@ -1213,6 +1199,7 @@ void main() {
 
     testWidgets('narrows to complete fics', (tester) async {
       await browse(tester);
+      await openFilters(tester);
 
       await press(tester, 'Complete only');
 

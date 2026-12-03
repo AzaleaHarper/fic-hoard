@@ -777,11 +777,15 @@ void _contract(HoardApi Function() connect) {
       expect(fandoms.first.works, 2);
       expect(fandoms, hasLength(3));
 
-      final sherlock = BrowseQuery(fandom: fandoms.first.key);
+      // (The fandom as the filters write it: its name.)
+      final sherlock = BrowseQuery(filters: 'fandom:"${fandoms.first.fandom}"');
       expect(await found(sherlock), ['A Study in Rain', 'The Long Way Round']);
-      expect(await found(sherlock.copyWith(complete: true)), [
-        'A Study in Rain',
-      ]);
+      expect(
+        await found(
+          sherlock.copyWith(filters: '${sherlock.filters} complete:yes'),
+        ),
+        ['A Study in Rain'],
+      );
       expect(await found(sherlock.copyWith(q: 'boats')), isEmpty);
     });
 

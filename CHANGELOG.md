@@ -26,6 +26,28 @@
   in the reader; the server never asks the sites for anything.
 - The "Search FanFiction.Net" button now asks for stories, as the site's
   own search form does.
+- **Filters.** Browse has a fold-out **Filters** form: rating, genres,
+  fandom, then that fandom's characters and relationships, tags to
+  include or leave out, categories, warnings to leave out, length,
+  complete only and language. What is chosen is written as search words
+  on the **Filter string** line at the top, which can be typed into too:
+  typing there ticks the form, and words the form has no place for are
+  kept. As you type in it, it offers what can come next, as a site's
+  search box does: the keys (`fandom:`, `rating:`, …), then their values,
+  fandoms and the fandom's characters and pairings among them. The fandom is now a box that offers your own fandoms, then any
+  fandom as you type, instead of a list of every one; characters,
+  relationships and tags are offered as you type, most fics first. The
+  filters apply to the sites' fics in the list as well as the server's.
+- A rating means the same on both sites (`rating:teen` finds "Teen And Up
+  Audiences" and "T"); several can be asked for at once
+  (`rating:teen,mature`), and so can a language (`language:spanish`).
+- Aimed words match whole words of a name: `character:eda` no longer finds
+  Luz Noceda.
+- Server: `GET /v1/discover/names` offers the catalogue's characters,
+  relationships, tags, categories and warnings, in a fandom or all of
+  them. Categories and warnings are now kept as tags too: the server
+  re-reads its catalogue's names once, on its first start after the
+  update.
 
 ## 0.14.0
 

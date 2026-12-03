@@ -40,3 +40,34 @@ String fold(String s) =>
         .replaceAll('&', ' and ')
         .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ')
         .trim();
+
+/// One name for one person, however a site writes it: the server's own
+/// rule (`personKey`). "Hermione Granger", "Hermione G." and "Hermione
+/// Granger (Harry Potter)" all come to "hermione g".
+String personKey(String name) {
+  final key = fold(
+    name
+        .replaceAll(RegExp(r'\([^)]*\)'), ' ')
+        .replaceAll(RegExp(r'\s\|.*$'), ''),
+  );
+  final parts = key.split(' ').where((part) => part.isNotEmpty).toList();
+  // One name, or a description rather than a name ("Original Female
+  // Character"): kept whole.
+  if (parts.length < 2 || parts.first == 'original') return key;
+  return '${parts.first} ${parts.last[0]}';
+}
+
+/// One name for one pairing, in any order (the server's `pairingKey`):
+/// "Hermione Granger/Draco Malfoy" and "Draco M./Hermione G." both come to
+/// "draco m/hermione g". "A & B" stays a friendship.
+String pairingKey(String name) {
+  final friends = !name.contains('/') && RegExp(r'\s&\s').hasMatch(name);
+  final people =
+      name
+          .split(friends ? RegExp(r'\s&\s') : RegExp('/'))
+          .map(personKey)
+          .where((person) => person.isNotEmpty)
+          .toList()
+        ..sort();
+  return people.join(friends ? ' & ' : '/');
+}
