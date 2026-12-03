@@ -207,7 +207,7 @@ void main() {
 
     await press(tester, find.text('Continue at chapter 3'));
 
-    await shows(tester, find.text('Update Android System WebView'));
+    await shows(tester, toUpdate);
     await shows(tester, says('this phone has version $webView of it'));
     expect(find.text('Try again'), findsOneWidget);
     expect(find.byType(WebViewWidget), findsNothing);
@@ -215,7 +215,7 @@ void main() {
 
     await tester.binding.handlePopRoute();
     await shows(tester, find.text('Continue at chapter 3'));
-    expect(find.text('Update Android System WebView'), findsNothing);
+    expect(toUpdate, findsNothing);
   }, skip: readsFics);
 
   testWidgets('a chapter read to its end is marked read, on the server '

@@ -174,6 +174,13 @@ Future<void> serverHolds(WidgetTester tester, int chapter) async {
 
 Finder says(String words) => find.textContaining(words, findRichText: true);
 
+/// The button that leads to updating what shows a site's page on this
+/// device: its Android System WebView or, where that is the browser (an
+/// Android 7 to 9 with Chrome switched on), its Chrome.
+final Finder toUpdate = find.textContaining(
+  RegExp(r'^Update (Android System WebView|Chrome)$'),
+);
+
 /// Waits until the app is open, on Home, with the reader signed in.
 Future<void> atHome(WidgetTester tester) =>
     shows(tester, find.text('Continue reading'));

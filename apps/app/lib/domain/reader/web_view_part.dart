@@ -15,6 +15,12 @@ class WebViewPart {
   /// Its version, as far as it counts ("124"). 0: the phone does not say.
   final int version;
 
+  /// True where the part is the phone's Chrome: on Android 7 to 9 the
+  /// browser is what shows a page inside an app (unless it is switched
+  /// off), and it is Chrome that is updated, under that name.
+  bool get isChrome =>
+      package == 'com.android.chrome' || package.startsWith('com.chrome.');
+
   /// True where a fic cannot be read with it. (One that does not say its
   /// version is tried.)
   bool get tooOld => version > 0 && version < oldest;

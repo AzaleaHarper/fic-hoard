@@ -43,13 +43,27 @@ class OldWebViewPage extends StatelessWidget {
                   Semantics(
                     liveRegion: true,
                     child: Text(
-                      words.readerOldWebView(part.version, WebViewPart.oldest),
+                      // Named as the phone's store names it: that is
+                      // where the reader goes to update it.
+                      part.isChrome
+                          ? words.readerOldChrome(
+                              part.version,
+                              WebViewPart.oldest,
+                            )
+                          : words.readerOldWebView(
+                              part.version,
+                              WebViewPart.oldest,
+                            ),
                     ),
                   ),
                   const SizedBox(height: 24),
                   FilledButton(
                     onPressed: onUpdate,
-                    child: Text(words.readerOldWebViewUpdate),
+                    child: Text(
+                      part.isChrome
+                          ? words.readerOldChromeUpdate
+                          : words.readerOldWebViewUpdate,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton(

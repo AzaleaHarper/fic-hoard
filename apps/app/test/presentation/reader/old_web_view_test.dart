@@ -35,7 +35,10 @@ void main() {
     store = await stockedPhone(hoard);
     stockCatalogue(hoard);
     phone = FakePhone()
-      ..webView = const WebViewPart(package: 'com.android.chrome', version: 69);
+      ..webView = const WebViewPart(
+        package: 'com.google.android.webview',
+        version: 69,
+      );
     page = ao3Chapter(longWay, 4);
     phone.site.put(
       page,
@@ -94,6 +97,33 @@ void main() {
     await press(tester, 'Update Android System WebView');
 
     expect(phone.outside, [
+      Uri.parse('market://details?id=com.google.android.webview'),
+    ]);
+  });
+
+  testWidgets('on a phone where Chrome is what shows a site’s page '
+      '(Android 7 to 9), it is Chrome that is named, and Chrome that '
+      '"Update Chrome" goes to in the store', (tester) async {
+    phone.webView = const WebViewPart(
+      package: 'com.android.chrome',
+      version: 69,
+    );
+    await open(tester);
+
+    expect(
+      find.text(
+        'Fic Hoard cannot open a fic on this phone as it is. On this phone '
+        "it shows a fic site's pages with Chrome, and this phone has "
+        'version 69 of it. Version 105 or newer is needed. Update Chrome, '
+        'then try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Android System WebView'), findsNothing);
+
+    await press(tester, 'Update Chrome');
+
+    expect(phone.outside, [
       Uri.parse('market://details?id=com.android.chrome'),
     ]);
   });
@@ -108,7 +138,8 @@ void main() {
 
     expect(phone.outside, [
       Uri.parse(
-        'https://play.google.com/store/apps/details?id=com.android.chrome',
+        'https://play.google.com/store/apps/details'
+        '?id=com.google.android.webview',
       ),
     ]);
   });

@@ -3532,6 +3532,18 @@ abstract class AppLocalizations {
   /// **'Update Android System WebView'**
   String get readerOldWebViewUpdate;
 
+  /// No description provided for @readerOldChrome.
+  ///
+  /// In en, this message translates to:
+  /// **'Fic Hoard cannot open a fic on this phone as it is. On this phone it shows a fic site\'s pages with Chrome, and this phone has version {has} of it. Version {needs} or newer is needed. Update Chrome, then try again.'**
+  String readerOldChrome(int has, int needs);
+
+  /// No description provided for @readerOldChromeUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Chrome'**
+  String get readerOldChromeUpdate;
+
   /// No description provided for @readerPageYes.
   ///
   /// In en, this message translates to:

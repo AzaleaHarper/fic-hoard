@@ -2590,6 +2590,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readerOldWebViewUpdate => 'Update Android System WebView';
 
   @override
+  String readerOldChrome(int has, int needs) {
+    return 'Fic Hoard cannot open a fic on this phone as it is. On this phone it shows a fic site\'s pages with Chrome, and this phone has version $has of it. Version $needs or newer is needed. Update Chrome, then try again.';
+  }
+
+  @override
+  String get readerOldChromeUpdate => 'Update Chrome';
+
+  @override
   String get readerPageYes => 'Yes, go ahead';
 
   @override

@@ -36,7 +36,7 @@ void main() {
     if (!readsFics) {
       // (A device whose web view is too old to read with: said, and
       // how the reader view was set is not to be seen here.)
-      await shows(tester, find.text('Update Android System WebView'));
+      await shows(tester, toUpdate);
       return;
     }
     await shows(tester, find.byType(ChapterView));

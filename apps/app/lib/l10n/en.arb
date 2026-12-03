@@ -1698,6 +1698,18 @@
     }
   },
   "readerOldWebViewUpdate": "Update Android System WebView",
+  "readerOldChrome": "Fic Hoard cannot open a fic on this phone as it is. On this phone it shows a fic site's pages with Chrome, and this phone has version {has} of it. Version {needs} or newer is needed. Update Chrome, then try again.",
+  "@readerOldChrome": {
+    "placeholders": {
+      "has": {
+        "type": "int"
+      },
+      "needs": {
+        "type": "int"
+      }
+    }
+  },
+  "readerOldChromeUpdate": "Update Chrome",
   "readerPageYes": "Yes, go ahead",
   "readerPageOk": "OK",
   "readerNoBrowser": "No app on this device can open that link.",
