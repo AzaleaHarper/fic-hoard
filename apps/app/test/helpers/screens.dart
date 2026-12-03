@@ -314,8 +314,10 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
       store: store,
       location: '/account',
       reader: (FakePhone()..keeping = FakeKeeping()).reader,
+      // (As on a phone: a phone that keeps downloads also saves files.)
+      saveFile: ({required name, required text}) async => true,
     );
-    await reveal(tester, find.text('Keep my Reading shelf downloaded'));
+    await reveal(tester, find.byType(SwitchListTile));
   },
   'hoarding a fic': (tester) async {
     final hoard = FakeHoard();
