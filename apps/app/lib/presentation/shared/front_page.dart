@@ -1,4 +1,5 @@
 import 'package:fic_hoard/generated/app_localizations.dart';
+import 'package:fic_hoard/presentation/shared/key_scroll.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,45 +25,48 @@ class FrontPage extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(22),
-                      // Decoration: the name under it says what this is.
-                      child: Image.asset(
-                        'assets/icon.png',
-                        width: 96,
-                        height: 96,
-                        excludeFromSemantics: true,
+          child: KeyScrolled(
+            builder: (context, scroll) => SingleChildScrollView(
+              controller: scroll,
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(22),
+                        // Decoration: the name under it says what this is.
+                        child: Image.asset(
+                          'assets/icon.png',
+                          width: 96,
+                          height: 96,
+                          excludeFromSemantics: true,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  Semantics(
-                    header: true,
-                    headingLevel: 1,
-                    child: Text(
-                      words.appName,
+                    const SizedBox(height: 10),
+                    Semantics(
+                      header: true,
+                      headingLevel: 1,
+                      child: Text(
+                        words.appName,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineMedium,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      words.startTagline,
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.headlineMedium,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: HoardColors.of(context).muted,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    words.startTagline,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: HoardColors.of(context).muted,
-                    ),
-                  ),
-                  ...children,
-                ],
+                    ...children,
+                  ],
+                ),
               ),
             ),
           ),

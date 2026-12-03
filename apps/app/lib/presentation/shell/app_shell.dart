@@ -13,6 +13,7 @@ import 'package:fic_hoard/presentation/reader/reader_device.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/focus_ring.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/key_scroll.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:flutter/semantics.dart';
@@ -700,14 +701,17 @@ class _PlaceBodyState extends State<PlaceBody> {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) => ListView.builder(
+    builder: (context, box) => ScrollsWithKeys(
       controller: _scroll,
-      padding: EdgeInsets.symmetric(
-        horizontal: math.max(16, (box.maxWidth - placeColumn) / 2),
-        vertical: 18,
+      child: ListView.builder(
+        controller: _scroll,
+        padding: EdgeInsets.symmetric(
+          horizontal: math.max(16, (box.maxWidth - placeColumn) / 2),
+          vertical: 18,
+        ),
+        itemCount: widget.children.length,
+        itemBuilder: (context, index) => widget.children[index],
       ),
-      itemCount: widget.children.length,
-      itemBuilder: (context, index) => widget.children[index],
     ),
   );
 }

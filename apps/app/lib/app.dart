@@ -22,6 +22,7 @@ import 'package:fic_hoard/presentation/reader/reader_page.dart';
 import 'package:fic_hoard/presentation/shared/about_app.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/focus_ring.dart';
+import 'package:fic_hoard/presentation/shared/key_scroll.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/system_bars.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
@@ -532,7 +533,9 @@ class _FicHoardAppState extends State<FicHoardApp> {
           );
           return SystemBars(
             child: StillWhenAsked(
-              child: FocusRing(child: starting ? const StartPage() : child!),
+              child: FocusRing(
+                child: KeyScroll(child: starting ? const StartPage() : child!),
+              ),
             ),
           );
         },

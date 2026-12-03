@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { seedSample } from '../env/seed.ts';
-import { button, expect, password, place, said, showWhole, signIn, test, toldToScreenReaders } from './served.ts';
+import { seed, seedSample } from '../env/seed.ts';
+import { button, expect, password, place, said, showWhole, signIn, test, toldToScreenReaders, typeKeysInto } from './served.ts';
 
 const fic = 'https://archiveofourown.org/works/555';
 
@@ -52,6 +52,40 @@ test('a screen reader is told of a fic being read: its title, how far the reader
   expect(told.filter((one) => one.startsWith('heading:') && one.includes('An Invented Title'))).toHaveLength(1);
   // The bar says how far and nothing else: the card's words are not folded into it.
   expect(told.filter((one) => one.startsWith('progressbar:'))).toEqual(['progressbar: Reading progress 67%']);
+});
+
+test("the keyboard's keys scroll a long place as they scroll a page (Page Down, Space, the arrows, End, Home), and a space typed into a field is a space", async ({ page, hoard }) => {
+  await seed(hoard);
+  await page.goto(`${hoard.origin}/hoard`);
+  await signIn(page);
+  await expect(page.getByLabel('Search your hoard', { exact: true })).toBeVisible();
+
+  // Where each heading on the page is: what is drawn moved if these did. (Only what is on the
+  // screen and a little beyond is in the page at all.)
+  const where = () => page.getByRole('heading').evaluateAll((all) => all.map((one) => `${one.textContent}@${Math.round(one.getBoundingClientRect().top)}`).join(' | '));
+  await expect.poll(async () => (await where()).length).toBeGreaterThan(0);
+  const atTop = await where();
+  const moves = async (key: string, from: string) => {
+    await page.keyboard.press(key);
+    await expect.poll(where, `${key} moved the page`).not.toBe(from);
+    return where();
+  };
+
+  const aScreenDown = await moves('PageDown', atTop);
+  const two = await moves('Space', aScreenDown);
+  await moves('Shift+Space', two);
+  await expect.poll(where, 'Shift+Space went back a screen').toBe(aScreenDown);
+  const aLineOn = await moves('ArrowDown', aScreenDown);
+  await moves('ArrowUp', aLineOn);
+  await expect.poll(where).toBe(aScreenDown);
+  const atEnd = await moves('End', aScreenDown);
+  await page.keyboard.press('PageDown');
+  await page.keyboard.press('Home');
+  await expect.poll(where, 'Home went to the top').toBe(atTop);
+  expect(atEnd).not.toBe(atTop);
+
+  // In a field, the keys are the field's.
+  await typeKeysInto(page, 'Search your hoard', 'two words');
 });
 
 test('a link shared to the app by someone not signed in is hoarded once they are', async ({ page, hoard, seen }) => {

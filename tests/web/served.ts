@@ -72,7 +72,8 @@ async function takesTyping(page: Page, label: string): Promise<boolean> {
   const tools = await page.context().newCDPSession(page);
   try {
     const { result } = await tools.send('Runtime.evaluate', {
-      expression: `[...document.querySelectorAll('input, textarea')].find((field) => field.getAttribute('aria-label') === ${JSON.stringify(label)})`,
+      // (A field with a hint is called by both once it is the one typed into: its name, then the hint on a line of its own.)
+      expression: `[...document.querySelectorAll('input, textarea')].find((field) => (field.getAttribute('aria-label') ?? '').split('\\n')[0] === ${JSON.stringify(label)})`,
     });
     if (!result.objectId) return false;
     const { listeners } = await tools.send('DOMDebugger.getEventListeners', { objectId: result.objectId });
@@ -89,6 +90,19 @@ export async function typeInto(page: Page, label: string, text: string): Promise
   await expect.poll(() => takesTyping(page, label), `the app takes typing into "${label}"`).toBe(true);
   await page.keyboard.insertText(text);
   await expect(field).toHaveValue(text);
+}
+
+/**
+ * Types into the field called `label` key by key, as a keyboard does: every key goes through the
+ * app, which may have another use for it. Waits until a field on the page holds what was typed.
+ */
+export async function typeKeysInto(page: Page, label: string, text: string): Promise<void> {
+  await page.getByLabel(label, { exact: true }).click();
+  await expect.poll(() => takesTyping(page, label), `the app takes typing into "${label}"`).toBe(true);
+  await page.keyboard.type(text);
+  await expect
+    .poll(() => page.locator('input, textarea').evaluateAll((fields) => fields.map((field) => (field as HTMLInputElement).value)), `"${text}" is in a field`)
+    .toContain(text);
 }
 
 /**

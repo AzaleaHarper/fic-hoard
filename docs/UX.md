@@ -133,6 +133,9 @@ and answers these, screen by screen:
   After one that failed too (switch the network off and press things)?
 - After a button on a card: is the keyboard's focus still on that card, and
   is a note that was half typed still there?
+- With a keyboard: do Page Down, Space, the arrows, End and Home move the
+  screen as they move a page in a browser (and a chapter in the reader
+  view), and is a space typed into a field still a space?
 - After every refusal: is what was typed still there, and is the way forward clear?
 - After a filter, "Show more" or a button on a card far down a list: is the
   reader still where they were?

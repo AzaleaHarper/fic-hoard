@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/key_scroll.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/section.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
@@ -45,25 +46,28 @@ class FrontPrivacyPage extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         child: LayoutBuilder(
-          builder: (context, box) => ListView(
-            padding: EdgeInsets.symmetric(
-              horizontal: math.max(16, (box.maxWidth - placeColumn) / 2),
-              vertical: 18,
-            ),
-            children: [
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: TextButton.icon(
-                  // Opened by its own address, there is no sign-in screen
-                  // under it to go back to: the app goes to one.
-                  onPressed: () =>
-                      context.canPop() ? context.pop() : context.go('/'),
-                  icon: const Icon(Icons.arrow_back),
-                  label: Text(words.privacyBackToSignIn),
-                ),
+          builder: (context, box) => KeyScrolled(
+            builder: (context, scroll) => ListView(
+              controller: scroll,
+              padding: EdgeInsets.symmetric(
+                horizontal: math.max(16, (box.maxWidth - placeColumn) / 2),
+                vertical: 18,
               ),
-              const PrivacyText(),
-            ],
+              children: [
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    // Opened by its own address, there is no sign-in screen
+                    // under it to go back to: the app goes to one.
+                    onPressed: () =>
+                        context.canPop() ? context.pop() : context.go('/'),
+                    icon: const Icon(Icons.arrow_back),
+                    label: Text(words.privacyBackToSignIn),
+                  ),
+                ),
+                const PrivacyText(),
+              ],
+            ),
           ),
         ),
       ),
