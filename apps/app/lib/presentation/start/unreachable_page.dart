@@ -1,7 +1,14 @@
+import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/application/account/session.dart';
+import 'package:fic_hoard/application/offline/downloads.dart';
+import 'package:fic_hoard/application/offline/offline_device.dart';
+import 'package:fic_hoard/application/offline/outbox.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
+import 'package:fic_hoard/domain/offline/kept_copy.dart';
+import 'package:fic_hoard/domain/reader/story_site.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -40,6 +47,8 @@ class UnreachablePage extends StatelessWidget {
           onPressed: session.busy ? null : session.retry,
           child: Text(words.unreachableRetry),
         ),
+        // Fics downloaded to the phone are read without it.
+        const _Downloaded(),
         // A server that never answers again must not be a dead end: the
         // sign-in kept here can be put down without it.
         if (session.holdsSignIn)
@@ -57,6 +66,61 @@ class UnreachablePage extends StatelessWidget {
             child: Text(words.authOtherServer),
           ),
       ],
+    );
+  }
+}
+
+/// The fics downloaded to the phone, to read while the server does not
+/// answer: each opens where the reader is in it, as far as the phone
+/// knows. Nothing on a device that keeps none.
+class _Downloaded extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) {
+    if (context.read<OfflineDevice?>() == null) return const SizedBox.shrink();
+    final copies = [
+      for (final copy in context.watch<Downloads>().copies)
+        if (copy.count > 0) copy,
+    ]..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    if (copies.isEmpty) return const SizedBox.shrink();
+    final words = AppLocalizations.of(context);
+    final outbox = context.read<Outbox?>();
+    Future<void> read(KeptCopy copy) async {
+      final known = await outbox?.known(copy.fic);
+      // The chapter after the last one read, or the first.
+      final next = ((known?.lastChapter ?? 0) + 1).clamp(1, copy.count);
+      if (!context.mounted) return;
+      await context.push(
+        readAddress(
+          ficAddress(copy.fic).replace(fragment: 'chapter-$next'),
+          copy: true,
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 24, bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            words.unreachableDownloaded,
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          const SizedBox(height: 4),
+          Quiet(words.unreachableDownloadedHelp),
+          const SizedBox(height: 8),
+          for (final copy in copies)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: OutlinedButton(
+                onPressed: () => read(copy),
+                child: Text(words.unreachableRead(copy.title)),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

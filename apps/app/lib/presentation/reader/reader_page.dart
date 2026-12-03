@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:fic_hoard/application/account/session.dart';
+import 'package:fic_hoard/application/offline/offline_fics.dart';
+import 'package:fic_hoard/application/offline/outbox.dart';
 import 'package:fic_hoard/application/reader/reader.dart';
 import 'package:fic_hoard/application/reader/reader_settings.dart';
 import 'package:fic_hoard/application/reader/site_view.dart';
@@ -173,6 +175,7 @@ class _ReaderPageState extends State<ReaderPage>
   Future<void> _start() async {
     final session = context.read<Session>();
     final now = context.read<Now>();
+    final outbox = context.read<Outbox?>();
     // Before a window on the site is made: one that cannot read a page
     // is not opened to wait on for ever. (A copy on the phone needs none.)
     final part = _copy == null ? await _device.webView?.call() : null;
@@ -193,8 +196,20 @@ class _ReaderPageState extends State<ReaderPage>
       settings: settings,
       // Nobody signed in: nothing is asked of the server, and the line
       // says so.
-      fics: () => session.holdsSignIn ? session.api : null,
-      catalogue: () => session.holdsSignIn ? session.api : null,
+      // Reading a copy on the phone: where the server cannot be reached,
+      // what is read is kept to tell it later; and the copy's page says
+      // nothing new of the fic for the catalogue.
+      fics: () => switch ((session.holdsSignIn, session.api, outbox)) {
+        (true, final api?, final outbox?) when _copy != null => OfflineFics(
+          api,
+          outbox,
+          now: now,
+        ),
+        (true, final api, _) => api,
+        _ => null,
+      },
+      catalogue: () =>
+          session.holdsSignIn && _copy == null ? session.api : null,
       openOutside: _outside,
       now: now,
       onSignedOut: session.signedOutElsewhere,

@@ -8,7 +8,9 @@ import 'package:fic_hoard/application/discover/discover.dart';
 import 'package:fic_hoard/application/discover/site_lister.dart';
 import 'package:fic_hoard/application/hoard/hoard.dart';
 import 'package:fic_hoard/application/offline/offline_device.dart';
+import 'package:fic_hoard/application/offline/outbox.dart';
 import 'package:fic_hoard/application/offline/shelf_keeper.dart';
+import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/account/import_page.dart';
 import 'package:fic_hoard/presentation/hoard/add_dialog.dart';
@@ -176,6 +178,43 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       keeper.addListener(look);
       unawaited(keeper.load());
     }
+    // What was read in downloaded fics with no connection is told the
+    // server once the hoard is in from it; and what the hoard says of
+    // each downloaded fic is kept, for reading it with no connection.
+    if ((context.read<Outbox?>(), context.read<OfflineDevice?>()) case (
+      final outbox?,
+      final offline?,
+    )) {
+      List<Entry>? told;
+      var copies = 0;
+      var sending = false;
+      Future<void> tell() async {
+        final entries = _hoard.entries;
+        // (Again when the hoard has changed, or a download has come.)
+        final kept = offline.downloads.copies.length;
+        if (entries == null || (identical(entries, told) && kept == copies)) {
+          return;
+        }
+        told = entries;
+        copies = kept;
+        await outbox.remember(
+          entries,
+          (fic) => offline.downloads.copyOf(fic) != null,
+        );
+        if (!outbox.holding || sending) return;
+        sending = true;
+        try {
+          if (await outbox.send(server)) await _hoard.refresh();
+        } finally {
+          sending = false;
+        }
+      }
+
+      void heard() => unawaited(tell());
+      _hoard.addListener(heard);
+      offline.downloads.addListener(heard);
+      _stopTelling = () => offline.downloads.removeListener(heard);
+    }
     unawaited(_hoard.load());
     WidgetsBinding.instance.addObserver(this);
     _read = context.read<ReaderClosed>()..addListener(_afterReading);
@@ -183,6 +222,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   late final ReaderClosed _read;
   ShelfKeeper? _keeper;
+  void Function()? _stopTelling;
 
   // Back from reading a fic on its site: what was read there is fetched,
   // as it is when the reader comes back from another app.
@@ -213,6 +253,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _first.dispose();
     _selecting.dispose();
     _discover.dispose();
+    _stopTelling?.call();
     _keeper?.dispose();
     _hoard.dispose();
     _toTop.dispose();

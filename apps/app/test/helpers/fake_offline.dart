@@ -7,9 +7,11 @@ import 'package:fic_hoard/application/offline/offline_device.dart';
 import 'package:fic_hoard/domain/offline/kept_copy.dart';
 import 'package:fic_hoard/domain/reader/story_site.dart';
 import 'package:fic_hoard/domain/work/work.dart';
+import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:fic_hoard/infrastructure/offline/offline_site_view.dart';
 import 'package:fic_hoard/infrastructure/reader/chapter_reader.dart';
 
+import 'fake_hoard.dart';
 import 'fake_site.dart';
 import 'fics.dart';
 
@@ -56,6 +58,12 @@ class FakeKeeping {
   int? stallAt;
 
   bool online = true;
+
+  /// (For a picture made in steps: the server, the phone's store and the
+  /// phone this keeping is in.)
+  FakeHoard? hoard;
+  MemoryStore? store;
+  FakePhone? phone;
   bool wifi = true;
 
   /// The files saved: name, kind, and what is in them.

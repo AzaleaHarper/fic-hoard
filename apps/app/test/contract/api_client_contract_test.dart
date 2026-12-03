@@ -1176,6 +1176,33 @@ void _contract(HoardApi Function() connect) {
       expect((await api.library()).single.place?.chapter, 3);
     });
 
+    test('a place told late, read with no connection, does not undo a '
+        'newer one; told late with nothing newer, it is kept', () async {
+      await api.hoard(id);
+      await api.keepPlace(id, chapter: 3, fraction: 0.6);
+      // (Before either server's clock: the real one's, and the stand-in's.)
+      final earlier = DateTime.utc(2025, 6, 1, 12);
+
+      final late = await api.keepPlace(
+        id,
+        chapter: 3,
+        fraction: 0.1,
+        at: earlier,
+      );
+      expect(late.place?.fraction, 0.6);
+
+      final other = WorkId(site: id.site, siteWorkId: '${id.siteWorkId}9');
+      await api.hoard(other);
+      final kept = await api.keepPlace(
+        other,
+        chapter: 2,
+        fraction: 0.3,
+        at: earlier,
+      );
+      expect(kept.place?.fraction, 0.3);
+      expect(DateTime.parse(kept.place!.at), earlier);
+    });
+
     test('the newest place wins, scrolling back included', () async {
       await api.hoard(id);
       await api.keepPlace(id, chapter: 1, fraction: 0.8);

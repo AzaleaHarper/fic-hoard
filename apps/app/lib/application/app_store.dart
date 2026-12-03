@@ -43,6 +43,10 @@ enum StoreKey {
   /// `on` when the reader keeps their Reading shelf downloaded on Wi-Fi.
   keepReading,
 
+  /// What was read in downloaded fics with no connection, not yet told
+  /// the server; and what the hoard last said of each downloaded fic.
+  outbox,
+
   /// What is kept for servers this device was disconnected from while
   /// signed in: the sign-in to each, and how its reader had things. Kept
   /// in the device's secure storage.

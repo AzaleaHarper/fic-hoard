@@ -64,6 +64,7 @@ void main() {
 
   Future<void> seconds(WidgetTester tester, int count) async {
     for (var second = 0; second < count; second++) {
+      hoard.now = hoard.now.add(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
     }
     await tester.pumpAndSettle();
@@ -192,5 +193,49 @@ void main() {
       contains('1234567'),
     );
     expect(keeping.copies.kept[idOf(longWay)]!.count, 7);
+  });
+
+  testWidgets('when the server does not answer, the downloaded fics are '
+      'read from the phone; what is read there is told the server when it '
+      'answers again', (tester) async {
+    await hoardScreen(tester);
+    await manage(tester);
+    await download(tester);
+
+    // The phone is away from any connection, and the app opened again.
+    hoard.unreachable = true;
+    keeping.online = false;
+    await hoardScreen(tester);
+    expect(find.text('Fic Hoard could not reach your server'), findsOneWidget);
+    expect(find.text('Downloaded to this phone'), findsOneWidget);
+
+    await pressOn(tester, find.text('Read $_title'));
+    await seconds(tester, 1);
+    expect(find.text('The kept text of chapter 4.'), findsOneWidget);
+    // (What the hoard said of the fic is what the phone kept.)
+    await tester.tapAt(tester.getRect(find.byType(ChapterView)).center);
+    await tester.pumpAndSettle();
+    expect(find.text('Hoarded: Reading · chapter 3 of 7'), findsOneWidget);
+    await tester.tapAt(tester.getRect(find.byType(ChapterView)).center);
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byType(ChapterView), const Offset(0, -30000));
+    await tester.pumpAndSettle();
+    await seconds(tester, 5);
+    await tester.tapAt(tester.getRect(find.byType(ChapterView)).center);
+    await tester.pumpAndSettle();
+    expect(find.text('Chapter 4 of 7 marked read.'), findsOneWidget);
+    // (Kept on the phone to tell the server.)
+    expect(await store.read(StoreKey.outbox), contains('"chapter":4'));
+
+    // Back home, the server answers again.
+    hoard.unreachable = false;
+    keeping.online = true;
+    await press(tester, 'Close reader');
+    await press(tester, 'Try again');
+    await tester.pumpAndSettle();
+
+    expect((await held(hoard, store, idOf(longWay))).lastChapter, 4);
+    expect(find.text('Continue at chapter 5'), findsWidgets);
   });
 }

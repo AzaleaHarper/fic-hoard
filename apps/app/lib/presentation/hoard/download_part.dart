@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/application/offline/downloads.dart';
 import 'package:fic_hoard/application/offline/offline_device.dart';
+import 'package:fic_hoard/application/offline/outbox.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/work/work.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
@@ -26,6 +27,7 @@ class DownloadPart extends StatelessWidget {
     final offline = context.read<OfflineDevice?>();
     if (offline == null) return const SizedBox.shrink();
     final downloads = context.watch<Downloads>();
+    final outbox = context.read<Outbox?>();
     final words = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodyMedium?.copyWith(
@@ -108,7 +110,10 @@ class DownloadPart extends StatelessWidget {
                     child: Text(words.downloadExport),
                   ),
                 OutlinedButton(
-                  onPressed: () => downloads.forget(fic),
+                  onPressed: () async {
+                    await downloads.forget(fic);
+                    await outbox?.forget(fic);
+                  },
                   child: Text(words.downloadRemove),
                 ),
               ],

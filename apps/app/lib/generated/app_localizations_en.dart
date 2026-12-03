@@ -2538,6 +2538,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'A chapter of the download could not be read. Remove the download and download it again.';
 
   @override
+  String get unreachableDownloaded => 'Downloaded to this phone';
+
+  @override
+  String get unreachableDownloadedHelp =>
+      'These open without the server. What you read is told to it when it answers again.';
+
+  @override
+  String unreachableRead(String title) {
+    return 'Read $title';
+  }
+
+  @override
   String get offlineTitle => 'Offline reading';
 
   @override

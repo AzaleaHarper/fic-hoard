@@ -37,11 +37,14 @@ abstract interface class HoardRepository {
   /// Remembers where the reader stopped inside [chapter], which they have
   /// not finished: [fraction] of the way through it. It marks nothing
   /// read. A place in a chapter already read is not kept, and a fic
-  /// outside the hoard has none (a 404).
+  /// outside the hoard has none (a 404). [at] is when the reader was
+  /// there, where that was a while ago (read with no connection, told
+  /// later): a newer place, from wherever it was told, is not undone by it.
   Future<Entry> keepPlace(
     WorkId work, {
     required int chapter,
     required double fraction,
+    DateTime? at,
   });
 
   /// Puts a hoarded fic on another shelf.

@@ -308,12 +308,17 @@ class ApiClient implements HoardApi {
     WorkId work, {
     required int chapter,
     required double fraction,
+    DateTime? at,
   }) => _shaped(
     () async => Entry.fromJson(
       await _object(
         'PUT',
         '${_entryPath(work)}/place',
-        body: {'chapter': chapter, 'fraction': fraction},
+        body: {
+          'chapter': chapter,
+          'fraction': fraction,
+          if (at != null) 'at': _stamp(at),
+        },
       ),
     ),
   );
@@ -637,3 +642,9 @@ String readingInHere() {
     _ => 'app',
   };
 }
+
+/// [at] as the server reads a time: UTC, to the millisecond.
+String _stamp(DateTime at) => DateTime.fromMillisecondsSinceEpoch(
+  at.millisecondsSinceEpoch,
+  isUtc: true,
+).toIso8601String();

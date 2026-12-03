@@ -935,6 +935,7 @@ class _FakeApi implements HoardApi {
     WorkId work, {
     required int chapter,
     required double fraction,
+    DateTime? at,
   }) => _answer(() {
     if (chapter < 1 || chapter > 100000) {
       throw const ApiError(
@@ -951,13 +952,17 @@ class _FakeApi implements HoardApi {
       );
     }
     final held = _held(work);
+    // When the reader was there: told, or now. (Never later than now.)
+    final when = at == null || at.isAfter(_at.now)
+        ? _at._stamp
+        : at.toUtc().toIso8601String();
     // The newest report wins; one for a chapter already read is ignored.
     if (chapter > held.lastChapter &&
-        (held.placeAt == null || _at._stamp.compareTo(held.placeAt!) >= 0)) {
+        (held.placeAt == null || when.compareTo(held.placeAt!) >= 0)) {
       held
         ..placeChapter = chapter
         ..placeFraction = fraction
-        ..placeAt = _at._stamp;
+        ..placeAt = when;
     }
     return _entry(_key(work), held);
   });

@@ -7,6 +7,7 @@ import 'package:fic_hoard/application/discover/site_lister.dart';
 import 'package:fic_hoard/application/files.dart';
 import 'package:fic_hoard/application/offline/downloads.dart';
 import 'package:fic_hoard/application/offline/offline_device.dart';
+import 'package:fic_hoard/application/offline/outbox.dart';
 import 'package:fic_hoard/application/opened_links.dart';
 import 'package:fic_hoard/application/shared_links.dart';
 import 'package:fic_hoard/domain/reader/story_site.dart';
@@ -388,6 +389,12 @@ class _FicHoardAppState extends State<FicHoardApp> {
   );
 
   final _read = ReaderClosed();
+
+  /// What was read in downloaded fics with no connection, to tell the
+  /// server: on a phone that keeps downloads.
+  late final Outbox? _outbox = widget.reader?.offline == null
+      ? null
+      : Outbox(widget.session.store);
   final _bars = BarsGround();
 
   /// Opens [address]: a fic site's page in the reader, where the device
@@ -511,6 +518,7 @@ class _FicHoardAppState extends State<FicHoardApp> {
           Provider<ReaderDevice>.value(value: reader),
         Provider<SiteLister?>.value(value: widget.reader?.lister),
         Provider<OfflineDevice?>.value(value: widget.reader?.offline),
+        Provider<Outbox?>.value(value: _outbox),
         if (widget.reader?.offline case final offline?)
           ChangeNotifierProvider<Downloads>.value(value: offline.downloads),
         Provider<PickFile>.value(value: widget.pickFile),

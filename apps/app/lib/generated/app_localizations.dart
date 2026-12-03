@@ -3382,6 +3382,24 @@ abstract class AppLocalizations {
   /// **'A chapter of the download could not be read. Remove the download and download it again.'**
   String get exportBroken;
 
+  /// No description provided for @unreachableDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded to this phone'**
+  String get unreachableDownloaded;
+
+  /// No description provided for @unreachableDownloadedHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'These open without the server. What you read is told to it when it answers again.'**
+  String get unreachableDownloadedHelp;
+
+  /// No description provided for @unreachableRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read {title}'**
+  String unreachableRead(String title);
+
   /// No description provided for @offlineTitle.
   ///
   /// In en, this message translates to:

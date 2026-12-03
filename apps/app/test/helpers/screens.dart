@@ -294,6 +294,17 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
     }
     await tester.pumpAndSettle();
   },
+  'the server not answering, fics downloaded to the phone': (tester) async {
+    final keeping = await showDownloaded(tester);
+    final hoard = keeping.hoard!..unreachable = true;
+    keeping.online = false;
+    await pumpApp(
+      tester,
+      hoard: hoard,
+      store: keeping.store,
+      reader: keeping.phone!.reader,
+    );
+  },
   'account on a phone that keeps downloads': (tester) async {
     final hoard = FakeHoard();
     final store = await stockedPhone(hoard);
@@ -838,13 +849,17 @@ Future<FakeKeeping> showDownloaded(WidgetTester tester, {int? stallAt}) async {
   await store.write(StoreKey.menuHint, 'shown');
   final keeping = FakeKeeping()
     ..post(longWay, 7)
-    ..stallAt = stallAt;
+    ..stallAt = stallAt
+    ..hoard = hoard
+    ..store = store;
+  final phone = FakePhone()..keeping = keeping;
+  keeping.phone = phone;
   await pumpApp(
     tester,
     hoard: hoard,
     store: store,
     location: '/hoard',
-    reader: (FakePhone()..keeping = keeping).reader,
+    reader: phone.reader,
   );
   await pressOn(tester, shelfChip('Reading'));
   await pressOn(
