@@ -43,9 +43,16 @@ class FicCard extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
+      // To a screen reader the card is a group, and each thing on it a
+      // thing of its own (its title, each line, its bar, each thing to
+      // press). Left to be folded together, the card took the title's
+      // press and the bar's kind for its own, with the rest inside it.
       child: Semantics(
         container: true,
+        explicitChildNodes: true,
         child: Card(
+          // (That group is the one above, not another inside it.)
+          semanticContainer: false,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(

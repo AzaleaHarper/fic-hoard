@@ -27,14 +27,14 @@ server that people use, and no test signs in to a real account.
 
 | Suite | Command | Where | What it drives |
 |---|---|---|---|
-| App | `bash apps/app/tool/check.sh` | Flutter | The app (one codebase for Android and the browser): its state against the real server, every screen against a stand-in for it that is held to the real server's answers, each screen through the accessibility guidelines and for what a reader would see wrong (stray words, words that do not fit) at phone and wide size, light and dark. A picture of every screen is kept. |
-| App in a browser | `npm run test:web` | Chromium (Playwright) | The app as built for the browser, served by the real server under its real content policy: nothing is fetched from anywhere else, sign-in survives a reload, addresses inside the app, a shared link, "Download my data". |
+| App | `bash apps/app/tool/check.sh` | Flutter | The app (one codebase for Android and the browser): its state against the real server, every screen against a stand-in for it that is held to the real server's answers, each screen through the accessibility guidelines, for what a reader would see wrong (stray words, words that do not fit) and for what a screen reader would be told wrong (things folded into one another), at phone and wide size, light and dark. A picture of every screen is kept. |
+| App in a browser | `npm run test:web` | Chromium (Playwright) | The app as built for the browser, served by the real server under its real content policy: nothing is fetched from anywhere else, sign-in survives a reload, addresses inside the app, a shared link, "Download my data", what the browser itself tells a screen reader of a fic's card. |
 | Browser script | `npm run test:script` | Chromium (Playwright) | The browser script on sample fic pages, against the real server: connecting with a code, a fic hoarded and its chapters marked read, the place in a chapter kept, a listing marked and hoarded, what a script on the page cannot do. Then what the app's reader runs in a site's page. Pictures of the panel are kept. |
 | Test environment | `npm run test:env` | Node | That an environment starts empty, shares nothing with another, and is gone when closed. |
 | Unit and API | `npm test` | Node | The server through its HTTP API with a real database in memory; the site adapters and the reader-view sanitiser on sample pages. |
 | Types | `npm run typecheck` | Node | Every TypeScript package. |
 | Bridge | `python3 -m unittest discover -s examples/kobo-bridge` | Python | The example Kobo bridge: a whole run against sample calibre and calibre-web databases (what is reported for each book, and that nothing about the reader leaves), what it hands over, how often, and what it refuses. |
-| App on a phone | `bash apps/app/tool/device-test.sh` | Emulators, Android 15 and Android 8 | The app built from this commit, on a phone, against the test environment and invented fic pages: first start and sign-in, the reader on a real web view, a fic shared to it, a fic link opened with it. Then the app installed over the one before it (its server, its sign-in, how the reader view was set, and a fic site's sign-in are all still there), and that older app against a server that already serves this one. What was on the screen is kept. |
+| App on a phone | `bash apps/app/tool/device-test.sh` | Emulators, Android 15 and Android 8 | The app built from this commit, on a phone, against the test environment and invented fic pages: first start and sign-in, the reader on a real web view (a chapter read, the site's own page, a question that page asks, a page made for a wide screen), a fic shared to it, a fic link opened with it. Then the app installed over the one before it (its server, its sign-in, how the reader view was set, and a fic site's sign-in are all still there), the app ended by the phone while out of sight and come back to (the reader is in their chapter), a fic opened from another app and closed (the phone is where the link was pressed), and that older app against a server that already serves this one. What was on the screen is kept. |
 | Managers | `node tests/managers/run.ts firefox\|chrome <manager>` | Firefox and Chrome, each with Violentmonkey | The built browser script, installed through the manager's own install page and used: connect with a code, a listing marked, "+ Hoard", a chapter marked read, on from a chapter list. Screenshots are kept. |
 
 The sample pages in `packages/core/test/fixtures` are hand-written copies
@@ -75,6 +75,9 @@ is given a proxy that leads there and nowhere else.
 | Shelves, search, filters, sorting | A | – | – | – |
 | Discover: suggestions, steering, Browse | A | – | – | – |
 | Reader view; "Adjust text"; site page and back | – | – | A (on a phone too) | – |
+| A question a site's page asks ("Are you sure?") is asked by the app | – | – | A (on a phone too) | – |
+| Back in the chapter after the phone ended the app out of sight | – | – | A (on a phone too) | – |
+| A fic opened from another app, closed: back where the link was pressed | – | – | A (on a phone too) | – |
 | A phone whose web view is too old to read with says what to update | – | – | A (on a phone too) | – |
 | A question before something is undone ("Unhoard this fic?") | A | – | – | – |
 | Invites; People: suspend, sign out, delete | A | – | – | – |

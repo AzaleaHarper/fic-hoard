@@ -29,6 +29,13 @@ export const signInCookie = 'stand_in_reader';
 /** Where on a stand-in someone is signed in (by opening it: there is no one to check). */
 export const signInPath = '/users/login';
 
+/**
+ * Where on a stand-in there is a page made for a wide screen and nothing else, as the pages of
+ * FanFiction.Net for a computer are: it does not say how wide a phone should lay it out.
+ */
+export const widePath = '/made-for-a-wide-screen';
+const widePage = '<!doctype html><html><head><meta charset="utf-8"><title>Made for a wide screen</title></head><body><div style="width:900px">An invented page, 900 wide whatever shows it.</div></body></html>';
+
 const ao3: Route[] = [
   // A chapter list opened for one chapter ("Continue at chapter 3").
   [/^\/works\/\d+\/navigate$/, () => fixture('ao3-navigate.html')],
@@ -77,7 +84,7 @@ export async function startSites({ host = '127.0.0.1', port = 0 }: SitesOptions 
             .end('<!doctype html><title>Signed in</title><p>Signed in, as far as an invented page goes.</p>');
           return;
         }
-        const page = routes.find(([pattern]) => pattern.test(path))?.[1];
+        const page = path === widePath ? () => widePage : routes.find(([pattern]) => pattern.test(path))?.[1];
         if (!page || (request.method !== 'GET' && request.method !== 'HEAD')) {
           answer.writeHead(404, { 'content-type': 'text/html; charset=utf-8' }).end('<!doctype html><title>Not here</title><p>No such invented page.</p>');
           return;

@@ -74,6 +74,40 @@ calm() {
 }
 
 # Keeps what there is to look at, says why, and ends.
+# Waits until the screen, as Android describes it, says some words: `on_screen <tries> <words>`.
+# The description is then in NOW.
+on_screen() {
+  local _
+  for _ in $(seq 1 "$1"); do
+    NOW="$(screen || true)"
+    if printf '%s' "$NOW" | grep -q -F "$2"; then return 0; fi
+    calm "$NOW" || true
+    sleep 1
+  done
+  return 1
+}
+
+# Presses what says some words on the screen described in NOW: the smallest thing that says them.
+press() {
+  local at
+  at="$(printf '%s' "$NOW" | sed 's/>/>\n/g' | grep -F "$1" | grep -o -E 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | tr -c '0-9\n' ' ' | awk '$3 > $1 && $4 > $2 { area = ($3 - $1) * ($4 - $2); if (best == "" || area < least) { least = area; best = int(($1 + $3) / 2) " " int(($2 + $4) / 2) } } END { print best }')"
+  [ -n "$at" ] || return 1
+  # shellcheck disable=SC2086
+  adb shell input tap $at
+}
+
+# True while the app is what the phone shows.
+in_front() { adb shell dumpsys activity activities 2>/dev/null | grep 'ResumedActivity' | grep -q -F "$APP/"; }
+# Waits until it is not.
+behind() {
+  local _
+  for _ in $(seq 1 60); do
+    in_front || return 0
+    sleep 1
+  done
+  return 1
+}
+
 failed() {
   echo "FAILED: $2"
   adb exec-out screencap -p > "$OUT/$1-failed.png" || true
@@ -195,6 +229,67 @@ run update left_by_the_app_before
 # It was an update, and not this app put on an emptied phone: the first is kept from then.
 adb shell dumpsys package "$APP" > "$OUT/update-package.txt" 2>&1 || true
 stop_env
+
+# What only the phone does to an app, done to the app as people have it (not to a test wrapped
+# around it; built, as the tests are, to show the fic sites' stand-ins), from outside, looking at
+# the screen as Android describes it.
+# (Not on a phone whose web view is too old to read with: there is no chapter to come back to.)
+if ! { [ "${WEB_VIEW:-0}" -gt 0 ] && [ "${WEB_VIEW:-0}" -lt 105 ]; }; then
+  start_env put-away
+  # (Signed in without a keyboard: over the app before it, it is, as the update showed.)
+  left_by_the_app_before
+  if ! flutter build apk --debug "${DEFINES[@]}" > "$OUT/put-away-build.log" 2>&1; then
+    tail -30 "$OUT/put-away-build.log"
+    failed put-away "the app could not be built"
+  fi
+  adb install -r build/app/outputs/flutter-apk/app-debug.apk || failed put-away "the app could not be installed over the one before it"
+  # (As pressing its picture among the phone's apps starts it.)
+  from_its_picture() { adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$APP/.MainActivity"; }
+  from_its_picture || failed put-away "the app did not start"
+  on_screen 180 'Continue at chapter 3' || failed put-away "the app did not come to Home, signed in"
+  press 'Continue at chapter 3' || failed put-away "\"Continue at chapter 3\" could not be pressed"
+  on_screen 120 'Invented paragraph 1 of a sample chapter' || failed put-away "the chapter did not come to the screen"
+
+  # The reader goes to something else on the phone, and the phone, wanting the memory, ends the
+  # app behind their back. Coming back, they are in their chapter, not at the app's first screen.
+  WAS="$(adb shell pidof "$APP" | tr -d '\r')"
+  adb shell input keyevent KEYCODE_HOME
+  behind || failed put-away "the app stayed in front when the reader left it"
+  ENDED=
+  for _ in $(seq 1 60); do
+    # (As Android ends an app for its memory: only one that is out of sight, and with what it
+    # was showing kept for it.)
+    adb shell am kill "$APP" || true
+    if [ -z "$(adb shell pidof "$APP" | tr -d '\r')" ]; then
+      ENDED=yes
+      break
+    fi
+    sleep 1
+  done
+  [ -n "$WAS" ] && [ -n "$ENDED" ] || failed put-away "the phone did not end the app while it was out of sight"
+  from_its_picture || failed put-away "the app did not start again"
+  on_screen 120 'Invented paragraph 1 of a sample chapter' || failed put-away "back from being ended by the phone, the app was not in the chapter"
+  NOW_IS="$(adb shell pidof "$APP" | tr -d '\r')"
+  [ -n "$NOW_IS" ] && [ "$NOW_IS" != "$WAS" ] || failed put-away "the app was not started anew"
+  adb exec-out screencap -p > "$OUT/put-away-back.png" || true
+  # And the app is still under the chapter: Back leaves the reader for Home.
+  adb shell input keyevent KEYCODE_BACK
+  on_screen 60 'Continue at chapter 3' || failed put-away "Back did not leave the reader for Home, after the phone had ended the app"
+
+  # A link to a fic pressed somewhere else on the phone and opened with the app is read in it;
+  # closing it leaves the reader where they pressed the link, not in this app.
+  adb shell input keyevent KEYCODE_HOME
+  behind || failed put-away "the app stayed in front when the reader left it"
+  adb shell am start -W -n "$APP/.MainActivity" -a android.intent.action.VIEW -d 'https://archiveofourown.org/works/1234567/chapters/333' || failed put-away "the link could not be opened with the app"
+  on_screen 120 'Invented paragraph 1 of a sample chapter' || failed put-away "the fic of a link opened with the app did not come to the screen"
+  adb shell input keyevent KEYCODE_BACK
+  behind || failed put-away "closing a fic opened from somewhere else left the reader in this app"
+  # (And the app, opened later, is at Home: not in that fic.)
+  from_its_picture || failed put-away "the app did not come back"
+  on_screen 60 'Continue at chapter 3' || failed put-away "after a fic opened from somewhere else was closed, the app was not at Home"
+  adb shell am force-stop "$APP"
+  stop_env
+fi
 
 # The app before this one, on a phone its update has not reached yet, when its server already
 # serves this app to browsers: that app shows the server's pages, so it shows this app, in the

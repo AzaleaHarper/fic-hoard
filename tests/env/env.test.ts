@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { asked, startHand } from './device.ts';
 import { startHoard } from './hoard.ts';
 import { catalogue, hoarded, sampleFic, seed, seedSample } from './seed.ts';
-import { paragraphs, signInCookie, signInPath, startSites } from './sites.ts';
+import { paragraphs, signInCookie, signInPath, startSites, widePath } from './sites.ts';
 
 test('an environment starts with one account and nothing else, and is gone when closed', async () => {
   const hoard = await startHoard();
@@ -69,6 +69,10 @@ test("the invented fic pages: each site's stand-in gives that site's pages by th
     assert.equal((await page('www.fanfiction.net', '/works/1234567/chapters/333')).status, 404);
     assert.deepEqual(sites.asked.slice(0, 2), ['archiveofourown.org /works/1234567/chapters/333', 'archiveofourown.org /works/1234567/navigate']);
 
+    // A page made for a wide screen says nothing of how wide a phone should lay it out.
+    const wide = await (await fetch(`${sites.origins['www.fanfiction.net']}${widePath}`)).text();
+    assert.match(wide, /width:900px/);
+    assert.doesNotMatch(wide, /viewport/);
     // A browser that signs in on a stand-in is given a cookie to keep, and is known by it after.
     assert.deepEqual(sites.signedIn, []);
     const signIn = await fetch(`${sites.origins['archiveofourown.org']}${signInPath}`);

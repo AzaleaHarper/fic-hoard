@@ -1,3 +1,5 @@
+import 'dart:ui' show CheckedState, Tristate;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,11 +17,16 @@ import 'package:material_ui/material_ui.dart';
 ///   - a picture of the app's own that is neither described to a screen
 ///     reader nor kept from it as decoration;
 ///   - the bar of places (Home, Discover, Hoard, Account) not wholly on
-///     the screen.
+///     the screen;
+///   - in what a screen reader is told: a progress bar, a slider, a
+///     picture, a switch or a tick box with other things inside it (a
+///     browser tells a screen reader of nothing inside one), and something
+///     to press inside something else to press (pressing the one is
+///     pressing the other; no screen reader says which is meant).
 ///
 /// Empty when nothing is.
 List<String> wrongOnScreen(WidgetTester tester) {
-  final wrong = <String>[];
+  final wrong = <String>[..._wrongAsTold(tester)];
   final screen =
       Offset.zero & tester.view.physicalSize / tester.view.devicePixelRatio;
 
@@ -116,3 +123,64 @@ bool _isPressedForItsWords(Widget widget) =>
     widget is Tab ||
     widget is NavigationDestination ||
     widget is NavigationRailDestination;
+
+/// What is wrong in what a screen reader is told of the screen.
+List<String> _wrongAsTold(WidgetTester tester) {
+  final wrong = <String>[];
+  if (!tester.binding.semanticsEnabled) return wrong;
+  String named(SemanticsData data) {
+    final name = [
+      data.label,
+      data.value,
+      data.tooltip,
+    ].where((part) => part.isNotEmpty).join(' ').replaceAll('\n', ' ');
+    return '"${_start(name)}"';
+  }
+
+  void look(SemanticsNode node, SemanticsData? pressedAround) {
+    final data = node.getSemanticsData();
+    if (data.flagsCollection.isHidden) return;
+    final alone = _holdsNothing(data);
+    // (What is folded into the thing itself is part of it, not inside it.)
+    final holds = !node.mergeAllDescendantsIntoThisNode && node.hasChildren;
+    if (alone != null && holds) {
+      wrong.add('$alone with other things inside it: ${named(data)}');
+    }
+    final pressed =
+        data.hasAction(SemanticsAction.tap) &&
+        !data.flagsCollection.isTextField;
+    if (pressed && pressedAround != null) {
+      wrong.add(
+        'something to press inside something else to press: ${named(data)} '
+        'inside ${named(pressedAround)}',
+      );
+    }
+    if (!holds) return;
+    node.visitChildren((inside) {
+      look(inside, pressed ? data : pressedAround);
+      return true;
+    });
+  }
+
+  for (final view in tester.binding.renderViews) {
+    final root = view.owner?.semanticsOwner?.rootSemanticsNode;
+    if (root != null) look(root, null);
+  }
+  return wrong;
+}
+
+/// What [data] is, where it is a thing a browser takes to hold nothing
+/// (it tells a screen reader of the thing, and of nothing inside it).
+String? _holdsNothing(SemanticsData data) {
+  final flags = data.flagsCollection;
+  return switch (data.role) {
+    SemanticsRole.progressBar ||
+    SemanticsRole.loadingSpinner => 'a progress bar',
+    SemanticsRole.slider => 'a slider',
+    _ when flags.isSlider => 'a slider',
+    _ when flags.isImage => 'a picture',
+    _ when flags.isToggled != Tristate.none => 'a switch',
+    _ when flags.isChecked != CheckedState.none => 'a tick box',
+    _ => null,
+  };
+}

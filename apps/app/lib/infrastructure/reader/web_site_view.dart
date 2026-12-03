@@ -77,6 +77,10 @@ class WebSiteView implements SiteView {
       await platform.setAllowFileAccess(false);
       await platform.setAllowContentAccess(false);
       await platform.setMixedContentMode(MixedContentMode.neverAllow);
+      // A page made for a wide screen (FanFiction.Net's, for a computer)
+      // is laid out as wide as it was made for and fitted to the screen,
+      // to be pinched larger: what a browser does with it.
+      await platform.setUseWideViewPort(true);
     }
     // (After the web view has been told what to ask before a page goes
     // anywhere: the guard stands in front of that.)

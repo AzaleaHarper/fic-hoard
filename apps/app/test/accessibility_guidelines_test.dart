@@ -6,7 +6,9 @@
 //   - labeledTapTargetGuideline  (everything to press has a name)
 // and for what a reader would see wrong that those do not look for
 // (`helpers/screen_checks.dart`): stray words, words that do not fit their
-// button, a picture nothing describes, the bar of places off the screen.
+// button, a picture nothing describes, the bar of places off the screen,
+// and in what a screen reader is told: things inside a progress bar or the
+// like, something to press inside something else to press.
 //
 // A screen added to the app is added to `helpers/screens.dart`.
 
@@ -34,7 +36,7 @@ void main() {
 
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
           await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
-          await expectLater(tester, meetsGuideline(textContrastGuideline));
+          await _contrast(tester);
           await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
           expect(wrongOnScreen(tester), isEmpty);
           handle.dispose();
@@ -42,4 +44,54 @@ void main() {
       }
     }
   }
+}
+
+/// The contrast guideline, on words that are wholly on the screen.
+///
+/// The guideline looks at the colours where a line of words is laid out.
+/// For a line that a list has scrolled half past its top edge, that is
+/// partly where the bar above the list is drawn: it then judges the bar's
+/// colours, not the line's. So where it fails with a line cut by the edge
+/// of its list, the list is moved until the line is whole, and it judges
+/// again.
+Future<void> _contrast(WidgetTester tester) async {
+  for (var tries = 0; tries < 6; tries++) {
+    final found = await textContrastGuideline.evaluate(tester);
+    if (found.passed) return;
+    if (!await _wholeLines(tester)) {
+      fail(found.reason ?? 'Text contrast should follow WCAG guidelines');
+    }
+  }
+  await expectLater(tester, meetsGuideline(textContrastGuideline));
+}
+
+/// Moves a list so that the line of words its top edge cuts is whole.
+/// False when no list cuts one.
+Future<bool> _wholeLines(WidgetTester tester) async {
+  for (final list in find.byType(Scrollable).evaluate()) {
+    final state = (list as StatefulElement).state as ScrollableState;
+    if (state.position.axis != Axis.vertical) continue;
+    final window = list.renderObject;
+    if (window is! RenderBox || !window.hasSize) continue;
+    final top = window.localToGlobal(Offset.zero).dy;
+    var hidden = 0.0;
+    void look(Element element) {
+      final words = element.renderObject;
+      if (element.widget is RichText && words is RenderBox && words.hasSize) {
+        final at = words.localToGlobal(Offset.zero) & words.size;
+        if (at.top < top && at.bottom > top && top - at.top > hidden) {
+          hidden = top - at.top;
+        }
+      }
+      element.visitChildren(look);
+    }
+
+    list.visitChildren(look);
+    if (hidden > 0 && state.position.pixels >= hidden) {
+      state.position.jumpTo(state.position.pixels - hidden - 8);
+      await tester.pumpAndSettle();
+      return true;
+    }
+  }
+  return false;
 }

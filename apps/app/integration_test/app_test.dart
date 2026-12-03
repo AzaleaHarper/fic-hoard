@@ -82,6 +82,103 @@ void main() {
     expect(find.byType(ChapterView), findsNothing);
   }, skip: !readsFics);
 
+  testWidgets('on the site’s own page: what the page asks is asked by the '
+      'app, and the answer reaches the page; the page can keep what a site '
+      'keeps in a browser; a page made for a wide screen is laid out wide', (
+    tester,
+  ) async {
+    await app.main();
+    await press(tester, find.text('Continue at chapter 3'));
+    await shows(tester, says('Invented paragraph 1 of a sample chapter'));
+    await touchPage(tester);
+    await press(tester, find.text('View site page'));
+    await shows(tester, find.byType(WebViewWidget));
+    final page = tester
+        .widget<WebViewWidget>(find.byType(WebViewWidget))
+        .platform
+        .params
+        .controller;
+
+    /// Waits until [expression] comes to something [right] in the page.
+    Future<void> pageSays(
+      String expression,
+      bool Function(String) right,
+    ) async {
+      final end = DateTime.now().add(const Duration(seconds: 60));
+      var said = '';
+      while (true) {
+        try {
+          said = '${await page.runJavaScriptReturningResult(expression)}';
+        } on Object catch (error) {
+          // (Between two pages there is nothing to ask.)
+          said = '$error';
+        }
+        if (right(said)) return;
+        if (DateTime.now().isAfter(end)) {
+          fail('The page did not come to say it: $expression gave $said');
+        }
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    /// Has the page do [doing] by itself, a moment from now: what stops
+    /// a page until it is answered must not stop the asking of it here.
+    Future<void> pageDoes(String doing) =>
+        page.runJavaScript('setTimeout(function(){$doing},0)');
+    const answer = "document.documentElement.getAttribute('data-answer')";
+
+    // A question ("Are you sure?"): a web view answers no by itself.
+    await pageDoes(
+      "document.documentElement.setAttribute('data-answer',"
+      "confirm('Leave this invented page?')?'yes':'no')",
+    );
+    await shows(tester, find.text('Leave this invented page?'));
+    await press(tester, find.text('Yes, go ahead'));
+    await pageSays(answer, (said) => said.contains('yes'));
+    await gone(tester, find.text('Leave this invented page?'));
+
+    await pageDoes(
+      "document.documentElement.setAttribute('data-answer',"
+      "confirm('And this one?')?'yes':'no')",
+    );
+    await shows(tester, find.text('And this one?'));
+    await press(tester, find.text('Cancel'));
+    await pageSays(answer, (said) => said.contains('no'));
+
+    // Something the page only says: it waits until that has been read.
+    await pageDoes(
+      "alert('An invented notice.'); "
+      "document.documentElement.setAttribute('data-answer','read')",
+    );
+    await shows(tester, find.text('An invented notice.'));
+    await press(tester, find.text('OK'));
+    await pageSays(answer, (said) => said.contains('read'));
+
+    // Archive of Our Own keeps there that its terms were agreed to.
+    await pageSays(
+      "(function(){localStorage.setItem('invented','kept');"
+      "return localStorage.getItem('invented')})()",
+      (said) => said.contains('kept'),
+    );
+
+    // A page that does not say how wide a phone should lay it out is
+    // laid out wider than the screen, as a browser lays it out.
+    final screen =
+        tester.view.physicalSize.width / tester.view.devicePixelRatio;
+    await page.runJavaScript("location.href='/made-for-a-wide-screen'");
+    await pageSays('document.title', (said) => said.contains('wide screen'));
+    await pageSays(
+      'String(window.innerWidth)',
+      (said) =>
+          (int.tryParse(said.replaceAll(RegExp('[^0-9]'), '')) ?? 0) >=
+          screen + 100,
+    );
+
+    await press(tester, find.byTooltip('Open menu'));
+    await press(tester, find.text('Close reader'));
+    await shows(tester, find.text('Continue at chapter 3'));
+  }, skip: !readsFics);
+
   testWidgets('on a phone whose web view is too old to read a fic site’s '
       'page with, a fic opened says what to update, and no page is left '
       'loading; Back leaves it', (tester) async {

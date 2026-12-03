@@ -91,6 +91,24 @@ export async function typeInto(page: Page, label: string, text: string): Promise
   await expect(field).toHaveValue(text);
 }
 
+/**
+ * What the browser itself tells a screen reader is on the page: each thing's role and name, from
+ * the browser's own accessibility tree (the developer-tools protocol). Not what the page's markup
+ * says: a browser leaves out what its rules say cannot be there (whatever is inside a progress
+ * bar, say), and the locators above would still find it.
+ */
+export async function toldToScreenReaders(page: Page): Promise<string[]> {
+  const tools = await page.context().newCDPSession(page);
+  try {
+    const { nodes } = await tools.send('Accessibility.getFullAXTree');
+    return nodes
+      .filter((node) => !node.ignored && typeof node.name?.value === 'string' && node.name.value !== '')
+      .map((node) => `${node.role?.value}: ${node.name?.value}`);
+  } finally {
+    await tools.detach();
+  }
+}
+
 /** Signs in on the sign-in screen that is showing. */
 export async function signIn(page: Page): Promise<void> {
   await typeInto(page, 'Username', reader.username);

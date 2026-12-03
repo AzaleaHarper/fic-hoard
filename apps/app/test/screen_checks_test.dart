@@ -138,4 +138,48 @@ void main() {
 
     expect(wrongOnScreen(tester), [contains('the bar of places')]);
   });
+
+  // (As a card was made: a group to a screen reader, with what is on it
+  // left to be folded into the group.)
+  Widget card(List<Widget> parts, {bool each = false}) => Semantics(
+    container: true,
+    explicitChildNodes: each,
+    child: Column(mainAxisSize: MainAxisSize.min, children: parts),
+  );
+
+  testWidgets('a progress bar that a group is taken for, with the things '
+      'to press inside it, is found; a bar of its own is not', (tester) async {
+    final parts = [
+      const Text('Chapter 2 of 3'),
+      const LinearProgressIndicator(value: 0.5, semanticsLabel: 'Progress'),
+      FilledButton(onPressed: () {}, child: const Text('Continue')),
+    ];
+    await show(tester, card(parts));
+
+    expect(wrongOnScreen(tester), [
+      contains('a progress bar with other things inside it'),
+    ]);
+
+    await show(tester, card(parts, each: true));
+
+    expect(wrongOnScreen(tester), isEmpty);
+  });
+
+  testWidgets('something to press inside something else to press is found; '
+      'side by side they are not', (tester) async {
+    final parts = [
+      InkWell(onTap: () {}, child: const Text('A Title')),
+      FilledButton(onPressed: () {}, child: const Text('Continue')),
+    ];
+    await show(tester, card(parts));
+
+    const found =
+        'something to press inside something else to press: "Continue" '
+        'inside "A Title"';
+    expect(wrongOnScreen(tester), [found]);
+
+    await show(tester, card(parts, each: true));
+
+    expect(wrongOnScreen(tester), isEmpty);
+  });
 }

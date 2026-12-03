@@ -37,7 +37,17 @@ Future<void> main() async {
   // app as a picture; that description is what makes it a page to anything
   // that cannot see the picture.
   usePathUrlStrategy();
-  if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
+  // The app's own tests on a device show it invented pages in place of
+  // the fic sites' (`--dart-define=STAND_INS=…`). The app people install
+  // is built without that: there, a fic site is the fic site.
+  final standIns = kReleaseMode
+      ? null
+      : StandIns.from(const String.fromEnvironment('STAND_INS'));
+  // (Such a build is also looked at from outside, through what the phone
+  // is told is on the screen: it is told from the start, as a browser is.)
+  if (kIsWeb || standIns != null) {
+    SemanticsBinding.instance.ensureSemantics();
+  }
   final store = DeviceStore(plain: kIsWeb && !browserIsSecure());
   // Someone who used the web app before this one stays signed in.
   final browser = browserKept();
@@ -78,14 +88,7 @@ Future<void> main() async {
       version = null;
     }
   }
-  // The app's own tests on a device show it invented pages in place of
-  // the fic sites' (`--dart-define=STAND_INS=…`). The app people install
-  // is built without that: there, a fic site is the fic site.
-  final site = await siteWindowHere(
-    standIns: kReleaseMode
-        ? null
-        : StandIns.from(const String.fromEnvironment('STAND_INS')),
-  );
+  final site = await siteWindowHere(standIns: standIns);
   final links = openedLinksHere();
   runApp(
     FicHoardApp(

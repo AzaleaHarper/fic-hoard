@@ -27,11 +27,15 @@ On every screen it fails the run if it finds:
 - text contrast below WCAG AA (4.5:1; 3:1 for large text);
 - words that do not fit their button, chip or tab, or a short choice cut short;
 - a picture of the app's own that is neither described nor marked as decoration;
+- in what a screen reader is told: other things folded inside a progress bar, a
+  switch or a picture (a browser then says nothing of them), or something to
+  press inside something else to press;
 - anything laid out past the edge of what holds it.
 
 On every push GitHub runs it too, and with it: the app built for a browser
 and used in one (`npm run test:web`; a test fails if the page throws or logs
-an error), the browser script on sample fic pages (`npm run test:script`),
+an error, and one reads a fic's card as the browser itself hands it to a
+screen reader), the browser script on sample fic pages (`npm run test:script`),
 and the app on emulated phones (`apps/app/tool/device-test.sh`).
 
 ### 2. The review

@@ -431,29 +431,34 @@ class _TopBar extends StatelessWidget {
     );
     final home = PlaceLink(
       '/',
-      child: Tooltip(
-        message: words.goHome,
-        child: InkWell(
-          focusNode: first,
-          onTap: onHome,
-          borderRadius: BorderRadius.circular(8),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Image.asset(
-                    'assets/icon.png',
-                    width: 34,
-                    height: 34,
-                    excludeFromSemantics: true,
+      // One thing to a screen reader, of its own: left to itself, its
+      // name and its press are taken for the whole screen's.
+      child: Semantics(
+        container: true,
+        child: Tooltip(
+          message: words.goHome,
+          child: InkWell(
+            focusNode: first,
+            onTap: onHome,
+            borderRadius: BorderRadius.circular(8),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.asset(
+                      'assets/icon.png',
+                      width: 34,
+                      height: 34,
+                      excludeFromSemantics: true,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Flexible(child: name),
-              ],
+                  const SizedBox(width: 10),
+                  Flexible(child: name),
+                ],
+              ),
             ),
           ),
         ),

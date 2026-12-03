@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { button, expect, password, place, said, showWhole, signIn, test } from './served.ts';
+import { seedSample } from '../env/seed.ts';
+import { button, expect, password, place, said, showWhole, signIn, test, toldToScreenReaders } from './served.ts';
 
 const fic = 'https://archiveofourown.org/works/555';
 
@@ -33,6 +34,24 @@ test('the engine is sent compressed, and not again to a browser that has it', as
   expect(await asked.headerValue('if-none-match')).toBeTruthy();
   expect((await asked.sizes()).responseBodySize).toBe(0);
   await expect(button(page, 'Sign in')).toBeVisible();
+});
+
+test('a screen reader is told of a fic being read: its title, how far the reader is, and each thing to do with it', async ({ page, hoard }) => {
+  await seedSample(hoard);
+  await page.goto(hoard.origin);
+  await signIn(page);
+  await expect(page.getByRole('link', { name: 'Continue at chapter 3', exact: true })).toBeVisible();
+
+  // (The form signed in with is the browser's until it has taken the password to keep: then
+  // nothing of it is left on the page for a screen reader to come across.)
+  await expect.poll(async () => (await toldToScreenReaders(page)).filter((one) => /Submit|•/.test(one)), 'what is left of the sign-in form').toEqual([]);
+  const told = await toldToScreenReaders(page);
+
+  // Each a thing of its own, as the browser has it: nothing folded into another, nothing left out.
+  for (const thing of ['link: Continue at chapter 3', 'button: Mark chapter 3 read', 'button: Manage: shelf, chapter, rating, note, unhoard']) expect(told.filter((one) => one === thing), thing).toHaveLength(1);
+  expect(told.filter((one) => one.startsWith('heading:') && one.includes('An Invented Title'))).toHaveLength(1);
+  // The bar says how far and nothing else: the card's words are not folded into it.
+  expect(told.filter((one) => one.startsWith('progressbar:'))).toEqual(['progressbar: Reading progress 67%']);
 });
 
 test('a link shared to the app by someone not signed in is hoarded once they are', async ({ page, hoard, seen }) => {
