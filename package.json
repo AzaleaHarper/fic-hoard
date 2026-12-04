@@ -27,5 +27,5 @@
     "node": ">=22.18"
   },
   "license": "AGPL-3.0-only",
-  "version": "0.16.0"
+  "version": "0.16.1"
 }

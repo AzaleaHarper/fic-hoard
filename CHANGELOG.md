@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.16.1
+
+- **Browse looks everywhere from the start (Android).** Opened with
+  nothing typed, Browse lists the newest updates from every place ticked
+  under **Search in** (your server, Archive of Our Own, FanFiction.Net's
+  "Just In", and the forums where ticked), in one list headed **Newest
+  updates**. Before, it showed only what your server had already seen
+  until words were typed. A fandom chosen with nothing typed is looked
+  for everywhere too. (In a browser, Browse is still your server's
+  alone: the server never asks the sites.)
+
 ## 0.16.0
 
 - **Offline reading (Android).** Download a fic from **Manage** on its
