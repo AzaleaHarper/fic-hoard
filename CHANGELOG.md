@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.17.0
+
+- **Sort Browse by kudos and favs, and more.** Sort by now also has
+  **Newest posted**, **Most liked (kudos, favs)**, **Most followed
+  (bookmarks, follows)**, **Most commented (comments, reviews)** and **Most
+  read (hits, views)**, in the app and in a browser. In the app every site
+  ticked is asked for the order, and the one list is in it; a site that
+  cannot sort that way says why (FanFiction.Net's search sorts by date
+  only) instead of holding the list back. Each card now shows how many
+  readers liked the fic, by its site's own word ("Kudos: 1,204",
+  "Favs: 310"), and its details list every count the site shows.
+- **FanFiction.Net fills in for a fandom (Android).** With a fandom chosen
+  and nothing typed, Browse reads that fandom's own page on FanFiction.Net,
+  in the order chosen, all ratings included. The app finds the page in the
+  site's own lists of fandoms the first time ("The Owl House (Cartoon)" is
+  FanFiction.Net's "Owl House" under Cartoons) and remembers it on the
+  phone.
+
 ## 0.16.1
 
 - **Browse looks everywhere from the start (Android).** Opened with
