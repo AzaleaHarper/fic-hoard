@@ -83,6 +83,7 @@ class Hoard extends ChangeNotifier {
   /// Fetches the hoard, and what the device kept about how to show it.
   Future<void> load() async {
     _loading = true;
+    _puts++;
     notifyListeners();
     try {
       _view = HoardView.fromJson(await _store.read(StoreKey.hoardView));
@@ -128,7 +129,8 @@ class Hoard extends ChangeNotifier {
 
   bool _refreshing = false;
 
-  // How many times something here has been changed by the reader.
+  // How many times what is held has been changed here (by the reader, or
+  // fetched afresh): a refresh asked for before then is out of date.
   int _puts = 0;
 
   // --- what the screens show ---------------------------------------------
@@ -399,6 +401,9 @@ class Hoard extends ChangeNotifier {
   Future<bool> _act(Future<void> Function() action) async {
     if (_acting) return false;
     _acting = true;
+    // Whatever it does to what is held (unhoarding takes a fic out, marking
+    // seen fetches it all again), an answer asked for before it is older.
+    _puts++;
     try {
       await _guarded(action);
       _onChanged?.call();

@@ -405,6 +405,39 @@ void main() {
       );
     });
 
+    test('a fic unhoarded, or marked seen, while the answer was on its way '
+        'does not come back with it', () async {
+      Entry paperBoats() =>
+          hoard.entries!.singleWhere((e) => e.work.title == 'Paper Boats');
+      final answer = server.holding = Completer<void>();
+      final refreshed = hoard.refresh();
+      await Future<void>.delayed(Duration.zero);
+      server.holding = null;
+
+      expect(await hoard.unhoard(paperBoats()), isTrue);
+      answer.complete();
+
+      expect(await refreshed, isFalse);
+      expect(
+        hoard.entries!.where((e) => e.work.title == 'Paper Boats'),
+        isEmpty,
+      );
+
+      // And all that came in again (marked seen) is not undone by a slower
+      // answer either.
+      final second = server.holding = Completer<void>();
+      final again = hoard.refresh();
+      await Future<void>.delayed(Duration.zero);
+      server.holding = null;
+      final shown = hoard.entries;
+      expect(await hoard.markSeen(), isTrue);
+      final seen = hoard.entries;
+      second.complete();
+      expect(await again, isFalse);
+      expect(identical(hoard.entries, seen), isTrue);
+      expect(identical(seen, shown), isFalse);
+    });
+
     test('a sign-in found to have ended is passed on', () async {
       server.endSignIns();
 
