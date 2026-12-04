@@ -848,6 +848,146 @@ void _contract(HoardApi Function() connect) {
       );
     });
 
+    group('narrowed by what is typed in a search', () {
+      // Three fics of one fandom, written as each site writes it.
+      final hexside = {
+        ...fic(
+          id: '9000001',
+          title: 'Hexside Nights',
+          authors: ['nightowl'],
+          fandoms: ['The Owl House (Cartoon)'],
+          relationships: ['Amity Blight/Luz Noceda'],
+          tags: ['Fluff'],
+          complete: true,
+          words: 12000,
+          updatedAt: '2026-05-03',
+        ),
+        'characters': ['Luz Noceda', 'Amity Blight', 'Eda Clawthorne'],
+        'rating': 'Teen And Up Audiences',
+        'language': 'English',
+        'categories': ['F/F'],
+        'warnings': ['No Archive Warnings Apply'],
+        'likes': 50,
+        'comments': 5,
+        'hits': 1000,
+        'publishedAt': '2026-01-01',
+      };
+      final rests = {
+        ...fic(
+          id: '9000002',
+          title: 'The Owl Lady Rests',
+          authors: ['quietbell'],
+          fandoms: ['The Owl House (Cartoon)'],
+          relationships: ['Eda Clawthorne & Raine Whispers'],
+          tags: ['Angst'],
+          words: 60000,
+          updatedAt: '2026-05-02',
+        ),
+        'characters': ['Eda Clawthorne', 'Raine Whispers'],
+        'rating': 'Mature',
+        'language': 'Español',
+        'categories': ['Gen'],
+        'warnings': ['Major Character Death'],
+        'follows': 10,
+        'comments': 5,
+        'hits': 1000,
+      };
+      final post = {
+        ...fic(
+          site: 'ffn',
+          id: '99000003',
+          title: 'Palisman Post',
+          authors: ['quietbell'],
+          fandoms: ['Owl House'],
+          relationships: ['Luz N./Amity B.'],
+          tags: ['Romance', 'Humor'],
+          complete: true,
+          words: 3000,
+          updatedAt: '2026-05-01',
+        ),
+        'characters': ['Luz N.', 'Amity B.'],
+        'rating': 'T',
+        'language': 'Spanish',
+        'likes': 50,
+        'follows': 3,
+        'hits': 20,
+        'publishedAt': '2025-06-01',
+      };
+      const owls = 'fandom:"Owl House"';
+
+      setUp(() => api.observe([hexside, rests, post]));
+
+      test('each filter means the same here as on the server', () async {
+        final asked = <String, List<String>>{
+          '': ['Hexside Nights', 'The Owl Lady Rests', 'Palisman Post'],
+          // In whole words, as either site writes the name.
+          'character:luz': ['Hexside Nights', 'Palisman Post'],
+          'character:eda': ['Hexside Nights', 'The Owl Lady Rests'],
+          'character:noc': [],
+          // Everyone named, in one pairing, in any order.
+          'pairing:luz/amity': ['Hexside Nights', 'Palisman Post'],
+          'pairing:"amity & luz"': ['Hexside Nights', 'Palisman Post'],
+          'pairing:amity/eda': [],
+          'pairing:"raine & eda"': ['The Owl Lady Rests'],
+          'rating:teen': ['Hexside Nights', 'Palisman Post'],
+          '-rating:teen': ['The Owl Lady Rests'],
+          'rating:general,mature': ['The Owl Lady Rests'],
+          'genre:romance': ['Palisman Post'],
+          'category:f/f': ['Hexside Nights'],
+          '-warning:"major character death"': [
+            'Hexside Nights',
+            'Palisman Post',
+          ],
+          'language:spanish': ['The Owl Lady Rests', 'Palisman Post'],
+          'complete:yes': ['Hexside Nights', 'Palisman Post'],
+          'words>10k': ['Hexside Nights', 'The Owl Lady Rests'],
+          'words<5000': ['Palisman Post'],
+          'tag:angst': ['The Owl Lady Rests'],
+          '-tag:angst': ['Hexside Nights', 'Palisman Post'],
+          'author:quietbell': ['The Owl Lady Rests', 'Palisman Post'],
+          'site:ffn': ['Palisman Post'],
+          '-site:ffn': ['Hexside Nights', 'The Owl Lady Rests'],
+          'luz': ['Hexside Nights', 'Palisman Post'],
+          '-luz': ['The Owl Lady Rests'],
+        };
+        // (Every difference at once.)
+        final got = {
+          for (final filter in asked.keys)
+            filter: await found(BrowseQuery(filters: '$owls $filter'.trim())),
+        };
+        expect([
+          for (final filter in asked.keys)
+            if (got[filter]!.join(' | ') != asked[filter]!.join(' | '))
+              '$filter: ${got[filter]}',
+        ], isEmpty);
+      });
+
+      test('comes in each of its orders: what is not known last, and fics '
+          'that tie newest to the catalogue first', () async {
+        final orders = <BrowseOrder, List<String>>{
+          .updated: ['Hexside Nights', 'The Owl Lady Rests', 'Palisman Post'],
+          .published: ['Hexside Nights', 'Palisman Post', 'The Owl Lady Rests'],
+          .liked: ['Palisman Post', 'Hexside Nights', 'The Owl Lady Rests'],
+          .followed: ['The Owl Lady Rests', 'Palisman Post', 'Hexside Nights'],
+          .commented: ['The Owl Lady Rests', 'Hexside Nights', 'Palisman Post'],
+          .read: ['The Owl Lady Rests', 'Hexside Nights', 'Palisman Post'],
+          .longest: ['The Owl Lady Rests', 'Hexside Nights', 'Palisman Post'],
+          .shortest: ['Palisman Post', 'Hexside Nights', 'The Owl Lady Rests'],
+          .title: ['Hexside Nights', 'Palisman Post', 'The Owl Lady Rests'],
+        };
+        expect(orders.keys.toSet(), BrowseOrder.values.toSet());
+        final got = {
+          for (final order in orders.keys)
+            order: await found(BrowseQuery(filters: owls, sort: order)),
+        };
+        expect([
+          for (final order in orders.keys)
+            if (got[order]!.join(' | ') != orders[order]!.join(' | '))
+              '${order.name}: ${got[order]}',
+        ], isEmpty);
+      });
+    });
+
     test('is narrowed to one fandom, and to what is complete', () async {
       final fandoms = await api.fandoms();
       expect(fandoms.first.fandom, 'Sherlock Holmes - Arthur Conan Doyle');

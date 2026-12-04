@@ -6,6 +6,7 @@ import 'package:fic_hoard/application/hoard_api.dart';
 import 'package:fic_hoard/domain/account/account.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/domain/discover/catalogue.dart';
+import 'package:fic_hoard/domain/discover/filters.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/hoard/import_work.dart';
 import 'package:fic_hoard/domain/work/names.dart';
@@ -1337,10 +1338,10 @@ class _FakeApi implements HoardApi {
       });
 
   /// A search by plain words (each somewhere in the title, a tag or the
-  /// summary; a leading "-" means without), and by the filters the form
-  /// chooses, as the app keeps what a site lists to them. Other aimed
-  /// words (`author:x`, `site:ao3`) are the real server's own, and its
-  /// tests': here they are plain words.
+  /// summary; a leading "-" means without), by the filters the form
+  /// chooses, as the app keeps what a site lists to them, and by what the
+  /// server takes that the form has no place for: by whom, on which site,
+  /// a rating left out.
   @override
   Future<SearchPage> search(
     BrowseQuery query, {
@@ -1349,10 +1350,41 @@ class _FakeApi implements HoardApi {
   }) => _answer(() {
     final hoard = _hoard;
     final chosen = query.chosen;
-    final words =
-        [query.q, ...chosen.rest].join(' ').toLowerCase().split(RegExp(r'\s+'))
-          ..removeWhere((word) => word.isEmpty || word == '-');
     final catalogue = _at._catalogue;
+    final aimed = <bool Function(String key)>[];
+    final plain = <String>[];
+    for (final written in chosen.rest) {
+      final m = _aimedWord.firstMatch(written);
+      final not = m?.group(1) == '-';
+      final value = (m?.group(3) ?? m?.group(4) ?? '').trim();
+      final ratings = [for (final one in value.split(',')) Rating.of(one)];
+      switch (m?.group(2)?.toLowerCase()) {
+        case 'author' || 'by' when value.isNotEmpty:
+          final wanted = _fold(value);
+          aimed.add(
+            (key) =>
+                not !=
+                _tags(key).any(
+                  (tag) =>
+                      tag.$1 == 'author' && ' ${tag.$3} '.contains(' $wanted '),
+                ),
+          );
+        case 'site' when _sites.contains(value.toLowerCase()):
+          final site = value.toLowerCase();
+          aimed.add((key) => not != (catalogue[key]!.meta['site'] == site));
+        case 'rating' when not && !ratings.contains(null):
+          aimed.add(
+            (key) => !ratings.contains(
+              Rating.ofSite(Details(catalogue[key]!.meta).rating),
+            ),
+          );
+        default:
+          plain.add(written);
+      }
+    }
+    final words =
+        [query.q, ...plain].join(' ').toLowerCase().split(RegExp(r'\s+'))
+          ..removeWhere((word) => word.isEmpty || word == '-');
     final order = catalogue.keys.toList();
     bool matches(String key) {
       final meta = catalogue[key]!.meta;
@@ -1367,6 +1399,7 @@ class _FakeApi implements HoardApi {
                 ? !text.contains(word.substring(1))
                 : text.contains(word),
           ) &&
+          aimed.every((holds) => holds(key)) &&
           chosen.accepts(_found(key));
     }
 
@@ -1781,6 +1814,12 @@ String _fold(String name) => fold(name);
 /// the fandom "sherlock holmes".
 /// (The server's own rule, as the app has it.)
 String _fandomKey(String name) => fandomKey(name);
+
+/// An aimed word, as the server reads one: `-key:value` or `key:"two words"`.
+final _aimedWord = RegExp(r'^(-?)([A-Za-z]+):(?:"([^"]*)"|(\S+))$');
+
+/// The sites the server knows, as `site:` names them.
+const _sites = {'ao3', 'ffn', 'sb', 'sv'};
 
 String _workUrl(String site, String id) => site == 'ao3'
     ? 'https://archiveofourown.org/works/$id'
