@@ -351,7 +351,7 @@ test('a database from a newer release is refused, not opened and written to', ()
   assert.throws(() => openDb(path), /newer Fic Hoard/);
 });
 
-test('a database from any earlier release opens in this one, with what it held', async () => {
+test('a database left at any layout, released or not, is brought up to this one', async () => {
   const { DatabaseSync } = await import('node:sqlite');
   const { MIGRATIONS, openDb } = await import('../src/db.ts');
   const { mkdtempSync, rmSync } = await import('node:fs');
@@ -375,6 +375,55 @@ test('a database from any earlier release opens in this one, with what it held',
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('a database made by each earlier layout\'s own release opens in this one with every row it held', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { openDb } = await import('../src/db.ts');
+  const { RELEASES } = await import('./dbs/releases.ts');
+  const { copyFileSync, mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  // (Made again from the fics' details when the rules for names change.)
+  const remade = new Set(['work_tags.norm', 'app_state.value']);
+  const dir = mkdtempSync(join(tmpdir(), 'fh-released-'));
+  try {
+    for (const tag of RELEASES) {
+      const path = join(dir, `${tag}.db`);
+      copyFileSync(new URL(`./dbs/${tag}.db`, import.meta.url), path);
+      const old = new DatabaseSync(path);
+      const held = new Map<string, Record<string, unknown>[]>();
+      for (const { name } of old.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]) {
+        held.set(name, old.prepare(`SELECT * FROM ${name}`).all() as Record<string, unknown>[]);
+      }
+      old.close();
+
+      const db = openDb(path);
+      for (const [table, rows] of held) {
+        assert.ok(rows.length > 0, `${tag}: ${table} has a row to keep`);
+        for (const row of rows) {
+          const kept = Object.entries(row).filter(([column]) => !remade.has(`${table}.${column}`));
+          const found = db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${kept.map(([column]) => `${column} IS ?`).join(' AND ')}`).get(...kept.map(([, value]) => value as string | number | null)) as { n: number };
+          assert.equal(found.n, 1, `${tag}: ${table} ${JSON.stringify(row)} is still there`);
+        }
+      }
+      assert.equal((db.prepare('PRAGMA foreign_key_check').all() as unknown[]).length, 0, tag);
+      db.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the migrations already released are never changed: a database made by them would not be what they now say', async () => {
+  const { MIGRATIONS } = await import('../src/db.ts');
+  const { createHash } = await import('node:crypto');
+  // As released in 0.17.0. A new migration is added after these; these stay as they are.
+  const released = ['26881d5b88d6a916', 'a5f5e31d5da89a37', 'c637e1989c0984de', '00e9cc20c8822c56', '14bb97e718b80f80', '90120e5bf29e6845'];
+  assert.deepEqual(
+    MIGRATIONS.slice(0, released.length).map((sql) => createHash('sha256').update(sql).digest('hex').slice(0, 16)),
+    released,
+  );
 });
 
 test('hoarding a fic again without naming a shelf moves nothing', async () => {
