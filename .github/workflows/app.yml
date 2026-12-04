@@ -1,6 +1,6 @@
 name: App
 
-# Everything, on every change: the app (apps/app: one codebase for Android, iOS and the web),
+# Everything, on every change: the app (apps/app: one codebase for Android and the browser),
 # the server and what reads a fic site's page, the app in a browser and on emulated phones, the
 # browser script on the sites' pages, the server's image, the example bridge.
 on:

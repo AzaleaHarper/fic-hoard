@@ -34,7 +34,7 @@ const hand = args.includes('--hand') ? await startHand({ port: handPort, sites }
 
 console.log(`Fic Hoard test environment at ${hoard.origin}${args.includes('--lan') ? ' (and at this machine’s address on the network)' : ''}`);
 console.log(`  sign in as "${reader.username}", password "${reader.password}"`);
-console.log(isBuilt() && !args.includes('--api-only') ? '  serving the app built for the browser (apps/app/build/web)' : '  API only: build the app for the browser to have its pages too (flutter build web --no-web-resources-cdn in apps/app)');
+console.log(isBuilt() && !args.includes('--api-only') ? '  serving the app built for the browser (apps/app/build/web)' : '  API only: build the app for the browser to have its pages too (bash apps/app/tool/build-web.sh)');
 if (sites) console.log(`  invented fic pages for a test build of the app (10.0.2.2 is this machine, from an emulator):\n    --dart-define=STAND_INS=${sites.standIns(args.includes('--lan') ? '10.0.2.2' : undefined)}`);
 if (hand) console.log(`  shares to the app on the device adb sees, and links opened with it: ${hand.origin}`);
 console.log('  everything here is invented and kept in memory. Ctrl-C ends it.');

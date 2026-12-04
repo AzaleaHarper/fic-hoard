@@ -7,8 +7,10 @@ for people who put fanfiction on a Kobo with calibre-web's Kobo sync:
 
   Kobo  --sync-->  calibre-web  --this script-->  Fic Hoard
 
-It reads two databases on the machine it runs on and calls two API routes
-(POST /v1/progress, PUT /v1/library). Python 3.9 or newer, no packages needed.
+It reads two databases on the machine it runs on and calls four API routes:
+POST /v1/progress and PUT /v1/library always, PUT /v1/library/:site/:id/place
+when a book has a place inside a chapter, and GET /v1/library only when
+FICHOARD_WANTED_CMD is set. Python 3.9 or newer, no packages needed.
 See README.md beside this file for setup, and for exactly what is sent.
 
   kobo_bridge.py          report what changed since the last run

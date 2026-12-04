@@ -25,7 +25,7 @@ This describes the software as it is today. For what each release added, see
 
 | Part | What it is |
 |---|---|
-| `packages/core` | Site adapters: for each supported site, how to recognise a fic's address and read a fic page or a listing page. Supported: Archive of Our Own (AO3) and FanFiction.Net. |
+| `packages/core` | Site adapters: for each supported site, how to recognise a fic's address and read a fic page or a listing page. Supported: Archive of Our Own (AO3), FanFiction.Net, and the story threads of SpaceBattles and Sufficient Velocity. |
 | `packages/content` | The browser script. It runs on the fic sites, built as a userscript. |
 | `apps/server` | The server: accounts, hoards, the catalogue, suggestions, and the HTTP API ([API.md](API.md)). It also serves the app to browsers. |
 | `apps/app` | The app, written once (in Flutter) for Android and for the browser: every screen, and on a phone the reader for fic pages and "Share". |
@@ -44,11 +44,14 @@ API, with a token made on the Account screen. A working example is in
 
 - **By link:** pasted into the web app, or shared to it from a phone.
 - **From the site:** the browser script adds "+ Hoard" beside each fic on a
-  listing, and "Track this fic" on a fic page.
-- **While browsing the sites:** Discover › Browse opens the sites' own
-  search, and the reader's own fandoms on Archive of Our Own, in the app's
-  reader on a phone. A list there says how much of it is hoarded, and
-  hoards the rest at once.
+  listing, and "Hoard it" on a fic page.
+- **While reading the sites in the app:** on a phone, a site's pages opened
+  in the app's reader are read as the browser script reads them: a list
+  says how much of it is hoarded, and "Hoard all" hoards the rest.
+- **By import:** Account › Import fics takes links pasted or in a file, or a
+  Fic Hoard export; and links to the reader's own lists on Archive of Our
+  Own (Marked for Later, History, Bookmarks), read a page at a time with
+  "Hoard all".
 - **While searching from the app:** on a phone, Browse searches the sites
   with the catalogue, from the moment it is opened. Each site's own search
   page (newest update first; with nothing typed, Archive of Our Own's
@@ -66,6 +69,8 @@ API, with a token made on the Account screen. A working example is in
   characters, relationships, tags, length, complete); FanFiction.Net is
   asked for the words only. Whatever a site lists, the phone keeps to the
   filters itself, by the same rules the server uses on its catalogue.
+  The reader's own fandoms, under the search box, set the fandom of the
+  search.
 - **From a bridge**, through the API.
 
 A fic added by link is known only by its address until some client has
@@ -250,9 +255,11 @@ The rules are simple on purpose. They do not know nicknames, ship names
 ("Dramione") or translated titles, and they do not yet notice the same fic
 posted on two sites.
 
+## What is stored about a person
 
 - A username and a one-way hash of the password. An email address only if
-  one is given.
+  one is given. When the account was made, and a setting for taking part in
+  shared suggestions (not yet used; always off).
 - For each fic on their shelves: the shelf, the chapter reached, the dates
   it was added, started and finished, and their rating and note.
 - Where they stopped inside a chapter they have not finished: the chapter's
@@ -303,4 +310,5 @@ is in [TESTING.md](TESTING.md).
 - Reading statistics.
 - Suggestions drawn from what other readers finished, and sharing between
   servers.
-- Importing an existing reading history from a site.
+- Reading positions taken over from a site's own history: "Hoard all" on
+  a history page brings the fics onto a shelf, not how far each was read.

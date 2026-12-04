@@ -9,8 +9,10 @@ changing your password.
 This example is for people who read fanfiction on a Kobo e-reader and sync
 it with [calibre-web](https://github.com/janeczku/calibre-web)'s Kobo sync.
 It is one file of Python with no packages to install. Read it, change it,
-or use it as the pattern for a bridge of your own: the two API calls it
-makes are all a bridge needs ([docs/API.md](../../docs/API.md)).
+or use it as the pattern for a bridge of your own ([docs/API.md](../../docs/API.md)).
+It calls four API routes: `POST /v1/progress` and `PUT /v1/library` on
+every run, `PUT /v1/library/:site/:id/place` for a book with a place inside
+a chapter, and `GET /v1/library` only when `FICHOARD_WANTED_CMD` is set.
 
     Kobo  --sync-->  calibre-web  --kobo_bridge.py-->  Fic Hoard
 

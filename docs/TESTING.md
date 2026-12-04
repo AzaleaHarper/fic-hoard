@@ -34,7 +34,7 @@ server that people use, and no test signs in to a real account.
 | Unit and API | `npm test` | Node | The server through its HTTP API with a real database in memory; the site adapters and the reader-view sanitiser on sample pages. |
 | Types | `npm run typecheck` | Node | Every TypeScript package. |
 | Bridge | `python3 -m unittest discover -s examples/kobo-bridge` | Python | The example Kobo bridge: a whole run against sample calibre and calibre-web databases (what is reported for each book, and that nothing about the reader leaves), what it hands over, how often, and what it refuses. |
-| App on a phone | `bash apps/app/tool/device-test.sh` | Emulators, Android 15 and Android 8 | The app built from this commit, on a phone, against the test environment and invented fic pages: first start and sign-in, the reader on a real web view (a chapter read, the site's own page, a question that page asks, a page made for a wide screen, a link that asks for a window of its own), a fandom opened from Browse in the reader ("Hoard all" offered, "Go back" to Browse), a search of both sites from Browse read out of sight (each site's line, the fics they list, no page shown), a fic shared to it, a fic link opened with it. Then the app installed over the one before it (its server, its sign-in, how the reader view was set, and a fic site's sign-in are all still there), the app ended by the phone while out of sight and come back to (the reader is in their chapter), a fic link that starts the app, the app closed and opened again (Home, with the fic being read a press away), a fic opened from another app and closed (the phone is where the link was pressed), and that older app against a server that already serves this one. What was on the screen is kept. |
+| App on a phone | `bash apps/app/tool/device-test.sh` | Emulators, Android 15 and Android 8 | The app built from this commit, on a phone, against the test environment and invented fic pages: first start and sign-in, the reader on a real web view (a chapter read, the site's own page, a question that page asks, a page made for a wide screen, a link that asks for a window of its own), a search of both sites from Browse read out of sight (each site's line, the fics they list, no page shown), a fic shared to it, a fic link opened with it. Then the app installed over the one before it (its server, its sign-in, how the reader view was set, and a fic site's sign-in are all still there), the app ended by the phone while out of sight and come back to (the reader is in their chapter), a fic link that starts the app, the app closed and opened again (Home, with the fic being read a press away), a fic opened from another app and closed (the phone is where the link was pressed), and that older app against a server that already serves this one. What was on the screen is kept. |
 | Managers | `node tests/managers/run.ts firefox\|chrome <manager>` | Firefox and Chrome, each with Violentmonkey | The built browser script, installed through the manager's own install page and used: connect with a code, a listing marked, "+ Hoard", a chapter marked read, on from a chapter list. Screenshots are kept. |
 
 The sample pages in `packages/core/test/fixtures` are hand-written copies
@@ -74,6 +74,10 @@ is given a proxy that leads there and nowhere else.
 | New chapters shown; mark as seen | A | A (listing marks) | – | – |
 | Shelves, search, filters, sorting | A | – | – | – |
 | Discover: suggestions, steering, Browse | A | – | – | – |
+| Browse's sort orders, filters and filter line | A (API, and the Filters form) | – | – | – |
+| A forum's fic (SpaceBattles, Sufficient Velocity), a chapter at a time | A (API: the forum adapter) | – | A (on a phone too) | – |
+| Download a fic; read it with no connection; Export as EPUB | A | – | A (on a phone too) | – |
+| Reading done with no connection told the server later | A | – | – | – |
 | Browse searching the sites with the catalogue, out of sight | A | – | A (on a phone too) | – |
 | Reader view; "Adjust text"; site page and back | – | – | A (on a phone too) | – |
 | A question a site's page asks ("Are you sure?") is asked by the app | – | – | A (on a phone too) | – |
@@ -137,11 +141,13 @@ stand.
 1. Review every picture from the app's run, the browser script's and the
    emulated phones' ([RELEASING.md](RELEASING.md#2-the-review)).
 2. With the newly built script, on the real sites: a fic page and a listing
-   on Archive of Our Own, and on FanFiction.Net's wide and phone pages.
+   on Archive of Our Own, on FanFiction.Net's wide and phone pages, and a
+   story thread on SpaceBattles or Sufficient Velocity.
    Every fic is read with its title, author, chapter count and summary; the
    marks are drawn.
 3. On a real phone, with the signed app from the release: open a fic from
    Home on each site, at a chapter past the first; read to the end of a
-   chapter; "Adjust text"; "View site page" and back; a listing.
+   chapter; "Adjust text"; "View site page" and back; a listing; a forum's
+   fic; a fic downloaded, then read with the phone in airplane mode.
 4. Install the released script in a userscript manager: connect, open a
    fic, see the panel.

@@ -78,10 +78,12 @@ Settings (environment variables):
 |---|---|
 | `PORT`, `HOST` | Where to listen. Default `8787` on `127.0.0.1` (`0.0.0.0` in the container). |
 | `FICHOARD_DB` | The database file. |
-| `SIGNUP` | `open` (default), `invite` or `closed`. |
+| `SIGNUP` | `open` (default), `invite` or `closed`. (`ALLOW_SIGNUP=0`, the older spelling, means `closed`.) |
 | `FICHOARD_ADMINS` | Usernames who run the server, separated by commas: unlimited invites and the People screen. |
 | `FICHOARD_INVITES_PER_USER` | Invites every other account may make. Default `0`. |
 | `FICHOARD_CONTACT` | How to reach whoever runs the server; shown on the privacy page. |
+| `FICHOARD_WEB` | The folder of the app as built for the browser (`bash apps/app/tool/build-web.sh`). Default: where that build leaves it, if it is there; without one the server is the API alone. |
+| `FICHOARD_ICONS` | The folder of the icons served with the web app. Default: `assets` in the repository. |
 | `TRUST_PROXY` | How many reverse proxies stand in front of the server (usually `1`); each must add the address it was called from to `X-Forwarded-For`. Unset when there is none: the header is then ignored. Sign-in limits count tries by this address, so a number that is too high lets a caller pretend to be someone else. |
 
 Invite codes can also be made from the command line:
