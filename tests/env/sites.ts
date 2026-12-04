@@ -90,6 +90,8 @@ const sb: Route[] = [
 const ffn: Route[] = [
   [/^\/s\/\d+(\/\d+(\/[^/]*)?)?\/?$/, () => fixture('ffn-work.html')],
   [/^\/search\/?$/, () => fixture('ffn-listing.html')],
+  // "Just In": the fics updated last, of every fandom (what Browse lists with nothing typed).
+  [/^\/j\/\d+\/\d+\/\d+\/?$/, () => fixture('ffn-listing.html')],
   [/^\/[^/]+\/[^/]+\/?$/, () => fixture('ffn-listing.html')],
 ];
 

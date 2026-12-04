@@ -65,6 +65,7 @@ test("the invented fic pages: each site's stand-in gives that site's pages by th
     assert.equal((await page('archiveofourown.org', '/tags/Example/works')).status, 200);
     assert.equal((await page('www.fanfiction.net', '/s/808/2/Some-Title')).status, 200);
     assert.equal((await page('m.fanfiction.net', '/s/808/2')).status, 200);
+    assert.match((await page('www.fanfiction.net', '/j/0/0/0/')).text, /z-list/);
     assert.equal((await page('archiveofourown.org', '/users/someone')).status, 404);
     assert.equal((await page('www.fanfiction.net', '/works/1234567/chapters/333')).status, 404);
     assert.deepEqual(sites.asked.slice(0, 2), ['archiveofourown.org /works/1234567/chapters/333', 'archiveofourown.org /works/1234567/navigate']);
