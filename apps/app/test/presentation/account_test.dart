@@ -387,7 +387,10 @@ void main() {
 
       await press(tester, 'Create token');
 
-      expect(find.text('Give the token a name first.'), findsOneWidget);
+      expect(
+        problemOf(tester, 'Name for a new token'),
+        'Give the token a name first.',
+      );
       expect(listed(tester, _tokens), isEmpty);
     });
 
@@ -757,10 +760,21 @@ void main() {
 
       await pressOn(tester, changePassword);
 
-      expect(
-        find.text('Enter your current password and a new one.'),
-        findsOneWidget,
-      );
+      // Said beside each box that is empty, and there until it is typed
+      // into.
+      for (final box in ['Current password', 'New password']) {
+        expect(
+          problemOf(tester, box),
+          'Enter your current password and a new one.',
+          reason: box,
+        );
+      }
+      await tester.pump(const Duration(minutes: 1));
+      expect(problemOf(tester, 'New password'), isNotNull);
+      await typeInto(tester, 'New password', 'a');
+      await tester.pump();
+      expect(problemOf(tester, 'New password'), isNull);
+      expect(problemOf(tester, 'Current password'), isNotNull);
     });
 
     testWidgets('needs a new one of 10 or more characters', (tester) async {
@@ -771,8 +785,8 @@ void main() {
       await pressOn(tester, changePassword);
 
       expect(
-        find.text('A password needs 10 or more characters.'),
-        findsOneWidget,
+        problemOf(tester, 'New password'),
+        'A password needs 10 or more characters.',
       );
       // The old one still signs in.
       expect(await elsewhere(), isNotEmpty);
@@ -1260,3 +1274,9 @@ void main() {
     handle.dispose();
   });
 }
+
+/// What is said to be wrong beside the box called [name]; null: nothing.
+String? problemOf(WidgetTester tester, String name) => tester
+    .widget<TextField>(find.widgetWithText(TextField, name))
+    .decoration
+    ?.errorText;

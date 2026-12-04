@@ -46,6 +46,13 @@ class _AccountPageState extends State<AccountPage> with Visits {
   final _current = TextEditingController();
   final _next = TextEditingController();
 
+  // What is wrong with what was typed, said beside the box it is in until
+  // that box is typed into again (not along the bottom, for a few
+  // seconds).
+  String? _tokenProblem;
+  String? _currentProblem;
+  String? _nextProblem;
+
   @override
   String get path => '/account';
 
@@ -83,7 +90,7 @@ class _AccountPageState extends State<AccountPage> with Visits {
     final words = AppLocalizations.of(context);
     final name = _tokenName.text.trim();
     if (name.isEmpty) {
-      say(ScaffoldMessenger.of(context), words.tokenNameEmpty, bad: true);
+      setState(() => _tokenProblem = words.tokenNameEmpty);
       return;
     }
     await attempt(context, () async {
@@ -97,11 +104,16 @@ class _AccountPageState extends State<AccountPage> with Visits {
     final words = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     if (_current.text.isEmpty || _next.text.isEmpty) {
-      say(messenger, words.passwordBothNeeded, bad: true);
+      setState(() {
+        _currentProblem = _current.text.isEmpty
+            ? words.passwordBothNeeded
+            : null;
+        _nextProblem = _next.text.isEmpty ? words.passwordBothNeeded : null;
+      });
       return;
     }
     if (_next.text.trim().length < 10) {
-      say(messenger, words.passwordTooShort, bad: true);
+      setState(() => _nextProblem = words.passwordTooShort);
       return;
     }
     await attempt(context, () async {
@@ -313,10 +325,14 @@ class _AccountPageState extends State<AccountPage> with Visits {
               maxLength: 100,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _createToken(),
+              onChanged: (_) {
+                if (_tokenProblem != null) setState(() => _tokenProblem = null);
+              },
               decoration: InputDecoration(
                 labelText: words.tokenName,
                 hintText: words.tokenNameHint,
                 counterText: '',
+                errorText: _tokenProblem,
               ),
             ),
             const SizedBox(height: 8),
@@ -474,8 +490,14 @@ class _AccountPageState extends State<AccountPage> with Visits {
                     enableSuggestions: false,
                     autofillHints: const [AutofillHints.password],
                     textInputAction: TextInputAction.next,
+                    onChanged: (_) {
+                      if (_currentProblem != null) {
+                        setState(() => _currentProblem = null);
+                      }
+                    },
                     decoration: InputDecoration(
                       labelText: words.passwordCurrent,
+                      errorText: _currentProblem,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -487,9 +509,15 @@ class _AccountPageState extends State<AccountPage> with Visits {
                     autofillHints: const [AutofillHints.newPassword],
                     textInputAction: TextInputAction.done,
                     onSubmitted: (_) => _changePassword(),
+                    onChanged: (_) {
+                      if (_nextProblem != null) {
+                        setState(() => _nextProblem = null);
+                      }
+                    },
                     decoration: InputDecoration(
                       labelText: words.passwordNew,
                       helperText: words.passwordNewHelp,
+                      errorText: _nextProblem,
                     ),
                   ),
                 ],

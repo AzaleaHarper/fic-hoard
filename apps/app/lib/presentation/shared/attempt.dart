@@ -41,6 +41,10 @@ void say(
   String? hide,
 }) {
   const light = Color(0xFFFFFFFF);
+  // Something that went wrong stays until it is put away: it is not gone
+  // before someone slow to read it, or looking elsewhere, has read it.
+  final put =
+      hide ?? (bad ? AppLocalizations.of(messenger.context).hideMessage : null);
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
@@ -57,10 +61,10 @@ void say(
           ),
         ),
         duration: Duration(seconds: bad ? 7 : 4),
-        action: hide == null
+        action: put == null
             ? null
             : SnackBarAction(
-                label: hide,
+                label: put,
                 textColor: light,
                 onPressed: messenger.hideCurrentSnackBar,
               ),
