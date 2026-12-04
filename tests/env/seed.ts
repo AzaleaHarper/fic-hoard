@@ -1,6 +1,8 @@
 // A hoard to look at: invented fics shaped like real ones. Sample data is usually too tidy, and
 // a screen that holds "A Title" breaks on what readers really have: fandoms with three names,
 // forty tags, titles in other scripts, a writer who has not said how long the fic will be.
+// Their numbers are past any either site has reached (AO3 900000000 on, FFN 99000000 on), so
+// "Read" on a phone with no stand-in sites opens nobody's real fic.
 import type { Hoard } from './hoard.ts';
 
 type Fic = Record<string, unknown> & { site: string; siteWorkId: string };
@@ -41,7 +43,7 @@ export const hoarded: { fic: Fic; status: string; chapter?: number }[] = [
   {
     status: 'reading',
     chapter: 37,
-    fic: fic('ao3', 31001, 'if you give a hero a home (he will want a family to go with it)', {
+    fic: fic('ao3', 900031001, 'if you give a hero a home (he will want a family to go with it)', {
       authors: [{ name: 'a_very_long_pseudonym_with_underscores (orphan_account_backup)' }, { name: 'cowriter' }],
       fandoms: ['僕のヒーローアカデミア | Boku no Hero Academia | My Hero Academia', 'Marvel Cinematic Universe'],
       relationships: ['Aizawa Shouta | Eraserhead/Yamada Hizashi | Present Mic', 'Midoriya Izuku & Aizawa Shouta | Eraserhead', 'Class 1-A & Midoriya Izuku'],
@@ -60,7 +62,7 @@ export const hoarded: { fic: Fic; status: string; chapter?: number }[] = [
   {
     status: 'reading',
     chapter: 2,
-    fic: fic('ao3', 31002, '転生したら図書館の竜だった件', {
+    fic: fic('ao3', 900031002, '転生したら図書館の竜だった件', {
       authors: [{ name: '作者さん' }],
       fandoms: ['原神 | Genshin Impact (Video Game)'],
       relationships: ['鍾離/タルタリヤ'],
@@ -76,8 +78,8 @@ export const hoarded: { fic: Fic; status: string; chapter?: number }[] = [
   },
   {
     status: 'to_read',
-    fic: fic('ffn', 13900442, 'Harry Potter and the Methods of Entirely Reasonable Time Management', {
-      authors: [{ name: 'Less Wrong Than Yesterday' }],
+    fic: fic('ffn', 99000442, 'Harry Potter and the Entirely Unreasonable Number of Timetables', {
+      authors: [{ name: 'Ten Minutes Early' }],
       fandoms: ['Harry Potter'],
       characters: ['Harry P.', 'Hermione G.', 'Minerva M.'],
       tags: ['Humor', 'Adventure'],
@@ -90,11 +92,11 @@ export const hoarded: { fic: Fic; status: string; chapter?: number }[] = [
       updatedAt: '2015-03-14',
     }),
   },
-  { status: 'to_read', fic: fic('ao3', 31004, 'x', { authors: [], fandoms: [], words: 100, chaptersPosted: 1, chaptersPlanned: 1, complete: true, summary: '' }) },
+  { status: 'to_read', fic: fic('ao3', 900031004, 'x', { authors: [], fandoms: [], words: 100, chaptersPosted: 1, chaptersPlanned: 1, complete: true, summary: '' }) },
   {
     status: 'waiting',
     chapter: 19,
-    fic: fic('ao3', 31005, 'The Lighthouse Keeper’s Daughter, or: Seven Winters at the Edge of the World — A Study in Salt & Silence', {
+    fic: fic('ao3', 900031005, 'The Lighthouse Keeper’s Daughter, or: Seven Winters at the Edge of the World — A Study in Salt & Silence', {
       authors: [{ name: 'tidewrack' }],
       fandoms: ['Sherlock Holmes - Arthur Conan Doyle', 'Sherlock (TV)', 'Elementary (TV)'],
       relationships: ['Sherlock Holmes/John Watson'],
@@ -109,7 +111,7 @@ export const hoarded: { fic: Fic; status: string; chapter?: number }[] = [
   {
     status: 'finished',
     chapter: 1,
-    fic: fic('ao3', 31006, 'رسائل لم تُرسل', {
+    fic: fic('ao3', 900031006, 'رسائل لم تُرسل', {
       authors: [{ name: 'layl' }],
       fandoms: ['Les Misérables - Victor Hugo'],
       language: 'العربية',
@@ -120,16 +122,16 @@ export const hoarded: { fic: Fic; status: string; chapter?: number }[] = [
       updatedAt: '2024-08-21',
     }),
   },
-  { status: 'dropped', chapter: 3, fic: fic('ffn', 13900447, 'Письма из ниоткуда', { authors: [{ name: 'Зимняя Вишня' }], fandoms: ['Avatar: The Last Airbender'], language: 'Русский', updatedAt: '2019-01-09' }) },
+  { status: 'dropped', chapter: 3, fic: fic('ffn', 99000447, 'Письма из ниоткуда', { authors: [{ name: 'Зимняя Вишня' }], fandoms: ['Avatar: The Last Airbender'], language: 'Русский', updatedAt: '2019-01-09' }) },
 ];
 
 /** Seen by someone else on the server, and in nobody's hoard: what Discover has to offer. */
 export const catalogue: Fic[] = [
-  fic('ao3', 32001, 'Tea for Two (Hundred)', { fandoms: ['僕のヒーローアカデミア | Boku no Hero Academia | My Hero Academia'], tags: manyTags.slice(0, 12), relationships: ['Aizawa Shouta | Eraserhead/Yamada Hizashi | Present Mic'], words: 91_000, chaptersPosted: 30, chaptersPlanned: 30, complete: true }),
-  fic('ao3', 32002, 'A Scandal in Whitby', { fandoms: ['Sherlock Holmes - Arthur Conan Doyle'], tags: ['Slow Burn', 'Letters', 'Casefic'], relationships: ['Sherlock Holmes/John Watson'], words: 45_300 }),
-  fic('ao3', 32003, 'the cat distribution system has selected you (derogatory)', { fandoms: ['原神 | Genshin Impact (Video Game)'], tags: ['Crack Treated Seriously', 'Fluff and Humor', 'Cats'], words: 8_800, chaptersPosted: 3, chaptersPlanned: null }),
-  fic('ffn', 13900501, 'Ember Island Summers', { fandoms: ['Avatar: The Last Airbender'], tags: ['Friendship', 'Humor'], rating: 'Fiction K+', words: 30_000, wordsRounded: true }),
-  fic('ao3', 32005, 'An Unreasonably Thorough Treatise on the Care and Feeding of One (1) Reluctant Dark Lord, with Appendices', { fandoms: ['Harry Potter - J. K. Rowling'], tags: manyTags.slice(8, 26), rating: 'Explicit', warnings: ['Graphic Depictions Of Violence', 'Major Character Death'], words: 302_117, chaptersPosted: 64, chaptersPlanned: 80 }),
+  fic('ao3', 900032001, 'Tea for Two (Hundred)', { fandoms: ['僕のヒーローアカデミア | Boku no Hero Academia | My Hero Academia'], tags: manyTags.slice(0, 12), relationships: ['Aizawa Shouta | Eraserhead/Yamada Hizashi | Present Mic'], words: 91_000, chaptersPosted: 30, chaptersPlanned: 30, complete: true }),
+  fic('ao3', 900032002, 'A Scandal in Whitby', { fandoms: ['Sherlock Holmes - Arthur Conan Doyle'], tags: ['Slow Burn', 'Letters', 'Casefic'], relationships: ['Sherlock Holmes/John Watson'], words: 45_300 }),
+  fic('ao3', 900032003, 'the cat distribution system has selected you (derogatory)', { fandoms: ['原神 | Genshin Impact (Video Game)'], tags: ['Crack Treated Seriously', 'Fluff and Humor', 'Cats'], words: 8_800, chaptersPosted: 3, chaptersPlanned: null }),
+  fic('ffn', 99000501, 'Ember Island Summers', { fandoms: ['Avatar: The Last Airbender'], tags: ['Friendship', 'Humor'], rating: 'Fiction K+', words: 30_000, wordsRounded: true }),
+  fic('ao3', 900032005, 'An Unreasonably Thorough Treatise on the Care and Feeding of One (1) Reluctant Dark Lord, with Appendices', { fandoms: ['Harry Potter - J. K. Rowling'], tags: manyTags.slice(8, 26), rating: 'Explicit', warnings: ['Graphic Depictions Of Violence', 'Major Character Death'], words: 302_117, chaptersPosted: 64, chaptersPlanned: 80 }),
 ];
 
 /** Fills `hoard` with {@link hoarded} and {@link catalogue}. */
