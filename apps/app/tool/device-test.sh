@@ -13,7 +13,7 @@
 #             against a server that already serves this one to browsers (it shows the server's
 #             pages), which needs this app built for the browser (tool/build-web.sh)
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 OUT="${1:-build/device-test}"
 mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
@@ -167,6 +167,15 @@ device_back() {
 # moment; when that happens as the test is being put on the device, nothing of the test has run.
 # Then the device is waited for, made as the test expects to find it ($2, what does that), and
 # the test begun once more. A test that began and failed has failed.
+# True when the log of a run says nothing of any test: none passed, was skipped, or failed
+# (failing to load is not a test failing).
+never_began() {
+  grep -q -F 'Failed to start Dart Development Service' "$1" && return 0
+  grep -q -E '✅|⏭' "$1" && return 1
+  grep -F '❌' "$1" | grep -q -v -F '❌ loading ' && return 1
+  return 0
+}
+
 run() {
   local log="$OUT/$1-run.log" status attempt
   for attempt in 1 2; do
@@ -176,13 +185,16 @@ run() {
     timeout --kill-after=30 "$RUN_LIMIT" flutter test "integration_test/$1_test.dart" "${DEFINES[@]}" 2>&1 | tee "$log"
     status="${PIPESTATUS[0]}"
     [ "$status" -ne 0 ] || return 0
-    [ "$status" -ne 124 ] || failed "$1" "integration_test/$1_test.dart did not end within $RUN_LIMIT s"
-    if [ "$attempt" -eq 1 ] && grep -q -F 'Failed to start Dart Development Service' "$log"; then
-      echo "The device dropped away before the test began: waiting for it, and beginning again."
+    # (A run that never began - the device dropped away, or `flutter test` never got its
+    # connection to the app and waited out the limit - is begun again once, on a device made
+    # ready again. One that began and failed is a failure.)
+    if [ "$attempt" -eq 1 ] && never_began "$log"; then
+      echo "The test never began: waiting for the device, and beginning again."
       device_back || failed "$1" "the device did not come back"
       "$2" || failed "$1" "the device could not be made ready again"
       continue
     fi
+    [ "$status" -ne 124 ] || failed "$1" "integration_test/$1_test.dart did not end within $RUN_LIMIT s"
     failed "$1" "integration_test/$1_test.dart"
   done
 }
