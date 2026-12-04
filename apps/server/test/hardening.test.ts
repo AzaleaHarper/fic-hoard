@@ -41,9 +41,10 @@ const meta = (over: Record<string, unknown> = {}) => ({
   words: 10_000, chaptersPosted: 5, chaptersPlanned: 10, complete: false, updatedAt: '2026-01-01', ...over,
 });
 
-/** Send raw bytes to the server and collect what comes back until it closes (or `ms` pass). */
+/** Send raw bytes to the server and collect what comes back until it closes. A server that has
+ * not closed within 1.5 s fails, unless this end hangs up first (`hangUpAfter` ms). */
 const raw = (port: number, bytes: string, hangUpAfter?: number) =>
-  new Promise<string>((resolve) => {
+  new Promise<string>((resolve, reject) => {
     let got = '';
     const sock = connect(port, '127.0.0.1', () => {
       sock.write(bytes);
@@ -52,7 +53,7 @@ const raw = (port: number, bytes: string, hangUpAfter?: number) =>
     sock.on('data', (d) => { got += String(d); });
     sock.on('close', () => resolve(got));
     sock.on('error', () => resolve(got));
-    setTimeout(() => { sock.destroy(); resolve(got); }, 1500);
+    setTimeout(() => { sock.destroy(); reject(new Error(`the server did not close within 1.5 s; it sent: ${JSON.stringify(got)}`)); }, 1500);
   });
 
 test('the server outlives requests it cannot read: an odd method, a host that is no host, a body cut off', async () => {

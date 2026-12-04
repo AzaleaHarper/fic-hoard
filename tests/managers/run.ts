@@ -208,12 +208,8 @@ try {
 
   // --- 2. a listing, not connected yet: the panel offers to connect -------------------------------
   await driver.goto(`${AO3}/tags/Example/works`);
-  let there = await driver.waitFor('the script to draw its panel', () => driver.js<boolean>(`return !!document.querySelector('#fichoard-panel')`), 8_000).catch(() => false);
-  if (!there) {
-    console.log('  no panel on the first visit: loading the page once more');
-    await driver.goto(`${AO3}/tags/Example/works`);
-    there = await driver.waitFor('the script to draw its panel', () => driver.js<boolean>(`return !!document.querySelector('#fichoard-panel')`), 8_000).catch(() => false);
-  }
+  // (On the first page opened after installing, as someone installing it does: not loaded again.)
+  const there = await driver.waitFor('the script to draw its panel', () => driver.js<boolean>(`return !!document.querySelector('#fichoard-panel')`), 20_000).catch(() => false);
   await shot('03-listing-not-connected');
   check('the script runs on a fic site inside the manager', there, { url: await driver.url(), title: await driver.js('return document.title'), seen: sites.seen, refused: sites.refused });
   check('the page cannot look inside the panel', await driver.js<boolean>(`return document.querySelector('#fichoard-panel')?.shadowRoot === null`));

@@ -285,6 +285,7 @@ test('FanFiction.Net: a fic opened at chapter 4 of 12 is tracked from there, wit
 
   await press('Hoard it');
   await says('chapter 3 of 12');
+  // By the clock, on purpose, as above: time for a mark that must not come.
   await site.waitForTimeout(900);
   expect((await held('ffn', '9876543')).lastChapter).toBe(3);
 
