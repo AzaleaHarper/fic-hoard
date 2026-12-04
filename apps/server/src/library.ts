@@ -187,6 +187,8 @@ export interface ProgressInput {
   finished?: boolean;
   /** Allow moving backwards (a deliberate re-read). */
   reread?: boolean;
+  /** Only for a fic already in the hoard: one that is not is refused (404), not added. */
+  ifHoarded?: boolean;
   at: string;
   client?: string;
 }
@@ -224,16 +226,21 @@ export function reportProgress(db: Db, userId: number, input: ProgressInput): Pr
   // A position beyond what the catalogue knows is kept: the catalogue may simply be behind.
 
   let lib = getRow(db, userId, work.id);
+  // (Told late, from a device that read with no connection: a fic unhoarded since stays unhoarded.)
+  if (!lib && input.ifHoarded) throw notFound('That fic is not in your hoard.');
   if (!lib) {
     upsertEntry(db, userId, input.ref, chapter > 0 ? 'reading' : 'to_read', input.at);
     lib = getRow(db, userId, work.id)!;
   }
 
   const forward = chapter > lib.last_chapter;
-  const back = chapter < lib.last_chapter && input.reread === true;
+  // Going back is meant only as of when it was done: a re-read told late (by a device that read with
+  // no connection) does not undo reading reported since, from anywhere.
+  const back = chapter < lib.last_chapter && input.reread === true && !(lib.progress_at && input.at < lib.progress_at);
   const moved = forward || back;
   if (moved) {
-    db.prepare('UPDATE library SET last_chapter = ?, progress_at = ? WHERE user_id = ? AND work_id = ?').run(chapter, input.at, userId, work.id);
+    // (The newest time stays: a forward move told late does not make the last reading look older.)
+    db.prepare('UPDATE library SET last_chapter = ?, progress_at = MAX(COALESCE(progress_at, ?), ?) WHERE user_id = ? AND work_id = ?').run(chapter, input.at, input.at, userId, work.id);
     db.prepare('INSERT INTO reads (user_id, work_id, at, from_chapter, to_chapter, client) VALUES (?, ?, ?, ?, ?, ?)').run(
       userId, work.id, input.at, lib.last_chapter, chapter, input.client ?? null,
     );

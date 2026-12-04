@@ -26,12 +26,18 @@ abstract interface class HoardRepository {
 
   /// Says the reader has reached [chapter] (0: not started). Progress only
   /// goes forward unless [reread] says going back is meant. [meta] is what
-  /// a page of the fic's site says of it, for the catalogue.
+  /// a page of the fic's site says of it, for the catalogue. [at] is when
+  /// it was read, where that was a while ago (read with no connection, told
+  /// later): going back from before newer reading is not taken. With
+  /// [onlyIfHoarded], a fic not in the hoard is refused (a 404) rather than
+  /// hoarded.
   Future<Entry> progress(
     WorkId work, {
     required int chapter,
     bool reread = false,
     Map<String, dynamic>? meta,
+    DateTime? at,
+    bool onlyIfHoarded = false,
   });
 
   /// Remembers where the reader stopped inside [chapter], which they have

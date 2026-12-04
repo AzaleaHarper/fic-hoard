@@ -1153,6 +1153,30 @@ void _contract(HoardApi Function() connect) {
       expect(back.unreadChapters, 3);
     });
 
+    test('told late (read with no connection): going back from before newer '
+        'reading is not taken, and a fic not hoarded is refused, not '
+        'hoarded', () async {
+      await api.hoard(id);
+      await api.progress(id, chapter: 3);
+      final early = DateTime.utc(2026, 1, 2);
+
+      final late = await api.progress(
+        id,
+        chapter: 1,
+        reread: true,
+        at: early,
+        onlyIfHoarded: true,
+      );
+      expect(late.lastChapter, 3);
+
+      await api.unhoard(id);
+      await expectLater(
+        api.progress(id, chapter: 4, at: early, onlyIfHoarded: true),
+        throwsA(isA<ApiError>().having((e) => e.status, 'status', 404)),
+      );
+      expect(await api.library(), isEmpty);
+    });
+
     test('reading one not in the hoard hoards it, as being read', () async {
       final entry = await api.progress(id, chapter: 1);
 

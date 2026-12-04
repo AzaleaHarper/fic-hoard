@@ -172,6 +172,37 @@ void main() {
     expect(gone, 1);
   });
 
+  test("what else is the reader's goes when the device is disconnected "
+      'from their server too', () async {
+    hoard.join('reader');
+    var gone = 0;
+    final s = session()..alsoForget(() async => gone++);
+    await s.start();
+    await s.chooseServer('hoard.example');
+    await s.signIn(username: 'reader', password: _password);
+
+    await s.forgetServer();
+
+    expect(s.stage, SessionStage.needsServer);
+    expect(gone, 1);
+  });
+
+  test("connecting back to a server says its reader's things are back, "
+      'for what holds a copy of them to read again', () async {
+    hoard.join('reader');
+    var reread = 0;
+    final s = session()..alsoReread(() => reread++);
+    await s.start();
+    await s.chooseServer('hoard.example');
+    await s.signIn(username: 'reader', password: _password);
+    await s.forgetServer();
+
+    await s.chooseServer('hoard.example');
+
+    expect(s.stage, SessionStage.signedIn);
+    expect(reread, 2, reason: 'once per server chosen');
+  });
+
   test('a server that does not answer is not a sign-out', () async {
     final token = hoard.join('reader');
     await store.write(StoreKey.server, 'https://hoard.example');

@@ -3,6 +3,7 @@ import 'package:fic_hoard/application/hoard_api.dart';
 import 'package:fic_hoard/application/offline/offline_fics.dart';
 import 'package:fic_hoard/application/offline/outbox.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
+import 'package:fic_hoard/domain/work/work.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -105,5 +106,75 @@ void main() {
 
     expect(await outbox.send(await server()), isTrue);
     expect(outbox.holding, isFalse);
+    expect(
+      (await api.library()).map((entry) => entry.work.id),
+      isNot(contains(id)),
+      reason: 'a fic unhoarded since stays unhoarded',
+    );
+  });
+
+  test('cleared when the device is disconnected from the server, and read '
+      'again from the phone when connecting back puts it there', () async {
+    hoard.unreachable = true;
+    await (await fics()).progress(id, chapter: 4);
+    final keptForThem = await store.read(StoreKey.outbox);
+
+    await outbox.clear();
+    expect(await outbox.untold(), isFalse);
+
+    // Connecting to that server again puts back what was kept for them,
+    // and says so.
+    await store.write(StoreKey.outbox, keptForThem);
+    outbox.reread();
+    expect(await outbox.untold(), isTrue);
+  });
+
+  test('the server in trouble or busy is not a refusal for good: '
+      'everything is kept and told next time', () async {
+    hoard.unreachable = true;
+    final offline = await fics();
+    await offline.progress(id, chapter: 4);
+    await offline.progress(id, chapter: 5);
+    hoard
+      ..unreachable = false
+      ..failing = const ApiError(
+        status: 500,
+        code: 'internal',
+        message: 'Something went wrong on the server.',
+      );
+
+    expect(await outbox.send(await server()), isFalse);
+    expect(outbox.holding, isTrue);
+
+    hoard.failing = const ApiError(
+      status: 429,
+      code: 'rate_limited',
+      message: 'Too many requests.',
+    );
+    expect(await outbox.send(await server()), isFalse);
+    expect(outbox.holding, isTrue);
+
+    hoard.failing = null;
+    expect(await outbox.send(await server()), isTrue);
+    expect((await held(hoard, store, id)).lastChapter, 5);
+  });
+
+  test('a chapter read with no connection is told as of when it was read: '
+      'an Undo then does not undo reading done elsewhere since', () async {
+    hoard.unreachable = true;
+    final offline = await fics();
+    await offline.progress(id, chapter: 4);
+    // Undo, in the reader: back to chapter 3.
+    await offline.progress(id, chapter: 3, reread: true);
+    final then = hoard.now;
+
+    hoard
+      ..unreachable = false
+      ..now = then.add(const Duration(hours: 1));
+    final api = hoard.client(token: await store.read(StoreKey.token));
+    await api.progress(id, chapter: 6);
+
+    expect(await outbox.send(await server()), isTrue);
+    expect((await held(hoard, store, id)).lastChapter, 6);
   });
 }

@@ -909,10 +909,18 @@ class _FakeApi implements HoardApi {
     required int chapter,
     bool reread = false,
     Map<String, dynamic>? meta,
+    DateTime? at,
+    bool onlyIfHoarded = false,
   }) => _answer(() {
     final key = _key(work);
+    // (Refused before anything is taken, as the server's transaction does.)
+    if (onlyIfHoarded) _held(work);
     if (meta != null) _at.observe(_sameWork(meta, key));
-    return _entry(key, _reach(key, chapter, reread: reread));
+    // When it was read: told, or now. (Never later than now.)
+    final when = at == null || at.isAfter(_at.now)
+        ? _at._stamp
+        : at.toUtc().toIso8601String();
+    return _entry(key, _reach(key, chapter, reread: reread, at: when));
   });
 
   @override
@@ -980,18 +988,24 @@ class _FakeApi implements HoardApi {
     return meta;
   }
 
-  _Held _reach(String key, int chapter, {bool reread = false}) {
+  _Held _reach(String key, int chapter, {bool reread = false, String? at}) {
+    final when = at ?? _at._stamp;
     final known = _at._catalogue[key];
     final posted = known?.posted;
     final held =
         _hoard[key] ?? _add(key, chapter > 0 ? Shelf.reading : Shelf.toRead);
     final before = held.status;
     final forward = chapter > held.lastChapter;
-    final back = chapter < held.lastChapter && reread;
+    // Going back as of when it was done: not past reading reported since.
+    final since = held.progressAt;
+    final back =
+        chapter < held.lastChapter &&
+        reread &&
+        !(since != null && when.compareTo(since) < 0);
     if (forward || back) {
       held
         ..lastChapter = chapter
-        ..progressAt = _at._stamp
+        ..progressAt = since != null && since.compareTo(when) > 0 ? since : when
         // Reading past a chapter means having seen that it exists.
         ..seenChapters = math.max(held.seenChapters, chapter);
       // A place inside a chapter that is now read is no longer a place to

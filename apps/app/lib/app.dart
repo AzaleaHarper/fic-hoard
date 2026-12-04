@@ -392,6 +392,7 @@ class _FicHoardAppState extends State<FicHoardApp> {
   /// own: it goes when they are signed out, as the rest of what is theirs
   /// does (downloads are forgotten by the session itself, see main).
   late final VoidCallback _unforget;
+  late final VoidCallback _unreread;
 
   final _read = ReaderClosed();
 
@@ -450,6 +451,7 @@ class _FicHoardAppState extends State<FicHoardApp> {
     _unforget = widget.session.alsoForget(() async {
       await _outbox?.clear();
     });
+    _unreread = widget.session.alsoReread(() => _outbox?.reread());
     // A link to a fic's page opened with the app, to start it or while it
     // is open, is read in it.
     widget.openedLinks?.listen(_takeOpened);
@@ -508,6 +510,7 @@ class _FicHoardAppState extends State<FicHoardApp> {
   void dispose() {
     _router.routeInformationProvider.removeListener(_went);
     _unforget();
+    _unreread();
     _read.dispose();
     _bars.dispose();
     _router.dispose();

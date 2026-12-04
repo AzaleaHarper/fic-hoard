@@ -339,6 +339,7 @@ export function createApp(opts: AppOptions) {
       chaptersInCopy: optInt(body.chaptersInCopy, 'chaptersInCopy', 1, 100_000),
       finished: body.finished === true,
       reread: body.reread === true,
+      ifHoarded: body.ifHoarded === true,
       at: eventTime(body.at, clock()),
       client: optStr(body.client, 'client', 60),
     };

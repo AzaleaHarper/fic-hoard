@@ -19,8 +19,9 @@ class Outbox {
 
   final AppStore _store;
 
-  /// In order: (fic, chapter, re-read).
-  final _reached = <(WorkId, int, bool)>[];
+  /// In order: (fic, chapter, re-read, when). When is null only for what
+  /// an older app kept.
+  final _reached = <(WorkId, int, bool, DateTime?)>[];
 
   /// The newest place in each fic: (chapter, fraction, when).
   final _places = <WorkId, (int, double, DateTime)>{};
@@ -49,10 +50,12 @@ class Outbox {
       final json = jsonDecode(kept) as Map<String, dynamic>;
       for (final each in json['reached'] as List? ?? const []) {
         final m = each as Map<String, dynamic>;
+        final at = m['at'] as String?;
         _reached.add((
           _fic(m),
           m['chapter'] as int,
           m['reread'] as bool? ?? false,
+          at == null ? null : DateTime.parse(at),
         ));
       }
       for (final each in json['places'] as List? ?? const []) {
@@ -78,10 +81,9 @@ class Outbox {
   static WorkId _fic(Map<String, dynamic> m) =>
       WorkId(site: m['site'] as String, siteWorkId: m['id'] as String);
 
-  /// Lets everything go, kept or not: the reader whose it was signed out
-  /// (and what was kept for them on the phone went with them).
-  /// Forgets everything held, here and as kept on the phone (where
-  /// something may have been written since the sign-out began).
+  /// Lets everything go, here and as kept on the phone (where something
+  /// may have been written since the sign-out began): the reader whose it
+  /// was is signed out, or the device is disconnected from their server.
   Future<void> clear() {
     _loaded = true;
     _reached.clear();
@@ -90,18 +92,28 @@ class Outbox {
     return _save();
   }
 
+  /// Reads what the phone keeps again when next needed: it holds another
+  /// reader's now (connecting back to a server put theirs back).
+  void reread() {
+    _reached.clear();
+    _places.clear();
+    _known.clear();
+    _loaded = false;
+  }
+
   Future<void> _save() => _store.write(
     StoreKey.outbox,
     _reached.isEmpty && _places.isEmpty && _known.isEmpty
         ? null
         : jsonEncode({
             'reached': [
-              for (final (fic, chapter, reread) in _reached)
+              for (final (fic, chapter, reread, at) in _reached)
                 {
                   'site': fic.site,
                   'id': fic.siteWorkId,
                   'chapter': chapter,
                   'reread': reread,
+                  'at': ?at?.toUtc().toIso8601String(),
                 },
             ],
             'places': [
@@ -137,11 +149,16 @@ class Outbox {
     return _known[fic];
   }
 
-  /// The reader reached [chapter] of [fic], with no connection. What the
-  /// hoard knows of it moves on with it.
-  Future<Entry?> reached(WorkId fic, int chapter, {bool reread = false}) async {
+  /// The reader reached [chapter] of [fic], with no connection, at [at].
+  /// What the hoard knows of it moves on with it.
+  Future<Entry?> reached(
+    WorkId fic,
+    int chapter, {
+    required DateTime at,
+    bool reread = false,
+  }) async {
     await _change(() {
-      _reached.add((fic, chapter, reread));
+      _reached.add((fic, chapter, reread, at));
       // A place in a chapter now read is no place.
       if (_places[fic] case (final placed, _, _)
           when placed <= chapter && !reread) {
@@ -179,14 +196,24 @@ class Outbox {
     await _load();
     try {
       while (_reached.isNotEmpty) {
-        final (fic, chapter, reread) = _reached.first;
+        final (fic, chapter, reread, at) = _reached.first;
         try {
-          await fics.progress(fic, chapter: chapter, reread: reread);
+          // As of when it was read; and only for a fic still hoarded: one
+          // unhoarded since stays unhoarded.
+          await fics.progress(
+            fic,
+            chapter: chapter,
+            reread: reread,
+            at: at,
+            onlyIfHoarded: true,
+          );
         } on ApiError catch (refused) {
-          // Refused for good (the fic is no longer hoarded, or the
-          // chapter is past what is known): not told again. Not signed
-          // in is not that: it waits for the sign-in.
+          // Not signed in waits for the sign-in. Refused for good (the fic
+          // is no longer hoarded, or the report cannot be taken): let go.
+          // Anything else (the server busy or in trouble) is tried again
+          // next time, with the rest.
           if (refused.signedOut) rethrow;
+          if (!_forGood(refused)) return false;
         }
         _reached.removeAt(0);
         await _save();
@@ -202,6 +229,7 @@ class Outbox {
           );
         } on ApiError catch (refused) {
           if (refused.signedOut) rethrow;
+          if (!_forGood(refused)) return false;
         }
         _places.remove(fic);
         await _save();
@@ -211,4 +239,10 @@ class Outbox {
       return false;
     }
   }
+
+  /// A refusal that asking again will not change: the report itself
+  /// (400), a fic no longer hoarded (404), or one that cannot be taken as
+  /// it is (409).
+  static bool _forGood(ApiError refused) =>
+      const {400, 404, 409}.contains(refused.status);
 }

@@ -133,6 +133,17 @@ class Session extends ChangeNotifier {
     return () => _alsoForgotten.remove(what);
   }
 
+  final _reread = <VoidCallback>[];
+
+  /// Adds [what] to what is told when the device's store holds another
+  /// reader's things than a moment ago (connecting back to a server puts
+  /// back what was kept for its reader): what holds a copy of them in
+  /// memory reads them again. Returns what takes it off again.
+  VoidCallback alsoReread(VoidCallback what) {
+    _reread.add(what);
+    return () => _reread.remove(what);
+  }
+
   /// True when a sign-in is kept on this device, good or not.
   bool get holdsSignIn => _api?.token != null;
 
@@ -174,6 +185,9 @@ class Session extends ChangeNotifier {
     for (final key in _ofReader) {
       await _store.write(key, kept[key.name]);
     }
+    for (final what in [..._reread]) {
+      what();
+    }
     candidate.token = kept[StoreKey.token.name];
     if (candidate.token == null) return _become(SessionStage.signedOut);
     await _look();
@@ -199,6 +213,10 @@ class Session extends ChangeNotifier {
     for (final key in [StoreKey.server, ..._ofReader]) {
       await _store.write(key, null);
     }
+    // (What is kept above for the reconnect is theirs to have back; what
+    // is only on this device, such as downloads, goes, as at a sign-out:
+    // the next server's reader must not find it.)
+    await _forgetTheRest();
     _become(SessionStage.needsServer);
   });
 
@@ -349,6 +367,12 @@ class Session extends ChangeNotifier {
     for (final key in _ofReader) {
       await _store.write(key, null);
     }
+    await _forgetTheRest();
+    _become(SessionStage.signedOut);
+  }
+
+  /// What else is the reader's (see [alsoForget]) goes from the device.
+  Future<void> _forgetTheRest() async {
     for (final what in [..._alsoForgotten]) {
       try {
         await what();
@@ -364,7 +388,6 @@ class Session extends ChangeNotifier {
         );
       }
     }
-    _become(SessionStage.signedOut);
   }
 
   /// Asks the server how it lets people in and, if a sign-in is held, who

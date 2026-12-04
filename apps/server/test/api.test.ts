@@ -314,6 +314,25 @@ test('progress: forward only, idempotent, adds the work, finishes a complete wor
   assert.deepEqual(exported.body.reads.map((r: { fromChapter: number; toChapter: number }) => [r.fromChapter, r.toChapter]), [[0, 2], [2, 6], [6, 1]]);
 });
 
+test('progress told late: a re-read from before the last progress is ignored; ifHoarded never adds a fic', async () => {
+  const s = setup();
+  const t = await s.signUp();
+  const hourAgo = '2026-01-09T23:00:00.000Z'; // an hour before the test's clock
+  await s.call('POST', '/v1/progress', { work: AO3, chapter: 3, meta: meta() }, t);
+  const late = await s.call('POST', '/v1/progress', { work: AO3, chapter: 1, reread: true, at: hourAgo }, t);
+  assert.deepEqual([late.body.moved, late.body.lastChapter], [false, 3], 'an Undo from an hour ago does not undo reading since');
+  const lateForward = await s.call('POST', '/v1/progress', { work: AO3, chapter: 4, at: hourAgo }, t);
+  assert.deepEqual([lateForward.body.moved, lateForward.body.lastChapter], [true, 4]);
+  assert.ok(lateForward.body.progressAt > hourAgo, 'the newest reading time stays');
+  const now = await s.call('POST', '/v1/progress', { work: AO3, chapter: 1, reread: true }, t);
+  assert.deepEqual([now.body.moved, now.body.lastChapter], [true, 1]);
+
+  await s.call('DELETE', '/v1/library/ao3/1234', undefined, t);
+  const gone = await s.call('POST', '/v1/progress', { work: AO3, chapter: 2, ifHoarded: true }, t);
+  assert.equal(gone.status, 404);
+  assert.equal((await s.call('GET', '/v1/library', undefined, t)).body.entries.length, 0, 'not hoarded again');
+});
+
 test('progress: an e-reader reports a fraction of its own copy', async () => {
   const s = setup();
   const t = await s.signUp();

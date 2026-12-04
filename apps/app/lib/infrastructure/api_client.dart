@@ -337,6 +337,8 @@ class ApiClient implements HoardApi {
     required int chapter,
     bool reread = false,
     Map<String, dynamic>? meta,
+    DateTime? at,
+    bool onlyIfHoarded = false,
   }) => _shaped(
     () async => Entry.fromJson(
       await _object(
@@ -348,6 +350,8 @@ class ApiClient implements HoardApi {
           'reread': reread,
           'client': readingIn,
           'meta': ?meta,
+          'at': ?at?.toUtc().toIso8601String(),
+          if (onlyIfHoarded) 'ifHoarded': true,
         },
       ),
     ),

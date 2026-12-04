@@ -32,6 +32,8 @@ class OfflineFics implements HoardRepository {
     required int chapter,
     bool reread = false,
     Map<String, dynamic>? meta,
+    DateTime? at,
+    bool onlyIfHoarded = false,
   }) async {
     try {
       return await _server.progress(
@@ -39,9 +41,16 @@ class OfflineFics implements HoardRepository {
         chapter: chapter,
         reread: reread,
         meta: meta,
+        at: at,
+        onlyIfHoarded: onlyIfHoarded,
       );
     } on Unreachable {
-      final entry = await _outbox.reached(work, chapter, reread: reread);
+      final entry = await _outbox.reached(
+        work,
+        chapter,
+        reread: reread,
+        at: at ?? _now(),
+      );
       if (entry == null) rethrow;
       return entry;
     }

@@ -49,7 +49,8 @@ The one way reading progress enters the system, whatever the client.
 | `fraction` | Position through the reader's copy, `0` to `1`. For clients that know a percentage but not a chapter. |
 | `chaptersInCopy` | How many chapters the reader's copy holds. Send it with `fraction` from an e-reader: a downloaded file can be behind the site. |
 | `finished` | `true` when the reader reached the end of what they have. |
-| `reread` | `true` to allow moving backwards. |
+| `reread` | `true` to allow moving backwards. A move back older (`at`) than the last progress reported is ignored. |
+| `ifHoarded` | `true` to report only on a work already in the library: one that is not gets 404 and is not added. For progress told late, by a device that read with no connection. |
 | `at` | When it happened (ISO timestamp). Defaults to now; future times are pulled back to now. |
 | `client` | Free-text name of the client, kept in the reading log (`"browser"`, `"kobo-bridge"`). |
 | `meta` | Optional metadata the client can see for this work (see Observations). |
@@ -60,11 +61,12 @@ Rules a client can rely on:
 
 1. **Forward only.** A report at or behind the stored position changes
    nothing, so a device that syncs late cannot rewind progress made elsewhere.
-   Set `reread` to go back deliberately.
+   Set `reread` to go back deliberately; send `at` with a report told late,
+   and a move back from before the last progress is ignored.
 2. **Idempotent.** Sending the same report twice is harmless. A bridge can
    resend its whole state on every sync.
 3. **Adds the work.** Reporting on a work not in the library adds it, as
-   `reading` (or `to_read` for chapter 0).
+   `reading` (or `to_read` for chapter 0), unless `ifHoarded` is sent.
 4. **Finishing.** Reaching the last posted chapter of a complete work marks
    it `finished`. Finishing an older copy that is missing later chapters does
    not: the response shows the unread chapters instead.
