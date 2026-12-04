@@ -165,6 +165,71 @@ void main() {
     expect(wrongOnScreen(tester), isEmpty);
   });
 
+  testWidgets('a slider, a switch, a tick box or a picture that a group is '
+      'taken for, with other things inside it, is found; each of its own is '
+      'not', (tester) async {
+    for (final (named, taken, alone) in [
+      (
+        'a slider',
+        (Widget it) => Semantics(slider: true, child: it),
+        Slider(value: 0.5, onChanged: (_) {}),
+      ),
+      (
+        'a switch',
+        (Widget it) => Semantics(toggled: true, child: it),
+        Switch(value: true, onChanged: (_) {}),
+      ),
+      (
+        'a tick box',
+        (Widget it) => Semantics(checked: true, child: it),
+        Checkbox(value: true, onChanged: (_) {}),
+      ),
+      (
+        'a picture',
+        (Widget it) => Semantics(image: true, child: it),
+        Image.asset('assets/icon.png', semanticLabel: 'The app’s picture'),
+      ),
+    ]) {
+      await show(
+        tester,
+        taken(
+          card([
+            const Text('Downloaded chapters'),
+            FilledButton(onPressed: () {}, child: const Text('Continue')),
+          ], each: true),
+        ),
+      );
+
+      expect(wrongOnScreen(tester), [
+        contains('$named with other things inside it'),
+      ], reason: named);
+
+      await show(tester, card([const Text('Downloaded chapters'), alone]));
+
+      expect(wrongOnScreen(tester), isEmpty, reason: named);
+    }
+  });
+
+  testWidgets('words that run past the lines they are given are found, '
+      'however they end; words that fit are not', (tester) async {
+    Widget button(int lines) => SizedBox(
+      width: 240,
+      child: OutlinedButton(
+        onPressed: () {},
+        child: Text(
+          'Mark every chapter as read',
+          maxLines: lines,
+          overflow: TextOverflow.clip,
+        ),
+      ),
+    );
+    await show(tester, button(1));
+    expect(wrongOnScreen(tester), [contains('cut short')]);
+
+    await show(tester, button(3));
+    expect(wrongOnScreen(tester), isEmpty);
+  });
+
   testWidgets('something to press inside something else to press is found; '
       'side by side they are not', (tester) async {
     final parts = [
