@@ -772,6 +772,82 @@ void _contract(HoardApi Function() connect) {
       },
     );
 
+    test('offers the names it holds as they are typed: most fics first, '
+        'in one fandom, however the name is written, and refuses a kind a '
+        'filter does not ask for', () async {
+      await api.observe([
+        {
+          ...fic(id: '11', title: 'Eleven'),
+          'characters': ['Hermione Granger', 'Draco Malfoy'],
+          'relationships': ['Hermione Granger/Draco Malfoy'],
+          'categories': ['F/M'],
+        },
+        {
+          ...fic(id: '12', title: 'Twelve'),
+          'characters': ['Hermione Granger', 'Éowyn'],
+          'relationships': ['Draco M./Hermione G.'],
+          'categories': ['F/F'],
+        },
+        {
+          ...fic(id: '13', title: 'Thirteen', fandoms: ['The Owl House']),
+          'characters': ['Hermione Granger', 'Luz Noceda'],
+          'relationships': <String>[],
+          'categories': ['F/F'],
+        },
+      ]);
+      Future<List<(String, int)>> named(
+        String kind, {
+        String? fandom,
+        String typed = '',
+        int limit = 12,
+      }) async => [
+        for (final name in await api.names(
+          kind,
+          fandom: fandom,
+          typed: typed,
+          limit: limit,
+        ))
+          (name.name, name.works),
+      ];
+
+      // Most fics first; then by name, capitals aside.
+      expect(await named('character'), [
+        ('Hermione Granger', 3),
+        ('Draco Malfoy', 1),
+        ('Luz Noceda', 1),
+        ('Éowyn', 1),
+      ]);
+      expect(await named('character', limit: 2), [
+        ('Hermione Granger', 3),
+        ('Draco Malfoy', 1),
+      ]);
+      // One fandom, however its name is written.
+      expect(await named('character', fandom: 'Owl House (Cartoon)'), [
+        ('Hermione Granger', 1),
+        ('Luz Noceda', 1),
+      ]);
+      // Typed as a site writes it, in capitals, or without its accent.
+      expect(await named('character', typed: 'Hermione G.'), [
+        ('Hermione Granger', 3),
+      ]);
+      expect(await named('character', typed: 'LUZ'), [('Luz Noceda', 1)]);
+      expect(await named('character', typed: 'eowyn'), [('Éowyn', 1)]);
+      // A pairing written either way round is found by either.
+      expect(await named('relationship', typed: 'draco m/hermione g'), [
+        ('Draco M./Hermione G.', 1),
+        ('Hermione Granger/Draco Malfoy', 1),
+      ]);
+      expect(await named('category'), [('F/F', 2), ('F/M', 1)]);
+      await expectLater(
+        api.names('fandom'),
+        throwsA(
+          isA<ApiError>()
+              .having((e) => e.status, 'status', 400)
+              .having((e) => e.code, 'code', 'invalid'),
+        ),
+      );
+    });
+
     test('is narrowed to one fandom, and to what is complete', () async {
       final fandoms = await api.fandoms();
       expect(fandoms.first.fandom, 'Sherlock Holmes - Arthur Conan Doyle');

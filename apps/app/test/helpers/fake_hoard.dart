@@ -1171,10 +1171,14 @@ class _FakeApi implements HoardApi {
     final details = Details(_at._catalogue[key]?.meta ?? const {});
     return [
       for (final tag in details.fandoms) ('fandom', tag, _fandomKey(tag)),
+      // (Each kind keyed as the server keys it: a person by first name and
+      // initial, a pairing in any order.)
       for (final tag in details.relationships)
-        ('relationship', tag, _fold(tag)),
-      for (final tag in details.characters) ('character', tag, _fold(tag)),
+        ('relationship', tag, pairingKey(tag)),
+      for (final tag in details.characters) ('character', tag, personKey(tag)),
       for (final tag in details.tags) ('tag', tag, _fold(tag)),
+      for (final tag in details.categories) ('category', tag, _fold(tag)),
+      for (final tag in details.warnings) ('warning', tag, _fold(tag)),
       for (final tag in details.authors) ('author', tag, _fold(tag)),
     ];
   }
@@ -1443,14 +1447,21 @@ class _FakeApi implements HoardApi {
     int limit = 12,
   }) => _answer(() {
     _reader;
-    if (!const {'character', 'relationship', 'tag'}.contains(kind)) {
-      throw const ApiError(
+    const kinds = ['character', 'relationship', 'tag', 'category', 'warning'];
+    if (!kinds.contains(kind)) {
+      throw ApiError(
         status: 400,
-        code: 'bad_request',
-        message: '"kind" is not one of the kinds a filter asks for.',
+        code: 'invalid',
+        message: '"kind" must be one of: ${kinds.join(', ')}.',
       );
     }
-    final want = _fold(typed);
+    // What is typed, keyed as a name of that kind is (the server's
+    // `nameKey`).
+    final want = switch (kind) {
+      'character' => personKey(typed),
+      'relationship' => pairingKey(typed),
+      _ => _fold(typed),
+    };
     final counts = <String, int>{};
     for (final key in _seen) {
       final tags = _tags(key);
@@ -1762,11 +1773,9 @@ const _aspectKinds = {
 /// A name without its capitals and punctuation: what names are compared
 /// by. (The real server also takes accents off and knows more about how
 /// sites write people's names: `packages/core/src/names.ts`.)
-String _fold(String name) => name
-    .toLowerCase()
-    .replaceAll('&', ' and ')
-    .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ')
-    .trim();
+/// Lower case, no accents, no punctuation (the server's own rule, as the
+/// app has it, checked against the same cases).
+String _fold(String name) => fold(name);
 
 /// "Sherlock Holmes - Arthur Conan Doyle" and "Sherlock Holmes (TV)" are
 /// the fandom "sherlock holmes".
