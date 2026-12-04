@@ -1,11 +1,12 @@
 /** What a hostile or merely unlucky client can send: found by a review of the whole server, 2026-12. */
 import assert from 'node:assert/strict';
+import { randomBytes, scryptSync } from 'node:crypto';
 import { connect } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import { createApp } from '../src/app.ts';
 import type { SignupMode } from '../src/app.ts';
-import { createInvite } from '../src/auth.ts';
+import { SCRYPT, createInvite } from '../src/auth.ts';
 import { openDb } from '../src/db.ts';
 import { RateLimiter } from '../src/http.ts';
 import { clientAddress, listen } from '../src/serve.ts';
@@ -78,6 +79,18 @@ test('the client address is the one the trusted proxy wrote, not one the client 
   assert.equal(clientAddress(undefined, '198.51.100.7', 1), '198.51.100.7');
 });
 
+test('the client is counted as a whole: an IPv6 address by its /64, an IPv4 one written the IPv6 way as itself', () => {
+  const one = clientAddress(undefined, '2001:db8:aa:1::5', 0);
+  assert.equal(one, '2001:0db8:00aa:0001::/64');
+  for (const same of ['2001:db8:aa:1:ffff:ffff:ffff:ffff', '2001:0DB8:00AA:0001:0:0:0:9', '2001:db8:aa:1::5%eth0']) {
+    assert.equal(clientAddress(undefined, same, 0), one, same);
+  }
+  assert.equal(clientAddress('2001:db8:aa:1::77', '127.0.0.1', 1), one, 'as a trusted proxy wrote it');
+  assert.notEqual(clientAddress(undefined, '2001:db8:aa:2::5', 0), one, 'the next /64 is another client');
+  assert.equal(clientAddress(undefined, '::ffff:203.0.113.9', 0), '203.0.113.9');
+  assert.equal(clientAddress(undefined, '::1', 0), '0000:0000:0000:0000::/64');
+});
+
 test('rate limits: a flood of other keys does not wipe a guesser\'s count', () => {
   const l = new RateLimiter(3, 60_000);
   for (let i = 0; i < 4; i++) try { l.hit('guesser', 0); } catch { /* now over the limit */ }
@@ -101,8 +114,14 @@ test('a device token works in the hoard and nowhere else; a session can do the r
   await s.signUp('other');
   const device = (await s.call('POST', '/v1/tokens', { name: 'kobo' }, boss)).body.token as string;
   assert.equal((await s.call('PUT', '/v1/library', { work: AO3 }, device)).status, 200);
-  assert.equal((await s.call('GET', '/v1/account', undefined, device)).status, 200);
+  const seen = await s.call('GET', '/v1/account', undefined, device);
+  assert.equal(seen.status, 200);
+  assert.equal(seen.body.username, 'boss');
+  assert.equal('email' in seen.body, false, 'the email address is not a device token\'s to read');
+  assert.equal('email' in (await s.call('GET', '/v1/account', undefined, boss)).body, true);
+  assert.equal((await s.call('GET', '/v1/account/export', undefined, boss)).status, 200);
   for (const [method, path, body] of [
+    ['GET', '/v1/account/export', undefined],
     ['POST', '/v1/tokens', { name: 'another' }], ['GET', '/v1/tokens', undefined], ['POST', '/v1/invites', {}], ['GET', '/v1/invites', undefined],
     ['DELETE', '/v1/sessions/others', undefined], ['GET', '/v1/admin/people', undefined], ['DELETE', '/v1/admin/people/other', undefined],
     ['DELETE', '/v1/account', { password: PW }], ['POST', '/v1/account/password', { current: PW, password: 'another long password' }],
@@ -121,6 +140,20 @@ test('a browser session nobody has used for 90 days is over; a device token is n
   s.advance(91 * DAY);
   assert.equal((await s.call('GET', '/v1/account', undefined, session)).status, 401);
   assert.equal((await s.call('GET', '/v1/account', undefined, device)).status, 200);
+});
+
+test('a session that ran out is not listed or counted as a place signed in, though never presented again', async () => {
+  const s = setup();
+  const here = await s.signUp();
+  await s.call('POST', '/v1/sessions', { username: 'reader', password: PW }); // a browser never used again
+  assert.equal((await s.call('GET', '/v1/tokens', undefined, here)).body.sessions.length, 2);
+  for (let month = 0; month < 4; month++) {
+    s.advance(30 * DAY);
+    assert.equal((await s.call('GET', '/v1/account', undefined, here)).status, 200);
+  }
+  assert.equal((await s.call('GET', '/v1/tokens', undefined, here)).body.sessions.length, 1);
+  assert.equal((await s.call('DELETE', '/v1/sessions/others', undefined, here)).body.ended, 0);
+  assert.equal((s.db.prepare("SELECT COUNT(*) AS n FROM tokens WHERE kind = 'session'").get() as { n: number }).n, 1);
 });
 
 test('changing the password: needs the current one, and ends every other session', async () => {
@@ -313,4 +346,41 @@ test('hoarding a fic again without naming a shelf moves nothing', async () => {
   await call('PATCH', '/v1/library/ao3/4242', { status: 'waiting', rating: 4, note: 'mine' }, t);
   const again = await call('PUT', '/v1/library', { work, meta: { ...work, title: 'A Title', authors: [], fandoms: [], relationships: [], characters: [], tags: [], warnings: [], categories: [], complete: false, series: [] } }, t);
   assert.deepEqual([again.status, again.body.status, again.body.rating, again.body.note, again.body.work.title], [200, 'waiting', 4, 'mine', 'A Title']);
+});
+
+test('a password is hashed at today\'s cost; one hashed at an older cost is hashed again when it is next given, and still signs in', async () => {
+  const s = setup();
+  await s.signUp('fresh');
+  const cost = (name: string) => (s.db.prepare('SELECT pw_hash FROM users WHERE username = ?').get(name) as { pw_hash: string }).pw_hash.split('$').slice(1, 4).map(Number);
+  assert.deepEqual(cost('fresh'), [SCRYPT.N, SCRYPT.r, SCRYPT.p]);
+  assert.ok(SCRYPT.N * SCRYPT.p >= 2 ** 14 * 5, 'no weaker than OWASP\'s minimum');
+
+  // An account from before: its hash made the old way.
+  const salt = randomBytes(16);
+  const old = `scrypt$16384$8$1$${salt.toString('base64')}$${scryptSync(PW, salt, 64, { N: 16384, r: 8, p: 1 }).toString('base64')}`;
+  s.db.prepare('INSERT INTO users (username, pw_hash, created_at) VALUES (?, ?, ?)').run('older', old, '2025-01-01T00:00:00Z');
+  assert.equal((await s.call('POST', '/v1/sessions', { username: 'older', password: 'not the password' })).status, 401);
+  assert.deepEqual(cost('older'), [16384, 8, 1], 'a wrong password changes nothing');
+  assert.equal((await s.call('POST', '/v1/sessions', { username: 'older', password: PW })).status, 201);
+  assert.deepEqual(cost('older'), [SCRYPT.N, SCRYPT.r, SCRYPT.p]);
+  assert.equal((await s.call('POST', '/v1/sessions', { username: 'older', password: PW })).status, 201, 'and the new hash signs in');
+});
+
+test('while a password is being checked, the server goes on answering everyone else', async () => {
+  const s = setup();
+  await s.signUp();
+  // Every turn the one thread takes for something else while the password is worked out: done on
+  // that thread, the whole of it is one turn, and everyone else waits it out.
+  let finished = false;
+  let turns = 0;
+  const signingIn = s.call('POST', '/v1/sessions', { username: 'reader', password: PW }).then((r) => {
+    finished = true;
+    return r.status;
+  });
+  while (!finished) {
+    await new Promise((turn) => setImmediate(turn));
+    turns++;
+  }
+  assert.equal(await signingIn, 201);
+  assert.ok(turns > 50, `${turns} turns for everyone else while it was worked out`);
 });

@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { isIPv6 } from 'node:net';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 
 interface App {
@@ -18,11 +19,28 @@ const refuse = (res: ServerResponse, status: number, code: string, message: stri
  * only the entries the trusted proxies wrote can be believed: each proxy adds the address it
  * saw at the END of the list, and everything before those is whatever the client chose to send.
  * So with `hops` trusted proxies the address is the `hops`-th from the right.
+ *
+ * What is counted is the client as a whole: an IPv6 address by its /64, which one home or one
+ * server is given entire (counted address by address, each try could come from a new one), and an
+ * IPv4 address written the IPv6 way (`::ffff:203.0.113.9`) as the IPv4 address it is.
  */
 export function clientAddress(forwardedFor: string | undefined, socketAddress: string, hops: number): string {
-  if (hops <= 0 || !forwardedFor) return socketAddress;
+  if (hops <= 0 || !forwardedFor) return counted(socketAddress);
   const seen = forwardedFor.split(',').map((a) => a.trim()).filter(Boolean);
-  return seen[Math.max(0, seen.length - hops)] ?? socketAddress;
+  return counted(seen[Math.max(0, seen.length - hops)] ?? socketAddress);
+}
+
+function counted(address: string): string {
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(address);
+  if (mapped) return mapped[1]!;
+  const bare = address.replace(/^\[|\]$/g, '').replace(/%.*$/, '');
+  if (!isIPv6(bare)) return address;
+  // The first four groups, written out in full: the same network however the address was written.
+  const [head = '', tail = ''] = bare.split('::');
+  const front = head ? head.split(':') : [];
+  const back = tail ? tail.split(':') : [];
+  const groups = bare.includes('::') ? [...front, ...Array(8 - front.length - back.length).fill('0'), ...back] : front;
+  return `${groups.slice(0, 4).map((g) => g.padStart(4, '0').toLowerCase()).join(':')}::/64`;
 }
 
 /**

@@ -1,5 +1,5 @@
 import type { WorkMeta, WorkRef } from '@fic-hoard/core';
-import { authenticate, countInvitesBy, createInvite, deleteInvite, hashPassword, issueToken, listInvites, unusedInvite, useInvite, verifyPasswordOf } from './auth.ts';
+import { authenticate, countInvitesBy, createInvite, deleteInvite, endIdleSessions, hashPassword, issueToken, listInvites, unusedInvite, useInvite, verifyPasswordOf } from './auth.ts';
 import type { User } from './auth.ts';
 import { observe } from './catalogue.ts';
 import { ASPECTS, SIGNALS, SORTS, clearSignal, getExclusions, listFandoms, listNames, listSignals, recommend, searchCatalogue, setExclusions, setSignal } from './discover.ts';
@@ -38,6 +38,8 @@ export function createApp(opts: AppOptions) {
   const clock = opts.now ?? (() => new Date());
   const now = () => clock().toISOString();
   const router = new Router<User>((req) => authenticate(db, req, now()));
+  // What has run out goes when the server starts, and again before sign-ins are listed or counted.
+  endIdleSessions(db, now());
   const signupLimit = new RateLimiter(10, 60 * 60_000);
   // Guessing is counted three ways, because each alone can be walked around: one address trying
   // one account, one address trying many accounts, and many addresses trying one account.
@@ -57,10 +59,19 @@ export function createApp(opts: AppOptions) {
   const requireSession = (user: User) => {
     if (user.kind !== 'session') throw new HttpError(403, 'not_allowed', 'A device token cannot do that. Sign in with your password.');
   };
-  const checkPassword = (user: User, given: unknown, name = 'password') => {
+  /** A password given and right: where its hash was made at an older cost, it is made again at today's. */
+  const rehashIfStale = async (userId: number, password: string, stored: string, stale: boolean) => {
+    if (!stale) return;
+    // (Only if it is still that hash: a password changed meanwhile is not undone.)
+    db.prepare('UPDATE users SET pw_hash = ? WHERE id = ? AND pw_hash = ?').run(await hashPassword(password), userId, stored);
+  };
+  const checkPassword = async (user: User, given: unknown, name = 'password') => {
     passwordLimit.hit(String(user.id), clock().getTime());
+    const password = str(given, name, 200);
     const row = db.prepare('SELECT pw_hash FROM users WHERE id = ?').get(user.id) as { pw_hash: string };
-    if (!verifyPasswordOf(str(given, name, 200), row.pw_hash)) throw new HttpError(401, 'bad_credentials', 'Wrong password.');
+    const { ok, stale } = await verifyPasswordOf(password, row.pw_hash);
+    if (!ok) throw new HttpError(401, 'bad_credentials', 'Wrong password.');
+    await rehashIfStale(user.id, password, row.pw_hash, stale);
   };
   const requireAdmin = (user: User) => {
     requireSession(user);
@@ -75,7 +86,7 @@ export function createApp(opts: AppOptions) {
 
   // --- Accounts -------------------------------------------------------------
 
-  router.on('POST', '/v1/accounts', ({ body, ip }) => {
+  router.on('POST', '/v1/accounts', async ({ body, ip }) => {
     if (signup === 'closed') throw new HttpError(403, 'signup_closed', 'This server is not accepting new accounts.');
     signupLimit.hit(ip, clock().getTime());
     const invite = signup === 'invite' ? str(body.invite, 'invite', 100) : undefined;
@@ -89,12 +100,13 @@ export function createApp(opts: AppOptions) {
     // and no password is hashed (the costly step) for someone with no way in.
     const invited = invite === undefined ? undefined : unusedInvite(db, invite);
     if (invite !== undefined && !invited) throw new HttpError(403, 'bad_invite', 'That invite code is not valid, or has been used.');
+    const hash = await hashPassword(password);
     return tx(db, () => {
       if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) throw new HttpError(409, 'username_taken', 'That username is taken.');
       // A name on the admin list carries the running of the server with it. It can be taken by the
       // first account on a new server, or with an invite made from the command line: not by whoever asks first.
       if (admins.has(username.toLowerCase()) && invited?.createdBy !== null && db.prepare('SELECT 1 FROM users LIMIT 1').get()) throw new HttpError(409, 'username_taken', 'That username is taken.');
-      const r = db.prepare('INSERT INTO users (username, pw_hash, email, created_at) VALUES (?, ?, ?, ?)').run(username, hashPassword(password), email ?? null, at);
+      const r = db.prepare('INSERT INTO users (username, pw_hash, email, created_at) VALUES (?, ?, ?, ?)').run(username, hash, email ?? null, at);
       // Inside the transaction: a bad code rolls the new account back.
       if (invite !== undefined && !useInvite(db, invite, Number(r.lastInsertRowid), at)) throw new HttpError(403, 'bad_invite', 'That invite code is not valid, or has been used.');
       const { token } = issueToken(db, Number(r.lastInsertRowid), 'session', 'sign-up', at);
@@ -102,7 +114,7 @@ export function createApp(opts: AppOptions) {
     });
   }, { auth: false });
 
-  router.on('POST', '/v1/sessions', ({ body, ip }) => {
+  router.on('POST', '/v1/sessions', async ({ body, ip }) => {
     const username = str(body.username, 'username', 30);
     const password = str(body.password, 'password', 200);
     const at = clock().getTime();
@@ -110,8 +122,10 @@ export function createApp(opts: AppOptions) {
     loginByAddress.hit(ip, at);
     loginByName.hit(username.toLowerCase(), at);
     const row = db.prepare('SELECT id, username, pw_hash, disabled_at FROM users WHERE username = ?').get(username) as { id: number; username: string; pw_hash: string; disabled_at: string | null } | undefined;
-    if (!verifyPasswordOf(password, row?.pw_hash) || !row) throw new HttpError(401, 'bad_credentials', 'Wrong username or password.');
+    const { ok, stale } = await verifyPasswordOf(password, row?.pw_hash);
+    if (!ok || !row) throw new HttpError(401, 'bad_credentials', 'Wrong username or password.');
     if (row.disabled_at) throw new HttpError(403, 'suspended', 'This account has been suspended by the people who run this server.');
+    await rehashIfStale(row.id, password, row.pw_hash, stale);
     const { token } = issueToken(db, row.id, 'session', optStr(body.device, 'device', 100) ?? 'sign-in', now());
     return json({ username: row.username, token }, 201);
   }, { auth: false });
@@ -122,22 +136,27 @@ export function createApp(opts: AppOptions) {
 
   router.on('DELETE', '/v1/sessions/others', ({ user }) => {
     requireSession(user);
+    endIdleSessions(db, now());
     return { ended: signOutEverywhere(db, user.id, user.tokenId) };
   });
 
   // A new password also ends every other browser session: whoever had the old one is out.
-  router.on('POST', '/v1/account/password', ({ user, body }) => {
+  router.on('POST', '/v1/account/password', async ({ user, body }) => {
     requireSession(user);
-    checkPassword(user, body.current, 'current');
+    await checkPassword(user, body.current, 'current');
     const password = str(body.password, 'password', 200, 10);
+    const hash = await hashPassword(password);
     return tx(db, () => {
-      db.prepare('UPDATE users SET pw_hash = ? WHERE id = ?').run(hashPassword(password), user.id);
+      endIdleSessions(db, now());
+      db.prepare('UPDATE users SET pw_hash = ? WHERE id = ?').run(hash, user.id);
       return { ended: signOutEverywhere(db, user.id, user.tokenId) };
     });
   });
 
+  // A device token reaches the hoard and nothing else: not the email address, which only the
+  // account's own sign-ins are told.
   router.on('GET', '/v1/account', ({ user }) => ({
-    ...(db.prepare('SELECT username, email, rec_opt_in AS recOptIn, created_at AS createdAt FROM users WHERE id = ?').get(user.id) as object),
+    ...(db.prepare(`SELECT username, ${user.kind === 'session' ? 'email, ' : ''}rec_opt_in AS recOptIn, created_at AS createdAt FROM users WHERE id = ?`).get(user.id) as object),
     admin: isAdmin(user),
     // How many more invites this account may make: null = no limit.
     invitesLeft: isAdmin(user) ? null : Math.max(0, invitesPerUser - countInvitesBy(db, user.id)),
@@ -203,11 +222,15 @@ export function createApp(opts: AppOptions) {
     });
   });
 
-  router.on('GET', '/v1/account/export', ({ user }) => exportAccount(db, user.id));
-
-  router.on('DELETE', '/v1/account', ({ user, body }) => {
+  // (The email address, every sign-in and token, and every invite with its note: not for a device token.)
+  router.on('GET', '/v1/account/export', ({ user }) => {
     requireSession(user);
-    checkPassword(user, body.password);
+    return exportAccount(db, user.id);
+  });
+
+  router.on('DELETE', '/v1/account', async ({ user, body }) => {
+    requireSession(user);
+    await checkPassword(user, body.password);
     // While a name is on the admin list, deleting its account would leave the name, and the
     // running of the server with it, for the next person to sign up as.
     if (isAdmin(user)) throw new HttpError(403, 'not_allowed', 'This account helps run this server. Take it off the admin list first.');
@@ -218,6 +241,7 @@ export function createApp(opts: AppOptions) {
 
   router.on('GET', '/v1/tokens', ({ user }) => {
     requireSession(user);
+    endIdleSessions(db, now());
     return {
       tokens: db.prepare("SELECT id, name, created_at AS createdAt, last_used_at AS lastUsedAt FROM tokens WHERE user_id = ? AND kind = 'api' ORDER BY id").all(user.id),
       // Browser sessions: how many places are signed in, and which was used last. "Sign out everywhere else" ends the others.

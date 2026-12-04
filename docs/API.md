@@ -12,7 +12,8 @@ e-reader or another tool. There is no second, private interface.
   everything. It ends by itself when it has not been used for 90 days. A
   **device token** (from `POST /v1/tokens`) works in the hoard only: it
   cannot make or remove tokens or invites, change the password, sign other
-  browsers out, delete the account, or use the People routes (403).
+  browsers out, delete the account, export it, or use the People routes
+  (403), and `GET /v1/account` does not give it the email address.
 - Errors: `{"error": {"code": "...", "message": "..."}}` with a 4xx status.
   `401 unauthorized` means the token is not (or no longer) good; a wrong
   password given to confirm something is `401 bad_credentials`, and the
@@ -182,8 +183,8 @@ readers its site shows: `likes` (kudos, favs, a forum's likes), `follows`
 | `POST /v1/accounts` `{username, password, email?, invite?}` | Create an account; returns a token. `invite` is required when sign-up is by invite. |
 | `POST /v1/sessions` `{username, password, device?}` | Sign in; returns a token. |
 | `DELETE /v1/sessions/current` | Sign out (revokes the token used). |
-| `GET /v1/account` | Username, optional email, settings. |
-| `GET /v1/account/export` | Everything held about the account. |
+| `GET /v1/account` | Username, optional email (not to a device token), settings. |
+| `GET /v1/account/export` | Everything held about the account. Sign-in token only. |
 | `POST /v1/account/password` `{current, password}` | Change the password. Every other sign-in ends (`{ended}`); device tokens keep working. |
 | `DELETE /v1/account` `{password}` | Delete the account and all its data. An account on the server's admin list cannot delete itself. |
 | `GET /v1/tokens` · `POST /v1/tokens` `{name}` · `DELETE /v1/tokens/:id` | Device / bridge tokens. A token is shown once, when created. `GET` also lists the account's sign-ins (`sessions`: when each was made and last used, and which one is asking). |

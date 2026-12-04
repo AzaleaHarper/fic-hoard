@@ -282,11 +282,16 @@ for each account, when it joined and was last active and who invited it.
 It never shows anyone's hoard. From it an account can be signed out, suspended,
 or erased, alone or together with everyone it let in.
 
-A sign-in that is not used for 90 days ends by itself. A password can be
-changed on the Account screen, which signs every other browser out. A
-device token (for the browser script or a bridge) reaches the hoard and
-nothing else: it cannot change the account, make tokens or invites, or use
-the People screen. Sign-in tries are limited per address and per username.
+A sign-in that is not used for 90 days ends by itself, and is then removed
+(not counted as a place still signed in). A password can be changed on the
+Account screen, which signs every other browser out. A device token (for the
+browser script or a bridge) reaches the hoard and nothing else: it cannot
+change the account, export it, read its email address, make tokens or
+invites, or use the People screen. Sign-in tries are limited per address
+and per username; an IPv6 address is counted by its /64. Passwords are
+hashed with scrypt at an OWASP-recommended cost, off the thread that answers
+requests; a hash made at an older cost is redone when its password is next
+given.
 
 Settings are listed in the [README](../README.md). What is tested, and how,
 is in [TESTING.md](TESTING.md).

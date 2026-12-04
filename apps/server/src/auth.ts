@@ -1,4 +1,5 @@
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import type { ScryptOptions } from 'node:crypto';
 import type { Db } from './db.ts';
 
 export interface User {
@@ -13,37 +14,60 @@ export interface User {
   kind: 'session' | 'api';
 }
 
-const SCRYPT = { N: 16384, r: 8, p: 1 };
+/**
+ * How hard a password is made to guess: one of OWASP's equal minimums for scrypt (N=2^14, r=8,
+ * p=5, as strong as N=2^17 with p=1), chosen for its 16 MiB a hash rather than 128 MiB, on a small
+ * home server where several may be worked out at once. A hash made at another cost is made again,
+ * at this one, the next time its password is given.
+ */
+export const SCRYPT = { N: 2 ** 14, r: 8, p: 5 } as const;
 const KEY_LEN = 64;
 
-export function hashPassword(password: string): string {
+/** scrypt, off the one thread that answers everyone (in the pool Node keeps for such work). */
+const derive = (password: string, salt: Buffer, length: number, cost: ScryptOptions) =>
+  new Promise<Buffer>((done, fail) => scrypt(password, salt, length, { ...cost, maxmem: 64 * 1024 * 1024 }, (e, key) => (e ? fail(e) : done(key))));
+
+export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
-  const key = scryptSync(password, salt, KEY_LEN, SCRYPT);
+  const key = await derive(password, salt, KEY_LEN, SCRYPT);
   return `scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${salt.toString('base64')}$${key.toString('base64')}`;
 }
 
-export function verifyPassword(password: string, stored: string): boolean {
+/** Whether `password` is the one `stored` was made from; and whether `stored` was made at another cost than today's. */
+export async function verifyPassword(password: string, stored: string): Promise<{ ok: boolean; stale: boolean }> {
   const [scheme, n, r, p, salt, key] = stored.split('$');
-  if (scheme !== 'scrypt' || !n || !r || !p || !salt || !key) return false;
+  if (scheme !== 'scrypt' || !n || !r || !p || !salt || !key) return { ok: false, stale: false };
   const want = Buffer.from(key, 'base64');
-  const got = scryptSync(password, Buffer.from(salt, 'base64'), want.length, { N: Number(n), r: Number(r), p: Number(p) });
-  return timingSafeEqual(got, want);
+  const got = await derive(password, Buffer.from(salt, 'base64'), want.length, { N: Number(n), r: Number(r), p: Number(p) });
+  const stale = Number(n) !== SCRYPT.N || Number(r) !== SCRYPT.r || Number(p) !== SCRYPT.p;
+  return { ok: timingSafeEqual(got, want), stale };
 }
 
 /**
  * Check a password for an account that may not exist. The work is done either way, so how
  * long a refusal takes does not say whether the username is real.
  */
-const NOBODY = hashPassword(randomBytes(18).toString('base64'));
-export function verifyPasswordOf(password: string, stored: string | undefined): boolean {
-  const ok = verifyPassword(password, stored ?? NOBODY);
-  return stored !== undefined && ok;
+let nobody: Promise<string> | undefined;
+export async function verifyPasswordOf(password: string, stored: string | undefined): Promise<{ ok: boolean; stale: boolean }> {
+  nobody ??= hashPassword(randomBytes(18).toString('base64'));
+  const said = await verifyPassword(password, stored ?? (await nobody));
+  return { ok: stored !== undefined && said.ok, stale: said.stale };
 }
 
 /** A browser session nobody has used for this long is over: a copied token does not work for ever. */
 export const SESSION_IDLE_DAYS = 90;
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+
+/**
+ * Removes every browser session that has run out (unused for SESSION_IDLE_DAYS). One is otherwise
+ * removed only when it is presented again, and one never used again would stay, listed and counted
+ * as a place still signed in.
+ */
+export function endIdleSessions(db: Db, now: string): void {
+  const before = new Date(Date.parse(now) - SESSION_IDLE_DAYS * 86_400_000).toISOString();
+  db.prepare("DELETE FROM tokens WHERE kind = 'session' AND COALESCE(last_used_at, created_at) < ?").run(before);
+}
 
 /** Create a token and return it. This is the only time the token itself exists server-side. */
 export function issueToken(db: Db, userId: number, kind: 'session' | 'api', name: string, now: string): { id: number; token: string } {
