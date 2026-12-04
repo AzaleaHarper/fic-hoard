@@ -5,21 +5,10 @@ name: App
 # browser script on the sites' pages, the server's image, the example bridge.
 on:
   push:
-    branches: [main, flutter]
-    paths:
-      - apps/app/**
-      - apps/server/**
-      - packages/**
-      - tests/web/**
-      - tests/script/**
-      - tests/env/**
-      - examples/**
-      - package.json
-      - package-lock.json
-      - Dockerfile
-      - .dockerignore
-      - .github/workflows/app.yml
-  pull_request:
+    # Only main's newest commit has things run against it (the project's rule since
+    # 2026-12-02). While CI itself is worked on in a branch, that branch can be named here for
+    # the time it takes.
+    branches: [main]
     paths:
       - apps/app/**
       - apps/server/**

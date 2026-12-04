@@ -17,9 +17,40 @@ permissions:
   contents: read
 
 jobs:
+  # Only a commit that has passed CI is released: its App and Managers runs (on main) ended in
+  # success. A run cancelled by a later push is not a pass. Nothing else starts before this.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: This commit passed CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/release-gate.sh 100 10
+      # The version is said the same everywhere: the tag, the app (with its build number, which
+      # phones compare: major*10000 + minor*100 + patch, so it always grows), the four
+      # package.json files (the browser script's @version comes from packages/content's), and a
+      # section of CHANGELOG.md for the release notes.
+      - name: The version the tag names is the version everywhere
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          IFS=. read -r major minor patch <<<"$version"
+          build=$((10#$major * 10000 + 10#$minor * 100 + 10#$patch))
+          test "$(sed -n 's/^version: //p' apps/app/pubspec.yaml)" = "$version+$build" || { echo "apps/app/pubspec.yaml is not version $version+$build"; exit 1; }
+          for p in package.json apps/server/package.json packages/core/package.json packages/content/package.json; do
+            test "$(node -p "require('./$p').version")" = "$version" || { echo "$p is not version $version"; exit 1; }
+          done
+          grep -qx "## $version" CHANGELOG.md || { echo "CHANGELOG.md has no '## $version' section"; exit 1; }
+
   # Everything that runs other people's code from npm happens here, with no secret in reach.
   build:
+    needs: gate
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -37,7 +68,9 @@ jobs:
   # The Android app as built: nothing of the project's key is here, so nothing that runs while
   # the app is built (Flutter, Gradle, what either fetches) is ever near it.
   app:
+    needs: gate
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     env:
       FLUTTER_VERSION: 3.50.1 # the same as apps/app/mise.toml
     defaults:
@@ -50,17 +83,16 @@ jobs:
           distribution: temurin
           # (What checks a release build needs this one or newer to run on.)
           java-version: '21'
-      # What Gradle fetches comes from main's runs where it can (a tag reads main's cache); a
-      # source that turns the build away is asked again (tool/fetch-retry.sh).
+      # No cache: what main's runs leave behind (they also run npm's code and the tests) is not
+      # built into the app that is signed. A source that turns the build away is asked again
+      # (tool/fetch-retry.sh).
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          cache-disabled: true
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
-      - name: The app is the version the tag names
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          test "$(sed -n 's/^version: \([^+]*\)+.*/\1/p' pubspec.yaml)" = "$version" || { echo "apps/app/pubspec.yaml is not version $version"; exit 1; }
       - run: flutter pub get --enforce-lockfile
       - run: bash tool/fetch-retry.sh flutter build apk --release
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -74,6 +106,7 @@ jobs:
   android:
     needs: app
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -90,7 +123,12 @@ jobs:
           SIGNER: 9e74f43fe413bf25f18fa786556ac725c451577003e4b893b519d563885423e9
         run: |
           mkdir -p out
-          if [ -z "$ANDROID_KEYSTORE_B64" ]; then echo "no signing key configured: skipping the Android app"; exit 0; fi
+          # (A fork has no key, and releases only the browser script. Here a missing key is a fault:
+          # phones that update from the releases would be left behind without a word.)
+          if [ -z "$ANDROID_KEYSTORE_B64" ]; then
+            if [ "$GITHUB_REPOSITORY" = AzaleaHarper/fic-hoard ]; then echo "the signing key is missing (secret ANDROID_KEYSTORE_B64)"; exit 1; fi
+            echo "no signing key configured: skipping the Android app"; exit 0
+          fi
           export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
           echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$ANDROID_KEYSTORE_FILE"
           version="${GITHUB_REF_NAME#v}"
@@ -108,6 +146,7 @@ jobs:
   publish:
     needs: [build, android]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
@@ -120,7 +159,8 @@ jobs:
         with:
           name: app
           path: app
-        continue-on-error: true   # no signing key configured: there is no app to attach
+        # (Only a fork, with no signing key, has no app to attach.)
+        continue-on-error: ${{ github.repository != 'AzaleaHarper/fic-hoard' }}
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -128,11 +168,15 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           # The release notes are this version's section of CHANGELOG.md.
           awk -v v="## $version" '$0 == v {f = 1; next} /^## / {f = 0} f' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
-          [ -s "$RUNNER_TEMP/notes.md" ] || echo "See CHANGELOG.md." > "$RUNNER_TEMP/notes.md"
+          [ -s "$RUNNER_TEMP/notes.md" ] || { echo "CHANGELOG.md has nothing under '## $version'"; exit 1; }
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release edit "$GITHUB_REF_NAME" --draft=false --notes-file "$RUNNER_TEMP/notes.md"
           else
             gh release create "$GITHUB_REF_NAME" --title "Fic Hoard $version" --notes-file "$RUNNER_TEMP/notes.md"
           fi
           gh release upload "$GITHUB_REF_NAME" built/fic-hoard.user.js --clobber
-          if [ -f "app/fic-hoard-$version.apk" ]; then gh release upload "$GITHUB_REF_NAME" "app/fic-hoard-$version.apk" --clobber; fi
+          if [ -f "app/fic-hoard-$version.apk" ]; then
+            gh release upload "$GITHUB_REF_NAME" "app/fic-hoard-$version.apk" --clobber
+          elif [ "$GITHUB_REPOSITORY" = AzaleaHarper/fic-hoard ]; then
+            echo "no signed app to attach"; exit 1
+          fi
