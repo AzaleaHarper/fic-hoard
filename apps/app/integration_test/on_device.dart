@@ -10,6 +10,7 @@ import 'dart:io';
 
 import 'package:fic_hoard/domain/reader/web_view_part.dart';
 import 'package:fic_hoard/presentation/reader/chapter_view.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -77,8 +78,23 @@ Future<void> press(WidgetTester tester, Finder what) async {
   await tester.pump();
   // (While the screen is still moving, as when a keyboard comes up, what
   // is there may be under something else for a moment: it is pressed once
-  // a press would reach it.)
-  await shows(tester, what.hitTestable());
+  // a press would reach it. If it never is, what a press reaches instead
+  // is said.)
+  final end = DateTime.now().add(const Duration(seconds: 60));
+  while (what.hitTestable().evaluate().isEmpty) {
+    if (DateTime.now().isAfter(end)) {
+      final at = tester.getCenter(what.first);
+      final reached = HitTestResult();
+      tester.binding.hitTestInView(reached, at, tester.view.viewId);
+      fail(
+        'On the screen, but under something else after 60 s: $what\n'
+        'A press at $at reaches: '
+        '${reached.path.take(12).map((entry) => entry.target).join(' < ')}\n'
+        'The screen says: ${_said(tester)}',
+      );
+    }
+    await tester.pump(const Duration(milliseconds: 100));
+  }
   await tester.tap(what.hitTestable().first);
   await tester.pump();
 }
