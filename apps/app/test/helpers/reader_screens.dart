@@ -241,11 +241,7 @@ Future<void> showReader(
     location: readAddress(page),
     reader: phone.reader,
   );
-  for (var second = 0; second < seconds; second++) {
-    hoard.now = hoard.now.add(const Duration(seconds: 1));
-    await tester.pump(const Duration(seconds: 1));
-  }
-  await tester.pumpAndSettle();
+  await passSeconds(tester, hoard, seconds);
   if (reading) {
     await tester.drag(find.byType(ChapterView), const Offset(0, -140));
     await tester.pumpAndSettle();

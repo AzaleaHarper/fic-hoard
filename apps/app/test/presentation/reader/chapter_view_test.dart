@@ -109,8 +109,6 @@ Future<_Shown> _show(
   return to;
 }
 
-Finder _says(String words) => find.textContaining(words, findRichText: true);
-
 void main() {
   setUpAll(loadReaderFonts);
   setUp(() => useDevice('phone'));
@@ -124,7 +122,7 @@ void main() {
       expect(find.text('A Study in Rain'), findsOneWidget);
       expect(find.text('by someone, someone_else'), findsOneWidget);
       expect(find.text('Chapter 3: Rain'), findsOneWidget);
-      expect(_says('It rained.'), findsOneWidget);
+      expect(says('It rained.'), findsOneWidget);
     });
 
     testWidgets('ends by saying which chapter it was, of how many', (
@@ -179,16 +177,16 @@ void main() {
       );
       expect(find.text('Chapter summary'), findsOneWidget);
       expect(find.text("Author's notes"), findsNWidgets(2));
-      expect(_says('In which it rains.'), findsNothing);
+      expect(says('In which it rains.'), findsNothing);
 
       await press(tester, 'Chapter summary');
 
-      expect(_says('In which it rains.'), findsOneWidget);
-      expect(_says('Thank you for reading.'), findsNothing);
+      expect(says('In which it rains.'), findsOneWidget);
+      expect(says('Thank you for reading.'), findsNothing);
 
       await press(tester, 'Chapter summary');
 
-      expect(_says('In which it rains.'), findsNothing);
+      expect(says('In which it rains.'), findsNothing);
     });
 
     testWidgets('a link in the text is told to whoever shows the chapter, '
@@ -228,7 +226,7 @@ void main() {
 
       expect(
         find.ancestor(
-          of: _says('It rained.'),
+          of: says('It rained.'),
           matching: find.byType(SelectionArea),
         ),
         findsOneWidget,
@@ -323,7 +321,7 @@ void main() {
         ),
       );
 
-      expect(_says('MR HOLMES'), findsOneWidget);
+      expect(says('MR HOLMES'), findsOneWidget);
       expect(styleOf(tester, ' H').fontSize, 18);
       expect(styleOf(tester, 'OLMES').fontSize, closeTo(18 * 0.8, 0.01));
     });
@@ -336,7 +334,7 @@ void main() {
         ),
       );
 
-      expect(_says('Say e.g. (for example) this.'), findsOneWidget);
+      expect(says('Say e.g. (for example) this.'), findsOneWidget);
     });
 
     testWidgets('a footnote number is raised, small, and still a link', (
@@ -351,8 +349,8 @@ void main() {
 
       expect(styleOf(tester, '†').fontSize, closeTo(18 * 0.75, 0.01));
       expect(
-        tester.getCenter(_says('†')).dy,
-        lessThan(tester.getCenter(_says('Wet')).dy),
+        tester.getCenter(says('†')).dy,
+        lessThan(tester.getCenter(says('Wet')).dy),
       );
       await tester.tapOnText(find.textRange.ofSubstring('†'));
       await tester.pumpAndSettle();
@@ -375,7 +373,7 @@ void main() {
             ),
             look: TextLook(font: font),
           );
-          final drawn = tester.getRect(_says(mark).last);
+          final drawn = tester.getRect(says(mark).last);
 
           for (final at in [
             drawn.center,
@@ -522,16 +520,16 @@ void main() {
 
       expect(tester.takeException(), isNull);
       for (final words in ['A heading', 'A letter.', 'inner', 'Meaning']) {
-        await reveal(tester, _says(words));
-        expect(_says(words), findsOneWidget, reason: words);
+        await reveal(tester, says(words));
+        expect(says(words), findsOneWidget, reason: words);
       }
       await reveal(tester, find.text('Content notes'));
       await press(tester, 'Content notes');
-      expect(_says('Rain.'), findsOneWidget);
+      expect(says('Rain.'), findsOneWidget);
       await reveal(tester, find.text('Details'));
       await press(tester, 'Details');
-      expect(_says('bare'), findsOneWidget);
-      expect(_says('9.'), findsOneWidget);
+      expect(says('bare'), findsOneWidget);
+      expect(says('9.'), findsOneWidget);
       expect(tester.takeException(), isNull);
       expect(shown.place.ready, isTrue);
     });
@@ -539,7 +537,7 @@ void main() {
 
   group('how a chapter is set out', () {
     double gap(WidgetTester tester, String above, String below) =>
-        tester.getRect(_says(below)).top - tester.getRect(_says(above)).bottom;
+        tester.getRect(says(below)).top - tester.getRect(says(above)).bottom;
 
     testWidgets("the room between things is what a page gives each: a line's "
         'height after a paragraph, none between lines that are not '
@@ -602,7 +600,7 @@ void main() {
         find.ancestor(of: name, matching: find.byType(DecoratedBox)).first,
       );
 
-      expect(tester.getRect(_says('A Study in Rain')).top, 1.3 * 1.45 * em);
+      expect(tester.getRect(says('A Study in Rain')).top, 1.3 * 1.45 * em);
       expect(
         gap(tester, 'A Study in Rain', 'by someone'),
         closeTo(0.25 * 1.45 * em, 0.01),
@@ -614,17 +612,17 @@ void main() {
       final summary = note(find.text('Chapter summary'));
       final notes = note(find.text("Author's notes").first);
       expect(
-        summary.top - tester.getRect(_says('Chapter 3: Rain')).bottom,
+        summary.top - tester.getRect(says('Chapter 3: Rain')).bottom,
         closeTo(1.15 * em, 0.01),
       );
       expect(notes.top - summary.bottom, closeTo(em, 0.01));
       expect(
-        tester.getRect(_says('Alpha.')).top - notes.bottom,
+        tester.getRect(says('Alpha.')).top - notes.bottom,
         closeTo(em, 0.01),
       );
       final after = note(find.text("Author's notes").last);
       expect(
-        after.top - tester.getRect(_says('Bravo.')).bottom,
+        after.top - tester.getRect(says('Bravo.')).bottom,
         closeTo(em, 0.01),
       );
       // (The button has a little room of its own.)
@@ -782,8 +780,8 @@ void main() {
       expect(find.text('3.'), findsNothing);
       // Set in with the items, and further.
       expect(
-        tester.getRect(_says('Foxtrot.')).left,
-        greaterThan(tester.getRect(_says('Echo.')).left),
+        tester.getRect(says('Foxtrot.')).left,
+        greaterThan(tester.getRect(says('Echo.')).left),
       );
     });
 
@@ -799,8 +797,8 @@ void main() {
       await _show(tester, _chapter(text: text));
 
       final box = tester.getRect(behind(const Color(0xFFFFFF00)));
-      expect(box.top, tester.getRect(_says('Alpha.')).top);
-      expect(box.bottom, tester.getRect(_says('Bravo.')).bottom);
+      expect(box.top, tester.getRect(says('Alpha.')).top);
+      expect(box.bottom, tester.getRect(says('Bravo.')).bottom);
       expect(box.width, 412 - 2 * 22);
       expect(styleOf(tester, 'Alpha.').backgroundColor, isNull);
 
@@ -811,7 +809,7 @@ void main() {
       );
 
       expect(behind(const Color(0xFFFFFF00)), findsNothing);
-      expect(_says('Alpha.'), findsOneWidget);
+      expect(says('Alpha.'), findsOneWidget);
     });
 
     testWidgets('a list, a quotation and a table said to run right to left '
@@ -829,12 +827,12 @@ void main() {
 
       expect(
         tester.getRect(find.bySemanticsLabel('•')).left,
-        greaterThan(tester.getRect(_says('Alpha.')).right - 1),
+        greaterThan(tester.getRect(says('Alpha.')).right - 1),
       );
       expect(lineOf(tester, 'Bravo.').textDirection, TextDirection.rtl);
       expect(
-        tester.getRect(_says('Charlie.')).left,
-        greaterThan(tester.getRect(_says('Delta.')).right),
+        tester.getRect(says('Charlie.')).left,
+        greaterThan(tester.getRect(says('Delta.')).right),
       );
     });
 
@@ -848,12 +846,12 @@ void main() {
 
       expect(styleOf(tester, 'over').fontSize, closeTo(9, 0.01));
       expect(styleOf(tester, 'word').fontSize, anyOf(isNull, 18));
-      final over = tester.getRect(_says('over').last);
-      final word = tester.getRect(_says('word').last);
+      final over = tester.getRect(says('over').last);
+      final word = tester.getRect(says('word').last);
       expect(over.bottom, lessThanOrEqualTo(word.top + 0.01));
       expect(over.center.dx, closeTo(word.center.dx, 0.01));
       expect(
-        tester.getRect(_says('read')).contains(word.center),
+        tester.getRect(says('read')).contains(word.center),
         isTrue,
         reason: 'the word is in its line',
       );
@@ -962,7 +960,7 @@ void main() {
               '<tr><td colspan="2">Wide</td></tr></table>',
         ),
       );
-      Rect at(String words) => tester.getRect(_says(words));
+      Rect at(String words) => tester.getRect(says(words));
       final whole = tester.getRect(table);
 
       expect(at('Alpha').left, greaterThan(at('Tall').right));
@@ -1008,8 +1006,8 @@ void main() {
       expect(tester.getRect(table).width, closeTo(412 - 2 * 22, 0.01));
       expect(sideways(tester), 0);
       expect(
-        tester.getRect(_says('Short')).height,
-        lessThan(tester.getRect(_says(sentence).first).height),
+        tester.getRect(says('Short')).height,
+        lessThan(tester.getRect(says(sentence).first).height),
       );
 
       await _show(
@@ -1066,8 +1064,8 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      expect(_says('over'), findsWidgets);
-      expect(_says('Bravo'), findsOneWidget);
+      expect(says('over'), findsWidgets);
+      expect(says('Bravo'), findsOneWidget);
       expect(tester.getRect(table).width, lessThanOrEqualTo(412 - 2 * 22));
     });
   });
@@ -1131,7 +1129,7 @@ void main() {
           const Offset(0, 30);
 
       await tester.longPressAt(
-        tester.getTopLeft(_says('It rained')) + const Offset(30, 10),
+        tester.getTopLeft(says('It rained')) + const Offset(30, 10),
       );
       await tester.pumpAndSettle();
       expect(wordsChosen(tester), isTrue);
@@ -1248,7 +1246,7 @@ void main() {
         await _show(tester, _chapter(), look: TextLook(margin: margin));
 
         expect(
-          tester.getTopLeft(_says('It rained.')).dx,
+          tester.getTopLeft(says('It rained.')).dx,
           margin.toDouble(),
           reason: '$margin',
         );
@@ -1268,7 +1266,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(
-        tester.getSize(_says('Paragraph 1.')).width,
+        tester.getSize(says('Paragraph 1.')).width,
         lessThanOrEqualTo(412),
       );
     });
@@ -1295,7 +1293,7 @@ void main() {
 
       expect(shown.place.through, closeTo(0.5, 0.001));
       expect(shown.place.atEnd, isFalse);
-      expect(tester.getBottomLeft(_says('Paragraph 1.')).dy, lessThan(0));
+      expect(tester.getBottomLeft(says('Paragraph 1.')).dy, lessThan(0));
     });
 
     testWidgets('is its end when the end of the text is on screen, before '
@@ -1306,7 +1304,7 @@ void main() {
           .position;
       final next = find.text('Go to next chapter');
       // Where the text ends on the screen: under its last line.
-      double end() => tester.getBottomLeft(_says('Paragraph 60.')).dy;
+      double end() => tester.getBottomLeft(says('Paragraph 60.')).dy;
 
       position.jumpTo(position.pixels + end() - 914 - 10);
       await tester.pumpAndSettle();
@@ -1380,7 +1378,7 @@ void main() {
       final notes = [Note(NoteKind.notes, _text('<p>Thank you.</p>'))];
       final shown = await _show(tester, _chapter(text: _long, before: notes));
       await press(tester, "Author's notes");
-      expect(_says('Thank you.'), findsOneWidget);
+      expect(says('Thank you.'), findsOneWidget);
       shown.place.goTo(0.7);
       await tester.pumpAndSettle();
 
@@ -1391,7 +1389,7 @@ void main() {
       );
 
       expect(shown.place.through, 0);
-      expect(_says('Thank you.'), findsNothing);
+      expect(says('Thank you.'), findsNothing);
       expect(shown.laidOut, 2);
     });
   });

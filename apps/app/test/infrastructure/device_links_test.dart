@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/phone_calls.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('app.fichoard/open');
@@ -40,16 +42,11 @@ void main() {
       'it says is', () async {
     var told = 0;
     const DeviceLinks().listen(() => told++);
-    Future<void> phoneSays(String method) => messenger.handlePlatformMessage(
-      channel.name,
-      channel.codec.encodeMethodCall(MethodCall(method)),
-      (_) {},
-    );
 
-    await phoneSays('opened');
+    await phoneSays(channel, 'opened');
     expect(told, 1);
 
-    await phoneSays('something else');
+    await phoneSays(channel, 'something else');
     expect(told, 1);
   });
 

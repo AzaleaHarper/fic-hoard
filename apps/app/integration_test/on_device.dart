@@ -186,6 +186,8 @@ Future<void> serverHolds(WidgetTester tester, int chapter) async {
   }
 }
 
+/// Words on the screen, wherever they are written. (As `styleOf`: the same
+/// as `test/helpers/pump_reader.dart`'s.)
 Finder says(String words) => find.textContaining(words, findRichText: true);
 
 /// [label] in the row along the top of a site's page.
@@ -214,7 +216,9 @@ Future<void> goTo(WidgetTester tester, String place) => press(
   ),
 );
 
-/// How the words [words] are drawn, where the screen says them.
+/// How the words [words] are drawn, where the screen says them. (The same
+/// as `test/helpers/pump_reader.dart`'s, kept here: the tests run on a
+/// device are built without `test/`.)
 TextStyle styleOf(WidgetTester tester, String words) {
   TextStyle? found;
   void look(InlineSpan span, TextStyle around) {

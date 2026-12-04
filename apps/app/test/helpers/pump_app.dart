@@ -194,6 +194,20 @@ Future<void> pressOn(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
+/// Lets [count] seconds pass, on the server's clock and the screen's
+/// together, a second at a time, then lets the screen settle.
+Future<void> passSeconds(
+  WidgetTester tester,
+  FakeHoard hoard,
+  int count,
+) async {
+  for (var second = 0; second < count; second++) {
+    hoard.now = hoard.now.add(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+  }
+  await tester.pumpAndSettle();
+}
+
 /// Moves the test's clock on a frame at a time until [done] holds, then
 /// lets the screen settle. Fails, naming [what], if it never comes.
 Future<void> pumpUntil(

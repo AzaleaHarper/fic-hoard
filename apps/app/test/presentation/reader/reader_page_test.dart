@@ -52,13 +52,8 @@ void main() {
   });
 
   /// Time passes, the page being looked at once a second as it does.
-  Future<void> seconds(WidgetTester tester, int count) async {
-    for (var second = 0; second < count; second++) {
-      hoard.now = hoard.now.add(const Duration(seconds: 1));
-      await tester.pump(const Duration(seconds: 1));
-    }
-    await tester.pumpAndSettle();
-  }
+  Future<void> seconds(WidgetTester tester, int count) =>
+      passSeconds(tester, hoard, count);
 
   /// Puts chapter [here] of [fic] on the site.
   Uri chapter(Map<String, dynamic> fic, int here, {int paragraphs = 2}) {
@@ -96,7 +91,7 @@ void main() {
   /// Opens the menu, as the view on the screen has it opened (a chapter
   /// by a touch, a site's page by the button over it), and presses [item]
   /// in it.
-  Future<void> choose(WidgetTester tester, String item) async {
+  Future<void> fromMenu(WidgetTester tester, String item) async {
     if (find.byTooltip('Open menu').evaluate().isNotEmpty) {
       await pressOn(tester, find.byTooltip('Open menu'));
     } else {
@@ -406,7 +401,7 @@ void main() {
           tester.getRect(find.text('Hoarded: Reading · chapter 3 of 7')).bottom,
         ),
       );
-      await choose(tester, 'View site page');
+      await fromMenu(tester, 'View site page');
       expect(find.byType(ChapterView), findsNothing);
     });
 
@@ -467,7 +462,7 @@ void main() {
         'the reader is sure', (tester) async {
       await read(tester, chapter(longWay, 4, paragraphs: 60));
 
-      await choose(tester, 'Unhoard');
+      await fromMenu(tester, 'Unhoard');
       expect(
         find.text(
           'Unhoard this fic? It leaves your hoard, and its reading log goes '
@@ -644,7 +639,7 @@ void main() {
       await read(tester, chapter(longWay, 4, paragraphs: 60));
       final before = styleOf(tester, 'Nobody minded.').fontSize;
 
-      await choose(tester, 'Adjust text');
+      await fromMenu(tester, 'Adjust text');
       expect(find.text('How the text looks'), findsOneWidget);
       expect(find.byType(ChapterView), findsOneWidget);
       // The menu gives way to the settings, to see the text change.
@@ -668,7 +663,7 @@ void main() {
 
     testWidgets('is put away by a touch of the chapter', (tester) async {
       await read(tester, chapter(longWay, 4, paragraphs: 60));
-      await choose(tester, 'Adjust text');
+      await fromMenu(tester, 'Adjust text');
 
       await touchPage(tester);
 
@@ -692,7 +687,7 @@ void main() {
       tester,
     ) async {
       await read(tester, chapter(longWay, 4));
-      await choose(tester, 'Adjust text');
+      await fromMenu(tester, 'Adjust text');
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -708,7 +703,7 @@ void main() {
       final at = chapter(longWay, 4);
       await read(tester, at);
 
-      await choose(tester, 'View site page');
+      await fromMenu(tester, 'View site page');
 
       expect(find.byType(ChapterView), findsNothing);
       final page = find.text('The site’s page at $at');
@@ -762,7 +757,7 @@ void main() {
         'from the first, out of the reader', (tester) async {
       final at = chapter(longWay, 4);
       await read(tester, at);
-      await choose(tester, 'View site page');
+      await fromMenu(tester, 'View site page');
 
       await onTop(tester, 'Go back');
       await seconds(tester, 1);
@@ -773,7 +768,7 @@ void main() {
 
     testWidgets('is opened in the phone’s browser when asked', (tester) async {
       await read(tester, chapter(longWay, 4));
-      await choose(tester, 'View site page');
+      await fromMenu(tester, 'View site page');
 
       await onTop(tester, 'Open in browser');
 
@@ -786,7 +781,7 @@ void main() {
     ) async {
       await read(tester, chapter(longWay, 4));
 
-      await choose(tester, 'Open in browser');
+      await fromMenu(tester, 'Open in browser');
 
       expect(phone.inBrowser, [ao3Chapter(longWay, 4)]);
     });
@@ -794,7 +789,7 @@ void main() {
     testWidgets('says so when the phone has no browser', (tester) async {
       phone.noBrowser = true;
       await read(tester, chapter(longWay, 4));
-      await choose(tester, 'View site page');
+      await fromMenu(tester, 'View site page');
 
       await onTop(tester, 'Open in browser');
 
@@ -829,7 +824,7 @@ void main() {
       tester,
     ) async {
       await read(tester, chapter(longWay, 4));
-      await choose(tester, 'View site page');
+      await fromMenu(tester, 'View site page');
 
       final asked = phone.site.dialogs!.ask('Delete this comment?');
       await tester.pumpAndSettle();
@@ -855,7 +850,7 @@ void main() {
       phone.opensNothing = true;
       final at = chapter(longWay, 4);
       await read(tester, at);
-      await choose(tester, 'View site page');
+      await fromMenu(tester, 'View site page');
 
       await tester.tap(find.text('The site’s page at $at'));
       phone.site.leaveFor(Uri.parse('https://example.org/the-writers-blog'));
@@ -872,7 +867,7 @@ void main() {
         'does', (tester) async {
       final at = chapter(longWay, 4);
       await read(tester, at);
-      await choose(tester, 'View site page');
+      await fromMenu(tester, 'View site page');
       final elsewhere = Uri.parse('https://example.org/the-writers-blog');
 
       phone.site.leaveFor(elsewhere);
@@ -1143,7 +1138,7 @@ void main() {
       expect(find.text('Hoarded: Reading · chapter 3 of 7'), findsOneWidget);
       await touchPage(tester);
 
-      await choose(tester, 'Close reader');
+      await fromMenu(tester, 'Close reader');
 
       expect(find.byType(ChapterView), findsNothing);
       expectOpenPlace(tester, 'Home');
@@ -1187,7 +1182,7 @@ void main() {
       expect(find.text('Chapter 4 of 7 marked read.'), findsOneWidget);
       await touchPage(tester);
 
-      await choose(tester, 'Close reader');
+      await fromMenu(tester, 'Close reader');
 
       expect(
         onCard('The Long Way Round', 'Continue at chapter 5'),
@@ -1273,7 +1268,7 @@ void main() {
       expect(scroll(tester).pixels, was);
       expect(find.byKey(const ValueKey('menu')), findsNothing);
 
-      await choose(tester, 'Close reader');
+      await fromMenu(tester, 'Close reader');
       expectOpenPlace(tester, 'Hoard');
     });
 
@@ -1312,7 +1307,7 @@ void main() {
       await seconds(tester, 2);
 
       expect(find.text('Chapter 4'), findsOneWidget);
-      await choose(tester, 'Close reader');
+      await fromMenu(tester, 'Close reader');
       expectOpenPlace(tester, 'Hoard');
     });
 
@@ -1347,7 +1342,7 @@ void main() {
       await seconds(tester, 2);
 
       expect(find.text('Chapter 4'), findsOneWidget);
-      await choose(tester, 'Close reader');
+      await fromMenu(tester, 'Close reader');
       expect(find.text('Fic Hoard could not reach your server'), findsOne);
 
       hoard.unreachable = false;
@@ -1377,7 +1372,7 @@ void main() {
       await seconds(tester, 4);
 
       expect(find.text('Chapter 4'), findsOneWidget);
-      await choose(tester, 'Close reader');
+      await fromMenu(tester, 'Close reader');
       expectOpenPlace(tester, 'Home');
     });
 
@@ -1400,7 +1395,7 @@ void main() {
       await touchPage(tester);
 
       // Closed, the app is there under it.
-      await choose(tester, 'Close reader');
+      await fromMenu(tester, 'Close reader');
       expectOpenPlace(tester, 'Home');
     });
 
@@ -1427,7 +1422,7 @@ void main() {
       // Closed, the reader is back in the app the link was pressed in;
       // and this app is where it was, for when it is next opened.
       expect(links.wentBack, 0);
-      await choose(tester, 'Close reader');
+      await fromMenu(tester, 'Close reader');
       expectOpenPlace(tester, 'Account');
       expect(phone.windows, 1);
       expect(links.wentBack, 1);
@@ -1460,7 +1455,7 @@ void main() {
       unawaited(router.push(readAddress(chapter(longWay, 4))));
       await tester.pumpAndSettle();
       await seconds(tester, 1);
-      await choose(tester, 'Close reader');
+      await fromMenu(tester, 'Close reader');
 
       expectOpenPlace(tester, 'Hoard');
       expect(links.wentBack, 1);
@@ -1495,7 +1490,7 @@ void main() {
 
       // (The one in front is closed by name: the stand-in site is one
       // site for both, and its Back would be a page back in it.)
-      await choose(tester, 'Close reader');
+      await fromMenu(tester, 'Close reader');
       expect(find.byType(ReaderPage), findsOneWidget);
       await seconds(tester, 2);
       before = phone.site.looks;

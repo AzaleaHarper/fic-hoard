@@ -99,3 +99,8 @@ Future<void> touchPage(WidgetTester tester) async {
   await tester.tapAt(at);
   await tester.pumpAndSettle();
 }
+
+/// Words on the screen, wherever they are written (a part of a paragraph
+/// as well). (`integration_test/on_device.dart` has the same, for the
+/// tests run on a device, which do not reach these helpers.)
+Finder says(String words) => find.textContaining(words, findRichText: true);

@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/phone_calls.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('app.fichoard/share');
@@ -43,16 +45,11 @@ void main() {
       'else it says is', () async {
     var told = 0;
     const DeviceShares().listen(() => told++);
-    Future<void> phoneSays(String method) => messenger.handlePlatformMessage(
-      channel.name,
-      channel.codec.encodeMethodCall(MethodCall(method)),
-      (_) {},
-    );
 
-    await phoneSays('shared');
+    await phoneSays(channel, 'shared');
     expect(told, 1);
 
-    await phoneSays('something else');
+    await phoneSays(channel, 'something else');
     expect(told, 1);
   });
 

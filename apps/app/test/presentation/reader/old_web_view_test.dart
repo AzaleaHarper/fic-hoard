@@ -48,13 +48,8 @@ void main() {
   });
 
   /// Time passes, the page being looked at once a second as it does.
-  Future<void> seconds(WidgetTester tester, int count) async {
-    for (var second = 0; second < count; second++) {
-      hoard.now = hoard.now.add(const Duration(seconds: 1));
-      await tester.pump(const Duration(seconds: 1));
-    }
-    await tester.pumpAndSettle();
-  }
+  Future<void> seconds(WidgetTester tester, int count) =>
+      passSeconds(tester, hoard, count);
 
   /// Opens the fic from its card on the hoard.
   Future<void> open(WidgetTester tester) async {

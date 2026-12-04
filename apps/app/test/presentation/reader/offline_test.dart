@@ -59,13 +59,8 @@ void main() {
     await pumpUntil(tester, () => keeping.ended(idOf(longWay)), 'the download');
   }
 
-  Future<void> seconds(WidgetTester tester, int count) async {
-    for (var second = 0; second < count; second++) {
-      hoard.now = hoard.now.add(const Duration(seconds: 1));
-      await tester.pump(const Duration(seconds: 1));
-    }
-    await tester.pumpAndSettle();
-  }
+  Future<void> seconds(WidgetTester tester, int count) =>
+      passSeconds(tester, hoard, count);
 
   testWidgets('a fic is downloaded from Manage on its card: every chapter '
       'read from its site out of sight, and said to be on the phone', (
