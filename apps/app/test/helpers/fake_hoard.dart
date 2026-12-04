@@ -739,7 +739,7 @@ class _FakeApi implements HoardApi {
 
   @override
   Future<Map<String, dynamic>> exportData() => _answer(() {
-    final reader = _reader;
+    final reader = _signedIn;
     final user = _at._users[reader]!;
     // As it comes off the wire: lists and maps of plain values.
     return jsonDecode(

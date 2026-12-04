@@ -107,6 +107,29 @@ press() {
   adb shell input tap $at
 }
 
+# Presses what says some words and waits for what that brings: `press_to <words> <tries> <then>`.
+# Something Android lays over the app (see `calm`) can come between reading the screen and the
+# press, and take the press, and the press can close it: nothing is left to show the press was
+# lost. A press that works takes the screen away, so the words still there with nothing come, a
+# while after, mean it did not land: pressed again (at most three times).
+press_to() {
+  local presses=1 waited=0 _
+  press "$1" || return 1
+  for _ in $(seq 1 "$2"); do
+    NOW="$(screen || true)"
+    if printf '%s' "$NOW" | grep -q -F "$3"; then return 0; fi
+    calm "$NOW" || true
+    waited=$((waited + 1))
+    if [ "$waited" -ge 20 ] && [ "$presses" -lt 3 ] && printf '%s' "$NOW" | grep -q -F "$1"; then
+      press "$1" || true
+      presses=$((presses + 1))
+      waited=0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
 # True while the app is what the phone shows.
 in_front() { adb shell dumpsys activity activities 2>/dev/null | grep 'ResumedActivity' | grep -q -F "$APP/"; }
 # Waits until it is not.
@@ -261,8 +284,7 @@ if ! { [ "${WEB_VIEW:-0}" -gt 0 ] && [ "${WEB_VIEW:-0}" -lt 105 ]; }; then
   from_its_picture() { adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$APP/.MainActivity"; }
   from_its_picture || failed put-away "the app did not start"
   on_screen 180 'Continue at chapter 3' || failed put-away "the app did not come to Home, signed in"
-  press 'Continue at chapter 3' || failed put-away "\"Continue at chapter 3\" could not be pressed"
-  on_screen 120 'Invented paragraph 1 of a sample chapter' || failed put-away "the chapter did not come to the screen"
+  press_to 'Continue at chapter 3' 120 'Invented paragraph 1 of a sample chapter' || failed put-away "the chapter did not come to the screen"
 
   # The reader goes to something else on the phone, and the phone, wanting the memory, ends the
   # app behind their back. Coming back, they are in their chapter, not at the app's first screen.
@@ -320,8 +342,7 @@ if ! { [ "${WEB_VIEW:-0}" -gt 0 ] && [ "${WEB_VIEW:-0}" -lt 105 ]; }; then
   on_screen 120 'Continue reading' || failed put-away "opened again after being closed, the app was not at Home"
   on_screen 10 'Continue at chapter 3' || failed put-away "opened again after being closed, Home did not offer the fic being read"
   adb exec-out screencap -p > "$OUT/put-away-reopened.png" || true
-  press 'Continue at chapter 3'
-  on_screen 120 'Invented paragraph 1 of a sample chapter' || failed put-away "Continue did not open the chapter"
+  press_to 'Continue at chapter 3' 120 'Invented paragraph 1 of a sample chapter' || failed put-away "Continue did not open the chapter"
   adb shell am force-stop "$APP"
   stop_env
 fi

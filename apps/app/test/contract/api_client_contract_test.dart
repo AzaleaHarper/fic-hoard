@@ -284,6 +284,7 @@ void _contract(HoardApi Function() connect) {
         program.createInvite,
         () => program.deleteAccount(_password),
         program.people,
+        program.exportData,
       ]) {
         await expectLater(
           ask(),
@@ -299,8 +300,8 @@ void _contract(HoardApi Function() connect) {
           ),
         );
       }
-      // It can still say what is held about the reader.
-      expect((await program.exportData())['user'], isNotNull);
+      // It still reaches the hoard.
+      expect(await program.library(), isA<List<Object?>>());
     });
 
     test('a token needs a name', () async {

@@ -27,8 +27,8 @@ abstract interface class AccountRepository {
 
   Future<Account> account();
 
-  // All below but [exportData] need a sign-in made with the password: a
-  // device token is refused (`not_allowed`).
+  // All below need a sign-in made with the password: a device token is
+  // refused (`not_allowed`).
 
   /// The reader's device tokens, and the places they are signed in.
   Future<Access> access();
