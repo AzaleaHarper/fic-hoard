@@ -247,6 +247,29 @@ test('the rest of a listing is hoarded at once, onto a shelf the reader chooses 
   await hoard.api('DELETE', '/library/ao3/222');
 });
 
+test('with a keyboard, what the panel offers next takes the keyboard: it is not dropped back to the top of the page', async () => {
+  await open('ao3-listing.html');
+  await inject('https://archiveofourown.org/tags/Example/works', true);
+  await says('1 of the 2 fics');
+  const focused = () => panel<string>(`return root.activeElement?.textContent ?? '';`);
+
+  await panel(`[...root.querySelectorAll('button')].find((b) => b.textContent === 'Hoard the other one').focus();`);
+  expect(await focused()).toBe('Hoard the other one');
+  await site.keyboard.press('Enter');
+  await says('Put this fic on which shelf?');
+  await expect.poll(focused).toBe('To read');
+
+  await site.keyboard.press('Tab');
+  await site.keyboard.press('Tab');
+  await site.keyboard.press('Tab');
+  await site.keyboard.press('Tab');
+  expect(await focused()).toBe('Cancel');
+  await site.keyboard.press('Enter');
+  await says('1 of the 2 fics');
+  await expect.poll(focused).toBe('Hoard the other one');
+  expect((await hoard.api('GET', '/library')).entries.map((e: any) => e.work.siteWorkId)).not.toContain('222');
+});
+
 test('"Go to next page" follows the site\'s own pager', async () => {
   await press('Go to next page');
   await expect.poll(left).toBe('https://archiveofourown.org/tags/Example/works?page=2');

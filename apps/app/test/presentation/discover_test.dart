@@ -533,6 +533,38 @@ void main() {
       expect((await said(idOf(barricadeDays)))?.hidden, isTrue);
     });
 
+    testWidgets('"Not interested" pressed with a keyboard leaves the keyboard '
+        'on the next suggestion, not back at the top', (tester) async {
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(
+        () => FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.automatic,
+      );
+      await open(tester);
+      final button = onFound('Barricade Days', 'Not interested');
+      await reveal(tester, button);
+      Focus.of(tester.element(button)).requestFocus();
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(await foundTitles(tester), ['Kites Over Ba Sing Se']);
+
+      final on = FocusManager.instance.primaryFocus;
+      expect(on, isNot(isA<FocusScopeNode>()), reason: 'not lost');
+      expect(
+        find
+            .ancestor(
+              of: find.byElementPredicate((each) => each == on!.context),
+              matching: foundCardOf('Kites Over Ba Sing Se'),
+            )
+            .evaluate(),
+        isNotEmpty,
+        reason: 'on ${on?.context?.widget}',
+      );
+    });
+
     testWidgets('the fics in a search are not steered: a search is not a '
         'suggestion', (tester) async {
       await open(tester, at: '/discover/browse');

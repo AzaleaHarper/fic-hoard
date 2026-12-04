@@ -343,6 +343,41 @@ void main() {
       expect((await server(paperBoats)).status, Shelf.waiting);
     });
 
+    testWidgets('moved off the shelf being looked at, with a keyboard, the '
+        'keyboard stays where the card was: on the next one, not back at the '
+        'top of the screen', (tester) async {
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(
+        () => FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.automatic,
+      );
+      await open(tester);
+      await pressOn(tester, shelfChip('Reading'));
+      await pressOn(tester, onCard('Paper Boats', _manage));
+
+      await choose(
+        tester,
+        'Shelf',
+        'Waiting until it is finished',
+        within: cardOf('Paper Boats'),
+      );
+      expect(find.text('Paper Boats'), findsNothing);
+
+      final on = FocusManager.instance.primaryFocus;
+      expect(on, isNot(isA<FocusScopeNode>()), reason: 'not lost');
+      expect(
+        find
+            .ancestor(
+              of: find.byElementPredicate((each) => each == on!.context),
+              matching: cardOf('The Long Way Round'),
+            )
+            .evaluate(),
+        isNotEmpty,
+        reason: 'on the card that took its place: ${on?.context?.widget}',
+      );
+    });
+
     testWidgets('Finished with chapters unread is asked first: it counts '
         'them all as read', (tester) async {
       await manage(tester, 'Paper Boats');

@@ -29,6 +29,7 @@ export class Panel {
   private box: HTMLElement;
   private msg: HTMLElement;
   private row: HTMLElement;
+  private root: ShadowRoot;
 
   /**
    * `open` is for tests, which need to look inside (they still have to press for real). In use the panel is closed to the page it
@@ -39,6 +40,7 @@ export class Panel {
     const host = doc.createElement('div');
     host.id = 'fichoard-panel';
     const root = host.attachShadow({ mode: open ? 'open' : 'closed' });
+    this.root = root;
     const style = doc.createElement('style');
     style.textContent = CSS;
     this.box = doc.createElement('div');
@@ -56,6 +58,8 @@ export class Panel {
     head.append(title, close);
     this.msg = doc.createElement('div');
     this.msg.className = 'msg';
+    // (Somewhere for the keyboard to stay when there is nothing left to press.)
+    this.msg.tabIndex = -1;
     this.row = doc.createElement('div');
     this.row.className = 'row';
     this.box.append(head, this.msg, this.row);
@@ -69,6 +73,10 @@ export class Panel {
 
   /** Show a message and, optionally, the actions that go with it. */
   show(message: string, actions: Action[] = []): void {
+    // The keyboard on a button of the panel, which is about to go: it stays in the panel, on the first of what comes
+    // instead (or on the message), not dropped back to the top of the page.
+    const on = this.root.activeElement;
+    const keep = on !== null && this.row.contains(on);
     this.msg.textContent = message;
     this.row.replaceChildren(
       ...actions.map((a) => {
@@ -89,6 +97,7 @@ export class Panel {
         return b;
       }),
     );
+    if (keep) ((this.row.firstElementChild as HTMLElement | null) ?? this.msg).focus();
   }
 }
 
