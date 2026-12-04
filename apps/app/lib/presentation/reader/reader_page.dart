@@ -18,10 +18,12 @@ import 'package:fic_hoard/presentation/reader/old_web_view_page.dart';
 import 'package:fic_hoard/presentation/reader/reader_device.dart';
 import 'package:fic_hoard/presentation/reader/text_panel.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
+import 'package:fic_hoard/presentation/shared/key_scroll.dart';
 import 'package:fic_hoard/presentation/shared/system_bars.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -87,6 +89,18 @@ class _ReaderPageState extends State<ReaderPage>
     _ => _device.openSite(),
   };
   final _place = ChapterPlace();
+
+  /// The reader page as a whole, for the keyboard: what a touch on the
+  /// page does, a key does (see [_key]). Only heard through, never on.
+  final _page = FocusNode(
+    debugLabel: 'reader',
+    skipTraversal: true,
+    canRequestFocus: false,
+  );
+
+  /// Around what comes down over the page: where the keyboard goes when
+  /// the menu was asked for with a key.
+  final _over = FocusNode(debugLabel: 'reader menu', skipTraversal: true);
   ReaderSettings? _settings;
   Reader? _reader;
   Timer? _looking;
@@ -283,6 +297,38 @@ class _ReaderPageState extends State<ReaderPage>
     }
   });
 
+  /// A key in place of a touch on the page, for a keyboard (a tablet's,
+  /// a Chromebook's) or a remote: M or the menu key brings the menu down,
+  /// or puts it away again; Escape puts it away. The keyboard goes into
+  /// the menu that came. (Not while something is typed into.)
+  KeyEventResult _key(FocusNode _, KeyEvent event) {
+    if (event is! KeyDownEvent || typingNow()) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final keys = HardwareKeyboard.instance;
+    final plain =
+        !keys.isControlPressed && !keys.isAltPressed && !keys.isMetaPressed;
+    final toggles =
+        (key == LogicalKeyboardKey.keyM && plain) ||
+        key == LogicalKeyboardKey.contextMenu;
+    final putsAway =
+        key == LogicalKeyboardKey.escape && (_menu == _Menu.open || _adjusting);
+    if (!toggles && !putsAway) return KeyEventResult.ignored;
+    _touched();
+    if (_menu == _Menu.open && !_adjusting) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _over.traversalDescendants
+            .where((node) => node.canRequestFocus)
+            .firstOrNull
+            ?.requestFocus();
+      });
+    } else if (!_place.hasKeyboard) {
+      // What the keyboard was on went with the menu: back to the chapter.
+      _place.takeKeyboard();
+    }
+    return KeyEventResult.handled;
+  }
+
   /// The reader moved the chapter: they are reading.
   bool _moved(UserScrollNotification moved) {
     if (moved.direction != ScrollDirection.idle &&
@@ -344,6 +390,8 @@ class _ReaderPageState extends State<ReaderPage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _open.remove(this);
+    _page.dispose();
+    _over.dispose();
     _looking?.cancel();
     _reader?.leaving();
     _settings?.removeListener(_changed);
@@ -651,132 +699,142 @@ class _ReaderPageState extends State<ReaderPage>
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) unawaited(_back());
       },
-      child: Scaffold(
-        backgroundColor: ground,
-        body: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Over a site's page, what there is to do with it is one
-              // press away, along the top, as in the app before this one.
-              if (!showsChapter)
-                _SiteRow(
-                  canSwitch: reader?.canSwitch ?? false,
-                  onBack: () => unawaited(_back()),
-                  onSwitch: items.onSwitch,
-                  onBrowser: _openInBrowser,
-                ),
-              if (!alone) ?status,
-              Expanded(
-                child: ClipRect(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      // Always there, and its size: the page goes on
-                      // loading under the chapter drawn out of it.
-                      ExcludeSemantics(
-                        excluding: showsChapter,
-                        child: Listener(
-                          onPointerDown: (_) {
-                            reader?.touched();
-                            // The site's page is the reader's again.
-                            if (!showsChapter && _menu == _Menu.open) {
-                              setState(() => _menu = _Menu.away);
-                            }
-                          },
-                          child: Semantics(
-                            label: words.readerSitePage,
-                            container: true,
-                            child: _canRead
-                                ? _site.window
-                                : const SizedBox.shrink(),
+      child: Focus(
+        focusNode: _page,
+        onKeyEvent: _key,
+        child: Scaffold(
+          backgroundColor: ground,
+          body: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Over a site's page, what there is to do with it is one
+                // press away, along the top, as in the app before this one.
+                if (!showsChapter)
+                  _SiteRow(
+                    canSwitch: reader?.canSwitch ?? false,
+                    onBack: () => unawaited(_back()),
+                    onSwitch: items.onSwitch,
+                    onBrowser: _openInBrowser,
+                  ),
+                if (!alone) ?status,
+                Expanded(
+                  child: ClipRect(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        // Always there, and its size: the page goes on
+                        // loading under the chapter drawn out of it.
+                        ExcludeSemantics(
+                          excluding: showsChapter,
+                          child: Listener(
+                            onPointerDown: (_) {
+                              reader?.touched();
+                              // The site's page is the reader's again.
+                              if (!showsChapter && _menu == _Menu.open) {
+                                setState(() => _menu = _Menu.away);
+                              }
+                            },
+                            child: Semantics(
+                              label: words.readerSitePage,
+                              container: true,
+                              child: _canRead
+                                  ? _site.window
+                                  : const SizedBox.shrink(),
+                            ),
                           ),
                         ),
-                      ),
-                      if (showsChapter)
-                        Positioned.fill(
-                          child: Listener(
-                            behavior: HitTestBehavior.opaque,
-                            child: reader == null || chapter == null
-                                ? GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    excludeFromSemantics: true,
-                                    onTap: _touched,
-                                    child: ColoredBox(
-                                      color: ground,
-                                      child: Center(
-                                        child: Text(
-                                          words.readerLoading,
-                                          style: TextStyle(
-                                            color: Color(
-                                              0xFF000000 | paper.quiet,
+                        if (showsChapter)
+                          Positioned.fill(
+                            child: Listener(
+                              behavior: HitTestBehavior.opaque,
+                              child: reader == null || chapter == null
+                                  ? GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      excludeFromSemantics: true,
+                                      onTap: _touched,
+                                      child: ColoredBox(
+                                        color: ground,
+                                        child: Center(
+                                          child: Text(
+                                            words.readerLoading,
+                                            style: TextStyle(
+                                              color: Color(
+                                                0xFF000000 | paper.quiet,
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ),
+                                    )
+                                  : NotificationListener<
+                                      UserScrollNotification
+                                    >(
+                                      onNotification: _moved,
+                                      child: ChapterView(
+                                        chapter: chapter,
+                                        look: look,
+                                        place: _place,
+                                        onLink: (link) =>
+                                            unawaited(reader.follow(link)),
+                                        onNext: chapter.next == null
+                                            ? null
+                                            : () => unawaited(reader.next()),
+                                        onPrevious: chapter.previous == null
+                                            ? null
+                                            : () =>
+                                                  unawaited(reader.previous()),
+                                        onLaidOut: reader.laidOut,
+                                        onTap: _touched,
+                                      ),
                                     ),
-                                  )
-                                : NotificationListener<UserScrollNotification>(
-                                    onNotification: _moved,
-                                    child: ChapterView(
-                                      chapter: chapter,
-                                      look: look,
-                                      place: _place,
-                                      onLink: (link) =>
-                                          unawaited(reader.follow(link)),
-                                      onNext: chapter.next == null
-                                          ? null
-                                          : () => unawaited(reader.next()),
-                                      onPrevious: chapter.previous == null
-                                          ? null
-                                          : () => unawaited(reader.previous()),
-                                      onLaidOut: reader.laidOut,
-                                      onTap: _touched,
-                                    ),
-                                  ),
+                            ),
                           ),
-                        ),
-                      // The menu comes down over the page, which stays
-                      // where it is under it.
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        child: AnimatedSwitcher(
-                          duration: MediaQuery.disableAnimationsOf(context)
-                              ? Duration.zero
-                              : const Duration(milliseconds: 180),
-                          layoutBuilder: (current, previous) => Stack(
-                            alignment: Alignment.topCenter,
-                            children: [...previous, ?current],
-                          ),
-                          transitionBuilder: (child, animation) =>
-                              SlideTransition(
-                                position: Tween(
-                                  begin: const Offset(0, -1),
-                                  end: Offset.zero,
-                                ).animate(animation),
-                                child: child,
+                        // The menu comes down over the page, which stays
+                        // where it is under it.
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: Focus(
+                            focusNode: _over,
+                            child: AnimatedSwitcher(
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 180),
+                              layoutBuilder: (current, previous) => Stack(
+                                alignment: Alignment.topCenter,
+                                children: [...previous, ?current],
                               ),
-                          child: over == null
-                              ? const SizedBox(width: double.infinity)
-                              : KeyedSubtree(
-                                  key: const ValueKey('menu'),
-                                  child: over,
-                                ),
+                              transitionBuilder: (child, animation) =>
+                                  SlideTransition(
+                                    position: Tween(
+                                      begin: const Offset(0, -1),
+                                      end: Offset.zero,
+                                    ).animate(animation),
+                                    child: child,
+                                  ),
+                              child: over == null
+                                  ? const SizedBox(width: double.infinity)
+                                  : KeyedSubtree(
+                                      key: const ValueKey('menu'),
+                                      child: over,
+                                    ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              if (adjusting)
-                TextPanel(
-                  look: look,
-                  onChanged: (to) => settings.look = to,
-                  onClose: () => setState(() => _adjusting = false),
-                ),
-            ],
+                if (adjusting)
+                  TextPanel(
+                    look: look,
+                    onChanged: (to) => settings.look = to,
+                    onClose: () => setState(() => _adjusting = false),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -805,7 +863,11 @@ class _MenuHint extends StatelessWidget {
           child: Semantics(
             liveRegion: true,
             child: Text(
-              AppLocalizations.of(context).readerMenuHint,
+              // (Said as the reader last went: by touch, or by keys.)
+              FocusManager.instance.highlightMode ==
+                      FocusHighlightMode.traditional
+                  ? AppLocalizations.of(context).readerMenuHintKeys
+                  : AppLocalizations.of(context).readerMenuHint,
               style: TextStyle(color: colors.onBrand, fontSize: 15),
             ),
           ),

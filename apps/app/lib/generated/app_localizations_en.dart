@@ -2880,6 +2880,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Touch the page for the menu: text, the site\'s page, closing the reader and more.';
 
   @override
+  String get readerMenuHintKeys =>
+      'Press M for the menu: text, the site\'s page, closing the reader and more.';
+
+  @override
   String get readerOpenBrowser => 'Open in browser';
 
   @override

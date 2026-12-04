@@ -18,7 +18,12 @@ import 'package:material_ui/material_ui.dart';
 ///     reader nor kept from it as decoration;
 ///   - the bar of places (Home, Discover, Hoard, Account) not wholly on
 ///     the screen;
-///   - in what a screen reader is told: a progress bar, a slider, a
+///   - a badge's count drawn too faintly on it to read (under 4.5:1: the
+///     guidelines' own check does not look at badges);
+///   - in what a screen reader is told: a box to type into named only by
+///     its hint ("Type a name"), which is gone once something is typed,
+///     and which says nothing of what the box is for; a progress bar, a
+///     slider, a
 ///     picture, a switch or a tick box with other things inside it (a
 ///     browser tells a screen reader of nothing inside one), and something
 ///     to press inside something else to press (pressing the one is
@@ -85,6 +90,24 @@ List<String> wrongOnScreen(WidgetTester tester) {
     }
   }
 
+  for (final element in find.byType(Badge).evaluate()) {
+    final badge = element.widget as Badge;
+    if (badge.label == null || !badge.isLabelVisible) continue;
+    final theme = Theme.of(element);
+    final ground =
+        badge.backgroundColor ??
+        theme.badgeTheme.backgroundColor ??
+        theme.colorScheme.error;
+    final ink =
+        badge.textColor ??
+        theme.badgeTheme.textColor ??
+        theme.colorScheme.onError;
+    final ratio = contrast(ink, ground);
+    if (ratio < 4.5) {
+      wrong.add('a badge too faint to read: ${ratio.toStringAsFixed(2)}:1');
+    }
+  }
+
   for (final bar in find.byKey(const Key('places')).evaluate()) {
     final box = bar.renderObject;
     if (box is! RenderBox || !box.hasSize) continue;
@@ -96,6 +119,14 @@ List<String> wrongOnScreen(WidgetTester tester) {
     }
   }
   return wrong;
+}
+
+/// How far apart [a] and [b] are to the eye, as the guidelines measure it
+/// (1: the same; 21: black on white).
+double contrast(Color a, Color b) {
+  final (light, dark) = (a.computeLuminance(), b.computeLuminance());
+  final (high, low) = light > dark ? (light, dark) : (dark, light);
+  return (high + 0.05) / (low + 0.05);
 }
 
 /// A value's own name where words were meant: all there is to a piece of
@@ -128,6 +159,22 @@ bool _isPressedForItsWords(Widget widget) =>
 List<String> _wrongAsTold(WidgetTester tester) {
   final wrong = <String>[];
   if (!tester.binding.semanticsEnabled) return wrong;
+  for (final element in find.byType(TextField).evaluate()) {
+    final typed = find.descendant(
+      of: find.byElementPredicate((each) => each == element),
+      matching: find.byType(EditableText),
+    );
+    if (typed.evaluate().isEmpty) continue;
+    final data = tester.getSemantics(typed.first).getSemanticsData();
+    if (data.flagsCollection.isHidden || !data.flagsCollection.isTextField) {
+      continue;
+    }
+    final hint = (element.widget as TextField).decoration?.hintText ?? '';
+    final name = data.label.replaceFirst(hint, '').trim();
+    if (name.isEmpty) {
+      wrong.add('a box named only by its hint: "${_start(hint)}"');
+    }
+  }
   String named(SemanticsData data) {
     final name = [
       data.label,

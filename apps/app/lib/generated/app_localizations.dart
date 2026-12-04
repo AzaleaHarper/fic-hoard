@@ -3982,6 +3982,12 @@ abstract class AppLocalizations {
   /// **'Touch the page for the menu: text, the site\'s page, closing the reader and more.'**
   String get readerMenuHint;
 
+  /// How the reader's menu is opened, said over the first chapter read, to someone using a keyboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Press M for the menu: text, the site\'s page, closing the reader and more.'**
+  String get readerMenuHintKeys;
+
   /// No description provided for @readerOpenBrowser.
   ///
   /// In en, this message translates to:

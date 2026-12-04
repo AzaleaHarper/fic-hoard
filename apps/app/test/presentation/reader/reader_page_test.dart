@@ -15,6 +15,7 @@ import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:fic_hoard/presentation/reader/chapter_view.dart';
 import 'package:fic_hoard/presentation/reader/reader_page.dart';
 import 'package:fic_hoard/presentation/reader/text_panel.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -255,6 +256,27 @@ void main() {
       expect(find.byKey(const ValueKey('menu')), findsNothing);
     });
 
+    testWidgets('to someone using a keyboard, the hint says the key', (
+      tester,
+    ) async {
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(
+        () => FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.automatic,
+      );
+      final fresh = await stockedPhone(hoard);
+      await read(tester, chapter(longWay, 4, paragraphs: 60), kept: fresh);
+
+      expect(
+        find.text(
+          "Press M for the menu: text, the site's page, closing the reader "
+          'and more.',
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('the hint goes when the reader reads on', (tester) async {
       final fresh = await stockedPhone(hoard);
       await read(tester, chapter(longWay, 4, paragraphs: 60), kept: fresh);
@@ -335,6 +357,39 @@ void main() {
 
       await touchPage(tester);
       expect(find.byKey(const ValueKey('menu')), findsOneWidget);
+    });
+
+    testWidgets('comes with a key for someone with a keyboard, who has no '
+        'page to touch: M brings it with the keyboard in it, Escape puts it '
+        'away, and it comes again', (tester) async {
+      await read(tester, chapter(longWay, 4, paragraphs: 60));
+      expect(find.byKey(const ValueKey('menu')), findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('menu')), findsOneWidget);
+      final on = FocusManager.instance.primaryFocus!.context!;
+      expect(
+        find
+            .descendant(
+              of: find.byKey(const ValueKey('menu')),
+              matching: find.byElementPredicate((element) => element == on),
+            )
+            .evaluate(),
+        isNotEmpty,
+        reason: 'the keyboard is in the menu',
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('menu')), findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('menu')), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyM);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('menu')), findsNothing);
     });
 
     testWidgets('keeps its line for someone finding their way by screen '

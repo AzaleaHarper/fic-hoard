@@ -204,7 +204,7 @@ ScrollableState? _listFor(BuildContext from, _Screens screens) {
 }
 
 /// True while something is being typed into: every key is its own.
-bool _typing() {
+bool typingNow() {
   final at = FocusManager.instance.primaryFocus?.context;
   if (at == null) return false;
   return at.widget is EditableText ||
@@ -248,7 +248,7 @@ class _UnclaimedAction extends ContextAction<_Unclaimed> {
 
   @override
   bool isEnabled(_Unclaimed intent, [BuildContext? context]) {
-    if (context == null || _typing()) return false;
+    if (context == null || typingNow()) return false;
     final screen = _screens.showing;
     if (screen == null) return false;
     // In a browser the arrows scroll the page, whatever on it has the
@@ -290,7 +290,7 @@ class _ToEdgeAction extends ContextAction<_ToEdge> {
 
   @override
   bool isEnabled(_ToEdge intent, [BuildContext? context]) =>
-      context != null && !_typing() && _screens.showing?._list != null;
+      context != null && !typingNow() && _screens.showing?._list != null;
 
   @override
   void invoke(_ToEdge intent, [BuildContext? context]) {

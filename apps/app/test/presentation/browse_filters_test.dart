@@ -307,4 +307,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('yes'), findsNothing);
   });
+
+  testWidgets('with a keyboard: Tab and Shift+Tab leave the box while '
+      'things are offered, and write nothing (no keyboard trap)', (
+    tester,
+  ) async {
+    await browse(tester);
+    await openFilters(tester);
+    final box = find.widgetWithText(TextField, 'Filter string');
+    await pressOn(tester, box);
+    await tester.pumpAndSettle();
+    await expectShown(tester, 'fandom:');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(line(tester), '');
+    expect(_focusedIn(tester, box), isFalse, reason: 'Tab went on');
+
+    await pressOn(tester, box);
+    await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+    expect(line(tester), '');
+    expect(_focusedIn(tester, box), isFalse, reason: 'Shift+Tab went back');
+  });
 }
+
+/// True when the keyboard is in [box]'s text (not merely on something
+/// beside it, such as its clear button).
+bool _focusedIn(WidgetTester tester, Finder box) => tester
+    .widget<EditableText>(
+      find.descendant(of: box, matching: find.byType(EditableText)),
+    )
+    .focusNode
+    .hasFocus;

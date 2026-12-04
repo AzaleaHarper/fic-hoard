@@ -1826,6 +1826,8 @@
   "readerUseReader": "Use reader view",
   "readerGoBack": "Go back",
   "readerMenuHint": "Touch the page for the menu: text, the site's page, closing the reader and more.",
+  "readerMenuHintKeys": "Press M for the menu: text, the site's page, closing the reader and more.",
+  "@readerMenuHintKeys": {"description": "How the reader's menu is opened, said over the first chapter read, to someone using a keyboard."},
   "readerOpenBrowser": "Open in browser",
   "readerMenuOpen": "Open menu",
   "readerMenuClose": "Close menu",

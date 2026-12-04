@@ -42,6 +42,16 @@ class ChapterPlace implements ChapterScreen {
   /// What the view was last told to go to before it could.
   double? _wanted;
 
+  /// The chapter's words, for the keyboard, while a view draws them.
+  FocusNode? _keys;
+
+  /// Gives the keyboard to the chapter (its keys move it), where it is
+  /// drawn: as it opens, and when what had the keyboard over it went.
+  void takeKeyboard() => _keys?.requestFocus();
+
+  /// True while the keyboard is on the chapter.
+  bool get hasKeyboard => _keys?.hasFocus ?? false;
+
   @override
   bool get ready => _laidOut && _scroll.hasClients;
 
@@ -140,10 +150,21 @@ class _ChapterViewState extends State<ChapterView> {
   void initState() {
     super.initState();
     _draw(widget.look, keep: null);
+    widget.place._keys = _words;
+    // The keyboard starts on the chapter, unless it is already on
+    // something: its keys move it, and the reader's keys (the menu's) are
+    // heard.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final on = FocusManager.instance.primaryFocus;
+      if (mounted && (on == null || on is FocusScopeNode)) {
+        _words.requestFocus();
+      }
+    });
   }
 
   @override
   void dispose() {
+    if (identical(widget.place._keys, _words)) widget.place._keys = null;
     _words.dispose();
     super.dispose();
   }

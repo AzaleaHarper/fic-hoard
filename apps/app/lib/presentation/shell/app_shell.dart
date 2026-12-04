@@ -455,12 +455,20 @@ class _NewsDot extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Badge(
-    backgroundColor: HoardColors.of(context).warn,
-    textColor: HoardColors.of(context).brand,
-    label: Text('$news', semanticsLabel: words.tabHomeNews(news)),
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    final colors = HoardColors.of(context);
+    return Badge(
+      backgroundColor: colors.warn,
+      // Light on the light scheme's dark rust, dark on the dark scheme's
+      // amber: readable on either (5.9:1, 8.2:1).
+      textColor:
+          ThemeData.estimateBrightnessForColor(colors.warn) == Brightness.dark
+          ? colors.onBrand
+          : colors.brand,
+      label: Text('$news', semanticsLabel: words.tabHomeNews(news)),
+      child: child,
+    );
+  }
 }
 
 class _TopBar extends StatelessWidget {

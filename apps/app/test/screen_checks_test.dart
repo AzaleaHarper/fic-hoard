@@ -182,4 +182,60 @@ void main() {
 
     expect(wrongOnScreen(tester), isEmpty);
   });
+
+  testWidgets('a box to type into named only by its hint is found; one with '
+      'a name, on it or given to it, is not', (tester) async {
+    final told = tester.ensureSemantics();
+    for (final (box, unnamed) in [
+      (
+        const TextField(decoration: InputDecoration(hintText: 'Type a name')),
+        true,
+      ),
+      (const TextField(), true),
+      (
+        const TextField(
+          decoration: InputDecoration(
+            labelText: 'Characters',
+            hintText: 'Type a name',
+          ),
+        ),
+        false,
+      ),
+      (
+        Semantics(
+          label: 'Characters',
+          child: const TextField(
+            decoration: InputDecoration(hintText: 'Type a name'),
+          ),
+        ),
+        false,
+      ),
+    ]) {
+      await show(tester, box);
+
+      expect(wrongOnScreen(tester), unnamed ? hasLength(1) : isEmpty);
+    }
+    told.dispose();
+  });
+
+  testWidgets('a badge whose count is too faint on it is found', (
+    tester,
+  ) async {
+    for (final (ink, faint) in [
+      (const Color(0xFF2A1F45), true), // dark on rust: 2.59:1
+      (const Color(0xFFFFFFFF), false), // white on rust: 5.88:1
+    ]) {
+      await show(
+        tester,
+        Badge(
+          backgroundColor: const Color(0xFFA44A17),
+          textColor: ink,
+          label: const Text('1'),
+          child: const Icon(Icons.home),
+        ),
+      );
+
+      expect(wrongOnScreen(tester), faint ? hasLength(1) : isEmpty);
+    }
+  });
 }

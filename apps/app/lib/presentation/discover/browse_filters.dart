@@ -185,6 +185,7 @@ class _BrowseFiltersState extends State<BrowseFilters> {
           titled(
             words.filterCharacters,
             _NamesBox(
+              name: words.filterCharacters,
               kind: 'character',
               fandom: fandom,
               chosen: chosen.characters,
@@ -194,6 +195,7 @@ class _BrowseFiltersState extends State<BrowseFilters> {
           titled(
             words.filterRelationships,
             _NamesBox(
+              name: words.filterRelationships,
               kind: 'relationship',
               fandom: fandom,
               chosen: chosen.relationships,
@@ -204,6 +206,7 @@ class _BrowseFiltersState extends State<BrowseFilters> {
         titled(
           words.filterTagsIn,
           _NamesBox(
+            name: words.filterTagsIn,
             kind: 'tag',
             fandom: fandom,
             chosen: chosen.tagsIn,
@@ -213,6 +216,7 @@ class _BrowseFiltersState extends State<BrowseFilters> {
         titled(
           words.filterTagsOut,
           _NamesBox(
+            name: words.filterTagsOut,
             kind: 'tag',
             fandom: fandom,
             chosen: chosen.tagsOut,
@@ -573,8 +577,14 @@ class _FilterLineState extends State<_FilterLine> {
       });
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.tab && event is KeyDownEvent) {
-      _hints[_lit < 0 ? 0 : _lit].choose();
+    // Tab takes what the arrows lit, and only that: otherwise (nothing lit,
+    // or Shift+Tab) the keyboard goes on to the next thing, as it does from
+    // any box, and nothing is written.
+    if (key == LogicalKeyboardKey.tab &&
+        event is KeyDownEvent &&
+        _lit >= 0 &&
+        !HardwareKeyboard.instance.isShiftPressed) {
+      _hints[_lit].choose();
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.escape) {
@@ -620,44 +630,50 @@ class _FilterLineState extends State<_FilterLine> {
           ),
         ),
         if (_hints.isNotEmpty)
-          // (Part of the line, for a press on it: the line is not left.)
+          // (Part of the line, for a press on it: the line is not left.
+          // Not stops for Tab: the arrows go through them, and Tab goes on
+          // past them. A stop here would take the keyboard off the line,
+          // which puts them away, which puts the keyboard back on the line:
+          // a trap.)
           TextFieldTapRegion(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Material(
-                elevation: 2,
-                color: theme.colorScheme.surfaceContainerHigh,
-                shape: RoundedRectangleBorder(
-                  side: BorderSide(color: colors.edge),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 360),
-                  child: ListView(
-                    shrinkWrap: true,
-                    padding: EdgeInsets.zero,
-                    children: [
-                      for (final (index, hint) in _hints.indexed)
-                        ListTile(
-                          key: _spots[index],
-                          dense: true,
-                          selected: index == _lit,
-                          title: Wrap(
-                            spacing: 12,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(hint.shown, style: mono),
-                              if (hint.note case final note?)
-                                Text(
-                                  note,
-                                  style: TextStyle(color: colors.muted),
-                                ),
-                            ],
+            child: ExcludeFocus(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Material(
+                  elevation: 2,
+                  color: theme.colorScheme.surfaceContainerHigh,
+                  shape: RoundedRectangleBorder(
+                    side: BorderSide(color: colors.edge),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 360),
+                    child: ListView(
+                      shrinkWrap: true,
+                      padding: EdgeInsets.zero,
+                      children: [
+                        for (final (index, hint) in _hints.indexed)
+                          ListTile(
+                            key: _spots[index],
+                            dense: true,
+                            selected: index == _lit,
+                            title: Wrap(
+                              spacing: 12,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(hint.shown, style: mono),
+                                if (hint.note case final note?)
+                                  Text(
+                                    note,
+                                    style: TextStyle(color: colors.muted),
+                                  ),
+                              ],
+                            ),
+                            onTap: hint.choose,
                           ),
-                          onTap: hint.choose,
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -744,27 +760,31 @@ class _FandomBoxState extends State<_FandomBox> {
         widget.onChosen(fandom.fandom);
         _focus.unfocus();
       },
-      fieldViewBuilder: (context, controller, focus, submit) => TextField(
-        controller: controller,
-        focusNode: focus,
-        autocorrect: false,
-        textInputAction: TextInputAction.search,
-        onSubmitted: (_) {
-          submit();
-          focus.unfocus();
-        },
-        decoration: InputDecoration(
-          hintText: words.browseAnyFandom,
-          suffixIcon: widget.chosen == null
-              ? null
-              : IconButton(
-                  tooltip: words.filterClearFandom,
-                  icon: const Icon(Icons.close),
-                  onPressed: () {
-                    controller.clear();
-                    widget.onChosen(null);
-                  },
-                ),
+      // (Named for a screen reader by the title over it, as for the eye.)
+      fieldViewBuilder: (context, controller, focus, submit) => Semantics(
+        label: words.filterFandom,
+        child: TextField(
+          controller: controller,
+          focusNode: focus,
+          autocorrect: false,
+          textInputAction: TextInputAction.search,
+          onSubmitted: (_) {
+            submit();
+            focus.unfocus();
+          },
+          decoration: InputDecoration(
+            hintText: words.browseAnyFandom,
+            suffixIcon: widget.chosen == null
+                ? null
+                : IconButton(
+                    tooltip: words.filterClearFandom,
+                    icon: const Icon(Icons.close),
+                    onPressed: () {
+                      controller.clear();
+                      widget.onChosen(null);
+                    },
+                  ),
+          ),
         ),
       ),
       optionsViewBuilder: (context, choose, options) => _Offered(
@@ -787,11 +807,16 @@ class _FandomBoxState extends State<_FandomBox> {
 /// chosen too.
 class _NamesBox extends StatefulWidget {
   const new({
+    required this.name,
     required this.kind,
     required this.fandom,
     required this.chosen,
     required this.onChanged,
   });
+
+  /// What the box is called (its title above it): a screen reader's name
+  /// for it, which its hint is not.
+  final String name;
 
   /// character, relationship or tag.
   final String kind;
@@ -875,13 +900,18 @@ class _NamesBoxState extends State<_NamesBox> {
             );
           },
           onSelected: (name) => _add(name.name),
-          fieldViewBuilder: (context, controller, focus, submit) => TextField(
-            controller: controller,
-            focusNode: focus,
-            autocorrect: false,
-            textInputAction: TextInputAction.done,
-            onSubmitted: _add,
-            decoration: InputDecoration(hintText: words.filterTypeName),
+          // (Named for a screen reader by the title over it, as it is for
+          // the eye: "Type a name" says nothing of which box this is.)
+          fieldViewBuilder: (context, controller, focus, submit) => Semantics(
+            label: widget.name,
+            child: TextField(
+              controller: controller,
+              focusNode: focus,
+              autocorrect: false,
+              textInputAction: TextInputAction.done,
+              onSubmitted: _add,
+              decoration: InputDecoration(hintText: words.filterTypeName),
+            ),
           ),
           optionsViewBuilder: (context, choose, options) => _Offered(
             options: [
