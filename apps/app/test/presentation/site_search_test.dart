@@ -133,12 +133,16 @@ void main() {
     // The last one ticked cannot be unticked.
     expect(tick(tester, 'AO3').onSelected, isNull);
 
+    // (Each change of the ticks searches again, with no words yet.)
+    phone.lister!.asked.clear();
     await search(tester, 'lantern', box: 'Search the sites');
     expect(phone.lister!.asked, [_ao3]);
     expect(await foundTitles(tester), ['Lantern 911']);
 
     // The app opened again.
     await browse(tester);
+    // (Coming to Browse searches the sites too, once a moment has passed.)
+    await tester.pump(const Duration(seconds: 1));
     expect(ticked(tester, 'AO3'), isTrue);
     expect(ticked(tester, 'Your server'), isFalse);
   });

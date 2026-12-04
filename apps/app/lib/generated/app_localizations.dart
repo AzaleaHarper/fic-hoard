@@ -2086,6 +2086,12 @@ abstract class AppLocalizations {
   /// **'Found'**
   String get browseFoundTitle;
 
+  /// No description provided for @browseNewestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest updates'**
+  String get browseNewestTitle;
+
   /// No description provided for @browseFoundCount.
   ///
   /// In en, this message translates to:

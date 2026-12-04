@@ -1558,6 +1558,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseFoundTitle => 'Found';
 
   @override
+  String get browseNewestTitle => 'Newest updates';
+
+  @override
   String browseFoundCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

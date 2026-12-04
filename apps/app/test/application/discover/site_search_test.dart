@@ -94,9 +94,13 @@ void main() {
 
   PlaceRun run(String place) => discover.list(_browse).runs[place]!;
 
-  Future<void> search(String words, {String filters = ''}) => discover
-      .visit(_browse)
-      .then((_) => discover.ask(BrowseQuery(q: words, filters: filters)));
+  // (Browse searches the sites as soon as it is come to, with no words:
+  // what is asked after that is the search's own.)
+  Future<void> search(String words, {String filters = ''}) async {
+    await discover.visit(_browse);
+    sites.asked.clear();
+    await discover.ask(BrowseQuery(q: words, filters: filters));
+  }
 
   test('one list from every place ticked, newest update first, each fic '
       'once', () async {
@@ -252,6 +256,7 @@ void main() {
       ]),
     );
     await discover.visit(_browse);
+    sites.asked.clear();
     final lesMis = discover.fandoms.firstWhere(
       (fandom) => fandom.key == 'les miserables',
     );
@@ -286,13 +291,24 @@ void main() {
     expect(again.searchIn, {'ao3'});
   });
 
-  test('with no words, or where the device cannot read the sites, Browse '
-      'is the catalogue alone', () async {
+  test('with no words, Browse is what every place ticked has had updated '
+      'last; where the device cannot read the sites, it is the catalogue '
+      'alone', () async {
+    final newest = siteListing('ao3', '');
+    final justIn = siteListing('ffn', '');
+    expect(justIn, Uri.parse('https://www.fanfiction.net/j/0/0/0/'));
+    sites
+      ..put(newest, listingOf([_lantern('ao3', '911', '2099-06-01')]))
+      ..put(justIn, listingOf([_lantern('ffn', '921', '2099-05-01')]));
+
     await discover.visit(_browse);
-    expect(discover.mixed, isFalse);
-    expect(discover.list(_browse).runs, isEmpty);
-    expect(discover.list(_browse).items, isNotEmpty);
-    expect(sites.asked, isEmpty);
+
+    expect(discover.mixed, isTrue);
+    expect(sites.asked, [newest, justIn]);
+    expect(discover.list(_browse).runs.keys, ['server', 'ao3', 'ffn']);
+    expect(titles().take(2), ['Lantern 911', 'Lantern 921']);
+    expect(titles().length, greaterThan(2));
+    sites.asked.clear();
 
     discover = make(lister: false);
     await search('lantern');
@@ -320,6 +336,7 @@ void main() {
   test('the sites are asked once the search has stayed as it is', () async {
     discover = make(siteWait: const Duration(milliseconds: 200));
     await discover.visit(_browse);
+    sites.asked.clear();
 
     final asked = discover.ask(const BrowseQuery(q: 'lantern'));
     await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -331,9 +348,9 @@ void main() {
   });
 
   test('what a site finds for a search since replaced is dropped', () async {
-    final held = sites.hold = Completer<void>();
     sites.put(_ao3, listingOf([_lantern('ao3', '911', '2026-06-01')]));
     await discover.visit(_browse);
+    final held = sites.hold = Completer<void>();
 
     final first = discover.ask(const BrowseQuery(q: 'lantern'));
     await Future<void>.delayed(Duration.zero);

@@ -17,7 +17,8 @@ const _forums = {
 bool siteSearchesWords(String site) => !_forums.containsKey(site);
 
 /// The site's own search for [words], newest update first: what is read
-/// out of sight to search the sites with the reader's catalogue.
+/// out of sight to search the sites with the reader's catalogue. With no
+/// words, the site's fics updated last.
 /// Archive of Our Own is asked for what of [filters] its search form
 /// takes; the rest, and all of them on FanFiction.Net, is kept to after.
 Uri siteListing(String site, String words, {Filters filters = Filters.none}) {
@@ -61,6 +62,10 @@ Uri siteListing(String site, String words, {Filters filters = Filters.none}) {
               _ => '',
             },
         })
+      : typed.isEmpty
+      // (Its search takes words: with none, the fics just updated, of
+      // every fandom.)
+      ? Uri.https('www.fanfiction.net', '/j/0/0/0/')
       : Uri.https('www.fanfiction.net', '/search/', {
           'keywords': typed,
           'ready': '1',

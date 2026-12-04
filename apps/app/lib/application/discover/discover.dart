@@ -187,11 +187,10 @@ class Discover extends ChangeNotifier {
   bool _searchInLoaded = false;
 
   /// True when Browse is a search of the sites with the catalogue: one
-  /// list, newest update first.
+  /// list, newest update first. Words or none: with none, it is what each
+  /// place ticked has had updated last.
   bool get mixed =>
-      searchesSites &&
-      _query.q.isNotEmpty &&
-      _searchIn.any((place) => place != 'server');
+      searchesSites && _searchIn.any((place) => place != 'server');
 
   final Map<DiscoverView, FoundList> _lists = {
     DiscoverView.forYou: FoundList(),

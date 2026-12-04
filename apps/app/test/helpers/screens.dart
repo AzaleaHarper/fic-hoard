@@ -192,6 +192,8 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
     },
   'Browse, searching the sites with the catalogue': (tester) =>
       showSitesSearched(tester, words: 'lantern'),
+  'Browse on a phone, nothing typed: the newest updates everywhere': (tester) =>
+      showSitesSearched(tester, words: ''),
   'Browse, a site that lists nothing and one that does not answer': (tester) =>
       showSitesSearched(tester, words: 'treatise', balk: true),
   'Browse, a story forum searched too': (tester) =>
@@ -732,9 +734,9 @@ Future<void> _people(WidgetTester tester) async {
 }
 
 /// Browse on a phone that reads the sites' searches, [words] searched in
-/// every place: Archive of Our Own and FanFiction.Net list fics shaped
-/// like real ones; or, when [balk], one lists nothing and the other does
-/// not answer.
+/// every place (none: Browse as it is come to, each place's newest):
+/// Archive of Our Own and FanFiction.Net list fics shaped like real ones;
+/// or, when [balk], one lists nothing and the other does not answer.
 ///
 /// With [forum], SpaceBattles is ticked too, and its story library lists a
 /// thread whose title has the words.
@@ -835,8 +837,11 @@ Future<void> showSitesSearched(
     location: '/discover/browse',
     reader: phone.reader,
   );
-  await typeInto(tester, 'Search your server and the sites', words);
-  await tester.testTextInput.receiveAction(TextInputAction.search);
+  // (Nothing typed: Browse as it is come to, every place's newest.)
+  if (words.isNotEmpty) {
+    await typeInto(tester, 'Search your server and the sites', words);
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+  }
   // (The sites are asked once the search has stayed as it is.)
   await tester.pump(const Duration(seconds: 1));
   await tester.pumpAndSettle();

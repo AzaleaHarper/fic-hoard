@@ -199,7 +199,12 @@ class _DiscoverPageState extends State<DiscoverPage> {
           if (list.runs.isNotEmpty && discover.mixed)
             const SizedBox(height: 12),
           _Heading(
-            list.runs.isEmpty ? words.browseSeenTitle : words.browseFoundTitle,
+            list.runs.isEmpty
+                ? words.browseSeenTitle
+                // (Nothing typed: what every place ticked has updated last.)
+                : discover.query.q.isEmpty
+                ? words.browseNewestTitle
+                : words.browseFoundTitle,
           ),
           if (list.runs.isNotEmpty) _Places(list),
         ],
