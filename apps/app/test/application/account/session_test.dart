@@ -670,10 +670,16 @@ void main() {
       final s = await signedIn();
       hoard.holding = Completer<void>();
       await s.signOut(patience: const Duration(milliseconds: 20));
-
-      s.dispose();
+      var heard = 0;
+      s
+        ..addListener(() => heard++)
+        ..dispose();
 
       await s.told;
+      expect(heard, 0);
+      // (The server not answering in time is not told to an app that has
+      // stopped.)
+      expect(s.notice, SessionNotice.signedOut);
     });
 
     test('a sign-in that had ended already is simply signed out', () async {

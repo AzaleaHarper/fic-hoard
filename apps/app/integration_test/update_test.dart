@@ -74,5 +74,17 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       kept = await fromOutside('kept', 'fichoard');
     }
+
+    await goTo(tester, 'Account');
+    await press(tester, find.text('Sign out'));
+    await shows(tester, find.widgetWithText(TextField, 'Username'));
+  });
+
+  testWidgets('signed out, and the app started again: still signed out, '
+      'nothing taken again from the app before it', (tester) async {
+    await app.main();
+
+    await shows(tester, find.widgetWithText(TextField, 'Username'));
+    expect(find.text('Continue reading'), findsNothing);
   });
 }

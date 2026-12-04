@@ -12,6 +12,7 @@
 // Every step waits for what the app shows next, never for a length of
 // time: `shows` gives up after a while only so that a failure is one.
 
+import 'package:fic_hoard/domain/reader/reading.dart';
 import 'package:fic_hoard/main.dart' as app;
 import 'package:fic_hoard/presentation/reader/chapter_view.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -74,6 +75,10 @@ void main() {
         reason: words,
       );
     }
+    // Opened, and left at its top for three times as long as a chapter's
+    // end has to rest on screen to be read (by the clock, on purpose):
+    // opening a chapter reads nothing.
+    await letPass(tester, EndWatch.dwell * 3);
     expect((await held())?['lastChapter'], 2);
 
     // The chapter list it came by is not a page to go back to.

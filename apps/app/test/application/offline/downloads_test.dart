@@ -269,6 +269,12 @@ void main() {
 
     site.asked.clear();
     downloads.keepUpToDate([reading(longWay)]);
+    // (Decided there and then, as above: nothing is put in line.)
+    expect(
+      downloads.waiting(id) || downloads.running(id) != null,
+      isFalse,
+      reason: 'all three kept: nothing to do',
+    );
     await settled();
     expect(site.asked, isEmpty, reason: 'all three kept: nothing to do');
   });

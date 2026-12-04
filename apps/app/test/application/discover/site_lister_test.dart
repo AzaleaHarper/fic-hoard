@@ -87,15 +87,33 @@ void main() {
     expect(windows, hasLength(3));
   });
 
-  test('a window that dies while its page loads is no answer', () async {
-    _pages[_search] = listingOf([longWay]);
-    await lister.read(_search);
-    windows.single.slow = true;
-    final read = lister.read(_search);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-    windows.single.die();
-    expect(await read, isNull);
-  });
+  test(
+    'a window that dies while its page loads is no answer, at once',
+    () async {
+      // (Given an hour: only the window's death can end this read in time.)
+      final patient = HiddenSiteLister(
+        () {
+          final window = FakeSite()..pages.addAll(_pages);
+          windows.add(window);
+          return window;
+        },
+        within: const Duration(hours: 1),
+        settle: const Duration(milliseconds: 60),
+      );
+      _pages[_search] = listingOf([longWay]);
+      await patient.read(_search);
+      final window = windows.single..slow = true;
+      final read = patient.read(_search);
+      // Its page asked for: the read is waiting on it.
+      while (window.history.length < 2) {
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      window.die();
+
+      expect(await read.timeout(const Duration(seconds: 5)), isNull);
+    },
+  );
 
   test('a read overtaken by another of the same site is no answer', () async {
     _pages[_search] = listingOf([longWay]);

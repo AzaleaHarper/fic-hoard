@@ -25,11 +25,13 @@ API=http://127.0.0.1:8787/v1
 APP=app.fichoard
 # The longest one file of integration_test/ may take, built and run (in CI it takes under 10 min).
 RUN_LIMIT="${RUN_LIMIT:-1200}"
-# What shows a web page inside an app on this device, by its version ("124"; 0: it does not
-# say). With too old a one the reader says what to update in place of reading, and the tests
+# What shows a web page inside an app on this device, by its version ("124"; unread, the run
+# stops). With too old a one the reader says what to update in place of reading, and the tests
 # look for that.
 WEB_VIEW="$(adb shell dumpsys webviewupdate 2>/dev/null | sed -n 's/.*Current WebView package[^:]*: *(\([^,]*\), *\([0-9]*\).*/\2/p' | head -1)"
 echo "This device's web view: version ${WEB_VIEW:-unknown}"
+# (Unread, every check below that depends on it would be skipped, or wrongly made, in silence.)
+[ -n "$WEB_VIEW" ] || { echo "The web view's version could not be read from 'dumpsys webviewupdate'." >&2; exit 1; }
 DEFINES=(
   --dart-define=TEST_WEB_VIEW="${WEB_VIEW:-0}"
   --dart-define=TEST_SERVER="http://$HOST:8787"
@@ -189,6 +191,7 @@ run() {
 never_installed() { adb uninstall "$APP" > /dev/null 2>&1 || true; }
 
 start_env app
+never_installed
 run app never_installed
 stop_env
 

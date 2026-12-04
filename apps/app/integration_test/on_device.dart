@@ -163,6 +163,16 @@ Future<Map<String, dynamic>?> held([String fic = '1234567']) async {
   }
 }
 
+/// Lets [time] pass with the app running. By the clock, on purpose: only
+/// for showing that something does NOT happen, which needs time for it not
+/// to happen in.
+Future<void> letPass(WidgetTester tester, Duration time) async {
+  final end = DateTime.now().add(time);
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+}
+
 /// Waits until the server holds chapter [chapter] as the last one read.
 Future<void> serverHolds(WidgetTester tester, int chapter) async {
   final end = DateTime.now().add(const Duration(seconds: 60));

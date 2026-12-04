@@ -210,8 +210,11 @@ void main() {
     for (final font in bundled) {
       for (final name in ReaderFonts.files[font]!) {
         final range = _weightsIn(File(ReaderFonts.asset(font, name)));
-        if (range == null) continue;
-        final (lightest, heaviest) = range;
+        // (OpenDyslexic comes as a file for each weight; every other
+        // typeface as one file drawn at any weight.)
+        if (font == ReaderFont.openDyslexic) continue;
+        expect(range, isNotNull, reason: '$name has no weights to choose');
+        final (lightest, heaviest) = range!;
 
         expect(
           font.weights.every((w) => w >= lightest && w <= heaviest),
