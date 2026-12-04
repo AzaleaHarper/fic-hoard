@@ -1,7 +1,7 @@
 import type { WorkMeta, WorkRef } from '@fic-hoard/core';
 import { authenticate, countInvitesBy, createInvite, deleteInvite, endIdleSessions, hashPassword, issueToken, listInvites, unusedInvite, useInvite, verifyPasswordOf } from './auth.ts';
 import type { User } from './auth.ts';
-import { observe } from './catalogue.ts';
+import { observe, resetWork } from './catalogue.ts';
 import { ASPECTS, SIGNALS, SORTS, clearSignal, getExclusions, listFandoms, listNames, listSignals, recommend, searchCatalogue, setExclusions, setSignal } from './discover.ts';
 import { tx } from './db.ts';
 import type { Db } from './db.ts';
@@ -207,6 +207,14 @@ export function createApp(opts: AppOptions) {
   router.on('POST', '/v1/admin/people/:username/sign-out', ({ user, params }) => {
     const who = target(user, params.username!);
     return { username: who.username, ended: signOutEverywhere(db, who.id) };
+  });
+
+  // What is held of one fic, forgotten, for real reports to fill in again: for details that are wrong,
+  // or were sent to mislead (reports are not tied to who sent them, so they cannot be undone one by one).
+  router.on('POST', '/v1/admin/works/:site/:id/reset', ({ user, params }) => {
+    requireAdmin(user);
+    if (!tx(db, () => resetWork(db, refFromParams(params)))) throw notFound('No such fic is known here.');
+    return { reset: true };
   });
 
   // ?invited=1 also removes everyone this account let in, and everyone they let in.

@@ -204,6 +204,45 @@ test('sign-up by invite: without a good code, nothing is said about which names 
   assert.deepEqual([free.status, free.body.error.code], [403, 'bad_invite']);
 });
 
+test('catalogue: a report that gives no date cannot say a dated fic has moved on; one that never had a date still can', async () => {
+  const s = setup();
+  const t = await s.signUp();
+  await s.call('PUT', '/v1/library', { work: AO3, meta: meta({ summary: undefined }) }, t);
+  const { updatedAt: _, ...undated } = meta({ chaptersPosted: 99, chaptersPlanned: 99, words: 999_999, complete: true, summary: 'Filled in.' });
+  assert.equal((await s.call('POST', '/v1/observations', { works: [undated] }, t)).status, 200);
+  const held = (await s.call('GET', '/v1/library/ao3/1234', undefined, t)).body;
+  assert.deepEqual([held.work.chaptersPosted, held.work.chaptersPlanned, held.work.words, held.work.complete], [5, 10, 10_000, false]);
+  assert.equal(held.newChapters, 0);
+  assert.equal(held.work.meta.summary, 'Filled in.', 'what was not known is still filled in');
+
+  // A fic whose site never gives a date (some forums) is still moved on by what is reported.
+  const forum = { site: 'ao3', siteWorkId: '777' };
+  const { updatedAt: __, ...noDate } = meta({ ...forum, chaptersPosted: 3 });
+  await s.call('PUT', '/v1/library', { work: forum, meta: noDate }, t);
+  await s.call('POST', '/v1/observations', { works: [{ ...noDate, chaptersPosted: 4 }] }, t);
+  assert.equal((await s.call('GET', '/v1/library/ao3/777', undefined, t)).body.work.chaptersPosted, 4);
+});
+
+test('catalogue: a site date may be a day ahead (time zones), not two; a date ahead of today never shuts out a report dated today', async () => {
+  const s = setup(); // now: 2026-01-10T00:00Z
+  const t = await s.signUp();
+  const chapters = async () => (await s.call('GET', '/v1/library/ao3/1234', undefined, t)).body.work.chaptersPosted;
+  await s.call('PUT', '/v1/library', { work: AO3, meta: meta() }, t);
+  assert.equal((await s.call('POST', '/v1/observations', { works: [meta({ updatedAt: '2026-01-12' })] }, t)).status, 400, 'two days ahead');
+  assert.equal((await s.call('POST', '/v1/observations', { works: [meta({ chaptersPosted: 1, updatedAt: '2026-01-11' })] }, t)).status, 200, 'a day ahead: a site east of here');
+  await s.call('POST', '/v1/observations', { works: [meta({ chaptersPosted: 6, updatedAt: '2026-01-10' })] }, t);
+  assert.equal(await chapters(), 6, 'dated today: not stale');
+
+  // Held from when two days were allowed, or written by hand.
+  s.db.prepare("UPDATE works SET site_updated_at = '2026-01-15' WHERE site_work_id = '1234'").run();
+  s.advance(86_400_000);
+  await s.call('POST', '/v1/observations', { works: [meta({ chaptersPosted: 7, updatedAt: '2026-01-11' })] }, t);
+  assert.equal(await chapters(), 7);
+  // Older than today, and than what is held: still stale.
+  await s.call('POST', '/v1/observations', { works: [meta({ chaptersPosted: 2, updatedAt: '2026-01-05' })] }, t);
+  assert.equal(await chapters(), 7);
+});
+
 test('catalogue: a date that has not come yet is refused, so it cannot shut out every later report', async () => {
   const s = setup();
   const t = await s.signUp();
@@ -383,4 +422,23 @@ test('while a password is being checked, the server goes on answering everyone e
   }
   assert.equal(await signingIn, 201);
   assert.ok(turns > 50, `${turns} turns for everyone else while it was worked out`);
+});
+
+test('a fic\'s details sent to mislead can be forgotten by the people who run the server, and are filled in afresh with no false news', async () => {
+  const s = setup({ admins: ['boss'] });
+  const boss = await s.signUp('boss');
+  const t = await s.signUp('reader');
+  await s.call('PUT', '/v1/library', { work: AO3, meta: meta() }, t);
+  assert.equal((await s.call('POST', '/v1/progress', { work: AO3, chapter: 3 }, t)).status, 200);
+  await s.call('POST', '/v1/observations', { works: [meta({ title: 'POISONED', chaptersPosted: 99, tags: ['spam'], updatedAt: '2026-01-10' })] }, t);
+  assert.equal((await s.call('GET', '/v1/library/ao3/1234', undefined, t)).body.newChapters, 94);
+
+  assert.equal((await s.call('POST', '/v1/admin/works/ao3/1234/reset', undefined, t)).status, 403, 'not for a reader');
+  assert.equal((await s.call('POST', '/v1/admin/works/ao3/999/reset', undefined, boss)).status, 404);
+  assert.equal((await s.call('POST', '/v1/admin/works/ao3/1234/reset', undefined, boss)).status, 200);
+  assert.equal((s.db.prepare("SELECT COUNT(*) AS n FROM work_tags WHERE tag = 'spam'").get() as { n: number }).n, 0);
+
+  await s.call('POST', '/v1/observations', { works: [meta({ chaptersPosted: 6, updatedAt: '2026-01-09' })] }, t);
+  const now = (await s.call('GET', '/v1/library/ao3/1234', undefined, t)).body;
+  assert.deepEqual([now.work.title, now.work.chaptersPosted, now.newChapters, now.lastChapter, now.status], ['An Invented Title', 6, 0, 3, 'reading']);
 });

@@ -39,12 +39,16 @@ const ISO_TIME = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{
  * has yet to come: the catalogue ignores any report older than the newest it holds, so a date
  * far in the future would shut out every true report after it.
  */
+/** How far ahead of now a site's own date can be, its time zone allowed for. */
+export const AHEAD_MS = 26 * 3_600_000;
+
 function optDate(v: unknown, name: string, now: Date): string | undefined {
   if (v === undefined || v === null) return undefined;
   const t = typeof v === 'string' && ISO_DATE.test(v) ? Date.parse(`${v}T00:00:00Z`) : NaN;
   if (Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== v || v < '1970-01-01') throw bad(`"${name}" must be a date like 2024-03-04.`);
-  // Two days of room: the sites keep their own clocks, in their own time zones.
-  if (t > now.getTime() + 2 * 86_400_000) throw bad(`"${name}" is a date that has not come yet.`);
+  // Room for the sites' own time zones (the furthest ahead of UTC is 14 hours), and no more: a date
+  // further ahead would let a report be held newer than every real one for days.
+  if (t > now.getTime() + AHEAD_MS) throw bad(`"${name}" is a date that has not come yet.`);
   return v as string;
 }
 

@@ -34,10 +34,19 @@ export function ensureWork(db: Db, ref: WorkRef): WorkRow {
  * visitors cached pages, so an observation whose own "updated" date is older
  * than the one already stored is stale and is ignored. A lower chapter count
  * with the same or a newer date is accepted, because authors delete chapters.
+ *
+ * Once a dated report is held, one that gives no date cannot say the fic has moved on: its
+ * chapters, words and whether it is finished are not taken (it may fill what is not known).
+ * Otherwise a report that leaves its date out would always win, and could say a fic has 96 new
+ * chapters for everyone who hoards it.
  */
 export function observe(db: Db, meta: WorkMeta, now: string): WorkRow {
   const before = ensureWork(db, meta);
-  if (before.site_updated_at && meta.updatedAt && meta.updatedAt < before.site_updated_at) return before;
+  // A date held that is ahead of today (a site east of here, or one sent to shut real reports out)
+  // counts as today's: a report dated today is never stale.
+  const today = now.slice(0, 10);
+  const heldDate = before.site_updated_at && before.site_updated_at > today ? today : before.site_updated_at;
+  if (heldDate && meta.updatedAt && meta.updatedAt < heldDate) return before;
 
   // Not every client sees everything. A listing has no publish date and, on a fandom's own
   // page, no fandom; an e-reader bridge has no summary, categories or series. What a report does
@@ -55,6 +64,12 @@ export function observe(db: Db, meta: WorkMeta, now: string): WorkRow {
   if (meta.chaptersPlanned === undefined && !meta.complete && before.complete === 1) keep.complete = true;
   for (const k of ['authors', 'fandoms', 'relationships', 'characters', 'tags', 'warnings', 'categories', 'series'] as const) {
     if (!meta[k]?.length && held[k]?.length) (keep as Record<string, unknown>)[k] = held[k];
+  }
+  if (heldDate && !meta.updatedAt) {
+    for (const k of ['chaptersPosted', 'chaptersPlanned', 'words', 'wordsRounded'] as const) {
+      if (held[k] !== undefined) (keep as Record<string, unknown>)[k] = held[k];
+    }
+    keep.complete = before.complete === 1;
   }
   if (keep.words !== undefined && held.wordsRounded) keep.wordsRounded = true;
   if (Object.keys(keep).length) meta = { ...meta, ...keep };
@@ -90,6 +105,24 @@ export function observe(db: Db, meta: WorkMeta, now: string): WorkRow {
     db.prepare('INSERT INTO work_events (work_id, at, chapters_posted, words, complete) VALUES (?, ?, ?, ?, ?)').run(before.id, now, chapters, words, complete);
   }
   return findWork(db, meta)!;
+}
+
+/**
+ * Forgets what has been reported of a work (by the people who run the server, when what is held is
+ * wrong, or was sent to mislead): its details, tags and history of changes. Nobody's hoard changes.
+ * The next report fills it in afresh, and, as for a work first learned of, is not news to anyone
+ * (see `observe`). False: no such work is known.
+ */
+export function resetWork(db: Db, ref: Pick<WorkRef, 'site' | 'siteWorkId'>): boolean {
+  const work = findWork(db, ref);
+  if (!work) return false;
+  db.prepare(
+    `UPDATE works SET title = '', meta = '{}', chapters_posted = NULL, chapters_planned = NULL, words = NULL, complete = 0,
+       site_updated_at = NULL, observed_at = NULL WHERE id = ?`,
+  ).run(work.id);
+  db.prepare('DELETE FROM work_tags WHERE work_id = ?').run(work.id);
+  db.prepare('DELETE FROM work_events WHERE work_id = ?').run(work.id);
+  return true;
 }
 
 /**

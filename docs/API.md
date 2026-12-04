@@ -205,6 +205,7 @@ see their own. `GET /v1/account` reports `admin` and `invitesLeft`.
 | `POST /v1/admin/people/:username/sign-out` | End all their sessions and tokens. |
 | `POST /v1/admin/people/:username/suspend` `{suspended?}` | Suspend (default) or restore. Suspending also signs them out. |
 | `DELETE /v1/admin/people/:username` | Erase the account and its data. `?invited=1` also erases everyone it let in. |
+| `POST /v1/admin/works/:site/:id/reset` | Forget what has been reported of one fic (its details, tags and history of changes), for the next real report to fill in afresh. For details that are wrong or were sent to mislead. Nobody's hoard changes. `404` if the fic is not known. |
 
 An admin cannot act on themselves or on another admin.
 
