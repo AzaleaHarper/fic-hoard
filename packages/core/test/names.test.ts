@@ -1,6 +1,21 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fandomKey, fold, nameKey, pairingKey, personKey } from '../src/index.ts';
+
+test('every name comes to its key: the cases the app is checked against too (fixtures/names.json)', () => {
+  const { rows } = JSON.parse(readFileSync(new URL('./fixtures/names.json', import.meta.url), 'utf8')) as {
+    rows: { name: string; fold: string; fandom: string; person: string; pairing: string }[];
+  };
+  assert.ok(rows.length > 0);
+  for (const row of rows) {
+    assert.deepEqual(
+      { name: row.name, fold: fold(row.name), fandom: fandomKey(row.name), person: personKey(row.name), pairing: pairingKey(row.name) },
+      row,
+    );
+  }
+  assert.notEqual(fandomKey('機動戦士ガンダム'), fandomKey('機動戦士カンタム'), 'the marks of kana are kept');
+});
 
 test('fold: lower case, no accents or punctuation', () => {
   assert.equal(fold('  Pokémon: Sword & Shield!  '), 'pokemon sword and shield');

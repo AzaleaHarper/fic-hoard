@@ -1,4 +1,4 @@
-import 'package:diacritic/diacritic.dart';
+import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 /// One name for one fandom, whatever a site calls it: the server's own
 /// rule (`packages/core/src/names.ts`, `fandomKey`), so that a fandom
@@ -33,13 +33,34 @@ String fandomKey(String name) {
 }
 
 /// Lower case, no accents, no punctuation, single spaces; "&" reads as
-/// "and".
-String fold(String s) =>
-    removeDiacritics(s)
-        .toLowerCase()
-        .replaceAll('&', ' and ')
-        .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ')
-        .trim();
+/// "and". The server's own rule (`fold` in names.ts), checked against the
+/// same cases (packages/core/test/fixtures/names.json): only the accents
+/// of Latin letters go, so the marks of kana and the parts of a Hangul
+/// syllable stay; ligatures and full-width letters become plain ones.
+String fold(String s) => unorm
+    .nfc(unorm.nfkd(s).replaceAll(_latinAccents, ''))
+    .toLowerCase()
+    .replaceAllMapped(_unsplit, (m) => _plain[m[0]]!)
+    .replaceAll('&', ' and ')
+    .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ')
+    .trim();
+
+final _latinAccents = RegExp('[\u0300-\u036f]');
+
+/// Latin letters that are not a letter and an accent, so not split by NFKD.
+const _plain = {
+  'ø': 'o',
+  'æ': 'ae',
+  'œ': 'oe',
+  'ß': 'ss',
+  'đ': 'd',
+  'ł': 'l',
+  'þ': 'th',
+  'ð': 'd',
+  'ı': 'i',
+  'ħ': 'h',
+};
+final _unsplit = RegExp('[${_plain.keys.join()}]');
 
 /// One name for one person, however a site writes it: the server's own
 /// rule (`personKey`). "Hermione Granger", "Hermione G." and "Hermione

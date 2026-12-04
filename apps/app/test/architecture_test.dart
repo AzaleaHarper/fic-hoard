@@ -92,6 +92,7 @@ void main() {
       '${_ours}domain/',
       'package:freezed_annotation/',
       'package:diacritic/',
+      'package:unorm_dart/',
     ];
     expect(strays('domain', (import) => plain.any(import.startsWith)), isEmpty);
   });

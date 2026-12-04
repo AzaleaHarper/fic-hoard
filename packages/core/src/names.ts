@@ -14,14 +14,28 @@
  */
 
 /** Bump when the rules below change, so servers rebuild their keys. */
-export const NAMES_VERSION = 2;
+export const NAMES_VERSION = 3;
 
-/** Lower case, no accents, no punctuation, single spaces. "&" reads as "and". */
+/** Latin letters that are not a letter and an accent, and so are not split by NFKD. */
+const PLAIN: Record<string, string> = { ø: 'o', æ: 'ae', œ: 'oe', ß: 'ss', đ: 'd', ł: 'l', þ: 'th', ð: 'd', ı: 'i', ħ: 'h' };
+
+/**
+ * Lower case, no accents, no punctuation, single spaces. "&" reads as "and".
+ *
+ * Only the accents of Latin letters go (U+0300-036F); then what is left is put back together
+ * (NFC), so the marks of kana (ガ is not カ) and the parts of a Hangul syllable stay as written.
+ * Ligatures and full-width letters (ﬁ, Ｈ) become plain letters.
+ *
+ * The app keys names by the same rule (apps/app/lib/domain/work/names.dart): both are checked
+ * against test/fixtures/names.json.
+ */
 export function fold(s: string): string {
   return s
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
+    .normalize('NFC')
     .toLowerCase()
+    .replace(/[øæœßđłþðıħ]/g, (c) => PLAIN[c]!)
     .replace(/&/g, ' and ')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
