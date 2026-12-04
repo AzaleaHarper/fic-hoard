@@ -194,6 +194,7 @@ test('one name for one thing: fics are found, filtered and suggested across site
   assert.deepEqual(await found('pairing:draco/hermione'), ['Archive Side', 'Mine Already', 'Net Side']);
   assert.deepEqual(await found('pairing:"Hermione Granger/Draco Malfoy" -tag:angst'), ['Archive Side', 'Net Side']);
   assert.deepEqual(await found('character:"hermione granger" site:ffn'), ['Net Side']);
+  assert.deepEqual(await found('character:"hermione granger" -site:ffn'), ['Archive Side'], 'a site left out');
   assert.deepEqual(await found('fandom:"harry potter" words>50k'), ['Archive Side']);
   assert.deepEqual(await found('fandom:potter words<5000'), ['Net Side']);
   assert.deepEqual(await found('complete:yes'), ['Archive Side']);

@@ -123,6 +123,8 @@ export interface ParsedQuery {
   /** "fandom:x", "pairing:a/b", "character:x", "tag:x", "author:x": each must match a tag of that kind. */
   fields: { kind: string; value: string; not: boolean }[];
   site?: string;
+  /** Sites left out ("-site:ffn"). */
+  sitesNot: string[];
   complete?: boolean;
   minWords?: number;
   maxWords?: number;
@@ -191,10 +193,10 @@ const amount = (digits: string, k: string | undefined) => Number(digits.replace(
  *   fandom:"harry potter"   pairing:hermione/draco   character:luz   tag:"slow burn"   author:someone
  *   site:ao3   complete:yes   words>50k   words<5000   rating:teen   language:english
  *   rating:general,teen   genre:romance   category:f/f   -warning:"major character death"
- * A leading "-" means "without": -tag:angst, -crossover. Anything not understood is a plain word.
+ * A leading "-" means "without": -tag:angst, -site:ffn, -crossover. Anything not understood is a plain word.
  */
 export function parseQuery(q: string): ParsedQuery {
-  const out: ParsedQuery = { words: [], fields: [], ratings: [], ratingsNot: [] };
+  const out: ParsedQuery = { words: [], fields: [], sitesNot: [], ratings: [], ratingsNot: [] };
   for (const m of q.matchAll(/(-?)(?:([A-Za-z]+)(:|[<>]=?))?(?:"([^"]*)"|(\S+))/g)) {
     if (out.words.length + out.fields.length >= 12) break;
     const not = m[1] === '-';
@@ -207,7 +209,10 @@ export function parseQuery(q: string): ParsedQuery {
       if (op!.startsWith('>')) out.minWords = amount(size[1]!, size[2]);
       else out.maxWords = amount(size[1]!, size[2]);
     } else if (key && op === ':' && Object.hasOwn(FIELD_KINDS, key)) out.fields.push({ kind: FIELD_KINDS[key]!, value, not });
-    else if (key === 'site' && op === ':' && adapterFor(value.toLowerCase())) out.site = value.toLowerCase();
+    else if (key === 'site' && op === ':' && adapterFor(value.toLowerCase())) {
+      if (not) out.sitesNot.push(value.toLowerCase());
+      else out.site = value.toLowerCase();
+    }
     else if (key === 'complete' && op === ':' && /^(yes|no|true|false)$/i.test(value)) out.complete = /^(yes|true)$/i.test(value) !== not;
     else if (key === 'rating' && op === ':' && value.split(',').every((each) => ratingNames(each).length > 0)) {
       // rating:general,teen - any of them; -rating:explicit - none of it.
@@ -259,6 +264,10 @@ export function searchCatalogue(db: Db, userId: number, o: SearchOptions): { tot
   if (site) {
     where.push('w.site = ?');
     args.push(site);
+  }
+  for (const left of parsed.sitesNot) {
+    where.push('w.site <> ?');
+    args.push(left);
   }
   const complete = o.complete ?? parsed.complete;
   if (complete !== undefined) {
