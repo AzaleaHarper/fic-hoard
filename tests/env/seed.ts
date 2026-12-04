@@ -43,7 +43,7 @@ export const hoarded: { fic: Fic; status: string; chapter?: number }[] = [
   {
     status: 'reading',
     chapter: 37,
-    fic: fic('ao3', 900031001, 'if you give a hero a home (he will want a family to go with it)', {
+    fic: fic('ao3', 900031001, 'the kettle is always on (a house of teachers, one boy, and too many cats)', {
       authors: [{ name: 'a_very_long_pseudonym_with_underscores (orphan_account_backup)' }, { name: 'cowriter' }],
       fandoms: ['僕のヒーローアカデミア | Boku no Hero Academia | My Hero Academia', 'Marvel Cinematic Universe'],
       relationships: ['Aizawa Shouta | Eraserhead/Yamada Hizashi | Present Mic', 'Midoriya Izuku & Aizawa Shouta | Eraserhead', 'Class 1-A & Midoriya Izuku'],
@@ -56,7 +56,7 @@ export const hoarded: { fic: Fic; status: string; chapter?: number }[] = [
       chaptersPlanned: null,
       updatedAt: '2026-06-12',
       summary:
-        'Izuku is four when the doctor says he will never have a quirk, and fourteen when he stops believing that this is the worst thing that could have happened to him.\n\nOr: the one where nobody is okay for about three hundred thousand words, and then, slowly, with a great deal of tea and several cats, they are.',
+        'Izuku comes to the house with one bag and a list of rules nobody gave him, and leaves the list on the kitchen table before the first winter is out.\n\nOr: the one where nobody is okay for about three hundred thousand words, and then, slowly, with a great deal of tea and several cats, they are.',
     }),
   },
   {

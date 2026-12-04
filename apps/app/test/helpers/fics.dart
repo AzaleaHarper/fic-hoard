@@ -246,7 +246,9 @@ const List<String> _manyTags = [
 final Map<String, dynamic> heroHome = {
   ...fic(
     id: '31001',
-    title: 'if you give a hero a home (he will want a family to go with it)',
+    title:
+        'the kettle is always on (a house of teachers, one boy, and too '
+        'many cats)',
     authors: [
       'a_very_long_pseudonym_with_underscores (orphan_account_backup)',
       'cowriter',
@@ -262,9 +264,9 @@ final Map<String, dynamic> heroHome = {
     ],
     tags: _manyTags,
     summary:
-        'Izuku is four when the doctor says he will never have a quirk, and '
-        'fourteen when he stops believing that this is the worst thing that '
-        'could have happened to him.\n\nOr: the one where nobody is okay for '
+        'Izuku comes to the house with one bag and a list of rules nobody '
+        'gave him, and leaves the list on the kitchen table before the first '
+        'winter is out.\n\nOr: the one where nobody is okay for '
         'about three hundred thousand words, and then, slowly, with a great '
         'deal of tea and several cats, they are.',
     chapters: 112,
