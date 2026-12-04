@@ -194,6 +194,21 @@ Future<void> pressOn(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
+/// Moves the test's clock on a frame at a time until [done] holds, then
+/// lets the screen settle. Fails, naming [what], if it never comes.
+Future<void> pumpUntil(
+  WidgetTester tester,
+  bool Function() done,
+  String what, {
+  int frames = 400,
+}) async {
+  for (var frame = 0; frame < frames && !done(); frame++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+  expect(done(), isTrue, reason: 'never came: $what');
+  await tester.pumpAndSettle();
+}
+
 /// Scrolls the screen, as little as it takes, until all of [target] is on
 /// it: what a reader does before pressing something further up or down.
 Future<void> reveal(WidgetTester tester, Finder target) async {

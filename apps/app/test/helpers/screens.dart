@@ -916,10 +916,18 @@ Future<FakeKeeping> showDownloaded(WidgetTester tester, {int? stallAt}) async {
     ),
   );
   await pressOn(tester, find.text('Download for offline reading'));
-  for (var i = 0; i < 20; i++) {
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-  await tester.pumpAndSettle();
+  final fic = idOf(longWay);
+  await pumpUntil(
+    tester,
+    () => stallAt == null
+        ? keeping.ended(fic)
+        : keeping.downloads.running(fic)?.got == stallAt - 1,
+    stallAt == null ? 'the download' : 'the download, up to chapter $stallAt',
+  );
   await reveal(tester, find.text('On this phone'));
+  if (stallAt == null) {
+    // (On the server's clock: the same in every picture, whatever the day.)
+    expect(find.text('Downloaded: 7 chapters, Jun 15, 2026'), findsOneWidget);
+  }
   return keeping;
 }

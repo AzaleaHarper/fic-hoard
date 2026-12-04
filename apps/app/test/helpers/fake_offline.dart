@@ -72,6 +72,13 @@ class FakeKeeping {
   FakePhone? phone;
   bool wifi = true;
 
+  /// True once [fic]'s download has ended, kept or not, and nothing is
+  /// left waiting for it.
+  bool ended(WorkId fic) =>
+      downloads.running(fic) == null &&
+      !downloads.waiting(fic) &&
+      (downloads.copyOf(fic) != null || downloads.trouble(fic) != null);
+
   /// The files saved: name, kind, and what is in them.
   final saved = <({String name, String type, List<int> bytes})>[];
 
@@ -80,6 +87,9 @@ class FakeKeeping {
     _Fetcher(this),
     gap: Duration.zero,
     pause: (_) async {},
+    // (The server's clock, or the one it starts at: never the day the test
+    // runs, which a picture of "Downloaded: …, 15 June" would show.)
+    now: () => hoard?.now ?? DateTime.utc(2026, 6, 15, 12),
   );
 
   late final OfflineDevice device = OfflineDevice(

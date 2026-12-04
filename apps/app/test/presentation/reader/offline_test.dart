@@ -56,10 +56,7 @@ void main() {
   Future<void> download(WidgetTester tester) async {
     await pressOn(tester, onCard(_title, 'Download for offline reading'));
     // (The site's pages are read one after another, out of sight.)
-    for (var i = 0; i < 20; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    await tester.pumpAndSettle();
+    await pumpUntil(tester, () => keeping.ended(idOf(longWay)), 'the download');
   }
 
   Future<void> seconds(WidgetTester tester, int count) async {
@@ -180,10 +177,11 @@ void main() {
     );
     expect(keeping.asked, isEmpty);
     await pressOn(tester, find.text('Keep my Reading shelf downloaded'));
-    for (var i = 0; i < 40; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    await tester.pumpAndSettle();
+    await pumpUntil(
+      tester,
+      () => keeping.ended(idOf(longWay)) && keeping.ended(idOf(paperBoats)),
+      'both downloads',
+    );
 
     expect(await store.read(StoreKey.keepReading), 'on');
     // On Reading: The Long Way Round, and Paper Boats (on another site,

@@ -28,7 +28,9 @@ void main() {
     fics: api,
     steering: api,
     store: store,
-    now: now ?? DateTime.now,
+    // (On the server's clock unless a test says otherwise: never the day
+    // the test runs.)
+    now: now ?? () => server.now,
     onSignedOut: onSignedOut,
     onChanged: onChanged,
   );
