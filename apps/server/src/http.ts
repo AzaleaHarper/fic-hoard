@@ -128,10 +128,12 @@ export class RateLimiter {
   private hits = new Map<string, { count: number; resetAt: number }>();
   private limit: number;
   private windowMs: number;
+  private said: string;
 
-  constructor(limit: number, windowMs: number) {
+  constructor(limit: number, windowMs: number, said = 'Too many attempts. Try again later.') {
     this.limit = limit;
     this.windowMs = windowMs;
+    this.said = said;
   }
 
   /** Count one attempt for `key`; throws 429 when over the limit. */
@@ -143,7 +145,7 @@ export class RateLimiter {
       this.hits.set(key, { count: 1, resetAt: nowMs + this.windowMs });
       return;
     }
-    if (++cur.count > this.limit) throw new HttpError(429, 'rate_limited', 'Too many attempts. Try again later.');
+    if (++cur.count > this.limit) throw new HttpError(429, 'rate_limited', this.said);
   }
 
   static MAX_KEYS = 50_000;

@@ -442,3 +442,29 @@ test('a fic\'s details sent to mislead can be forgotten by the people who run th
   const now = (await s.call('GET', '/v1/library/ao3/1234', undefined, t)).body;
   assert.deepEqual([now.work.title, now.work.chaptersPosted, now.newChapters, now.lastChapter, now.status], ['An Invented Title', 6, 0, 3, 'reading']);
 });
+
+test('each account has its share: a flood of writes or costly searches from one is refused for a minute, and no one else is held up', async () => {
+  const s = setup();
+  const flood = await s.signUp('flood');
+  const other = await s.signUp('other');
+  let status = 200;
+  let sent = 0;
+  while (status !== 429 && sent < 1000) {
+    status = (await s.call('POST', '/v1/observations', { works: [meta({ siteWorkId: String(10_000 + sent) })] }, flood)).status;
+    sent++;
+  }
+  assert.equal(status, 429, 'refused at last');
+  assert.ok(sent > 200, `not before a reader could need: ${sent}`);
+  assert.equal((await s.call('PUT', '/v1/library', { work: AO3 }, other)).status, 200, 'another account writes on');
+  assert.equal((await s.call('PUT', '/v1/library', { work: AO3 }, flood)).status, 429, 'every write of that account');
+  s.advance(61_000);
+  assert.equal((await s.call('PUT', '/v1/library', { work: AO3 }, flood)).status, 200, 'a minute later');
+
+  let searched = 0;
+  for (status = 200; status !== 429 && searched < 500; searched++) {
+    status = (await s.call('GET', '/v1/discover/search?q=x', undefined, flood)).status;
+  }
+  assert.equal(status, 429);
+  assert.ok(searched > 50, `${searched}`);
+  assert.equal((await s.call('GET', '/v1/discover/search?q=x', undefined, other)).status, 200);
+});

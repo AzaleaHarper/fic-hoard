@@ -48,6 +48,14 @@ export function createApp(opts: AppOptions) {
   const loginByName = new RateLimiter(60, 15 * 60_000);
   // A token holder asking "is this the password?" (deleting the account, changing the password).
   const passwordLimit = new RateLimiter(10, 15 * 60_000);
+  // Each account's share of the one server: what it may write (each write can add to the shared
+  // catalogue, which is not tied to who sent it), and the searches that cost the most to answer.
+  // Far above what reading, a browser script on a listing, an import or a bridge needs.
+  const busy = 'Too many requests from this account. Try again in a minute.';
+  const writeLimit = new RateLimiter(240, 60_000, busy);
+  const searchLimit = new RateLimiter(60, 60_000, busy);
+  const writes = (user: User) => writeLimit.hit(String(user.id), clock().getTime());
+  const searches = (user: User) => searchLimit.hit(String(user.id), clock().getTime());
 
   const admins = new Set((opts.admins ?? []).map((a) => a.toLowerCase()));
   const isAdmin = (user: User) => admins.has(user.username.toLowerCase());
@@ -278,6 +286,7 @@ export function createApp(opts: AppOptions) {
   });
 
   router.on('PUT', '/v1/library', ({ user, body }) => {
+    writes(user);
     const ref = workRef(body.work);
     const status = body.status === undefined ? undefined : oneOf(body.status, 'status', STATUSES);
     const at = now();
@@ -289,6 +298,7 @@ export function createApp(opts: AppOptions) {
 
   // Many fics at once: links found in a list, or another tracker's export. Adds; never changes a fic already hoarded.
   router.on('POST', '/v1/library/import', ({ user, body }) => {
+    writes(user);
     if (!Array.isArray(body.works) || body.works.length < 1 || body.works.length > 500) throw bad('"works" must be a list of 1 to 500 works.');
     const shelf = body.status === undefined ? 'to_read' : oneOf(body.status, 'status', STATUSES);
     const at = now();
@@ -351,6 +361,7 @@ export function createApp(opts: AppOptions) {
 
   // Where the reader stopped inside a chapter, so that any of their devices can open it there.
   router.on('PUT', '/v1/library/:site/:id/place', ({ user, params, body }) => {
+    writes(user);
     const chapter = optInt(body.chapter, 'chapter', 1, 100_000);
     const fraction = body.fraction;
     if (chapter === undefined) throw bad('Send "chapter": the chapter the place is in.');
@@ -361,6 +372,7 @@ export function createApp(opts: AppOptions) {
   // --- Progress: the one entry point for every client ---------------------------
 
   router.on('POST', '/v1/progress', ({ user, body }) => {
+    writes(user);
     const ref = workRef(body.work);
     const fraction = body.fraction;
     if (fraction !== undefined && (typeof fraction !== 'number' || !(fraction >= 0 && fraction <= 1))) throw bad('"fraction" must be a number from 0 to 1.');
@@ -384,7 +396,8 @@ export function createApp(opts: AppOptions) {
 
   // --- Observations: what clients saw while browsing ------------------------------
 
-  router.on('POST', '/v1/observations', ({ body }) => {
+  router.on('POST', '/v1/observations', ({ user, body }) => {
+    writes(user);
     if (!Array.isArray(body.works) || body.works.length === 0 || body.works.length > 100) throw bad('"works" must be a list of 1-100 works.');
     const metas = body.works.map((w, i) => workMeta(w, `works[${i}]`, clock()));
     const at = now();
@@ -397,6 +410,7 @@ export function createApp(opts: AppOptions) {
   // --- Discover: search the catalogue, recommendations, and what steers them ---------
 
   router.on('GET', '/v1/discover/search', ({ user, url }) => {
+    searches(user);
     const q = url.searchParams;
     const complete = q.get('complete');
     const sort = q.get('sort');
@@ -427,6 +441,7 @@ export function createApp(opts: AppOptions) {
   });
 
   router.on('GET', '/v1/discover/recommendations', ({ user, url }) => {
+    searches(user);
     const complete = url.searchParams.get('complete');
     return recommend(db, user.id, {
       limit: page(url.searchParams.get('limit'), 20, 1, 50),
@@ -438,6 +453,7 @@ export function createApp(opts: AppOptions) {
   router.on('GET', '/v1/signals', ({ user }) => ({ signals: listSignals(db, user.id) }));
 
   router.on('PUT', '/v1/signals/:site/:id', ({ user, params, body }) => {
+    writes(user);
     const change: Parameters<typeof setSignal>[3] = {};
     if (body.signal !== undefined) change.signal = body.signal === null ? null : oneOf(body.signal, 'signal', SIGNALS);
     if (body.aspects !== undefined) {

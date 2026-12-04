@@ -18,10 +18,14 @@ e-reader or another tool. There is no second, private interface.
   `401 unauthorized` means the token is not (or no longer) good; a wrong
   password given to confirm something is `401 bad_credentials`, and the
   token is as good as it was. `429` means too many tries: wait and try
-  again. A request body over 1 MB is refused with `413`.
+  again. Besides the limits on signing in and up, each account may make
+  240 writes a minute (adding, progress, places, steering, imports,
+  observations) and 60 searches or recommendation pages a minute. A
+  request body over 1 MB is refused with `413`.
 - Limits: a list of tags holds at most 300 names of at most 200 characters
-  each; `limit` on lists is 1 to 100; dates are real calendar days, not in
-  the future; a time is an ISO 8601 UTC time (`2026-01-02T03:04:05Z`).
+  each; `limit` on lists is 1 to 100; dates are real calendar days, at most
+  a day ahead (a site's own time zone); a time is an ISO 8601 UTC time
+  (`2026-01-02T03:04:05Z`).
 - Only what describes a fic is accepted: its details and the author's
   summary (`summary`, plain text, at most 5,000 characters). Unknown fields
   are dropped, so fic text cannot be stored even by mistake. A report
