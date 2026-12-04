@@ -20,7 +20,11 @@ Map<String, dynamic> _$PlaceToJson(_Place instance) => <String, dynamic>{
 
 _Entry _$EntryFromJson(Map<String, dynamic> json) => _Entry(
   work: Work.fromJson(json['work'] as Map<String, dynamic>),
-  status: $enumDecode(_$ShelfEnumMap, json['status']),
+  status: $enumDecode(
+    _$ShelfEnumMap,
+    json['status'],
+    unknownValue: Shelf.toRead,
+  ),
   lastChapter: (json['lastChapter'] as num).toInt(),
   unreadChapters: (json['unreadChapters'] as num).toInt(),
   newChapters: (json['newChapters'] as num).toInt(),

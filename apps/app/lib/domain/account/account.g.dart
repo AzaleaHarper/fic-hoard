@@ -8,7 +8,11 @@ part of 'account.dart';
 
 _Health _$HealthFromJson(Map<String, dynamic> json) => _Health(
   ok: json['ok'] as bool,
-  signup: $enumDecode(_$SignupEnumMap, json['signup']),
+  signup: $enumDecode(
+    _$SignupEnumMap,
+    json['signup'],
+    unknownValue: Signup.closed,
+  ),
   contact: json['contact'] as String?,
 );
 

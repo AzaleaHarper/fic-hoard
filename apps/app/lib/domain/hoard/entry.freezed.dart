@@ -294,7 +294,7 @@ as String,
 /// @nodoc
 mixin _$Entry {
 
- Work get work; Shelf get status; int get lastChapter; int get unreadChapters; int get newChapters; bool get newlyComplete; String get addedAt; Place? get place; int? get unreadWords; int? get newWords; int? get rating; String? get note;@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) Steer? get signal; List<String> get aspects; String? get startedAt; String? get finishedAt; String? get progressAt;
+ Work get work;@JsonKey(unknownEnumValue: Shelf.toRead) Shelf get status; int get lastChapter; int get unreadChapters; int get newChapters; bool get newlyComplete; String get addedAt; Place? get place; int? get unreadWords; int? get newWords; int? get rating; String? get note;@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) Steer? get signal; List<String> get aspects; String? get startedAt; String? get finishedAt; String? get progressAt;
 /// Create a copy of Entry
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -332,7 +332,7 @@ abstract mixin class $EntryCopyWith<$Res>  {
   factory $EntryCopyWith(Entry value, $Res Function(Entry) _then) = _$EntryCopyWithImpl;
 @useResult
 $Res call({
- Work work, Shelf status, int lastChapter, int unreadChapters, int newChapters, bool newlyComplete, String addedAt, Place? place, int? unreadWords, int? newWords, int? rating, String? note,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) Steer? signal, List<String> aspects, String? startedAt, String? finishedAt, String? progressAt
+ Work work,@JsonKey(unknownEnumValue: Shelf.toRead) Shelf status, int lastChapter, int unreadChapters, int newChapters, bool newlyComplete, String addedAt, Place? place, int? unreadWords, int? newWords, int? rating, String? note,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) Steer? signal, List<String> aspects, String? startedAt, String? finishedAt, String? progressAt
 });
 
 
@@ -474,7 +474,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Work work,  Shelf status,  int lastChapter,  int unreadChapters,  int newChapters,  bool newlyComplete,  String addedAt,  Place? place,  int? unreadWords,  int? newWords,  int? rating,  String? note, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  Steer? signal,  List<String> aspects,  String? startedAt,  String? finishedAt,  String? progressAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Work work, @JsonKey(unknownEnumValue: Shelf.toRead)  Shelf status,  int lastChapter,  int unreadChapters,  int newChapters,  bool newlyComplete,  String addedAt,  Place? place,  int? unreadWords,  int? newWords,  int? rating,  String? note, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  Steer? signal,  List<String> aspects,  String? startedAt,  String? finishedAt,  String? progressAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Entry() when $default != null:
 return $default(_that.work,_that.status,_that.lastChapter,_that.unreadChapters,_that.newChapters,_that.newlyComplete,_that.addedAt,_that.place,_that.unreadWords,_that.newWords,_that.rating,_that.note,_that.signal,_that.aspects,_that.startedAt,_that.finishedAt,_that.progressAt);case _:
@@ -495,7 +495,7 @@ return $default(_that.work,_that.status,_that.lastChapter,_that.unreadChapters,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Work work,  Shelf status,  int lastChapter,  int unreadChapters,  int newChapters,  bool newlyComplete,  String addedAt,  Place? place,  int? unreadWords,  int? newWords,  int? rating,  String? note, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  Steer? signal,  List<String> aspects,  String? startedAt,  String? finishedAt,  String? progressAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Work work, @JsonKey(unknownEnumValue: Shelf.toRead)  Shelf status,  int lastChapter,  int unreadChapters,  int newChapters,  bool newlyComplete,  String addedAt,  Place? place,  int? unreadWords,  int? newWords,  int? rating,  String? note, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  Steer? signal,  List<String> aspects,  String? startedAt,  String? finishedAt,  String? progressAt)  $default,) {final _that = this;
 switch (_that) {
 case _Entry():
 return $default(_that.work,_that.status,_that.lastChapter,_that.unreadChapters,_that.newChapters,_that.newlyComplete,_that.addedAt,_that.place,_that.unreadWords,_that.newWords,_that.rating,_that.note,_that.signal,_that.aspects,_that.startedAt,_that.finishedAt,_that.progressAt);case _:
@@ -515,7 +515,7 @@ return $default(_that.work,_that.status,_that.lastChapter,_that.unreadChapters,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Work work,  Shelf status,  int lastChapter,  int unreadChapters,  int newChapters,  bool newlyComplete,  String addedAt,  Place? place,  int? unreadWords,  int? newWords,  int? rating,  String? note, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  Steer? signal,  List<String> aspects,  String? startedAt,  String? finishedAt,  String? progressAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Work work, @JsonKey(unknownEnumValue: Shelf.toRead)  Shelf status,  int lastChapter,  int unreadChapters,  int newChapters,  bool newlyComplete,  String addedAt,  Place? place,  int? unreadWords,  int? newWords,  int? rating,  String? note, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)  Steer? signal,  List<String> aspects,  String? startedAt,  String? finishedAt,  String? progressAt)?  $default,) {final _that = this;
 switch (_that) {
 case _Entry() when $default != null:
 return $default(_that.work,_that.status,_that.lastChapter,_that.unreadChapters,_that.newChapters,_that.newlyComplete,_that.addedAt,_that.place,_that.unreadWords,_that.newWords,_that.rating,_that.note,_that.signal,_that.aspects,_that.startedAt,_that.finishedAt,_that.progressAt);case _:
@@ -530,11 +530,11 @@ return $default(_that.work,_that.status,_that.lastChapter,_that.unreadChapters,_
 @JsonSerializable()
 
 class _Entry implements Entry {
-  const _Entry({required this.work, required this.status, required this.lastChapter, required this.unreadChapters, required this.newChapters, required this.newlyComplete, required this.addedAt, this.place, this.unreadWords, this.newWords, this.rating, this.note, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.signal,  List<String> aspects = const <String>[], this.startedAt, this.finishedAt, this.progressAt}): _aspects = aspects;
+  const _Entry({required this.work, @JsonKey(unknownEnumValue: Shelf.toRead) required this.status, required this.lastChapter, required this.unreadChapters, required this.newChapters, required this.newlyComplete, required this.addedAt, this.place, this.unreadWords, this.newWords, this.rating, this.note, @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) this.signal,  List<String> aspects = const <String>[], this.startedAt, this.finishedAt, this.progressAt}): _aspects = aspects;
   factory _Entry.fromJson(Map<String, dynamic> json) => _$EntryFromJson(json);
 
 @override final  Work work;
-@override final  Shelf status;
+@override@JsonKey(unknownEnumValue: Shelf.toRead) final  Shelf status;
 @override final  int lastChapter;
 @override final  int unreadChapters;
 @override final  int newChapters;
@@ -592,7 +592,7 @@ abstract mixin class _$EntryCopyWith<$Res> implements $EntryCopyWith<$Res> {
   factory _$EntryCopyWith(_Entry value, $Res Function(_Entry) _then) = __$EntryCopyWithImpl;
 @override @useResult
 $Res call({
- Work work, Shelf status, int lastChapter, int unreadChapters, int newChapters, bool newlyComplete, String addedAt, Place? place, int? unreadWords, int? newWords, int? rating, String? note,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) Steer? signal, List<String> aspects, String? startedAt, String? finishedAt, String? progressAt
+ Work work,@JsonKey(unknownEnumValue: Shelf.toRead) Shelf status, int lastChapter, int unreadChapters, int newChapters, bool newlyComplete, String addedAt, Place? place, int? unreadWords, int? newWords, int? rating, String? note,@JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) Steer? signal, List<String> aspects, String? startedAt, String? finishedAt, String? progressAt
 });
 
 

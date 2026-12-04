@@ -115,6 +115,10 @@ class ApiClient implements HoardApi {
       throw Unreachable('not an answer from a Fic Hoard server: $e');
     } on FormatException catch (e) {
       throw Unreachable('not an answer from a Fic Hoard server: $e');
+      // (A value of a kind the app does not know, where it must know it.)
+      // ignore: avoid_catching_errors
+    } on ArgumentError catch (e) {
+      throw Unreachable('not an answer from a Fic Hoard server: $e');
     }
   }
 

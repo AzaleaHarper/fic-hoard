@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fic_hoard/domain/account/account.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
+import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/work/work.dart';
 import 'package:fic_hoard/infrastructure/api_client.dart';
 import 'package:flutter/foundation.dart';
@@ -185,7 +187,7 @@ void main() {
       '{}',
       '{"ok":true}',
       '{"ok":"yes","signup":"open"}',
-      '{"ok":true,"signup":"whenever"}',
+      '{"ok":true,"signup":null}',
       '{"ok":false,"signup":"open"}',
       '{"status":"UP"}',
     ]) {
@@ -214,6 +216,60 @@ void main() {
     ]) {
       await expectLater(ask(), throwsA(isA<Unreachable>()));
     }
+  });
+
+  test('a value that a newer server has and this app does not know does '
+      'not stop it: a shelf is read as To read, a way in as closed; a '
+      'value it cannot do without is no answer to use', () async {
+    final entry = {
+      'work': {
+        'site': 'ao3',
+        'siteWorkId': '7',
+        'url': 'https://archiveofourown.org/works/7',
+        'readUrl': 'https://archiveofourown.org/works/7',
+        'title': 'A',
+        'complete': false,
+        'meta': <String, Object?>{},
+      },
+      'status': 'paused',
+      'lastChapter': 0,
+      'unreadChapters': 0,
+      'newChapters': 0,
+      'newlyComplete': false,
+      'addedAt': '2026-01-01T00:00:00Z',
+    };
+    final hoard = await clientAnswering(
+      (_) => http.Response(
+        jsonEncode({
+          'entries': [
+            entry,
+            {...entry, 'status': 'finished'},
+          ],
+        }),
+        200,
+      ),
+    ).library();
+    expect(hoard.map((e) => e.status), [Shelf.toRead, Shelf.finished]);
+
+    final health = await clientAnswering(
+      (_) => http.Response('{"ok":true,"signup":"waitlist"}', 200),
+    ).health();
+    expect(health.signup, Signup.closed);
+
+    // With no shelf at all, it is not a hoard of this server's.
+    await expectLater(
+      clientAnswering(
+        (_) => http.Response(
+          jsonEncode({
+            'entries': [
+              {...entry}..remove('status'),
+            ],
+          }),
+          200,
+        ),
+      ).library(),
+      throwsA(isA<Unreachable>()),
+    );
   });
 
   group('a server asked at http that answers from https', () {

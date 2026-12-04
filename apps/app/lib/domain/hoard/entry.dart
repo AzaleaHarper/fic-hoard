@@ -28,7 +28,9 @@ abstract class Place with _$Place {
 abstract class Entry with _$Entry {
   const factory({
     required Work work,
-    required Shelf status,
+    // A shelf that a newer server has and this app does not know: the fic
+    // is still in the hoard, on To read, until it is moved.
+    @JsonKey(unknownEnumValue: Shelf.toRead) required Shelf status,
     required int lastChapter,
     required int unreadChapters,
     required int newChapters,

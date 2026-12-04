@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Health {
 
- bool get ok; Signup get signup; String? get contact;
+ bool get ok;@JsonKey(unknownEnumValue: Signup.closed) Signup get signup; String? get contact;
 /// Create a copy of Health
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -54,7 +54,7 @@ abstract mixin class $HealthCopyWith<$Res>  {
   factory $HealthCopyWith(Health value, $Res Function(Health) _then) = _$HealthCopyWithImpl;
 @useResult
 $Res call({
- bool ok, Signup signup, String? contact
+ bool ok,@JsonKey(unknownEnumValue: Signup.closed) Signup signup, String? contact
 });
 
 
@@ -161,7 +161,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool ok,  Signup signup,  String? contact)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool ok, @JsonKey(unknownEnumValue: Signup.closed)  Signup signup,  String? contact)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Health() when $default != null:
 return $default(_that.ok,_that.signup,_that.contact);case _:
@@ -182,7 +182,7 @@ return $default(_that.ok,_that.signup,_that.contact);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool ok,  Signup signup,  String? contact)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool ok, @JsonKey(unknownEnumValue: Signup.closed)  Signup signup,  String? contact)  $default,) {final _that = this;
 switch (_that) {
 case _Health():
 return $default(_that.ok,_that.signup,_that.contact);case _:
@@ -202,7 +202,7 @@ return $default(_that.ok,_that.signup,_that.contact);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool ok,  Signup signup,  String? contact)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool ok, @JsonKey(unknownEnumValue: Signup.closed)  Signup signup,  String? contact)?  $default,) {final _that = this;
 switch (_that) {
 case _Health() when $default != null:
 return $default(_that.ok,_that.signup,_that.contact);case _:
@@ -217,11 +217,11 @@ return $default(_that.ok,_that.signup,_that.contact);case _:
 @JsonSerializable()
 
 class _Health implements Health {
-  const _Health({required this.ok, required this.signup, this.contact});
+  const _Health({required this.ok, @JsonKey(unknownEnumValue: Signup.closed) required this.signup, this.contact});
   factory _Health.fromJson(Map<String, dynamic> json) => _$HealthFromJson(json);
 
 @override final  bool ok;
-@override final  Signup signup;
+@override@JsonKey(unknownEnumValue: Signup.closed) final  Signup signup;
 @override final  String? contact;
 
 /// Create a copy of Health
@@ -259,7 +259,7 @@ abstract mixin class _$HealthCopyWith<$Res> implements $HealthCopyWith<$Res> {
   factory _$HealthCopyWith(_Health value, $Res Function(_Health) _then) = __$HealthCopyWithImpl;
 @override @useResult
 $Res call({
- bool ok, Signup signup, String? contact
+ bool ok,@JsonKey(unknownEnumValue: Signup.closed) Signup signup, String? contact
 });
 
 

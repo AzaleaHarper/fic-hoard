@@ -10,8 +10,13 @@ enum Signup { open, invite, closed }
 /// What `GET /v1/health` answers: that a Fic Hoard server is here.
 @freezed
 abstract class Health with _$Health {
-  const factory({required bool ok, required Signup signup, String? contact}) =
-      _Health;
+  const factory({
+    required bool ok,
+    // A way in that a newer server has and this app does not know: this
+    // app can only sign in there.
+    @JsonKey(unknownEnumValue: Signup.closed) required Signup signup,
+    String? contact,
+  }) = _Health;
 
   factory fromJson(Map<String, dynamic> json) => _$HealthFromJson(json);
 }
