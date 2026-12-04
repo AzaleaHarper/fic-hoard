@@ -3334,6 +3334,30 @@ abstract class AppLocalizations {
   /// **'Sign out of this app instead'**
   String get unreachableSignOutApp;
 
+  /// No description provided for @unreachableSignOutAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out without the server?'**
+  String get unreachableSignOutAsk;
+
+  /// No description provided for @unreachableSignOutDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{The fic downloaded to this phone is deleted.} other{The {count} fics downloaded to this phone are deleted.}}'**
+  String unreachableSignOutDownloads(int count);
+
+  /// No description provided for @unreachableSignOutUntold.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading done here that the server has not heard of yet is lost.'**
+  String get unreachableSignOutUntold;
+
+  /// No description provided for @unreachableSignOutYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out anyway'**
+  String get unreachableSignOutYes;
+
   /// No description provided for @pageTitle.
   ///
   /// In en, this message translates to:

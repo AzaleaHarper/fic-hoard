@@ -2495,6 +2495,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unreachableSignOutApp => 'Sign out of this app instead';
 
   @override
+  String get unreachableSignOutAsk => 'Sign out without the server?';
+
+  @override
+  String unreachableSignOutDownloads(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'The $count fics downloaded to this phone are deleted.',
+      one: 'The fic downloaded to this phone is deleted.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get unreachableSignOutUntold =>
+      'Reading done here that the server has not heard of yet is lost.';
+
+  @override
+  String get unreachableSignOutYes => 'Sign out anyway';
+
+  @override
   String pageTitle(String page) {
     return '$page · Fic Hoard';
   }

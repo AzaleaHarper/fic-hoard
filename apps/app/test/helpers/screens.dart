@@ -310,6 +310,19 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
       reader: keeping.phone!.reader,
     );
   },
+  'the server not answering, asked before signing out with downloads':
+      (tester) async {
+        final keeping = await showDownloaded(tester);
+        final hoard = keeping.hoard!..unreachable = true;
+        keeping.online = false;
+        await pumpApp(
+          tester,
+          hoard: hoard,
+          store: keeping.store,
+          reader: keeping.phone!.reader,
+        );
+        await press(tester, 'Sign out of this app instead');
+      },
   'account on a phone that keeps downloads': (tester) async {
     final hoard = FakeHoard();
     final store = await stockedPhone(hoard);

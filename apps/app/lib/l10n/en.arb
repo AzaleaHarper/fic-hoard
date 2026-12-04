@@ -1647,6 +1647,15 @@
   "noticeSignedOutUntoldApp": "Signed out of this app. The server could not be told: use \"Sign out everywhere else\" from another sign-in to be sure.",
   "unreachableSignOutBrowser": "Sign out of this browser instead",
   "unreachableSignOutApp": "Sign out of this app instead",
+  "unreachableSignOutAsk": "Sign out without the server?",
+  "unreachableSignOutDownloads": "{count, plural, =1{The fic downloaded to this phone is deleted.} other{The {count} fics downloaded to this phone are deleted.}}",
+  "@unreachableSignOutDownloads": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "unreachableSignOutUntold": "Reading done here that the server has not heard of yet is lost.",
+  "unreachableSignOutYes": "Sign out anyway",
   "pageTitle": "{page} · Fic Hoard",
   "@pageTitle": {
     "placeholders": {

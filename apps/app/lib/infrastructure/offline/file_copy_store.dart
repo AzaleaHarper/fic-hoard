@@ -47,8 +47,9 @@ class FileCopyStore implements CopyStore {
         try {
           final copy = KeptCopy.fromJson(jsonDecode(await file.readAsString()));
           if (copy != null) found.add(copy);
-        } on FormatException {
-          // (A copy that cannot be read is as good as not kept.)
+        } on Object {
+          // (A copy that cannot be read is as good as not kept; the others
+          // are still read.)
         }
       }
     }
@@ -78,6 +79,12 @@ class FileCopyStore implements CopyStore {
   Future<void> forget(WorkId fic) async {
     final folder = await _of(fic);
     if (folder.existsSync()) await folder.delete(recursive: true);
+  }
+
+  @override
+  Future<void> forgetAll() async {
+    final root = await _kept();
+    if (root.existsSync()) await root.delete(recursive: true);
   }
 
   /// Writes [what] (text as it is; anything else as JSON) whole or not at

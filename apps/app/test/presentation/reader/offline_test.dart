@@ -239,6 +239,38 @@ void main() {
     expect(find.text('Continue at chapter 5'), findsWidgets);
   });
 
+  testWidgets('signing out with the server not answering asks first, saying '
+      'the downloads are deleted; Cancel keeps them', (tester) async {
+    await hoardScreen(tester);
+    await manage(tester);
+    await download(tester);
+    expect(keeping.copies.kept, isNotEmpty);
+
+    hoard.unreachable = true;
+    await pumpApp(tester, hoard: hoard, store: store, reader: phone.reader);
+    await pressOn(tester, find.text('Sign out of this app instead'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Sign out without the server? The fic downloaded to this phone is '
+        'deleted.',
+      ),
+      findsOneWidget,
+    );
+    await pressOn(tester, find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(keeping.copies.kept, isNotEmpty);
+    expect(await store.read(StoreKey.token), isNotNull);
+
+    await pressOn(tester, find.text('Sign out of this app instead'));
+    await tester.pumpAndSettle();
+    await pressOn(tester, find.text('Sign out anyway'));
+    await tester.pumpAndSettle();
+    expect(keeping.copies.kept, isEmpty);
+    expect(await store.read(StoreKey.token), isNull);
+  });
+
   testWidgets('signing out takes the downloads off the phone with the rest '
       "of what is the reader's own", (tester) async {
     await hoardScreen(tester);

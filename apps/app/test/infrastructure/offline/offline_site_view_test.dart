@@ -41,6 +41,9 @@ class _Kept implements CopyStore {
   Future<void> keepChapter(WorkId fic, int here, String answer) async {}
   @override
   Future<void> forget(WorkId fic) async {}
+
+  @override
+  Future<void> forgetAll() async {}
 }
 
 class _Heard implements SiteEvents {

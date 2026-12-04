@@ -27,6 +27,9 @@ abstract interface class CopyStore {
 
   /// Forgets [fic]: what is known of it, and every chapter.
   Future<void> forget(WorkId fic);
+
+  /// Forgets every fic kept, and anything half kept: all of it.
+  Future<void> forgetAll();
 }
 
 /// Why a download stopped before the end.
@@ -144,17 +147,31 @@ class Downloads extends ChangeNotifier {
     await _store.forget(fic);
   }
 
-  /// Takes every fic off the phone: the reader whose they were signed
-  /// out.
+  /// Takes every fic off the phone, kept or half kept, known to this
+  /// queue or not (at a cold start it may not have read the phone yet):
+  /// the reader whose they were signed out. The download going on is
+  /// stopped and waited for first, so that nothing it writes comes back
+  /// after.
   Future<void> forgetAll() async {
-    for (final fic in {..._copies.keys, ..._queue, ?_current}) {
-      await forget(fic);
-    }
+    _queue.clear();
+    final current = _current;
+    if (current != null) _stopping.add(current);
+    await _idle?.future;
+    _copies.clear();
+    _troubles.clear();
+    _stopping.clear();
+    _loaded = true;
+    _changed();
+    await _store.forgetAll();
   }
+
+  /// Completes when the download going on has stopped.
+  Completer<void>? _idle;
 
   Future<void> _work() async {
     if (_working) return;
     _working = true;
+    final idle = _idle = Completer<void>();
     try {
       while (_queue.isNotEmpty && !_disposed) {
         final fic = _queue.removeFirst();
@@ -170,6 +187,8 @@ class Downloads extends ChangeNotifier {
       }
     } finally {
       _working = false;
+      _idle = null;
+      idle.complete();
     }
   }
 

@@ -41,6 +41,12 @@ class MemoryCopies implements CopyStore {
       (key, _) => key.startsWith('${fic.site}:${fic.siteWorkId}:'),
     );
   }
+
+  @override
+  Future<void> forgetAll() async {
+    kept.clear();
+    text.clear();
+  }
 }
 
 /// A phone that keeps fics for reading offline: its downloads read the

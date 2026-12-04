@@ -71,7 +71,6 @@ Future<void> main() async {
   // page inside it: its reader is kept told who is signed in.
   final shell = oldShellHere();
   if (shell != null) tellOldShell(session, shell);
-  unawaited(session.start());
   // Whatever on the device opens such an address: the browser, a site's
   // own app, the mail.
   Future<void> outside(Uri address) async {
@@ -100,6 +99,11 @@ Future<void> main() async {
   final offline = await offlineHere(
     window: site == null ? null : () => site().view,
   );
+  // Fics downloaded are one reader's own: they go whenever that reader is
+  // signed out, however it is found out, a cold start included. So this is
+  // in place before the session first asks the server anything.
+  offline?.belongsTo(session);
+  unawaited(session.start());
   final links = openedLinksHere();
   runApp(
     FicHoardApp(

@@ -138,6 +138,40 @@ void main() {
     expect(await store.read(StoreKey.token), isNull);
   });
 
+  test("what else is the reader's goes with a sign-in ended elsewhere, "
+      'found out at a cold start', () async {
+    final token = hoard.join('reader');
+    await store.write(StoreKey.server, 'https://hoard.example');
+    await store.write(StoreKey.token, token);
+    hoard.endSignIns();
+    var gone = 0;
+    final s = session()..alsoForget(() async => gone++);
+
+    await s.start();
+
+    expect(s.stage, SessionStage.signedOut);
+    expect(gone, 1);
+  });
+
+  test("what else is the reader's goes at a sign-out here, and not with a "
+      'server that does not answer', () async {
+    hoard.join('reader');
+    var gone = 0;
+    final s = session()..alsoForget(() async => gone++);
+    await s.start();
+    await s.chooseServer('hoard.example');
+    await s.signIn(username: 'reader', password: _password);
+    expect(gone, 0);
+
+    hoard.unreachable = true;
+    await s.retry();
+    expect(s.stage, SessionStage.unreachable);
+    expect(gone, 0, reason: 'a server not answering signs nobody out');
+
+    await s.signOutHere();
+    expect(gone, 1);
+  });
+
   test('a server that does not answer is not a sign-out', () async {
     final token = hoard.join('reader');
     await store.write(StoreKey.server, 'https://hoard.example');

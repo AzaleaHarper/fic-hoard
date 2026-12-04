@@ -122,6 +122,17 @@ class Session extends ChangeNotifier {
     StoreKey.outbox,
   ];
 
+  final _alsoForgotten = <Future<void> Function()>[];
+
+  /// Adds [what] to what goes from this device whenever the reader signs
+  /// out or is signed out, however that happens (here, elsewhere, found out
+  /// at a cold start): run inside the forgetting itself, so nothing that
+  /// listens late can miss it. Returns what takes it off again.
+  VoidCallback alsoForget(Future<void> Function() what) {
+    _alsoForgotten.add(what);
+    return () => _alsoForgotten.remove(what);
+  }
+
   /// True when a sign-in is kept on this device, good or not.
   bool get holdsSignIn => _api?.token != null;
 
@@ -337,6 +348,21 @@ class Session extends ChangeNotifier {
     _notice = notice;
     for (final key in _ofReader) {
       await _store.write(key, null);
+    }
+    for (final what in [..._alsoForgotten]) {
+      try {
+        await what();
+      } on Object catch (error, stack) {
+        // (Said, never swallowed: the rest still goes.)
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: error,
+            stack: stack,
+            library: 'session',
+            context: ErrorDescription('while forgetting a signed-out reader'),
+          ),
+        );
+      }
     }
     _become(SessionStage.signedOut);
   }

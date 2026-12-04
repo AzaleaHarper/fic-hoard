@@ -86,4 +86,37 @@ void main() {
     File('${home.path}/kept/ao3/4040/copy.json').writeAsStringSync('{ not');
     expect(await store.copies(), isEmpty);
   });
+
+  test('a copy whose file is of the wrong shape is left out, and the others '
+      'are still read', () async {
+    const other = WorkId(site: 'ffn', siteWorkId: '77');
+    await store.keep(copy(1));
+    await store.keep(
+      KeptCopy(
+        fic: other,
+        title: 'Paper Boats',
+        authors: const ['driftwood'],
+        chapters: const [],
+        keptAt: DateTime.utc(2026, 12, 3),
+      ),
+    );
+    File('${home.path}/kept/ao3/4040/copy.json').writeAsStringSync('[1, 2]');
+
+    final read = await store.copies();
+    expect(read.map((c) => c.fic), [other]);
+  });
+
+  test('everything forgotten: every copy, and what was half kept (a folder '
+      'with no copy.json, a file still beside its place)', () async {
+    await store.keepChapter(fic, 1, '{"told":"one"}');
+    await store.keep(copy(1));
+    const half = WorkId(site: 'ffn', siteWorkId: '77');
+    await store.keepChapter(half, 1, '{"told":"one"}');
+    File('${home.path}/kept/ffn/77/2.json.new').writeAsStringSync('{');
+
+    await store.forgetAll();
+
+    expect(Directory('${home.path}/kept').existsSync(), isFalse);
+    expect(await store.copies(), isEmpty);
+  });
 }

@@ -111,6 +111,9 @@ Future<Session> pumpApp(
     connect: (address) => server.client(server: address),
     home: inBrowser ? Uri.parse(phoneServer) : null,
   );
+  // (As the app is put together: downloads are the reader's before the
+  // session first asks the server anything.)
+  reader?.offline?.belongsTo(session);
   if (started) await session.start();
   whenStarted?.call();
   opened.clear();

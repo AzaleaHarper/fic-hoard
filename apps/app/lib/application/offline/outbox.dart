@@ -33,6 +33,13 @@ class Outbox {
   /// True when there is something not yet told the server.
   bool get holding => _reached.isNotEmpty || _places.isNotEmpty;
 
+  /// True when there is something not yet told the server, as kept on the
+  /// phone (read from it first, if it has not been).
+  Future<bool> untold() async {
+    await _load();
+    return holding;
+  }
+
   Future<void> _load() async {
     if (_loaded) return;
     _loaded = true;
@@ -73,11 +80,14 @@ class Outbox {
 
   /// Lets everything go, kept or not: the reader whose it was signed out
   /// (and what was kept for them on the phone went with them).
-  void clear() {
+  /// Forgets everything held, here and as kept on the phone (where
+  /// something may have been written since the sign-out began).
+  Future<void> clear() {
     _loaded = true;
     _reached.clear();
     _places.clear();
     _known.clear();
+    return _save();
   }
 
   Future<void> _save() => _store.write(

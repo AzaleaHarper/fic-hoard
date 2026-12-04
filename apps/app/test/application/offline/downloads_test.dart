@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/offline/chapter_fetcher.dart';
 import 'package:fic_hoard/application/offline/downloads.dart';
@@ -30,6 +32,9 @@ class _Kept implements CopyStore {
   final text = <String, String>{};
   bool full = false;
 
+  /// While set, a chapter being kept waits for it: a write under way.
+  Completer<void>? writing;
+
   @override
   Future<List<KeptCopy>> copies() async => kept.values.toList();
 
@@ -39,6 +44,7 @@ class _Kept implements CopyStore {
   @override
   Future<void> keepChapter(WorkId fic, int here, String answer) async {
     if (full) throw Exception('no room');
+    await writing?.future;
     text['${fic.site}:${fic.siteWorkId}:$here'] = answer;
   }
 
@@ -52,6 +58,12 @@ class _Kept implements CopyStore {
     text.removeWhere(
       (key, _) => key.startsWith('${fic.site}:${fic.siteWorkId}:'),
     );
+  }
+
+  @override
+  Future<void> forgetAll() async {
+    kept.clear();
+    text.clear();
   }
 }
 
@@ -197,6 +209,39 @@ void main() {
     await downloads.forget(id);
 
     expect(downloads.copyOf(id), isNull);
+    expect(kept.kept, isEmpty);
+    expect(kept.text, isEmpty);
+  });
+
+  test('the reader signed out: every fic goes, and the one being written '
+      'is waited for, so nothing it writes comes back after', () async {
+    postAll(1);
+    kept.writing = Completer<void>();
+    downloads.download(id);
+    await settled();
+    expect(downloads.running(id), isNotNull, reason: 'a write is under way');
+
+    final wiping = downloads.forgetAll();
+    await settled();
+    kept.writing!.complete();
+    await wiping;
+
+    expect(downloads.copies, isEmpty);
+    expect(kept.kept, isEmpty);
+    expect(kept.text, isEmpty);
+  });
+
+  test('the reader signed out before the phone was read (a cold start): '
+      'what is kept goes all the same', () async {
+    postAll(2);
+    downloads.download(id);
+    await settled();
+    expect(kept.kept, isNotEmpty);
+
+    // Started anew: nothing read from the phone yet.
+    final cold = Downloads(kept, site);
+    await cold.forgetAll();
+
     expect(kept.kept, isEmpty);
     expect(kept.text, isEmpty);
   });

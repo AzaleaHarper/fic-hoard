@@ -388,19 +388,10 @@ class _FicHoardAppState extends State<FicHoardApp> {
     backOutside: widget.openedLinks?.goBack,
   );
 
-  /// Whether someone was signed in, as the app last heard.
-  late bool _held = widget.session.holdsSignIn;
-
-  /// Downloads are one reader's own: they go with them when they sign
-  /// out (or are signed out), as the rest of what is theirs does.
-  void _signedOut() {
-    final held = widget.session.holdsSignIn;
-    if (_held && !held) {
-      _outbox?.clear();
-      unawaited(widget.reader?.offline?.downloads.forgetAll());
-    }
-    _held = held;
-  }
+  /// What was read offline and not yet told the server is one reader's
+  /// own: it goes when they are signed out, as the rest of what is theirs
+  /// does (downloads are forgotten by the session itself, see main).
+  late final VoidCallback _unforget;
 
   final _read = ReaderClosed();
 
@@ -456,7 +447,9 @@ class _FicHoardAppState extends State<FicHoardApp> {
     // A confirmation belongs to the screen it was earned on: it goes when
     // the reader goes elsewhere.
     _router.routeInformationProvider.addListener(_went);
-    widget.session.addListener(_signedOut);
+    _unforget = widget.session.alsoForget(() async {
+      await _outbox?.clear();
+    });
     // A link to a fic's page opened with the app, to start it or while it
     // is open, is read in it.
     widget.openedLinks?.listen(_takeOpened);
@@ -514,7 +507,7 @@ class _FicHoardAppState extends State<FicHoardApp> {
   @override
   void dispose() {
     _router.routeInformationProvider.removeListener(_went);
-    widget.session.removeListener(_signedOut);
+    _unforget();
     _read.dispose();
     _bars.dispose();
     _router.dispose();

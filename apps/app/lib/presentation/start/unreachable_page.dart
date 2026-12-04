@@ -7,6 +7,7 @@ import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/domain/offline/kept_copy.dart';
 import 'package:fic_hoard/domain/reader/story_site.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
+import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -53,7 +54,7 @@ class UnreachablePage extends StatelessWidget {
         // sign-in kept here can be put down without it.
         if (session.holdsSignIn)
           TextButton(
-            onPressed: session.busy ? null : session.signOutHere,
+            onPressed: session.busy ? null : () => _signOutHere(context),
             child: Text(
               session.choosesServer
                   ? words.unreachableSignOutApp
@@ -68,6 +69,32 @@ class UnreachablePage extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Signs out without the server: asked first when that loses something the
+/// server does not have (fics downloaded, reading not yet told it), saying
+/// what.
+Future<void> _signOutHere(BuildContext context) async {
+  final session = context.read<Session>();
+  final words = AppLocalizations.of(context);
+  final kept = context.read<OfflineDevice?>() == null
+      ? 0
+      : context.read<Downloads>().copies.length;
+  final untold = await context.read<Outbox?>()?.untold() ?? false;
+  if (!context.mounted) return;
+  if (kept > 0 || untold) {
+    final yes = await confirm(
+      context,
+      question: [
+        words.unreachableSignOutAsk,
+        if (kept > 0) words.unreachableSignOutDownloads(kept),
+        if (untold) words.unreachableSignOutUntold,
+      ].join(' '),
+      yes: words.unreachableSignOutYes,
+    );
+    if (!yes) return;
+  }
+  await session.signOutHere();
 }
 
 /// The fics downloaded to the phone, to read while the server does not
