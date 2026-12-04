@@ -117,10 +117,16 @@ class _PersonCard extends StatelessWidget {
     Future<void> act(
       String question,
       String yes,
-      Future<String> Function() action,
-    ) async {
+      Future<String> Function() action, {
+      bool loses = false,
+    }) async {
       final messenger = ScaffoldMessenger.of(context);
-      final sure = await confirm(context, question: question, yes: yes);
+      final sure = await confirm(
+        context,
+        question: question,
+        yes: yes,
+        loses: loses,
+      );
       if (!sure || !context.mounted) return;
       await attempt(context, () async {
         say(messenger, await action());
@@ -249,6 +255,7 @@ class _PersonCard extends StatelessWidget {
                                 await people.delete(person);
                                 return words.personDeleted(name);
                               },
+                              loses: true,
                             ),
                             child: Text(words.personDelete(name)),
                           ),
@@ -264,6 +271,7 @@ class _PersonCard extends StatelessWidget {
                                     invited: true,
                                   )).join(', '),
                                 ),
+                                loses: true,
                               ),
                               child: Text(
                                 words.personDeleteAll(name, person.invited),

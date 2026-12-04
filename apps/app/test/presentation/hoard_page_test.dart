@@ -539,6 +539,20 @@ void main() {
         ),
         findsOneWidget,
       );
+      // Red, as the button that asked is: not the green of going on.
+      final go = find.ancestor(
+        of: find.text('Unhoard').last,
+        matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+      );
+      final theme = Theme.of(tester.element(go));
+      expect(
+        tester
+            .widget<FilledButton>(go)
+            .style
+            ?.backgroundColor
+            ?.resolve(const {}),
+        theme.colorScheme.error,
+      );
       await press(tester, 'Cancel');
       expect(find.text('Paper Boats'), findsOneWidget);
 

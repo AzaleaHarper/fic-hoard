@@ -340,6 +340,7 @@ class _AccountPageState extends State<AccountPage> with Visits {
                       context,
                       question: words.tokenRemoveAsk(token.name),
                       yes: words.tokenRemove,
+                      loses: true,
                     );
                     if (!sure || !context.mounted) return;
                     await attempt(
@@ -439,6 +440,7 @@ class _AccountPageState extends State<AccountPage> with Visits {
                               context,
                               question: words.inviteWithdrawAsk,
                               yes: words.inviteWithdraw,
+                              loses: true,
                             );
                             if (!sure || !context.mounted) return;
                             await attempt(
@@ -585,6 +587,7 @@ class _AccountPageState extends State<AccountPage> with Visits {
                     context,
                     question: words.thisAppChangeAsk,
                     yes: words.thisAppChangeYes,
+                    loses: true,
                   );
                   if (!sure) return;
                   if (about.shell case final shell?) {

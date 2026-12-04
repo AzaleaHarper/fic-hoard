@@ -21,6 +21,8 @@ import 'package:material_ui/material_ui.dart';
 ///     the screen;
 ///   - a badge's count drawn too faintly on it to read (under 4.5:1: the
 ///     guidelines' own check does not look at badges);
+///   - a dialog that does not stand apart from the page dimmed behind it:
+///     neither its surface (1.5:1) nor an edge (3:1) sets it apart;
 ///   - in what a screen reader is told: a box to type into named only by
 ///     its hint ("Type a name"), which is gone once something is typed,
 ///     and which says nothing of what the box is for; a progress bar, a
@@ -106,6 +108,34 @@ List<String> wrongOnScreen(WidgetTester tester) {
     final ratio = contrast(ink, ground);
     if (ratio < 4.5) {
       wrong.add('a badge too faint to read: ${ratio.toStringAsFixed(2)}:1');
+    }
+  }
+
+  for (final element in find.byType(Dialog).evaluate()) {
+    final surface = find
+        .descendant(
+          of: find.byElementPredicate((each) => each == element),
+          matching: find.byType(Material),
+        )
+        .evaluate()
+        .firstOrNull
+        ?.widget;
+    if (surface is! Material || surface.color == null) continue;
+    final dimmed = Color.alphaBlend(
+      Colors.black54,
+      Theme.of(element).scaffoldBackgroundColor,
+    );
+    final side = switch (surface.shape) {
+      final OutlinedBorder shape when shape.side.style != BorderStyle.none =>
+        shape.side.color,
+      _ => null,
+    };
+    final apart = contrast(surface.color!, dimmed);
+    if (apart < 1.5 && (side == null || contrast(side, dimmed) < 3)) {
+      wrong.add(
+        'a dialog that does not stand apart from the page: '
+        '${apart.toStringAsFixed(2)}:1, no edge that shows',
+      );
     }
   }
 

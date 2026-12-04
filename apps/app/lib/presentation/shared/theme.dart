@@ -165,6 +165,19 @@ abstract final class AppTheme {
         backgroundColor: colors.brand,
         foregroundColor: colors.onBrand,
       ),
+      // A question asked over the page stands apart from it. (In the dark
+      // scheme the default surface is near the page's own colour, darker
+      // than the cards behind it, with no edge: the question read as if
+      // printed on the page.)
+      dialogTheme: DialogThemeData(
+        backgroundColor: brightness == Brightness.light
+            ? card
+            : const Color(0xFF2E2549),
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(Radius.circular(28)),
+          side: brightness == Brightness.light ? BorderSide.none : edge,
+        ),
+      ),
       cardTheme: CardThemeData(
         color: card,
         elevation: 0,

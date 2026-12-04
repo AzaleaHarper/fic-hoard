@@ -108,11 +108,15 @@ Future<T?> showAsked<T>(
 );
 
 /// Asks before something that cannot be taken back, or that does more than
-/// its button says. True when the reader went on.
+/// its button says. True when the reader went on. Where going on [loses]
+/// something (a fic from the hoard, an account, what is on the phone),
+/// its button is red, as the one that led here is: not the green of going
+/// on.
 Future<bool> confirm(
   BuildContext context, {
   required String question,
   required String yes,
+  bool loses = false,
 }) async {
   final words = AppLocalizations.of(context);
   final answer = await showAsked<bool>(
@@ -125,6 +129,12 @@ Future<bool> confirm(
           child: Text(words.cancel),
         ),
         FilledButton(
+          style: loses
+              ? FilledButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.error,
+                  foregroundColor: Theme.of(context).colorScheme.onError,
+                )
+              : null,
           onPressed: () => Navigator.of(context).pop(true),
           child: Text(yes),
         ),

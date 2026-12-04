@@ -91,6 +91,7 @@ Future<void> _signOutHere(BuildContext context) async {
         if (untold) words.unreachableSignOutUntold,
       ].join(' '),
       yes: words.unreachableSignOutYes,
+      loses: true,
     );
     if (!yes) return;
   }

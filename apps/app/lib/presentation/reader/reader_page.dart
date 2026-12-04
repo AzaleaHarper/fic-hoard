@@ -502,6 +502,7 @@ class _ReaderPageState extends State<ReaderPage>
       context,
       question: AppLocalizations.of(context).confirmUnhoard,
       yes: AppLocalizations.of(context).unhoard,
+      loses: true,
     );
     if (sure) await _reader?.unhoard();
   }

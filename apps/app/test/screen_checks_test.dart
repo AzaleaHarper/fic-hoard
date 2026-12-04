@@ -238,4 +238,37 @@ void main() {
       expect(wrongOnScreen(tester), faint ? hasLength(1) : isEmpty);
     }
   });
+
+  testWidgets('a dialog that does not stand apart from the page dimmed '
+      'behind it is found; one lighter than it, or with an edge, is not', (
+    tester,
+  ) async {
+    const page = Color(0xFF171226);
+    for (final (surface, edge, lost) in [
+      (page, null, true),
+      (const Color(0xFF3A2E57), null, false),
+      (page, const Color(0xFF7D7299), false),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(scaffoldBackgroundColor: page),
+          home: Scaffold(
+            body: Dialog(
+              backgroundColor: surface,
+              shape: RoundedRectangleBorder(
+                side: edge == null ? BorderSide.none : BorderSide(color: edge),
+              ),
+              child: const Text('Remove this token?'),
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        wrongOnScreen(tester),
+        lost ? hasLength(1) : isEmpty,
+        reason: '$surface $edge',
+      );
+    }
+  });
 }

@@ -517,6 +517,7 @@ class _Manage extends StatelessWidget {
               context,
               question: words.confirmUnhoard,
               yes: words.unhoard,
+              loses: true,
             );
             if (!sure || !context.mounted) return;
             await attempt(
