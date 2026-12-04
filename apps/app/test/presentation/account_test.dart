@@ -982,6 +982,8 @@ void main() {
       await reveal(tester, find.text('Read the licences'));
       await tester.tap(find.text('Read the licences'));
       await tester.pump();
+      // (Not pumpAndSettle: the licences go on loading out of sight, and it
+      // would wait for ever. Half a second draws the page.)
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.byType(LicensePage), findsOneWidget);

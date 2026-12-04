@@ -176,6 +176,10 @@ class FakeSite implements SiteView {
   /// [finish].
   bool slow = false;
 
+  /// A page that, once it has been looked at, goes on by itself to
+  /// another: a site's check before its list.
+  final goesOn = <Uri, Uri>{};
+
   /// True: the page cannot be looked at yet (its script is not in).
   bool blank = false;
 
@@ -271,6 +275,8 @@ class FakeSite implements SiteView {
         next: page.next,
       );
     }
+    final next = goesOn.remove(showing);
+    if (next != null) scheduleMicrotask(() => leaveFor(next));
     return page;
   }
 

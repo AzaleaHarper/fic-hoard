@@ -340,6 +340,8 @@ void main() {
     sites.asked.clear();
 
     final asked = discover.ask(const BrowseQuery(q: 'lantern'));
+    // By the clock, on purpose: the sites are NOT asked before the search
+    // has stayed as it is for 200 ms, which only time can show.
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(sites.asked, isEmpty);
     // (The catalogue is not kept waiting.)

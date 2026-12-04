@@ -150,6 +150,7 @@ void main() {
         const Color(0xFF7A1A14),
       );
 
+      // By the test's clock, on purpose: the message does NOT go by itself.
       await tester.pump(const Duration(minutes: 5));
       await tester.pumpAndSettle();
       expect(find.text(nothing), findsOneWidget);

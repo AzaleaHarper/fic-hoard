@@ -13,6 +13,8 @@ void main() {
     site = FakeSite();
     fetcher = HiddenChapterFetcher(
       () => site,
+      // (By the clock, on purpose: a page that does NOT finish is given up
+      // on after `within`, which only time can show.)
       within: const Duration(milliseconds: 300),
       settle: const Duration(milliseconds: 50),
     );

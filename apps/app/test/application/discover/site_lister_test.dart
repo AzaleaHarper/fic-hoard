@@ -3,8 +3,6 @@
 // stays is the answer; a page that never loads, a window that dies, and a
 // read overtaken by another are no answer.
 
-import 'dart:async';
-
 import 'package:fic_hoard/application/discover/site_lister.dart';
 import 'package:fic_hoard/domain/discover/on_the_sites.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
@@ -25,14 +23,19 @@ void main() {
     // (Each window made is kept, to be looked at.)
     lister = HiddenSiteLister(
       () {
-        final window = FakeSite()..pages.addAll(_pages);
+        final window = FakeSite()
+          ..pages.addAll(_pages)
+          ..goesOn.addAll(_goesOn);
         windows.add(window);
         return window;
       },
+      // (By the clock, on purpose: a page that does NOT finish is given up
+      // on after `within`, which only time can show.)
       within: const Duration(milliseconds: 400),
       settle: const Duration(milliseconds: 60),
     );
     _pages.clear();
+    _goesOn.clear();
   });
 
   test('a list is what it lists', () async {
@@ -53,16 +56,12 @@ void main() {
 
   test('a page that goes on by itself to the list is read there', () async {
     _pages[_checked] = listingOf([longWay]);
-    unawaited(
-      Future<void>.delayed(
-        const Duration(milliseconds: 20),
-        () => windows.single.leaveFor(_checked),
-      ),
-    );
+    _goesOn[_search] = _checked;
 
     final seen = await lister.read(_search);
 
     expect(seen, isA<ListingPage>());
+    expect(windows.single.history, [_search, _checked]);
   });
 
   test('a page that never loads is no answer', () async {
@@ -93,7 +92,9 @@ void main() {
       // (Given an hour: only the window's death can end this read in time.)
       final patient = HiddenSiteLister(
         () {
-          final window = FakeSite()..pages.addAll(_pages);
+          final window = FakeSite()
+            ..pages.addAll(_pages)
+            ..goesOn.addAll(_goesOn);
           windows.add(window);
           return window;
         },
@@ -149,3 +150,4 @@ void main() {
 }
 
 final _pages = <Uri, SitePage>{};
+final _goesOn = <Uri, Uri>{};

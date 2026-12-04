@@ -84,6 +84,8 @@ void main() {
       await reveal(tester, find.text('Manage people'));
       await tester.tap(find.text('Manage people'));
       await tester.pump();
+      // By the test's clock, on purpose: "Looking…" does NOT come while a
+      // list is already there.
       await tester.pump(const Duration(seconds: 1));
 
       // Not "Looking…": the list as it was.

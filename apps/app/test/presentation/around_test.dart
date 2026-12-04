@@ -79,6 +79,8 @@ void main() {
       await pumpApp(tester, hoard: hoard, store: phone);
       await readElsewhere();
 
+      // By the test's clock, on purpose: after a glance away, nothing is
+      // asked.
       await lookAway(tester, const Duration(seconds: 2));
 
       expect(
