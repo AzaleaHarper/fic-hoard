@@ -1,3 +1,4 @@
+import 'package:fic_hoard/presentation/shared/contrast.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -41,11 +42,19 @@ class FocusRingState extends State<FocusRing> {
   /// while there is none.
   Rect? get at => _at?.shift(_origin);
 
+  /// What the ring is drawn on, where that is known: the colour of what
+  /// the keyboard is on sits on. (Open to tests, with [colour].)
+  Color? get ground => _ground;
+
+  /// The colour the ring is drawn in.
+  Color get colour => _colour(context);
+
   // (Both as this widget sees them: from its own top left corner.)
   Rect? _at;
   Rect? _within;
   Offset _origin = Offset.zero;
   bool _light = false;
+  Color? _ground;
   bool _watching = false;
 
   @override
@@ -91,6 +100,7 @@ class FocusRingState extends State<FocusRing> {
     Rect? at;
     Rect? within;
     var light = false;
+    Color? ground;
     final me = context.findRenderObject();
     final origin = me is RenderBox && me.attached
         ? me.localToGlobal(Offset.zero)
@@ -110,6 +120,7 @@ class FocusRingState extends State<FocusRing> {
         at = on.rect
             .inflate(FocusRing.gap + FocusRing.width / 2)
             .shift(-origin);
+        ground = _groundOf(where);
         light = OnBrand.around(where);
         final list = Scrollable.maybeOf(where)?.context.findRenderObject();
         if (list is RenderBox && list.attached && list.hasSize) {
@@ -120,6 +131,7 @@ class FocusRingState extends State<FocusRing> {
     if (at == _at &&
         within == _within &&
         light == _light &&
+        ground == _ground &&
         origin == _origin) {
       return;
     }
@@ -128,18 +140,48 @@ class FocusRingState extends State<FocusRing> {
       _at = at;
       _within = within;
       _light = light;
+      _ground = ground;
     });
+  }
+
+  /// The colour of the surface nearest round [where] that has one: what a
+  /// ring round it is seen against.
+  static Color? _groundOf(BuildContext where) {
+    Color? found;
+    where.visitAncestorElements((element) {
+      final widget = element.widget;
+      final color = switch (widget) {
+        Material(type: != MaterialType.transparency, :final color?) => color,
+        ColoredBox(:final color) => color,
+        _ => null,
+      };
+      if (color != null && color.a == 1) {
+        found = color;
+        return false;
+      }
+      return true;
+    });
+    return found;
+  }
+
+  /// The theme's colour for the ring where it shows (3:1 against what it
+  /// is drawn on, as the guidelines ask); where it would not (the app's
+  /// dark bars, a message along the bottom, in the light scheme), light
+  /// or dark, whichever shows more.
+  Color _colour(BuildContext context) {
+    final colors = HoardColors.of(context);
+    if (_light) return colors.onBrand;
+    final usual = Theme.of(context).colorScheme.primary;
+    final ground = _ground;
+    if (ground == null || contrast(usual, ground) >= 3) return usual;
+    return contrast(colors.onBrand, ground) >= contrast(colors.brand, ground)
+        ? colors.onBrand
+        : colors.brand;
   }
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-    foregroundPainter: _Ring(
-      at: _at,
-      within: _within,
-      color: _light
-          ? HoardColors.of(context).onBrand
-          : Theme.of(context).colorScheme.primary,
-    ),
+    foregroundPainter: _Ring(at: _at, within: _within, color: _colour(context)),
     child: widget.child,
   );
 }

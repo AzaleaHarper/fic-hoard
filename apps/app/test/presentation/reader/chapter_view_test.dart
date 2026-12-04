@@ -8,6 +8,7 @@
 import 'dart:convert';
 
 import 'package:fic_hoard/domain/reader/chapter.dart';
+import 'package:fic_hoard/domain/reader/readable.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
 import 'package:fic_hoard/infrastructure/reader/chapter_reader.dart';
 import 'package:fic_hoard/presentation/reader/chapter_view.dart';
@@ -243,7 +244,7 @@ void main() {
           text:
               '<p>plain <b>bold</b> <i>italic</i> <u>under</u> <s>struck</s> '
               '<code>typed</code> <small>small</small> '
-              '<span style="color:#ff0000">red</span> '
+              '<span style="color:#b3261e">red</span> '
               '<span style="background-color:#ffff00">lit</span> '
               '<mark>marked</mark> <a href="https://example.org/">link</a></p>',
         ),
@@ -256,11 +257,47 @@ void main() {
       expect(styleOf(tester, 'struck').decoration, TextDecoration.lineThrough);
       expect(styleOf(tester, 'typed').fontFamily, 'Atkinson Hyperlegible Mono');
       expect(styleOf(tester, 'small').fontSize, closeTo(18 * 0.85, 0.01));
-      expect(styleOf(tester, 'red').color, const Color(0xFFFF0000));
+      expect(styleOf(tester, 'red').color, const Color(0xFFB3261E));
       expect(styleOf(tester, 'lit').backgroundColor, const Color(0xFFFFFF00));
       expect(styleOf(tester, 'marked').backgroundColor, isNotNull);
       expect(styleOf(tester, 'link').decoration, TextDecoration.underline);
       expect(styleOf(tester, 'link').color, const Color(0xFF1F6B48));
+    });
+
+    testWidgets("a writer's colour that would not read on the paper is "
+        'drawn as near it as reads, on whatever paper, and on a ground of '
+        "the writer's own", (tester) async {
+      const text =
+          '<p><span style="color:#b3261e">red</span> '
+          '<span style="color:#000080">navy</span> '
+          '<span style="color:#fff59d">pale</span></p>'
+          '<div style="background-color:#fff9c4"><p>Boxed.</p></div>';
+      double on(String words, int ground) => contrastOf(
+        styleOf(tester, words).color!.toARGB32() & 0xFFFFFF,
+        ground,
+      );
+
+      for (final kind in Paper.values) {
+        await _show(
+          tester,
+          _chapter(text: text),
+          look: TextLook(paper: kind),
+        );
+        final paper = PaperColours.of(kind, phoneIsDark: false).paper;
+        for (final words in ['red', 'navy', 'pale']) {
+          expect(
+            on(words, paper),
+            greaterThanOrEqualTo(4.5),
+            reason: '$words on ${kind.name}',
+          );
+        }
+        // The reader's own ink, on the writer's pale box.
+        expect(
+          on('Boxed.', 0xFFF9C4),
+          greaterThanOrEqualTo(4.5),
+          reason: 'in the box on ${kind.name}',
+        );
+      }
     });
 
     testWidgets('bold inside text that is bold already is heavier still', (

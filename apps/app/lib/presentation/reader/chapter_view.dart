@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:fic_hoard/application/reader/chapter_screen.dart';
 import 'package:fic_hoard/domain/reader/chapter.dart';
+import 'package:fic_hoard/domain/reader/readable.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/reader/reader_fonts.dart';
@@ -442,6 +443,8 @@ class _Setting {
        quiet = Color(0xFF000000 | colours.quiet),
        rule = Color(0xFF000000 | colours.rule),
        link = Color(0xFF000000 | colours.link),
+       paper = colours.paper,
+       ground = colours.paper,
        beside = false,
        _scale = 1;
 
@@ -455,12 +458,33 @@ class _Setting {
       quiet = of.quiet,
       rule = of.rule,
       link = of.link,
+      paper = of.paper,
+      ground = of.ground,
       beside = true,
       _scale = 0.92;
+
+  new _on(_Setting of, this.ground)
+    : look = of.look,
+      words = of.words,
+      onLink = of.onLink,
+      pictureOf = of.pictureOf,
+      drawingOf = of.drawingOf,
+      ink = of.ink,
+      quiet = of.quiet,
+      rule = of.rule,
+      link = of.link,
+      paper = of.paper,
+      beside = of.beside,
+      _scale = of._scale;
 
   /// This, for what is beside the text and not of it (a writer's note):
   /// a little smaller and quieter.
   late final aside = _Setting._aside(this);
+
+  /// This, for what sits on a ground the writer gave it (a box, a cell):
+  /// [behind], where the reader has the writer's colours.
+  _Setting on(int? behind) =>
+      behind == null || !look.colours ? this : _Setting._on(this, behind);
 
   /// True for what is beside the text.
   final bool beside;
@@ -476,6 +500,25 @@ class _Setting {
   final Color quiet;
   final Color rule;
   final Color link;
+
+  /// The paper the chapter is on, and what this part of it is drawn on
+  /// (the paper, or a ground of the writer's): as `0xRRGGBB`.
+  final int paper;
+  final int ground;
+
+  /// [chosen] (null: the ink) as it is drawn on [on] (null: on [ground]):
+  /// where it would not read there, as near to it as reads (a writer's
+  /// colours were chosen for one paper, not for all). Null where that is
+  /// just the ink on the paper.
+  Color? readable(Color? chosen, {int? on}) {
+    final under = on ?? ground;
+    if (chosen == null && under == paper) return null;
+    final colour = (chosen ?? ink).toARGB32() & 0xFFFFFF;
+    final drawn = readableOn(colour, under);
+    return drawn == colour && chosen != null
+        ? chosen
+        : Color(0xFF000000 | drawn);
+  }
 
   /// The height of the letters: what every other measure is against.
   double get em => look.size * _scale;
@@ -656,8 +699,9 @@ class _Blocks extends StatelessWidget {
     );
   }
 
-  Widget _inside(List<Block> text, {int? listsDeep}) =>
-      _Blocks(text, set, listsDeep: listsDeep ?? this.listsDeep);
+  /// [text], inside this; on a ground of the writer's, where [on] is one.
+  Widget _inside(List<Block> text, {int? listsDeep, int? on}) =>
+      _Blocks(text, set.on(on), listsDeep: listsDeep ?? this.listsDeep);
 
   Widget _block(Block block) => switch (block) {
     Paragraph(:final text, :final sits, :final rightToLeft, :final loose) =>
@@ -711,7 +755,7 @@ class _Blocks extends StatelessWidget {
       ),
     ),
     Group(:final text, :final behind, :final rightToLeft) => _group(
-      _inside(text),
+      _inside(text, on: behind),
       behind: behind,
       rightToLeft: rightToLeft,
     ),
@@ -973,13 +1017,16 @@ class _LinesState extends State<_Lines> {
           fontStyle: how.italic ? FontStyle.italic : null,
           fontFamily: how.code ? ReaderFonts.code.family : null,
           fontSize: how.size == 1 && scale == 1 ? null : size,
-          color: link != null
-              ? set.link
-              : set.look.colours && how.colour != null
-              ? Color(0xFF000000 | how.colour!)
-              : how.quiet
-              ? set.quiet
-              : null,
+          color: set.readable(
+            link != null
+                ? set.link
+                : set.look.colours && how.colour != null
+                ? Color(0xFF000000 | how.colour!)
+                : how.quiet
+                ? set.quiet
+                : null,
+            on: set.look.colours ? how.behind : null,
+          ),
           backgroundColor: set.look.colours && how.behind != null
               ? Color(0xFF000000 | how.behind!)
               : how.marked
@@ -1242,7 +1289,7 @@ class _GridBox extends StatelessWidget {
                 horizontal: 0.5 * set.em,
                 vertical: 0.3 * set.em,
               ),
-              child: _Blocks(cell.text, set, closed: true),
+              child: _Blocks(cell.text, set.on(behind), closed: true),
             ),
           ),
         );

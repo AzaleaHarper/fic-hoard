@@ -1,5 +1,6 @@
 import 'dart:ui' show CheckedState, Tristate;
 
+import 'package:fic_hoard/presentation/shared/contrast.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -119,14 +120,6 @@ List<String> wrongOnScreen(WidgetTester tester) {
     }
   }
   return wrong;
-}
-
-/// How far apart [a] and [b] are to the eye, as the guidelines measure it
-/// (1: the same; 21: black on white).
-double contrast(Color a, Color b) {
-  final (light, dark) = (a.computeLuminance(), b.computeLuminance());
-  final (high, low) = light > dark ? (light, dark) : (dark, light);
-  return (high + 0.05) / (low + 0.05);
 }
 
 /// A value's own name where words were meant: all there is to a piece of
