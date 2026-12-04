@@ -33,6 +33,12 @@ const _domain = {
   'offline': {'work'},
 };
 
+/// What a line of Dart imports or exports. (A file chosen by platform may
+/// stand on the same line as the import, or on a line of its own.)
+final _named = RegExp(
+  r'''(?:^\s*(?:import|export)|if \(dart\.library\.[a-z_.]+\))\s+['"]([^'"]+)['"]''',
+);
+
 /// The files of `lib` that are ours to lay out, and what each imports.
 Map<String, List<String>> _imports() => {
   for (final file in Directory('lib').listSync(recursive: true))
@@ -43,13 +49,22 @@ Map<String, List<String>> _imports() => {
         !file.path.startsWith('lib/generated/'))
       file.path.substring('lib/'.length): [
         for (final line in file.readAsLinesSync())
-          ...RegExp(
-            r'''^\s*(?:import|export|if \(dart\.library\.[a-z_.]+\))\s+['"]([^'"]+)['"]''',
-          ).allMatches(line).map((found) => found.group(1)!),
+          ..._named.allMatches(line).map((found) => found.group(1)!),
       ],
 };
 
 const _ours = 'package:fic_hoard/';
+
+/// The parts of Dart itself that touch nothing outside the program: no
+/// files, no network, no browser, no screen.
+const _plainDart = [
+  'dart:async',
+  'dart:collection',
+  'dart:convert',
+  'dart:core',
+  'dart:math',
+  'dart:typed_data',
+];
 
 void main() {
   final imports = _imports();
@@ -88,7 +103,7 @@ void main() {
 
   test('the domain is plain Dart, and knows only itself', () {
     const plain = [
-      'dart:',
+      ..._plainDart,
       '${_ours}domain/',
       'package:freezed_annotation/',
       'package:diacritic/',
@@ -121,7 +136,7 @@ void main() {
   test('the application is built on the domain alone: no screens, no '
       'network, no storage', () {
     const known = [
-      'dart:',
+      ..._plainDart,
       '${_ours}domain/',
       '${_ours}application/',
       // For telling whoever listens that something changed.
@@ -145,19 +160,51 @@ void main() {
 
   test('the screens never reach for the infrastructure: no network, no '
       'storage, no files of their own', () {
-    const beneath = [
-      '${_ours}infrastructure/',
-      'package:http/',
-      'package:shared_preferences/',
-      'package:flutter_secure_storage/',
-      'package:file_selector/',
-      'package:web/',
-      'dart:io',
-      'dart:js_interop',
+    // What the screens are drawn with; anything more (a web view, a way to
+    // open a link, the network, storage) is the infrastructure's.
+    const drawnWith = [
+      ..._plainDart,
+      '${_ours}domain/',
+      '${_ours}application/',
+      '${_ours}presentation/',
+      '${_ours}generated/',
+      // (The screens put together, and their addresses: no infrastructure.)
+      '${_ours}app.dart',
+      'package:flutter/',
+      'package:flutter_svg/',
+      'package:go_router/',
+      'package:intl/',
+      'package:material_ui/',
+      'package:provider/',
     ];
     expect(
-      strays('presentation', (import) => !beneath.any(import.startsWith)),
+      strays('presentation', (import) => drawnWith.any(import.startsWith)),
       isEmpty,
+    );
+    // Nor by way of the screens put together: only main.dart builds the
+    // infrastructure.
+    expect(
+      imports['app.dart']!.where(
+        (import) =>
+            import.startsWith('${_ours}infrastructure/') ||
+            !drawnWith.any(import.startsWith) &&
+                !import.startsWith('package:flutter_localizations/'),
+      ),
+      isEmpty,
+    );
+  });
+
+  test("a file chosen by platform is seen, on the import's line or its "
+      'own', () {
+    expect(
+      [
+        for (final line in [
+          "import 'a.dart' if (dart.library.io) 'b.dart';",
+          "    if (dart.library.js_interop) 'c.dart';",
+        ])
+          ..._named.allMatches(line).map((m) => m.group(1)),
+      ],
+      ['a.dart', 'b.dart', 'c.dart'],
     );
   });
 }
