@@ -120,8 +120,7 @@ void main() {
     expect(keeping.asked, isEmpty);
 
     // There is no site's page to look at: its menu does not offer one.
-    await tester.tapAt(tester.getRect(find.byType(ChapterView)).center);
-    await tester.pumpAndSettle();
+    await touchPage(tester);
     expect(find.text('View site page'), findsNothing);
     expect(find.text('Open in browser'), findsNothing);
   });
@@ -211,17 +210,14 @@ void main() {
     await seconds(tester, 1);
     expect(find.text('The kept text of chapter 4.'), findsOneWidget);
     // (What the hoard said of the fic is what the phone kept.)
-    await tester.tapAt(tester.getRect(find.byType(ChapterView)).center);
-    await tester.pumpAndSettle();
+    await touchPage(tester);
     expect(find.text('Hoarded: Reading · chapter 3 of 7'), findsOneWidget);
-    await tester.tapAt(tester.getRect(find.byType(ChapterView)).center);
-    await tester.pumpAndSettle();
+    await touchPage(tester);
 
     await tester.drag(find.byType(ChapterView), const Offset(0, -30000));
     await tester.pumpAndSettle();
     await seconds(tester, 5);
-    await tester.tapAt(tester.getRect(find.byType(ChapterView)).center);
-    await tester.pumpAndSettle();
+    await touchPage(tester);
     expect(find.text('Chapter 4 of 7 marked read.'), findsOneWidget);
     // (Kept on the phone to tell the server.)
     expect(await store.read(StoreKey.outbox), contains('"chapter":4'));

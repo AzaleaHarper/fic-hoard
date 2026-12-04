@@ -20,6 +20,10 @@ import 'helpers/screen_checks.dart';
 import 'helpers/screens.dart';
 
 void main() {
+  test('every screen says what shows it is that screen', () {
+    expect(screenSays.keys.toList(), screens.keys.toList());
+  });
+
   for (final MapEntry(key: name, value: show) in screens.entries) {
     for (final device in devices.keys) {
       for (final brightness in Brightness.values) {
@@ -33,6 +37,11 @@ void main() {
           final handle = tester.ensureSemantics();
 
           await show(tester);
+          expect(
+            find.text(screenSays[name]!, findRichText: true),
+            findsWidgets,
+            reason: 'not the screen named "$name"',
+          );
 
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
           await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));

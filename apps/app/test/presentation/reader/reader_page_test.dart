@@ -87,11 +87,6 @@ void main() {
       held(hoard, store, idOf(fic));
 
   /// Touches the chapter where nothing on it is to be pressed.
-  Future<void> touchPage(WidgetTester tester) async {
-    await tester.tapAt(tester.getRect(find.byType(ChapterView)).center);
-    await tester.pumpAndSettle();
-  }
-
   /// Moves the chapter a little under a finger, as someone reading does.
   Future<void> readOn(WidgetTester tester) async {
     await tester.drag(find.byType(ChapterView), const Offset(0, -60));

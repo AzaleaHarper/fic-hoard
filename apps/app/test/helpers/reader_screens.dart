@@ -250,10 +250,7 @@ Future<void> showReader(
     await tester.drag(find.byType(ChapterView), const Offset(0, -140));
     await tester.pumpAndSettle();
   }
-  if (touched) {
-    await tester.tapAt(tester.getRect(find.byType(ChapterView)).center);
-    await tester.pumpAndSettle();
-  }
+  if (touched) await touchPage(tester);
   for (final label in presses) {
     final words = find.text(label);
     await pressOn(

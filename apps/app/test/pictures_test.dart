@@ -43,6 +43,11 @@ void main() {
             }
           });
           await tester.pumpAndSettle();
+          expect(
+            find.text(screenSays[name]!, findRichText: true),
+            findsWidgets,
+            reason: 'not the screen named "$name"',
+          );
           expect(wrongOnScreen(tester), isEmpty);
 
           final view = tester.binding.renderViews.single;

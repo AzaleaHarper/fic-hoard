@@ -71,3 +71,31 @@ bool wordsChosen(WidgetTester tester) => tester
       ),
     )
     .any((words) => words.selections.any((chosen) => !chosen.isCollapsed));
+
+/// Touches the chapter where nothing on it is to be pressed, as a reader
+/// does to bring the menu: its middle, or, where that is a button (the
+/// middle of a short chapter on a wide screen), the nearest place above or
+/// below that is not.
+Future<void> touchPage(WidgetTester tester) async {
+  final page = tester.getRect(find.byType(ChapterView));
+  final pressable = [
+    for (final element
+        in find
+            .byWidgetPredicate(
+              (widget) =>
+                  widget is ButtonStyleButton ||
+                  widget is InkWell ||
+                  widget is IconButton,
+            )
+            .hitTestable()
+            .evaluate())
+      tester.getRect(find.byElementPredicate((each) => each == element)),
+  ];
+  final at = [
+    for (var step = 0; step < 10; step++)
+      for (final way in [1, -1])
+        page.center + Offset(0, way * step * page.height / 20),
+  ].firstWhere((point) => !pressable.any((rect) => rect.contains(point)));
+  await tester.tapAt(at);
+  await tester.pumpAndSettle();
+}

@@ -666,6 +666,194 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
   },
 };
 
+/// Words each screen of [screens] shows, and the fewest others do: an entry
+/// that ends anywhere else (a spinner, an empty page, the screen before)
+/// is found out before its screen is checked.
+final screenSays = <String, String>{
+  'the reader view': '“I could,” she agreed. She did not intend to.',
+  'the reader view, the end of a chapter': 'End of chapter 3 of 12',
+  'the reader view, sepia and Literata':
+      '“I could,” she agreed. She did not intend to.',
+  'the reader view, black and OpenDyslexic, justified':
+      '“I could,” she agreed. She did not intend to.',
+  'the reader view, a table and the rarer things':
+      'LOW  06:10  bar shows\nHIGH 12:25  bar under',
+  'the reader view, the rarer things further down': 'End of chapter 4 of 12',
+  'the reader view, how the text looks': 'How the text looks',
+  'the reader view, choosing a typeface':
+      'Heavy at the bottom; some dyslexic readers find it easier.',
+  'the reader, a chapter of a fic in the hoard':
+      'Paragraph 2. It went on raining over the harbour, and the '
+      'ledger stayed open on the desk where it had been left.',
+  'the reader, the first chapter read on a phone':
+      "Touch the page for the menu: text, the site's page, closing the "
+      'reader and more.',
+  'the reader, the menu over a chapter': 'View site page',
+  'the reader, a chapter marked read': 'Chapter 4 of 7 marked read.',
+  'the reader, on a phone whose web view is too old':
+      'Update Android System WebView',
+  'the reader, a fic not in the hoard':
+      'Unhoarded: this fic is not in your hoard.',
+  'the reader, nobody signed in':
+      'Sign in to Fic Hoard to keep your place here.',
+  'the reader, adjusting the text': 'How the text looks',
+  'the reader, the site’s own page': 'Use reader view',
+  'the reader, the menu over the site’s own page': 'Use reader view',
+  'the reader, a list of fics on its site':
+      '2 of the 5 fics on this page are hoarded.',
+  'the reader, choosing a shelf for a list of fics':
+      'Put on Waiting until it is finished',
+  'the first screen': 'Keep track of the fics you are reading.',
+  'choosing a server': 'Server address',
+  'choosing a server, refused': 'Enter the address first.',
+  'signing in': 'New here? Create an account',
+  'signing in, refused': 'Fill in every box first.',
+  'signing in, in a browser': 'New here? Create an account',
+  'signing in, after signing out while the server did not answer':
+      'Signed out of this app. The server could not be told: use "Sign '
+      'out everywhere else" from another sign-in to be sure.',
+  'a server that does not answer, in a browser':
+      'Sign out of this browser instead',
+  'home with an empty hoard, in a browser':
+      'On a phone: install this app from your browser menu, then use '
+      'Share on any fic page.',
+  'creating an account by invite': 'This server is invite-only for now.',
+  'creating an account by invite, refused':
+      'That invite code is not valid, or has been used.',
+  'creating an account from an invite link, in a browser':
+      'You have been invited. Choose a username and password to start.',
+  'signing in to a closed server':
+      'This server is not taking new accounts. To get one, ask the '
+      'person who runs it.',
+  'a server that does not answer': 'Sign out of this app instead',
+  'the place at /, hoard empty': 'Hoard your first fic',
+  'the place at /discover, hoard empty':
+      'Hoard a few fics you like first: suggestions are built from '
+      'your shelves.',
+  'the place at /hoard, hoard empty':
+      'Your hoard is empty. Every dragon starts with one.',
+  'the place at /account, hoard empty': 'Signed in here only.',
+  'the hoard, a link just shared to the app':
+      'Not started · 20 chapters · 90,000 words',
+  'the hoard, something shared that had no link':
+      'There was no fic link in what was shared.',
+  'the place at /, fics shaped like real ones':
+      'Nothing new. Fics on your shelves appear here when they get new '
+      'chapters or are completed.',
+  'the place at /hoard, fics shaped like real ones': 'Reading  1',
+  'the place at /discover, fics shaped like real ones':
+      'AO3 · Words: 302,117 · Chapters: 64/80',
+  'the place at /discover/browse, fics shaped like real ones':
+      'Browse Marvel Cinematic Universe',
+  'Browse, searching the sites with the catalogue':
+      'FanFiction.Net: 1 fic, all it has',
+  'Browse, most liked first: each site by its own count':
+      'Most liked (kudos, favs)',
+  'Browse on a phone, nothing typed: the newest updates everywhere':
+      'Browse Marvel Cinematic Universe',
+  'Browse, a site that lists nothing and one that does not answer':
+      'Open Archive of Our Own’s search',
+  'Browse, a story forum searched too': 'SpaceBattles: 1 fic, all it has',
+  "Browse, a story forum's fic in the list":
+      'Ba Sing Se, after. Zuko learns to make tea again.',
+  'the hoard, a fic shaped like a real one opened under Manage':
+      'Aizawa Shouta | Eraserhead/Yamada Hizashi | Present Mic',
+  'home with a hoard': 'In progress · updated 2 weeks ago (Jun 1, 2026)',
+  'home, further down': 'Just finished: want more like it?',
+  'the hoard': 'You finished it Jun 13, 2026 · 3 chapters · 9,800 words',
+  'the hoard, filters open and nothing matching':
+      'No fics match your search and filters.',
+  'a finished fic being managed':
+      'More like this because of its… (tick none for all of it)',
+  'a fic being read, managed, further down': 'Sherlock Holmes/John Watson',
+  'a fic being read, downloaded to the phone, under Manage':
+      'Downloaded: 7 chapters, Jun 15, 2026',
+  'a fic downloading': 'Downloading: 2 of 7 chapters',
+  'a downloaded fic read with no connection': 'The kept text of chapter 4.',
+  'the server not answering, fics downloaded to the phone':
+      'Downloaded to this phone',
+  'the server not answering, asked before signing out with '
+          'downloads':
+      'Sign out anyway',
+  'account on a phone that keeps downloads': 'Keep my Reading shelf downloaded',
+  'hoarding a fic':
+      'Any page of the fic on Archive of Our Own or FanFiction.Net.',
+  'hoarding a fic, refused':
+      'That is not the link of a fic on Archive of Our Own or '
+      'FanFiction.Net. Check it and try again.',
+  'importing': 'Check the list',
+  'importing, a list checked':
+      '1 more is already in your hoard and will not be touched.',
+  'importing, done, and the lists on Archive of Our Own':
+      'Fics you set aside. "To read" is the shelf for these.',
+  'discover, what is suggested': '2 suggestions',
+  'discover, the details of a fic':
+      "The summary is the author's own, as posted.",
+  'discover, a fic hoarded and one steered': 'Hoarded: To read',
+  'discover, what steers suggestions':
+      'Less like this (only its pairing, tropes and tags)',
+  'discover, nothing to suggest':
+      'Nothing to suggest yet. Suggestions are chosen from fics this '
+      'server has seen (4 fics so far) that share something with your '
+      'shelves. It learns about more fics as you browse with the '
+      'browser script.',
+  'discover, suggestions that could not be fetched':
+      'Could not load this list: The server did not answer. Check your '
+      'connection and try again.',
+  'the place at /discover, a long list, at its end': 'That is all of them.',
+  'the place at /discover/browse, a long list, at its end':
+      'In progress · updated 3 years ago · may be abandoned',
+  'discover, the catalogue': 'Browse Les Misérables - Victor Hugo',
+  'discover, the catalogue searched':
+      'Sherlock Holmes/John Watson · Slow Burn · Hurt/Comfort',
+  'discover, the search tips':
+      'tag:"slow burn" -tag:angst  with one tag and without another',
+  'discover, a fandom to choose': 'Sherlock Holmes - Arthur Conan Doyle (3)',
+  'discover, the filter string offering keys':
+      'teen, mature, …; several: teen,mature',
+  'discover, the filter string offering fandoms': '1 fic',
+  'discover, the filters with things chosen': 'Filters (3 chosen)',
+  'discover, the filters further down': 'Filters (6 chosen)',
+  'discover, nothing matches': 'Nothing unhoarded matches.',
+  'account, a connection code made':
+      'Your connection code. It is not shown again.',
+  'account, a device token made': 'Last used Jun 15, 2026',
+  'account, asked before removing a token':
+      'Remove the token "Kobo bridge"? The device using it will stop '
+      'syncing.',
+  'account, invites': 'Send this link. It is not shown again.',
+  'account, the password and the data':
+      'Everything this server holds about you, as one file.',
+  'account, a password too short': 'A password needs 10 or more characters.',
+  'account, the ways out': 'Delete my account',
+  'account, asked before another server': 'Disconnect',
+  'account, asked before deleting': 'Delete your account?',
+  'account, deleting refused': 'Wrong password.',
+  'account, of someone who runs the server': 'Signed in as keeper',
+  'account, of someone who runs the server, the ways out':
+      'Your account helps run this server, so it cannot be deleted '
+      "here: take it off the server's admin list first.",
+  'account, signed in elsewhere too': 'Sign out everywhere else',
+  'account, that could not be loaded':
+      'Could not load your account: The server did not answer. Check '
+      'your connection and try again.',
+  'people': 'Manage ash',
+  'people, what can be done to one':
+      'Delete wren and the 2 people they invited',
+  'people, asked before deleting with everyone let in':
+      'Delete wren AND the 2 people they invited (directly or through '
+      'others)? All of their data is erased. This cannot be undone.',
+  'people, refused':
+      'Could not load the list: Only the people who run this server '
+      'can do that.',
+  'privacy': 'The names you gave them and when each was last used.',
+  'privacy, who to ask': 'The names you gave them and when each was last used.',
+  'privacy, before signing in': 'Go back to sign in',
+  'a hoard that could not be fetched':
+      'Your hoard could not be fetched. The server did not answer. '
+      'Check your connection and try again.',
+};
+
 /// Discover, for a reader with a hoard, on a server that has seen fics
 /// they do not have. [first] is what they did before opening the app.
 Future<void> _discover(

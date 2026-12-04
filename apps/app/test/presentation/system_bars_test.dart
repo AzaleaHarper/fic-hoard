@@ -119,8 +119,7 @@ void main() {
     expect(style(tester).statusBarIconBrightness, Brightness.dark);
     expect(tester.getRect(find.byType(ChapterView)).top, 24);
 
-    await tester.tapAt(tester.getRect(find.byType(ChapterView)).center);
-    await tester.pumpAndSettle();
+    await touchPage(tester);
     await press(tester, 'View site page');
     await tester.pumpAndSettle();
     expect(behind(tester), _brand);
@@ -186,16 +185,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(asked.last, away);
 
-    await tester.tapAt(tester.getRect(find.byType(ChapterView)).center);
-    await tester.pumpAndSettle();
+    await touchPage(tester);
     expect(shown(asked.last), isTrue, reason: asked.last);
 
-    await tester.tapAt(tester.getRect(find.byType(ChapterView)).center);
-    await tester.pumpAndSettle();
+    await touchPage(tester);
     expect(asked.last, away);
 
-    await tester.tapAt(tester.getRect(find.byType(ChapterView)).center);
-    await tester.pumpAndSettle();
+    await touchPage(tester);
     await press(tester, 'Close reader');
     await tester.pumpAndSettle();
     expect(shown(asked.last), isTrue, reason: asked.last);
