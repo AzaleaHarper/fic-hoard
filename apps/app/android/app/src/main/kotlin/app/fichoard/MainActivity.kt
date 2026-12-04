@@ -132,18 +132,30 @@ class MainActivity : FlutterActivity() {
                 // The app's own folder on the phone, which nothing else can read: where downloaded
                 // fics are kept.
                 "home" -> result.success(filesDir.absolutePath)
-                // Whether the phone is on a connection at all.
+                // Whether the phone is on a connection that reaches the sites (see Connection).
                 "online" -> {
-                    val connections = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-                    val now = connections.getNetworkCapabilities(connections.activeNetwork)
-                    result.success(now != null && now.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
+                    val now = connectionNow()
+                    result.success(
+                        now != null && Connection.online(
+                            internet = now.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+                            validated = now.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+                            captivePortal = now.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
+                            vpn = now.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
+                        ),
+                    )
                 }
-                // Whether the phone is on a connection that costs nothing to use (Wi-Fi, as a rule).
+                // Whether it is also one that costs nothing to use (Wi-Fi, as a rule).
                 "unmetered" -> {
-                    val connections = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-                    val now = connections.getNetworkCapabilities(connections.activeNetwork)
-                    result.success(now != null && now.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                        now.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
+                    val now = connectionNow()
+                    result.success(
+                        now != null && Connection.unmetered(
+                            internet = now.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+                            validated = now.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+                            captivePortal = now.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
+                            vpn = now.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
+                            notMetered = now.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
+                        ),
+                    )
                 }
                 "save" -> {
                     val name = call.argument<String>("name")
@@ -186,6 +198,11 @@ class MainActivity : FlutterActivity() {
     }
 
     /** The link [intent] opens with the app, taken out of it: a link is opened once. */
+    private fun connectionNow(): NetworkCapabilities? {
+        val connections = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        return connections.getNetworkCapabilities(connections.activeNetwork)
+    }
+
     private fun link(intent: Intent?, again: Boolean): String? {
         if (intent == null) return null
         val address = Opened.linkOf(intent.action, intent.dataString, again)
