@@ -13,6 +13,7 @@ import 'package:fic_hoard/domain/discover/catalogue.dart';
 import 'package:fic_hoard/domain/discover/filters.dart';
 import 'package:fic_hoard/domain/discover/on_the_sites.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
+import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -393,4 +394,149 @@ void main() {
       );
     },
   );
+
+  test('in another order, each place is asked for its list in that order, '
+      'and the one list is in it too; a place that cannot sort that way '
+      'says so and holds nothing back', () async {
+    server.observe({..._lantern('ao3', '901', '2026-05-01'), 'likes': 50});
+    final liked = listingIn('ao3', 'lantern', order: BrowseOrder.liked);
+    expect(
+      liked.address!.queryParameters['work_search[sort_column]'],
+      'kudos_count',
+    );
+    sites.put(
+      liked.address!,
+      listingOf([
+        {..._lantern('ao3', '911', '2026-01-01'), 'likes': 900},
+        {..._lantern('ao3', '912', '2026-06-01'), 'likes': 10},
+      ]),
+    );
+    await discover.visit(_browse);
+    sites.asked.clear();
+
+    await discover.ask(
+      const BrowseQuery(q: 'lantern', sort: BrowseOrder.liked),
+    );
+
+    // FanFiction.Net's search sorts by date alone: it is not asked.
+    expect(sites.asked, [liked.address]);
+    expect(run('ffn').why, NotAsked.datesOnly);
+    expect(titles(), ['Lantern 911', 'Lantern 901', 'Lantern 912']);
+  });
+
+  test('FanFiction.Net, with a fandom chosen and nothing typed, is read from '
+      "the fandom's own page in the order chosen: found in the site's own "
+      'lists of fandoms, the likeliest first, and remembered', () async {
+    final house = Uri.parse(
+      'https://www.fanfiction.net/cartoon/Lantern-House/',
+    );
+    sites
+      ..put(
+        ffnSection('cartoon'),
+        FandomsPage(
+          site: 'ffn',
+          fandoms: [
+            (
+              name: 'Example Toon',
+              address: Uri.parse(
+                'https://www.fanfiction.net/cartoon/Example-Toon/',
+              ),
+            ),
+            (name: 'Lantern House', address: house),
+          ],
+        ),
+      )
+      ..put(
+        house.replace(query: '&srt=4&r=10'),
+        listingOf([
+          {
+            ..._lantern('ffn', '931', '2026-01-01', fandoms: ['Lantern House']),
+            'likes': 70,
+          },
+          {
+            ..._lantern('ffn', '932', '2026-02-01', fandoms: ['Lantern House']),
+            'likes': 5,
+          },
+        ]),
+      );
+    await discover.searchOnly({'ffn'});
+    await discover.visit(_browse);
+    sites.asked.clear();
+
+    const query = BrowseQuery(
+      filters: 'fandom:"The Lantern House (Cartoon)"',
+      sort: BrowseOrder.liked,
+    );
+    await discover.ask(query);
+
+    // (The Cartoons first: Archive of Our Own's name says it is one.)
+    expect(sites.asked, [
+      ffnSection('cartoon'),
+      house.replace(query: '&srt=4&r=10'),
+    ]);
+    expect(titles(), ['Lantern 931', 'Lantern 932']);
+
+    // The app opened again: the fandom's page is known.
+    discover = make();
+    await discover.visit(_browse);
+    sites.asked.clear();
+    await discover.ask(query);
+    expect(sites.asked, [house.replace(query: '&srt=4&r=10')]);
+  });
+
+  test('a fandom FanFiction.Net has no list for: sorted by its counts, it '
+      'says so; by newest update, its fics just updated are read', () async {
+    for (final section in ffnSections('Nowhere')) {
+      sites.put(
+        ffnSection(section),
+        const FandomsPage(site: 'ffn', fandoms: []),
+      );
+    }
+    await discover.searchOnly({'ffn'});
+    await discover.visit(_browse);
+    sites.asked.clear();
+
+    await discover.ask(
+      const BrowseQuery(filters: 'fandom:Nowhere', sort: BrowseOrder.liked),
+    );
+    expect(run('ffn').why, NotAsked.noSuchFandom);
+    expect(sites.asked, hasLength(9));
+
+    sites.asked.clear();
+    await discover.ask(const BrowseQuery(filters: 'fandom:Nowhere'));
+    // (Looked for once: what was not found is remembered too.)
+    expect(sites.asked, [Uri.parse('https://www.fanfiction.net/j/0/0/0/')]);
+    expect(run('ffn').why, isNull);
+
+    // And with no fandom at all, a count's order is a fandom's alone there.
+    await discover.ask(const BrowseQuery(sort: BrowseOrder.followed));
+    expect(run('ffn').why, NotAsked.fandomFirst);
+  });
+
+  test('the places that cannot be asked for an order', () {
+    expect(
+      listingIn('ffn', '', order: BrowseOrder.longest).why,
+      NotAsked.never,
+    );
+    expect(
+      listingIn('sb', 'x', order: BrowseOrder.liked).address!.queryParameters,
+      {'order': 'first_post_reaction_score', 'direction': 'desc'},
+    );
+    expect(
+      listingIn(
+        'ao3',
+        '',
+        order: BrowseOrder.shortest,
+      ).address!.queryParameters['work_search[sort_direction]'],
+      'asc',
+    );
+    expect(
+      listingIn(
+        'ffn',
+        'kites',
+        order: BrowseOrder.published,
+      ).address!.queryParameters['sort'],
+      'datesubmit',
+    );
+  });
 }

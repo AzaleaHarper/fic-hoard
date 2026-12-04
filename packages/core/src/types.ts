@@ -56,6 +56,23 @@ export interface WorkMeta extends WorkRef {
   /** ISO date (YYYY-MM-DD) of the latest chapter. */
   updatedAt?: string;
   series: SeriesRef[];
+  /**
+   * How many readers liked it, as the site counts them: kudos on Archive of Our Own, favourites
+   * on FanFiction.Net, the first post's likes on a forum.
+   */
+  likes?: number;
+  /** Bookmarks on Archive of Our Own, follows on FanFiction.Net, watchers on a forum. */
+  follows?: number;
+  /** Comments on Archive of Our Own, reviews on FanFiction.Net, replies on a forum. */
+  comments?: number;
+  /** Hits on Archive of Our Own, views on a forum (FanFiction.Net shows none). */
+  hits?: number;
+}
+
+/** A fandom as a site's list of its fandoms names it, with where its fics are listed. */
+export interface FandomListed {
+  name: string;
+  url: string;
 }
 
 /** Result of reading a page the user is looking at. */
@@ -123,6 +140,11 @@ export interface SiteAdapter {
   parseWorkPage(doc: Document, url: string): PageRead | null;
   /** Read every work shown on a listing page (search, tag, bookmarks, history). */
   parseListing(doc: Document, url: string): WorkMeta[];
+  /**
+   * A site's list of its fandoms, where it has one (FanFiction.Net's "Cartoons", "Books", ...):
+   * each fandom's full name and the address of its own list of fics. Empty on any other page.
+   */
+  parseFandomIndex?(doc: Document, url: string): FandomListed[];
   /** For each work on a listing page: the element its title sits in, so a client can mark it. */
   listingAnchors(doc: Document): { siteWorkId: string; anchor: Element }[];
   /**

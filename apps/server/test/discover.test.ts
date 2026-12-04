@@ -49,6 +49,28 @@ test('search: finds catalogued fics by title or any tag, with filters, and shows
   assert.deepEqual((await s.call('GET', '/v1/discover/fandoms', undefined, t)).body.fandoms, [{ key: 'fandom one', fandom: 'Fandom One', works: 1, names: 1 }, { key: 'fandom two', fandom: 'Fandom Two', works: 1, names: 1 }]);
 });
 
+test('search: in the order the sites can be asked for: newest posted, the most liked, followed, commented on and read', async () => {
+  const s = setup();
+  const t = await s.signUp('reader');
+  // Kudos, bookmarks, comments and hits on Archive of Our Own; favs, follows and reviews on FanFiction.Net.
+  const a = { ...fic('Moonlit Road'), publishedAt: '2025-01-01', likes: 900, follows: 10, comments: 5, hits: 20_000 };
+  const b = { ...fic('Harbour Lights', { site: 'ffn' }), publishedAt: '2025-06-01', likes: 40, follows: 300, comments: 70 };
+  const c = fic('Quiet Fields');
+  await s.call('POST', '/v1/observations', { works: [a, b, c] }, t);
+  const first = async (sort: string) => (await s.call('GET', `/v1/discover/search?sort=${sort}`, undefined, t)).body.works.map((w: { title: string }) => w.title);
+  assert.deepEqual(await first('published'), ['Harbour Lights', 'Moonlit Road', 'Quiet Fields']);
+  assert.deepEqual(await first('liked'), ['Moonlit Road', 'Harbour Lights', 'Quiet Fields']);
+  assert.deepEqual(await first('followed'), ['Harbour Lights', 'Moonlit Road', 'Quiet Fields']);
+  assert.deepEqual(await first('commented'), ['Harbour Lights', 'Moonlit Road', 'Quiet Fields']);
+  // Fics their site shows no count for come last (FanFiction.Net shows no hits), the newest-seen first.
+  assert.deepEqual(await first('read'), ['Moonlit Road', 'Quiet Fields', 'Harbour Lights']);
+  // Each fic carries its counts.
+  const found = (await s.call('GET', '/v1/discover/search?q=moonlit', undefined, t)).body.works[0];
+  assert.deepEqual([found.meta.likes, found.meta.follows, found.meta.comments, found.meta.hits], [900, 10, 5, 20_000]);
+  assert.equal((await s.call('GET', '/v1/discover/search?sort=popular', undefined, t)).status, 400);
+  assert.equal((await s.call('POST', '/v1/observations', { works: [{ ...fic('Bad Count'), likes: -1 }] }, t)).status, 400);
+});
+
 test('recommendations: follow the shelves, say why, and leave out what the reader already has', async () => {
   const s = setup();
   const t = await s.signUp('reader');

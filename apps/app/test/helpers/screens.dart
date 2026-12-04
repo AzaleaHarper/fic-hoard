@@ -1,6 +1,7 @@
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/hoard_api.dart';
 import 'package:fic_hoard/domain/account/account.dart';
+import 'package:fic_hoard/domain/discover/catalogue.dart';
 import 'package:fic_hoard/domain/discover/on_the_sites.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
@@ -192,6 +193,8 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
     },
   'Browse, searching the sites with the catalogue': (tester) =>
       showSitesSearched(tester, words: 'lantern'),
+  'Browse, most liked first: each site by its own count': (tester) =>
+      showSitesSearched(tester, words: 'lantern', liked: true),
   'Browse on a phone, nothing typed: the newest updates everywhere': (tester) =>
       showSitesSearched(tester, words: ''),
   'Browse, a site that lists nothing and one that does not answer': (tester) =>
@@ -740,11 +743,15 @@ Future<void> _people(WidgetTester tester) async {
 ///
 /// With [forum], SpaceBattles is ticked too, and its story library lists a
 /// thread whose title has the words.
+///
+/// With [liked], the list is sorted most liked first: Archive of Our Own's
+/// search is asked for it, and FanFiction.Net's cannot be.
 Future<void> showSitesSearched(
   WidgetTester tester, {
   required String words,
   bool balk = false,
   bool forum = false,
+  bool liked = false,
 }) async {
   final hoard = FakeHoard();
   final phone = FakePhone()..lister = FakeLister();
@@ -798,6 +805,10 @@ Future<void> showSitesSearched(
             'rating': 'General Audiences',
             'categories': ['M/M'],
             'warnings': ['No Archive Warnings Apply'],
+            'likes': 1204,
+            'follows': 233,
+            'comments': 187,
+            'hits': 15020,
             'characters': ['Enjolras', 'Grantaire'],
             'language': 'English',
           },
@@ -824,9 +835,19 @@ Future<void> showSitesSearched(
             ),
             'rating': 'T',
             'language': 'English',
+            'likes': 310,
+            'follows': 402,
+            'comments': 96,
           },
         ]),
       );
+  }
+  if (liked) {
+    // (The same fics, as the site lists them most liked first.)
+    phone.lister!.put(
+      listingIn('ao3', words, order: BrowseOrder.liked).address!,
+      await phone.lister!.read(siteListing('ao3', words)),
+    );
   }
   final store = await realShapedPhone(hoard);
   if (forum) await store.write(StoreKey.searchIn, 'server,ao3,ffn,sb');
@@ -845,6 +866,11 @@ Future<void> showSitesSearched(
   // (The sites are asked once the search has stayed as it is.)
   await tester.pump(const Duration(seconds: 1));
   await tester.pumpAndSettle();
+  if (liked) {
+    await choose(tester, 'Sort by', 'Most liked (kudos, favs)');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+  }
 }
 
 /// The hoard on a phone that keeps downloads, the fic being read opened

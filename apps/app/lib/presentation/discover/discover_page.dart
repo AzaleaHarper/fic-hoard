@@ -4,6 +4,7 @@ import 'package:fic_hoard/application/discover/discover.dart';
 import 'package:fic_hoard/application/hoard/hoard.dart';
 import 'package:fic_hoard/domain/discover/catalogue.dart';
 import 'package:fic_hoard/domain/discover/filters.dart';
+import 'package:fic_hoard/domain/discover/on_the_sites.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/discover/browse_filters.dart';
@@ -470,23 +471,25 @@ class _DiscoverPageState extends State<DiscoverPage> {
             ),
         ],
       ),
-      // Under the filters, the order (not while the sites are searched
-      // with the catalogue: newest update first is the one order every
-      // place can be asked for).
-      if (!discover.mixed) ...[
-        const SizedBox(height: 8),
-        Choice<BrowseOrder>(
-          label: words.filterSort,
-          value: query.sort,
-          options: [
-            (BrowseOrder.updated, words.sortNewest),
-            (BrowseOrder.longest, words.browseLongest),
-            (BrowseOrder.shortest, words.browseShortest),
-            (BrowseOrder.title, words.browseTitle),
-          ],
-          onChanged: (to) => _ask(query.copyWith(sort: to)),
-        ),
-      ],
+      // Under the filters, the order: every place searched is asked for
+      // it, and says so where it cannot list its fics that way.
+      const SizedBox(height: 8),
+      Choice<BrowseOrder>(
+        label: words.filterSort,
+        value: query.sort,
+        options: [
+          (BrowseOrder.updated, words.sortNewest),
+          (BrowseOrder.published, words.browsePublished),
+          (BrowseOrder.liked, words.browseLiked),
+          (BrowseOrder.followed, words.browseFollowed),
+          (BrowseOrder.commented, words.browseCommented),
+          (BrowseOrder.read, words.browseRead),
+          (BrowseOrder.longest, words.browseLongest),
+          (BrowseOrder.shortest, words.browseShortest),
+          (BrowseOrder.title, words.browseTitle),
+        ],
+        onChanged: (to) => _ask(query.copyWith(sort: to)),
+      ),
     ];
   }
 }
@@ -657,6 +660,15 @@ class _Places extends StatelessWidget {
           Wrap(spacing: 8, runSpacing: 8, children: buttons),
         ],
       );
+      // (Not asked: it cannot list its fics in this order here.)
+      if (run.why case final why?) {
+        return Text(switch (why) {
+          NotAsked.datesOnly => words.placeDatesOnly(name),
+          NotAsked.fandomFirst => words.placeFandomFirst(name),
+          NotAsked.noSuchFandom => words.placeNoSuchFandom(name),
+          NotAsked.never => words.placeNever(name),
+        }, style: muted);
+      }
       if (run.failed case final failed?) {
         return trouble(words.placeFailed(name, failureText(words, failed)), [
           retry,

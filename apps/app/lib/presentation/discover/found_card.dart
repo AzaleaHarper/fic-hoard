@@ -303,6 +303,8 @@ class _DetailsState extends State<_Details> {
         if (work.words != null)
           ?fact(words.factWords, [words.wordsNumber(work.words!)]),
         ?fact(words.factChapters, [chaptersMark(work.listed)]),
+        for (final (name, count) in readerCounts(words, work.site, details))
+          ?fact(name, [words.wordsNumber(count)]),
         ?fact(words.factFirstPosted, [
           if (published != null) longDate(context, published),
         ]),

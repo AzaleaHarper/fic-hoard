@@ -1,4 +1,4 @@
-import type { ChapterRead, PageRead, SiteAdapter, WorkMeta, WorkRef } from '../types.ts';
+import type { ChapterRead, FandomListed, PageRead, SiteAdapter, WorkMeta, WorkRef } from '../types.ts';
 import { absUrl, clean, parseCount, unixToIsoDate, prose } from '../util.ts';
 
 const HOSTS = /(^|\.)fanfiction\.net$/;
@@ -37,6 +37,19 @@ interface InfoLine {
   /** The site gave a rounded count ("13k+"), as its phone pages do. */
   wordsRounded?: boolean;
   complete: boolean;
+  /** Favs, Follows and Reviews, as {@link WorkMeta} keeps them. */
+  likes?: number;
+  follows?: number;
+  comments?: number;
+}
+
+/** The counts of an info line, only those it gave. */
+function countsOf(info: InfoLine): Pick<WorkMeta, 'likes' | 'follows' | 'comments'> {
+  return {
+    ...(info.likes !== undefined ? { likes: info.likes } : {}),
+    ...(info.follows !== undefined ? { follows: info.follows } : {}),
+    ...(info.comments !== undefined ? { comments: info.comments } : {}),
+  };
 }
 
 // FFN's fixed genre list; a genre field is one or two of these joined by "/".
@@ -86,6 +99,9 @@ function readFields(fields: string[]): InfoLine {
         info.words = w.words;
         if (w.rounded) info.wordsRounded = true;
       } else if (key === 'status') info.complete = /complete/i.test(value);
+      else if (key === 'favs') info.likes = parseWords(value).words;
+      else if (key === 'follows') info.follows = parseWords(value).words;
+      else if (key === 'reviews') info.comments = parseWords(value).words;
       continue;
     }
     if (/^complete$/i.test(f)) {
@@ -224,6 +240,7 @@ function build(id: string, title: string, author: { name: string; url?: string }
     complete: info.complete,
     ...(infoRoot ? dates(infoRoot) : {}),
     series: [],
+    ...countsOf(info),
   };
 }
 
@@ -344,6 +361,22 @@ export const ffn: SiteAdapter = {
     };
   },
 
+  parseFandomIndex(doc, url) {
+    // A section's page (`/cartoon/`, `/book/`, ...): every fandom in it, a link to its own list.
+    const section = /^\/(anime|book|cartoon|comic|game|misc|movie|play|tv)\/$/.exec(new URL(url).pathname)?.[1];
+    if (!section) return [];
+    const out: FandomListed[] = [];
+    for (const a of doc.querySelectorAll(`#list_output a[href^="/${section}/"]`)) {
+      const to = absUrl(a.getAttribute('href'), url);
+      // (Only the fandom's list itself: not one of its pages sorted or filtered.)
+      if (!to || new URL(to).search || !new RegExp(`^/${section}/[^/]+/$`).test(new URL(to).pathname)) continue;
+      // A long name is cut short in the link's text; the whole of it is its title.
+      const name = clean(a.getAttribute('title')) || clean(a.textContent);
+      if (name && !name.endsWith('...')) out.push({ name, url: `https://www.fanfiction.net${new URL(to).pathname}` });
+    }
+    return out;
+  },
+
   nextPage(doc, url) {
     // The site's own pager: "Next »", an address on this site (a search's is written from where it is:
     // "?ready=1&keywords=…&ppage=2"). On the last page there is none. Not one inside a fic's entry:
@@ -383,6 +416,7 @@ export const ffn: SiteAdapter = {
           rating: info.rating, language: info.language, tags: info.genres, characters: info.characters,
           relationships: info.relationships, words: info.words, chaptersPosted: info.chapters,
           chaptersPlanned: info.complete ? info.chapters : null, complete: info.complete,
+          ...countsOf(info),
         });
       }
       // The summary is the loose text of the row's indented box; the info line sits inside it too.

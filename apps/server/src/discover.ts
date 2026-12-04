@@ -96,12 +96,20 @@ export function setExclusions(db: Db, userId: number, tags: string[]): string[] 
 
 // --- searching the catalogue ----------------------------------------------------------
 
+/**
+ * The orders the catalogue can be searched in: newest update or newest posted, the most liked,
+ * followed, commented on or read (by the counts its site shows: kudos or favs, bookmarks or
+ * follows, comments or reviews, hits or views), the longest, the shortest, by title.
+ */
+export const SORTS = ['updated', 'published', 'liked', 'followed', 'commented', 'read', 'longest', 'shortest', 'title'] as const;
+export type Sort = (typeof SORTS)[number];
+
 export interface SearchOptions {
   q?: string;
   fandom?: string;
   site?: string;
   complete?: boolean;
-  sort?: 'updated' | 'longest' | 'shortest' | 'title';
+  sort?: Sort;
   /** Leave out fics already on the reader's shelves (and count them in `inLibrary`). */
   hideMine?: boolean;
   limit: number;
@@ -281,7 +289,18 @@ export function searchCatalogue(db: Db, userId: number, o: SearchOptions): { tot
       args.push(like(parsed.language));
     }
   }
-  const order = { updated: 'w.site_updated_at DESC', longest: 'w.words DESC', shortest: 'w.words ASC', title: 'w.title COLLATE NOCASE ASC' }[o.sort ?? 'updated'];
+  const count = (key: string) => `json_extract(w.meta, '$.${key}') DESC`;
+  const order = {
+    updated: 'w.site_updated_at DESC',
+    published: `json_extract(w.meta, '$.publishedAt') DESC`,
+    liked: count('likes'),
+    followed: count('follows'),
+    commented: count('comments'),
+    read: count('hits'),
+    longest: 'w.words DESC',
+    shortest: 'w.words ASC',
+    title: 'w.title COLLATE NOCASE ASC',
+  }[o.sort ?? 'updated'];
   const mine = 'EXISTS (SELECT 1 FROM library l WHERE l.user_id = ? AND l.work_id = w.id)';
   const matching = `FROM works w WHERE ${where.join(' AND ')}`;
   const inLibrary = (db.prepare(`SELECT COUNT(*) AS n ${matching} AND ${mine}`).get(...args, userId) as { n: number }).n;

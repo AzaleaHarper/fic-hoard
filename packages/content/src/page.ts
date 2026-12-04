@@ -9,7 +9,7 @@
  * it, so nothing kept here could be worth taking.
  */
 import { safeHtml, siteOf } from '@fic-hoard/core';
-import type { SiteAdapter, WorkMeta } from '@fic-hoard/core';
+import type { FandomListed, SiteAdapter, WorkMeta } from '@fic-hoard/core';
 import { goTo, through } from './place.ts';
 import { MARK_CSS } from './ui.ts';
 import { SHELF } from './words.ts';
@@ -25,7 +25,8 @@ interface Mark {
 type Seen =
   | { kind: 'other' }
   | { kind: 'story'; adapter: SiteAdapter; work: WorkMeta; here: number; whole: boolean; text?: Element | null }
-  | { kind: 'listing'; adapter: SiteAdapter; works: WorkMeta[] };
+  | { kind: 'listing'; adapter: SiteAdapter; works: WorkMeta[] }
+  | { kind: 'fandoms'; adapter: SiteAdapter; fandoms: FandomListed[] };
 
 export function makePageReader(doc: Document) {
   const view = doc.defaultView!;
@@ -44,7 +45,9 @@ export function makePageReader(doc: Document) {
       return { kind: 'story', adapter, work: read.work, here, whole: read.entireWork };
     }
     const works = adapter.parseListing(doc, url);
-    return works.length ? { kind: 'listing', adapter, works } : { kind: 'other' };
+    if (works.length) return { kind: 'listing', adapter, works };
+    const fandoms = adapter.parseFandomIndex?.(doc, url) ?? [];
+    return fandoms.length ? { kind: 'fandoms', adapter, fandoms } : { kind: 'other' };
   };
 
   /** True once the end of the chapter has come up into view, or been scrolled past. */
@@ -86,6 +89,8 @@ export function makePageReader(doc: Document) {
       }
       if (seen.kind === 'story') return JSON.stringify({ kind: 'story', site: seen.adapter.site, work: seen.work, here: seen.here, whole: seen.whole, end: endOnScreen(seen.adapter), at: through(textOf(seen, url), view) });
       if (seen.kind === 'listing') return JSON.stringify({ kind: 'listing', site: seen.adapter.site, works: seen.works, wanted: wanted.splice(0), next: seen.adapter.nextPage?.(doc, url) ?? null });
+      // A site's list of its fandoms: each one's name, and where its fics are listed.
+      if (seen.kind === 'fandoms') return JSON.stringify({ kind: 'fandoms', site: seen.adapter.site, fandoms: seen.fandoms });
       // `fic` says the address is a fic's even though no fic could be read: the site is asking something first.
       // `forward` is the chapter this page is only the way to (a chapter list opened for one chapter).
       const adapter = siteOf(url);

@@ -74,6 +74,15 @@ class Listed {
   final Map<String, dynamic> meta;
 }
 
+/// A site's list of its fandoms (one of FanFiction.Net's sections, such as
+/// its Cartoons): each fandom's whole name, and its own list of fics.
+class FandomsPage extends SitePage {
+  const new({required this.site, required this.fandoms});
+
+  final String site;
+  final List<({String name, Uri address})> fandoms;
+}
+
 /// Anything else: the site's front page, a sign-in, a question it asks
 /// before showing a fic, an error.
 class OtherPage extends SitePage {

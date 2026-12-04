@@ -85,6 +85,26 @@ extension type const Details(Map<String, dynamic> meta) {
   /// The day it was first posted, as its site gives it.
   String? get publishedAt => _text('publishedAt');
 
+  /// How many readers liked it, as its site counts them: kudos on Archive
+  /// of Our Own, favourites on FanFiction.Net, likes on a forum.
+  int? get likes => _count('likes');
+
+  /// Bookmarks on Archive of Our Own, follows on FanFiction.Net, watchers
+  /// on a forum.
+  int? get follows => _count('follows');
+
+  /// Comments on Archive of Our Own, reviews on FanFiction.Net, replies on
+  /// a forum.
+  int? get comments => _count('comments');
+
+  /// Hits on Archive of Our Own, views on a forum.
+  int? get hits => _count('hits');
+
+  int? _count(String key) {
+    final value = meta[key];
+    return value is int && value >= 0 ? value : null;
+  }
+
   String? _text(String key) {
     final value = meta[key];
     return value is String && value.isNotEmpty ? value : null;

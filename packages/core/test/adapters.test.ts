@@ -60,6 +60,9 @@ test('ao3: chapter page of a work in progress', () => {
     publishedAt: '2024-01-02',
     updatedAt: '2024-03-04',
     series: [{ name: 'Example Series', url: 'https://archiveofourown.org/series/777', position: 2 }],
+    // Kudos and hits; the page shows no bookmarks or comments yet.
+    likes: 40,
+    hits: 1000,
   });
 });
 
@@ -99,7 +102,10 @@ test('ao3: listing page', () => {
   assert.equal(a!.complete, false);
   assert.equal(a!.updatedAt, '2024-03-04');
   assert.deepEqual(a!.series, [{ name: 'Listed Series', url: 'https://archiveofourown.org/series/42', position: 3 }]);
+  // Kudos, bookmarks, comments and hits, by the names every site's counts are kept under.
+  assert.deepEqual([a!.likes, a!.follows, a!.comments, a!.hits], [300, 45, 1204, 12345]);
   assert.equal(b!.complete, true);
+  assert.deepEqual([b!.likes, b!.follows, b!.comments, b!.hits], [undefined, undefined, undefined, undefined]);
   assert.deepEqual(b!.authors, []);
   assert.equal(b!.updatedAt, '2023-12-31');
 });
@@ -138,6 +144,10 @@ test('ffn: story page', () => {
     updatedAt: '2024-03-04',
     publishedAt: '2023-01-02',
     series: [],
+    // Favs, Follows and Reviews.
+    likes: 80,
+    follows: 70,
+    comments: 90,
   });
 });
 
@@ -155,7 +165,10 @@ test('ffn: listing page', () => {
   assert.equal(a!.chaptersPlanned, 9);
   assert.equal(a!.complete, true);
   assert.equal(a!.words, 20100);
+  // Favs, Follows and Reviews.
+  assert.deepEqual([a!.likes, a!.follows, a!.comments], [6, 7, 5]);
   assert.equal(b!.language, 'Spanish');
+  assert.equal(b!.likes, undefined);
   assert.equal(b!.chaptersPosted, 1);
   assert.equal(b!.complete, false);
   assert.equal(b!.publishedAt, b!.updatedAt);
@@ -239,6 +252,7 @@ test('ffn: the phone site, story page', () => {
     chaptersPosted: 12, chaptersPlanned: 12, complete: true,
     series: [],
     publishedAt: '2023-01-02', updatedAt: '2024-03-04',
+    likes: 80, follows: 70,
   });
   const end = ffn.chapterEnd(doc('ffn-m-work.html'));
   assert.deepEqual([end?.element.id, end?.edge], ['storycontent', 'bottom']);
@@ -251,6 +265,18 @@ test('ffn: the phone site, a story with one chapter', () => {
     [w.title, w.chaptersPosted, w.chaptersPlanned, w.complete, w.words, w.wordsRounded, w.tags, w.characters, w.publishedAt, w.updatedAt],
     ['An Invented Short', 1, null, false, 397, undefined, ['Humor'], ['Ada E.'], '2023-01-02', '2023-01-02'],
   );
+});
+
+test('ffn: a section\'s list of its fandoms, each by its whole name, with where its fics are listed', () => {
+  const page = doc('ffn-section.html');
+  assert.deepEqual(ffn.parseFandomIndex!(page, 'https://www.fanfiction.net/cartoon/'), [
+    { name: 'Example Toon', url: 'https://www.fanfiction.net/cartoon/Example-Toon/' },
+    { name: 'Invented: Tales of Lanterns & Kites', url: 'https://www.fanfiction.net/cartoon/Invented-Tales-of-Lanterns-Kites/' },
+    { name: 'Lantern House', url: 'https://www.fanfiction.net/cartoon/Lantern-House/' },
+  ]);
+  // Anywhere but a section's own page, there is no such list.
+  assert.deepEqual(ffn.parseFandomIndex!(page, 'https://www.fanfiction.net/cartoon/Lantern-House/'), []);
+  assert.deepEqual(ffn.parseListing(page, 'https://www.fanfiction.net/cartoon/'), []);
 });
 
 test('ffn: the phone site, listing page', () => {

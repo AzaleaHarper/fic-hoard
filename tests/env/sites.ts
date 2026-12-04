@@ -92,6 +92,8 @@ const ffn: Route[] = [
   [/^\/search\/?$/, () => fixture('ffn-listing.html')],
   // "Just In": the fics updated last, of every fandom (what Browse lists with nothing typed).
   [/^\/j\/\d+\/\d+\/\d+\/?$/, () => fixture('ffn-listing.html')],
+  // A section's list of its fandoms (`/cartoon/`), where Browse finds a fandom's own page.
+  [/^\/(anime|book|cartoon|comic|game|misc|movie|play|tv)\/$/, () => fixture('ffn-section.html')],
   [/^\/[^/]+\/[^/]+\/?$/, () => fixture('ffn-listing.html')],
 ];
 

@@ -1,4 +1,5 @@
 import 'package:fic_hoard/application/app_store.dart';
+import 'package:fic_hoard/application/discover/ffn_fandoms.dart';
 import 'package:fic_hoard/application/discover/site_lister.dart';
 import 'package:fic_hoard/application/hoard/hoard.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
@@ -101,14 +102,19 @@ const searchFirst = ['server', 'ao3', 'ffn'];
 
 /// One place's part of a search of the sites with the catalogue.
 class PlaceRun {
-  new(this.place, {this.address});
+  new(this.place, {this.address, this.why});
 
   /// `server`, or a site's short name (`ao3`, `ffn`, `sb`, `sv`).
   final String place;
 
   /// A site's: the page of its own search that was read (to be opened,
-  /// for the reader to see it for themselves).
-  final Uri? address;
+  /// for the reader to see it for themselves). Null until it is known
+  /// (FanFiction.Net's page of a fandom is looked for first).
+  Uri? address;
+
+  /// Why the site is not asked, in the order chosen: it cannot list its
+  /// fics that way here.
+  NotAsked? why;
 
   /// What it has given, newest update first. Shown down to where another
   /// place searched may still have something newer.
@@ -140,7 +146,8 @@ class PlaceRun {
   bool get stopped => noAnswer || failed != null;
 
   /// True when there is more of it to ask for.
-  bool get goesOn => answered && !done && !stopped && !listedNothing;
+  bool get goesOn =>
+      answered && !done && !stopped && !listedNothing && why == null;
 }
 
 /// Finding fics: what is suggested, what is in the catalogue, and what the
@@ -166,6 +173,12 @@ class Discover extends ChangeNotifier {
   final void Function()? _onSignedOut;
   final SiteLister? _lister;
   final AppStore? _store;
+
+  // Where FanFiction.Net lists a fandom's fics, found as they are needed.
+  late final FfnFandoms? _ffnFandoms = switch (_lister) {
+    final lister? => FfnFandoms(lister, store: _store),
+    null => null,
+  };
 
   /// How many fics are asked for at a time.
   final int pageSize;
@@ -430,17 +443,13 @@ class Discover extends ChangeNotifier {
       ..runs = {
         for (final place in searchPlaces)
           if (_searchIn.contains(place) && (place == 'server' || mixed))
-            place: PlaceRun(
-              place,
-              address: place == 'server'
-                  ? null
-                  : siteListing(place, query.q, filters: query.chosen),
-            ),
+            place: _runOf(place, query),
       };
     final server = list.runs['server'];
+    // (Not a site that cannot list its fics in the order chosen.)
     final sites = [
       for (final run in list.runs.values)
-        if (run.place != 'server') run,
+        if (run.place != 'server' && run.why == null) run,
     ];
     _settle(list);
     _changed();
@@ -456,6 +465,28 @@ class Discover extends ChangeNotifier {
     ]);
     if (turn == list._turn) list.stale = changes != list._changes;
   }
+
+  /// [place]'s part of a search for [query]: where its list is, or why it
+  /// is not asked. FanFiction.Net's, with a fandom chosen and nothing
+  /// typed, is the fandom's own page, looked for when it is first asked.
+  PlaceRun _runOf(String place, BrowseQuery query) {
+    if (place == 'server') return PlaceRun(place);
+    if (_ffnPageWanted(place, query)) return PlaceRun(place);
+    final ask = listingIn(
+      place,
+      query.q,
+      filters: query.chosen,
+      order: query.sort,
+    );
+    return PlaceRun(place, address: ask.address, why: ask.why)
+      ..done = ask.why != null;
+  }
+
+  bool _ffnPageWanted(String place, BrowseQuery query) =>
+      place == 'ffn' &&
+      query.q.isEmpty &&
+      query.chosen.fandom != null &&
+      _ffnFandoms != null;
 
   /// Asks each place searched that has more for its next page: each whose
   /// part of the list is nearly all shown (the one holding the list back
@@ -491,9 +522,34 @@ class Discover extends ChangeNotifier {
     _changed();
     try {
       final List<Suggestion> got;
+      // FanFiction.Net's page of the fandom chosen, looked for first.
+      if (run.place != 'server' && run.address == null && run.why == null) {
+        final fandom = _query.chosen.fandom!;
+        final found = await _ffnFandoms!.pageOf(fandom);
+        if (turn != list._turn) return;
+        if (!found.answered) {
+          run.noAnswer = true;
+          return;
+        }
+        final ask = listingIn(
+          run.place,
+          _query.q,
+          filters: _query.chosen,
+          order: _query.sort,
+          ffnFandom: found.page,
+        );
+        run
+          ..address = ask.address
+          ..why = ask.why
+          ..done = ask.why != null;
+        if (ask.why != null) {
+          run.answered = true;
+          return;
+        }
+      }
       if (run.place == 'server') {
         final page = await _catalogue.search(
-          _query.copyWith(sort: BrowseOrder.updated),
+          _query,
           limit: pageSize,
           offset: run._fetched,
         );
@@ -619,19 +675,24 @@ class Discover extends ChangeNotifier {
       ..again = list.again && loading && !runs.any((run) => run.answered);
   }
 
-  /// One list from every place's part: newest update first, and only as
-  /// far down as nothing a place has yet to give could be newer. (A place
-  /// still on its first page holds nothing back: the list is put together
-  /// as each comes in.) A fic found in more than one place is shown once,
-  /// as the catalogue has it where it does.
+  /// One list from every place's part, in the order chosen (newest update
+  /// first, most liked first, ...), and only as far down as nothing a
+  /// place has yet to give could come before. (A place still on its first
+  /// page holds nothing back: the list is put together as each comes in.)
+  /// A fic found in more than one place is shown once, as the catalogue
+  /// has it where it does. One its site gives no value for (no date, no
+  /// count) comes last, once every place has given all it has.
   void _merge(FoundList list) {
+    final order = _query.sort;
     final all = <String, Suggestion>{};
     for (final run in list.runs.values) {
       for (final item in run.held) {
         all.putIfAbsent(item.work.key, () => item);
       }
     }
-    String? frontier;
+    // The last of each place's part so far: nothing after the first of
+    // them is sure of its place yet.
+    Found? frontier;
     var everything = true;
     for (final run in list.runs.values) {
       if (!run.goesOn) {
@@ -639,24 +700,27 @@ class Discover extends ChangeNotifier {
         continue;
       }
       everything = false;
-      final dates = [for (final item in run.held) ?item.work.updatedAt];
-      if (dates.isEmpty) continue;
-      final oldest = dates.reduce((a, b) => a.compareTo(b) <= 0 ? a : b);
-      if (frontier == null || oldest.compareTo(frontier) > 0) {
-        frontier = oldest;
+      final valued = [
+        for (final item in run.held)
+          if (order.valueOf(item.work) != null) item.work,
+      ];
+      if (valued.isEmpty) continue;
+      final last = valued.reduce((a, b) => order.compare(a, b) >= 0 ? a : b);
+      if (frontier == null || order.compare(last, frontier) < 0) {
+        frontier = last;
       }
     }
-    final dated = [
+    final placed = [
       for (final item in all.values)
-        if (item.work.updatedAt case final date?)
-          if (frontier == null || date.compareTo(frontier) >= 0) item,
-    ]..sort((a, b) => b.work.updatedAt!.compareTo(a.work.updatedAt!));
+        if (order.valueOf(item.work) != null)
+          if (frontier == null || order.compare(item.work, frontier) <= 0) item,
+    ]..sort((a, b) => order.compare(a.work, b.work));
     list
       ..items = [
-        ...dated,
+        ...placed,
         if (everything)
           for (final item in all.values)
-            if (item.work.updatedAt == null) item,
+            if (order.valueOf(item.work) == null) item,
       ]
       ..total = all.length
       ..done = list.runs.values.every((run) => run.done || run.listedNothing);

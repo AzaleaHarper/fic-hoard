@@ -36,6 +36,7 @@ SitePage? sitePageFrom(String answer, {required Uri address}) {
   return switch (said['kind']) {
     'story' => _story(said, site, address),
     'listing' => _listing(said, site),
+    'fandoms' => _fandoms(said, site, address),
     'other' => OtherPage(
       ofFic: said['fic'] == true,
       forward: _address(said['forward']),
@@ -98,6 +99,29 @@ ListingPage _listing(Map<String, dynamic> said, String site) {
         : null,
   );
 }
+
+/// The most fandoms taken from one list (FanFiction.Net's Books has some
+/// thousands).
+const mostFandoms = 50000;
+
+FandomsPage _fandoms(Map<String, dynamic> said, String site, Uri address) =>
+    FandomsPage(
+      site: site,
+      fandoms: [
+        if (said['fandoms'] case final List<dynamic> fandoms)
+          for (final fandom in fandoms.take(mostFandoms))
+            if (fandom case {'name': final String name, 'url': final String url}
+                when name.isNotEmpty && name.length <= 300)
+              if (_address(url) case final to?
+                  // (Only a list of fics on the same site, by the page's own
+                  // address: never one the page sends anywhere else.)
+                  when to.scheme == 'https' &&
+                      to.host == address.host &&
+                      to.pathSegments.where((part) => part.isNotEmpty).length ==
+                          2)
+                (name: name, address: to),
+      ],
+    );
 
 Uri? _address(Object? given) =>
     given is String && given.length <= 2000 ? Uri.tryParse(given) : null;

@@ -307,6 +307,20 @@ export function xenforo(forum: Forum): SiteAdapter {
           ...(summary ? { summary } : {}),
           updatedAt: rowUpdated(row),
           series: [],
+          // Its likes, watchers, replies and views, as the library's row counts them.
+          ...Object.fromEntries(
+            (
+              [
+                ['likes', 'likes'],
+                ['follows', 'watchers'],
+                ['comments', 'replies'],
+                ['hits', 'views'],
+              ] as const
+            ).flatMap(([key, said]) => {
+              const n = forumCount(about.get(said)).n;
+              return n != null ? [[key, n]] : [];
+            }),
+          ),
         });
       }
       return out;

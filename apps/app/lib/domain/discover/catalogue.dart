@@ -128,8 +128,49 @@ abstract class CatalogueName with _$CatalogueName {
   factory fromJson(Map<String, dynamic> json) => _$CatalogueNameFromJson(json);
 }
 
-/// The orders a search of the catalogue can come in.
-enum BrowseOrder { updated, longest, shortest, title }
+/// The orders a search can come in. The counts are each site's own:
+/// liked is kudos on Archive of Our Own, favourites on FanFiction.Net and
+/// likes on a forum; followed is bookmarks, follows or watchers; commented
+/// is comments, reviews or replies; read is hits or views.
+enum BrowseOrder {
+  updated,
+  published,
+  liked,
+  followed,
+  commented,
+  read,
+  longest,
+  shortest,
+  title,
+}
+
+/// How a fic stands in an order: what it is compared by, and which way.
+extension BrowseOrderValues on BrowseOrder {
+  /// True when the first is the largest (or newest); false for the
+  /// shortest and by title.
+  bool get descending => this != BrowseOrder.shortest && this != .title;
+
+  /// What [work] is compared by in this order; null when its site does
+  /// not say (it goes after everything that does).
+  Comparable<Object>? valueOf(Found work) => switch (this) {
+    .updated => work.updatedAt,
+    .published => work.details.publishedAt,
+    .liked => work.details.likes,
+    .followed => work.details.follows,
+    .commented => work.details.comments,
+    .read => work.details.hits,
+    .longest || .shortest => work.words,
+    .title => work.title.toLowerCase(),
+  } as Comparable<Object>?;
+
+  /// [a] and [b] in this order: below zero when [a] comes first.
+  int compare(Found a, Found b) {
+    final x = valueOf(a);
+    final y = valueOf(b);
+    if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
+    return descending ? y.compareTo(x) : x.compareTo(y);
+  }
+}
 
 /// What is asked of the catalogue.
 @freezed

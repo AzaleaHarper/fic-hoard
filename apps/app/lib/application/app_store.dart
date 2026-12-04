@@ -47,6 +47,11 @@ enum StoreKey {
   /// the server; and what the hoard last said of each downloaded fic.
   outbox,
 
+  /// Where FanFiction.Net lists each fandom's fics, as found in its lists
+  /// of fandoms: by the fandom's one name, its page's address (empty when
+  /// it has none).
+  ffnFandoms,
+
   /// What is kept for servers this device was disconnected from while
   /// signed in: the sign-in to each, and how its reader had things. Kept
   /// in the device's secure storage.

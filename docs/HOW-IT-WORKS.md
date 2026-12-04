@@ -52,7 +52,12 @@ API, with a token made on the Account screen. A working example is in
 - **While searching from the app:** on a phone, Browse searches the sites
   with the catalogue, from the moment it is opened. Each site's own search
   page (newest update first; with nothing typed, Archive of Our Own's
-  search for everything and FanFiction.Net's "Just In") is loaded in a window of the phone's that is never shown, signed in as
+  search for everything and FanFiction.Net's "Just In"; in another order,
+  each site's own list in it, as its search or its story library can be
+  asked; on FanFiction.Net, with a fandom chosen and nothing typed, the
+  fandom's own page, found once in the site's own lists of fandoms, a
+  section such as Cartoons at a time, and remembered on the phone) is
+  loaded in a window of the phone's that is never shown, signed in as
   the reader's own window on that site is, and read by the same page
   script that reads the reader's pages. Nothing else asks the sites: the
   server never does. A fic a site lists is told to the server only when

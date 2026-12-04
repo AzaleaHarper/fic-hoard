@@ -106,6 +106,9 @@ test('forums: a forum list and a search are listings; the pinned rules are not f
   assert.equal(first!.chaptersPosted, 14);
   assert.equal(first!.summary, 'A keeper of a lighthouse at the edge of the invented world finds that the light calls ships no map has drawn.', 'the whole summary, not the snippet');
   assert.equal(first!.chaptersPlanned, undefined, 'a list does not say whether a fic is complete');
+  // Likes, watchers, replies and views, by the names every site's counts are kept under.
+  assert.deepEqual([first!.likes, first!.follows, first!.comments, first!.hits], [166, 21, 40, 2000]);
+  assert.equal(second!.likes, undefined);
   assert.deepEqual(second!.authors.map((a) => a.name), ['Plumtree']);
   assert.deepEqual(sb.listingAnchors(d).map((a) => a.siteWorkId), ['1', '4242', '5151'], 'every row is marked, the rules too: marks say only what is hoarded');
   assert.equal(sb.nextPage!(d, 'https://forums.spacebattles.com/forums/creative-writing.18/'), 'https://forums.spacebattles.com/forums/creative-writing.18/page-2?order=last_threadmark&direction=desc');

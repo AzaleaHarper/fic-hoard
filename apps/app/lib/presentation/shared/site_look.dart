@@ -307,17 +307,71 @@ String tagsName(AppLocalizations words, String site) => site == 'ao3'
 /// SpaceBattles and Sufficient Velocity: forums, whose fics are threads.
 bool isStoryForum(String site) => site == 'sb' || site == 'sv';
 
-/// "AO3 · English · Words: 48,200 · Chapters: 9/?": the line a site's
-/// listing ends with.
+/// "AO3 · English · Words: 48,200 · Chapters: 9/? · Kudos: 300": the line
+/// a site's listing ends with, and how many readers liked it, by its
+/// site's own name for that.
 String statsLine(AppLocalizations words, ListedFic work) {
   final language = work.details.language;
   final length = work.words;
+  final likes = work.details.likes;
   return [
     siteShortName(words, work.site),
     ?language,
     if (length != null) words.statsWords(length),
     if (work.known) words.statsChapters(chaptersMark(work)),
+    if (likes != null)
+      words.statsCount(countNames(words, work.site).likes, likes),
   ].join(' · ');
+}
+
+/// A site's own names for the counts of a fic's readers: kudos, bookmarks,
+/// comments and hits on Archive of Our Own; favs, follows and reviews on
+/// FanFiction.Net; likes, watchers, replies and views on a forum.
+({String likes, String follows, String comments, String hits}) countNames(
+  AppLocalizations words,
+  String site,
+) => switch (site) {
+  'ao3' => (
+    likes: words.countKudos,
+    follows: words.countBookmarks,
+    comments: words.countComments,
+    hits: words.countHits,
+  ),
+  'ffn' => (
+    likes: words.countFavs,
+    follows: words.countFollows,
+    comments: words.countReviews,
+    hits: words.countHits,
+  ),
+  _ => (
+    likes: words.countLikes,
+    follows: words.countWatchers,
+    comments: words.countReplies,
+    hits: words.countViews,
+  ),
+};
+
+/// The counts of [details]' readers its site shows, by the site's names
+/// for them and in its order: "Comments", "Kudos", "Bookmarks", "Hits" on
+/// Archive of Our Own; "Reviews", "Favs", "Follows" on FanFiction.Net.
+List<(String, int)> readerCounts(
+  AppLocalizations words,
+  String site,
+  Details details,
+) {
+  final names = countNames(words, site);
+  final comments = (names.comments, details.comments);
+  final likes = (names.likes, details.likes);
+  final follows = (names.follows, details.follows);
+  final hits = (names.hits, details.hits);
+  return [
+    for (final (name, count) in switch (site) {
+      'ao3' => [comments, likes, follows, hits],
+      'ffn' => [comments, likes, follows],
+      _ => [follows, comments, hits, likes],
+    })
+      if (count != null) (name, count),
+  ];
 }
 
 /// The tags in the order its site lists them: warnings (in bold), then

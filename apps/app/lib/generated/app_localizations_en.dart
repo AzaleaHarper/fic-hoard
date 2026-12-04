@@ -1267,6 +1267,83 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseTitle => 'Title, A to Z';
 
   @override
+  String get browsePublished => 'Newest posted';
+
+  @override
+  String get browseLiked => 'Most liked (kudos, favs)';
+
+  @override
+  String get browseFollowed => 'Most followed (bookmarks, follows)';
+
+  @override
+  String get browseCommented => 'Most commented (comments, reviews)';
+
+  @override
+  String get browseRead => 'Most read (hits, views)';
+
+  @override
+  String placeDatesOnly(String place) {
+    return '$place sorts a search by date only. To sort it this way, clear the search box and choose a fandom under Filters.';
+  }
+
+  @override
+  String placeFandomFirst(String place) {
+    return '$place sorts this way only within a fandom: choose one under Filters.';
+  }
+
+  @override
+  String placeNoSuchFandom(String place) {
+    return '$place has no list of its own for this fandom.';
+  }
+
+  @override
+  String placeNever(String place) {
+    return '$place cannot sort its fics this way.';
+  }
+
+  @override
+  String get countKudos => 'Kudos';
+
+  @override
+  String get countBookmarks => 'Bookmarks';
+
+  @override
+  String get countComments => 'Comments';
+
+  @override
+  String get countHits => 'Hits';
+
+  @override
+  String get countFavs => 'Favs';
+
+  @override
+  String get countFollows => 'Follows';
+
+  @override
+  String get countReviews => 'Reviews';
+
+  @override
+  String get countLikes => 'Likes';
+
+  @override
+  String get countWatchers => 'Watchers';
+
+  @override
+  String get countReplies => 'Replies';
+
+  @override
+  String get countViews => 'Views';
+
+  @override
+  String statsCount(String name, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$name: $countString';
+  }
+
+  @override
   String get browseSeeHoard => 'See them in your hoard';
 
   @override
@@ -1565,9 +1642,9 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count fics, newest update first',
-      one: '1 fic, newest update first',
-      zero: 'Nothing shown yet, newest update first',
+      other: '$count fics',
+      one: '1 fic',
+      zero: 'Nothing shown yet',
     );
     return '$_temp0';
   }

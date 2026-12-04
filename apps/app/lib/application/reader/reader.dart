@@ -337,6 +337,10 @@ class Reader extends ChangeNotifier implements SiteEvents {
       case ListingPage():
         _notAChapter(ofFic: false);
         await _onListing(seen, page);
+      // (A site's list of its fandoms is, to the reader, a page like any
+      // other.)
+      case FandomsPage():
+        await _other(const OtherPage(), address, page);
     }
   }
 

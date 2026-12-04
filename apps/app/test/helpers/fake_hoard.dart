@@ -1369,6 +1369,31 @@ class _FakeApi implements HoardApi {
             of<String>(b, 'updatedAt'),
             down: true,
           ),
+          BrowseOrder.published => byKnown(
+            of<String>(a, 'publishedAt'),
+            of<String>(b, 'publishedAt'),
+            down: true,
+          ),
+          BrowseOrder.liked => byKnown(
+            of<int>(a, 'likes'),
+            of<int>(b, 'likes'),
+            down: true,
+          ),
+          BrowseOrder.followed => byKnown(
+            of<int>(a, 'follows'),
+            of<int>(b, 'follows'),
+            down: true,
+          ),
+          BrowseOrder.commented => byKnown(
+            of<int>(a, 'comments'),
+            of<int>(b, 'comments'),
+            down: true,
+          ),
+          BrowseOrder.read => byKnown(
+            of<int>(a, 'hits'),
+            of<int>(b, 'hits'),
+            down: true,
+          ),
           BrowseOrder.longest => byKnown(
             of<int>(a, 'words'),
             of<int>(b, 'words'),

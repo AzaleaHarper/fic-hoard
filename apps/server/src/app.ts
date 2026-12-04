@@ -2,7 +2,7 @@ import type { WorkMeta, WorkRef } from '@fic-hoard/core';
 import { authenticate, countInvitesBy, createInvite, deleteInvite, hashPassword, issueToken, listInvites, unusedInvite, useInvite, verifyPasswordOf } from './auth.ts';
 import type { User } from './auth.ts';
 import { observe } from './catalogue.ts';
-import { ASPECTS, SIGNALS, clearSignal, getExclusions, listFandoms, listNames, listSignals, recommend, searchCatalogue, setExclusions, setSignal } from './discover.ts';
+import { ASPECTS, SIGNALS, SORTS, clearSignal, getExclusions, listFandoms, listNames, listSignals, recommend, searchCatalogue, setExclusions, setSignal } from './discover.ts';
 import { tx } from './db.ts';
 import type { Db } from './db.ts';
 import { HttpError, RateLimiter, Router, bad, json, notFound } from './http.ts';
@@ -372,7 +372,7 @@ export function createApp(opts: AppOptions) {
       fandom: q.get('fandom') || undefined,
       site: q.get('site') || undefined,
       complete: complete === null || complete === '' ? undefined : complete === '1',
-      sort: sort ? oneOf(sort, 'sort', ['updated', 'longest', 'shortest', 'title'] as const) : undefined,
+      sort: sort ? oneOf(sort, 'sort', SORTS) : undefined,
       hideMine: q.get('hideMine') === '1',
       limit: page(q.get('limit'), 20, 1, 50),
       offset: page(q.get('offset'), 0, 0, 1_000_000),

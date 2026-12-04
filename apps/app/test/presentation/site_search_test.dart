@@ -100,7 +100,7 @@ void main() {
     ]);
     for (final line in [
       'Found',
-      '3 fics, newest update first',
+      '3 fics',
       'Your server: 1 fic, all it has',
       'Archive of Our Own: 1 fic, all it has',
       'FanFiction.Net: 1 fic, all it has',
@@ -116,8 +116,9 @@ void main() {
       onFound('Lantern 911', 'AO3 · Words: 41,250 · Chapters: 5/12'),
       findsOneWidget,
     );
-    // One order every place can be asked for.
-    expect(find.text('Sort by'), findsNothing);
+    // In the order chosen: every place is asked for it.
+    expect(find.text('Sort by'), findsOneWidget);
+    expect(find.text('Newest update'), findsOneWidget);
   });
 
   testWidgets('the ticks are remembered, and one place stays ticked', (

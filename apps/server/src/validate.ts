@@ -127,6 +127,13 @@ export function workMeta(v: unknown, name = 'meta', now: Date = new Date()): Wor
     publishedAt: optDate(v.publishedAt, `${name}.publishedAt`, now),
     updatedAt: optDate(v.updatedAt, `${name}.updatedAt`, now),
     series,
+    // How many readers liked, followed, commented on and read it, as its site counts them.
+    ...Object.fromEntries(
+      (['likes', 'follows', 'comments', 'hits'] as const).flatMap((key) => {
+        const n = optInt(v[key], `${name}.${key}`, 0, 10_000_000_000);
+        return n === undefined ? [] : [[key, n]];
+      }),
+    ),
   };
 }
 

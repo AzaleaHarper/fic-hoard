@@ -140,7 +140,7 @@ the history allows it, `newWords` and `unreadWords`.
 
 | Request | Does |
 |---|---|
-| `GET /v1/discover/search?q=&fandom=&site=&complete=1&sort=&hideMine=1&limit=&offset=` | Search the catalogue. `q`: words looked for in titles, tags, authors and summaries; a word can be aimed with `fandom:`, `pairing:` (`a/b`, any order), `character:`, `tag:` (or `genre:`), `category:`, `warning:`, `author:`, `site:`, `complete:yes|no`, `rating:` (`general`, `teen`, `mature`, `explicit`, `unrated`, or a site's own name; several with commas: `rating:teen,mature`, the same on every site), `language:` (`english`, `spanish`, … or the site's own name), `words>N` / `words<N` (`50k` allowed); a leading `-` means without; quotes keep words together. An aimed `character:`, `pairing:`, `tag:` and the like matches whole words of a name (`character:noceda` finds Luz Noceda; `character:noce` does not). `fandom`: a fandom's key from `/v1/discover/fandoms`, or any site's name for it. `sort`: `updated` (default), `longest`, `shortest`, `title`. Each fic carries `shelf` (the reader's, or null). `hideMine=1` leaves out fics the reader already has; `inLibrary` says how many matches they have either way. |
+| `GET /v1/discover/search?q=&fandom=&site=&complete=1&sort=&hideMine=1&limit=&offset=` | Search the catalogue. `q`: words looked for in titles, tags, authors and summaries; a word can be aimed with `fandom:`, `pairing:` (`a/b`, any order), `character:`, `tag:` (or `genre:`), `category:`, `warning:`, `author:`, `site:`, `complete:yes|no`, `rating:` (`general`, `teen`, `mature`, `explicit`, `unrated`, or a site's own name; several with commas: `rating:teen,mature`, the same on every site), `language:` (`english`, `spanish`, … or the site's own name), `words>N` / `words<N` (`50k` allowed); a leading `-` means without; quotes keep words together. An aimed `character:`, `pairing:`, `tag:` and the like matches whole words of a name (`character:noceda` finds Luz Noceda; `character:noce` does not). `fandom`: a fandom's key from `/v1/discover/fandoms`, or any site's name for it. `sort`: `updated` (default), `published`, `liked`, `followed`, `commented`, `read` (by the counts each fic's site shows: kudos or favs, bookmarks or follows, comments or reviews, hits or views; a fic its site shows none of comes last), `longest`, `shortest`, `title`. Each fic carries `shelf` (the reader's, or null). `hideMine=1` leaves out fics the reader already has; `inLibrary` says how many matches they have either way. |
 | `GET /v1/discover/names?kind=&fandom=&q=&limit=` | Names the catalogue has of one kind, most fics first, for a form to offer as a name is typed: `kind` is `character`, `relationship`, `tag`, `category` or `warning`; `fandom` (a key or any site's name for it) keeps to that fandom's fics; `q` keeps to names with those letters in them; `limit` 1 to 50 (12). Each is `name` (as most fics write it) and `works`. |
 | `GET /v1/discover/fandoms` | Fandoms in the catalogue, most fics first: `key` (the same for every site's name for it), `fandom` (the name most fics use), `works`, `names`. |
 | `GET /v1/discover/recommendations?limit=&offset=&complete=1` | Suggestions, best first, each with up to three `reasons` (`kind`, `tag`, `because`, `explicit`); `total` (how many there are) and `catalogue` (how many fics there were to choose from). |
@@ -158,7 +158,10 @@ new chapters. `meta` is the `WorkMeta` shape from `packages/core`
 (`site`, `siteWorkId`, `title`, `authors`, `fandoms`, `relationships`,
 `characters`, `tags`, `warnings`, `categories`, `rating`, `language`, `words`,
 `chaptersPosted`, `chaptersPlanned`, `complete`, `publishedAt`, `updatedAt`,
-`series`, and optionally `summary` and `wordsRounded`).
+`series`, and optionally `summary`, `wordsRounded` and the counts of its
+readers its site shows: `likes` (kudos, favs, a forum's likes), `follows`
+(bookmarks, follows, watchers), `comments` (comments, reviews, replies) and
+`hits` (hits, a forum's views)).
 
 - `wordsRounded: true` says the site gave only a rounded count ("13k+"):
   `words` is then "at least this many", and an exact count already held is

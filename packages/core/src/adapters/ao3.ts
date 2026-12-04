@@ -4,6 +4,16 @@ import { absUrl, clean, own, ownAll, parseChapters, parseCount, texts, toIsoDate
 const HOSTS = /(^|\.)(archiveofourown\.org|archiveofourown\.gay|ao3\.org)$/;
 const ORIGIN = 'https://archiveofourown.org';
 
+/** Kudos, bookmarks, comments and hits from a work's stats box, only those it shows. */
+function countsIn(stats: Element | null | undefined): Pick<WorkMeta, 'likes' | 'follows' | 'comments' | 'hits'> {
+  const out: Pick<WorkMeta, 'likes' | 'follows' | 'comments' | 'hits'> = {};
+  for (const [key, cls] of [['likes', 'kudos'], ['follows', 'bookmarks'], ['comments', 'comments'], ['hits', 'hits']] as const) {
+    const n = parseCount(stats?.querySelector(`dd.${cls}`)?.textContent);
+    if (n !== undefined) out[key] = n;
+  }
+  return out;
+}
+
 function workIdFromPath(path: string): string | null {
   // /works/123, /works/123/chapters/456, /collections/x/works/123, /chapters/456 has no work id.
   const m = /\/works\/(\d+)/.exec(path);
@@ -133,6 +143,7 @@ export const ao3: SiteAdapter = {
       // dd.status is "Updated" or "Completed"; single-chapter works have only "Published".
       updatedAt: toIsoDate(stats.querySelector('dd.status')?.textContent) ?? toIsoDate(stats.querySelector('dd.published')?.textContent),
       series,
+      ...countsIn(stats),
     };
 
     // Chapter position: each chapter is div.chapter#chapter-N inside #chapters.
@@ -243,6 +254,7 @@ export const ao3: SiteAdapter = {
           const a = s.querySelector('a');
           return a ? [{ name: clean(a.textContent), url: absUrl(a.getAttribute('href'), url), position: parseCount(s.querySelector('strong')?.textContent) }] : [];
         }),
+        ...countsIn(stats),
       });
     }
     return out;

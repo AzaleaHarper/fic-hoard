@@ -1702,6 +1702,132 @@ abstract class AppLocalizations {
   /// **'Title, A to Z'**
   String get browseTitle;
 
+  /// No description provided for @browsePublished.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest posted'**
+  String get browsePublished;
+
+  /// No description provided for @browseLiked.
+  ///
+  /// In en, this message translates to:
+  /// **'Most liked (kudos, favs)'**
+  String get browseLiked;
+
+  /// No description provided for @browseFollowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Most followed (bookmarks, follows)'**
+  String get browseFollowed;
+
+  /// No description provided for @browseCommented.
+  ///
+  /// In en, this message translates to:
+  /// **'Most commented (comments, reviews)'**
+  String get browseCommented;
+
+  /// No description provided for @browseRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Most read (hits, views)'**
+  String get browseRead;
+
+  /// No description provided for @placeDatesOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'{place} sorts a search by date only. To sort it this way, clear the search box and choose a fandom under Filters.'**
+  String placeDatesOnly(String place);
+
+  /// No description provided for @placeFandomFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'{place} sorts this way only within a fandom: choose one under Filters.'**
+  String placeFandomFirst(String place);
+
+  /// No description provided for @placeNoSuchFandom.
+  ///
+  /// In en, this message translates to:
+  /// **'{place} has no list of its own for this fandom.'**
+  String placeNoSuchFandom(String place);
+
+  /// No description provided for @placeNever.
+  ///
+  /// In en, this message translates to:
+  /// **'{place} cannot sort its fics this way.'**
+  String placeNever(String place);
+
+  /// No description provided for @countKudos.
+  ///
+  /// In en, this message translates to:
+  /// **'Kudos'**
+  String get countKudos;
+
+  /// No description provided for @countBookmarks.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmarks'**
+  String get countBookmarks;
+
+  /// No description provided for @countComments.
+  ///
+  /// In en, this message translates to:
+  /// **'Comments'**
+  String get countComments;
+
+  /// No description provided for @countHits.
+  ///
+  /// In en, this message translates to:
+  /// **'Hits'**
+  String get countHits;
+
+  /// No description provided for @countFavs.
+  ///
+  /// In en, this message translates to:
+  /// **'Favs'**
+  String get countFavs;
+
+  /// No description provided for @countFollows.
+  ///
+  /// In en, this message translates to:
+  /// **'Follows'**
+  String get countFollows;
+
+  /// No description provided for @countReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviews'**
+  String get countReviews;
+
+  /// No description provided for @countLikes.
+  ///
+  /// In en, this message translates to:
+  /// **'Likes'**
+  String get countLikes;
+
+  /// No description provided for @countWatchers.
+  ///
+  /// In en, this message translates to:
+  /// **'Watchers'**
+  String get countWatchers;
+
+  /// No description provided for @countReplies.
+  ///
+  /// In en, this message translates to:
+  /// **'Replies'**
+  String get countReplies;
+
+  /// No description provided for @countViews.
+  ///
+  /// In en, this message translates to:
+  /// **'Views'**
+  String get countViews;
+
+  /// No description provided for @statsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: {count}'**
+  String statsCount(String name, int count);
+
   /// No description provided for @browseSeeHoard.
   ///
   /// In en, this message translates to:
@@ -2095,7 +2221,7 @@ abstract class AppLocalizations {
   /// No description provided for @browseFoundCount.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =0{Nothing shown yet, newest update first} =1{1 fic, newest update first} other{{count} fics, newest update first}}'**
+  /// **'{count, plural, =0{Nothing shown yet} =1{1 fic} other{{count} fics}}'**
   String browseFoundCount(int count);
 
   /// No description provided for @placeLooking.
