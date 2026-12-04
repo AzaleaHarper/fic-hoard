@@ -179,6 +179,14 @@ class FakeSite implements SiteView {
   /// True: the page cannot be looked at yet (its script is not in).
   bool blank = false;
 
+  /// What the page never answers, named as asked ('address', 'open',
+  /// 'look', 'chapterToKeep'): its script hangs, or the device never
+  /// calls back.
+  final hangs = <String>{};
+
+  Future<T> _answer<T>(String asked, Future<T> Function() answer) =>
+      hangs.contains(asked) ? Completer<T>().future : answer();
+
   /// What was last drawn beside the fics of a list.
   Map<String, ListingMark>? marks;
 
@@ -246,10 +254,12 @@ class FakeSite implements SiteView {
   void die() => events?.pageDied();
 
   @override
-  Future<Uri?> address() async => showing;
+  Future<Uri?> address() => _answer('address', () async => showing);
 
   @override
-  Future<SitePage?> look() async {
+  Future<SitePage?> look() => _answer('look', _look);
+
+  Future<SitePage?> _look() async {
     looks++;
     if (blank) return null;
     final page = pages[showing] ?? const OtherPage();
@@ -275,7 +285,10 @@ class FakeSite implements SiteView {
   final answers = <Uri, String>{};
 
   @override
-  Future<KeepableChapter?> chapterToKeep() async {
+  Future<KeepableChapter?> chapterToKeep() =>
+      _answer('chapterToKeep', _chapterToKeep);
+
+  Future<KeepableChapter?> _chapterToKeep() async {
     final chapter = chapters[showing];
     if (chapter == null) return null;
     return (answer: answers[showing] ?? 'told at $showing', chapter: chapter);
@@ -294,7 +307,7 @@ class FakeSite implements SiteView {
   }
 
   @override
-  Future<void> open(Uri address) async => _show(address);
+  Future<void> open(Uri address) => _answer('open', () async => _show(address));
 
   @override
   Future<void> replace(Uri address) async {

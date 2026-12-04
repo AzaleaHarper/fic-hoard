@@ -76,4 +76,32 @@ void main() {
     expect(await fetcher.fetch(Uri.parse('https://example.org/a')), isNull);
     expect(site.showing, isNull);
   });
+
+  test('a page that never answers what it is asked is no answer, in its '
+      'time; and the next fetch is in a window made anew', () async {
+    var made = 0;
+    final fetching = HiddenChapterFetcher(
+      () {
+        made++;
+        return site;
+      },
+      within: const Duration(milliseconds: 300),
+      settle: const Duration(milliseconds: 50),
+    );
+    final at = ao3Chapter(longWay, 2);
+    site.put(at, storyPage(longWay, here: 2), chapter: chapterOf(longWay, 2));
+    for (final asked in ['address', 'open', 'look', 'chapterToKeep']) {
+      expect(await fetching.fetch(at), isA<FetchedChapter>(), reason: asked);
+      final windows = made;
+      site.hangs.add(asked);
+      final clock = Stopwatch()..start();
+
+      expect(await fetching.fetch(at), isNull, reason: asked);
+      expect(clock.elapsed, lessThan(const Duration(seconds: 2)));
+
+      site.hangs.clear();
+      expect(await fetching.fetch(at), isA<FetchedChapter>(), reason: asked);
+      expect(made, windows + 1, reason: asked);
+    }
+  });
 }

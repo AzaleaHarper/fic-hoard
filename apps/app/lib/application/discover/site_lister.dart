@@ -71,7 +71,8 @@ class HiddenSiteLister implements SiteLister {
 
     final started = window.starts;
     final finished = window.finishes;
-    await window.view.open(address);
+    await window.ask((view) => view.open(address), left());
+    if (window.died) return null;
     // Its first page to finish after this one was asked for.
     if (!await window.until(
       () => window.starts > started && window.finishes > finished,
@@ -83,7 +84,7 @@ class HiddenSiteLister implements SiteLister {
     while (!overtaken() && !window.died) {
       final moved = window.starts;
       final loaded = window.finishes;
-      seen = await window.view.look();
+      seen = await window.ask<SitePage?>((view) => view.look(), left());
       if (overtaken()) return null;
       if (seen is ListingPage) return seen;
       // Not a list (yet): given a moment to go on to another page.

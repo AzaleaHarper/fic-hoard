@@ -40,6 +40,23 @@ class HiddenWindow implements SiteEvents {
     }
   }
 
+  /// Asks the page something ([asking]), for no longer than [within]. A
+  /// page that does not answer in time (its script hangs, or the device
+  /// never calls back) is taken as dead: whoever keeps the window makes
+  /// another. Null: no answer.
+  Future<T?> ask<T>(
+    Future<T> Function(SiteView view) asking,
+    Duration within,
+  ) async {
+    if (died || within <= Duration.zero) return null;
+    try {
+      return await asking(view).timeout(within);
+    } on TimeoutException {
+      pageDied();
+      return null;
+    }
+  }
+
   @override
   void pageStarted() {
     starts++;

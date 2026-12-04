@@ -71,8 +71,10 @@ class HiddenChapterFetcher implements ChapterFetcher {
 
     final started = window.starts;
     final finished = window.finishes;
-    final before = await window.view.address();
-    await window.view.open(address);
+    final before = await window.ask((view) => view.address(), left());
+    if (window.died) return null;
+    await window.ask((view) => view.open(address), left());
+    if (window.died) return null;
     // Its page loads, unless only the "#" changed (a forum's next chapter
     // on the same page): then nothing loads, and it is there already.
     final samePage =
@@ -90,9 +92,10 @@ class HiddenChapterFetcher implements ChapterFetcher {
     while (!window.died && left() > Duration.zero) {
       final moved = window.starts;
       final loaded = window.finishes;
-      seen = await window.view.look();
+      seen = await window.ask<SitePage?>((view) => view.look(), left());
+      if (window.died) return null;
       if (seen is StoryPage) {
-        final kept = await window.view.chapterToKeep();
+        final kept = await window.ask((view) => view.chapterToKeep(), left());
         if (kept != null) {
           return FetchedChapter(
             answer: kept.answer,

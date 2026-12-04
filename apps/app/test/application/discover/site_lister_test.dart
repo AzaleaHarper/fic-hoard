@@ -110,6 +110,24 @@ void main() {
     expect(await lister.read(Uri.parse('https://example.org/search')), isNull);
     expect(windows, isEmpty);
   });
+
+  test('a page that never answers what it is asked is no answer, in its '
+      'time; and the next search is read in a window made anew', () async {
+    _pages[_search] = listingOf([longWay]);
+    for (final asked in ['open', 'look']) {
+      await lister.read(_search); // (A window to hang.)
+      final made = windows.length;
+      windows.last.hangs.add(asked);
+      final clock = Stopwatch()..start();
+
+      expect(await lister.read(_search), isNull, reason: asked);
+      expect(clock.elapsed, lessThan(const Duration(seconds: 2)));
+
+      final next = await lister.read(_search);
+      expect(next, isA<ListingPage>(), reason: asked);
+      expect(windows.length, made + 1, reason: asked);
+    }
+  });
 }
 
 final _pages = <Uri, SitePage>{};
