@@ -53,7 +53,7 @@ is given a proxy that leads there and nowhere else.
 |---|---|---|---|---|
 | Create an account by invite; refused without one | A | – | – | – |
 | Sign in; wrong password refused; sign out leaves nothing behind | A (and on a phone) | – | – | – |
-| Change password; other sign-ins end | A | – | – | – |
+| Change password; other sign-ins end; device tokens withdrawn when ticked | A | – | – | – |
 | Choose a server at first start | A (and on a phone) | – | – | – |
 | Connect with a connection code; wrong code explained | – | A | – | – |
 | A withdrawn connection is said and forgotten | – | A | – | A (API) |

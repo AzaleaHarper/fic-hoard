@@ -171,6 +171,24 @@ test('changing the password: needs the current one, and ends every other session
   assert.equal((await s.call('POST', '/v1/sessions', { username: 'reader', password: 'a brand new password' })).status, 201);
 });
 
+test('changing the password withdraws every device token when asked, and only then', async () => {
+  const s = setup();
+  const here = await s.signUp();
+  const token = async (name: string) => (await s.call('POST', '/v1/tokens', { name }, here)).body.token as string;
+  const kobo = await token('kobo');
+  const kept = await s.call('POST', '/v1/account/password', { current: PW, password: 'a brand new password' }, here);
+  assert.deepEqual([kept.status, kept.body.withdrawn], [200, 0]);
+  assert.equal((await s.call('GET', '/v1/library', undefined, kobo)).status, 200, 'not asked: the token keeps working');
+  const other = await token('phone');
+  const gone = await s.call('POST', '/v1/account/password', { current: 'a brand new password', password: 'yet another password', withdrawTokens: true }, here);
+  assert.deepEqual([gone.status, gone.body.withdrawn, gone.body.ended], [200, 2, 0]);
+  for (const t of [kobo, other]) assert.equal((await s.call('GET', '/v1/library', undefined, t)).status, 401, 'asked: every token is withdrawn');
+  assert.equal((await s.call('GET', '/v1/account', undefined, here)).status, 200, 'the sign-in that changed it stays');
+  assert.equal((await s.call('GET', '/v1/tokens', undefined, here)).body.tokens.length, 0);
+  const wrong = await s.call('POST', '/v1/account/password', { current: 'wrong password!!', password: 'one more password', withdrawTokens: true }, here);
+  assert.equal(wrong.status, 401);
+});
+
 test('asking "is this my password?" with a token is limited too', async () => {
   const s = setup();
   const t = await s.signUp();

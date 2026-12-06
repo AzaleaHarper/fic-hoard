@@ -44,11 +44,13 @@ abstract interface class AccountRepository {
   /// tokens keep working.
   Future<int> signOutElsewhere();
 
-  /// Changes the password, which also ends every other sign-in. Answers
-  /// how many were ended.
-  Future<int> changePassword({
+  /// Changes the password, which also ends every other sign-in, and with
+  /// [withdrawTokens] withdraws every device token too. Answers how many
+  /// sign-ins were ended and how many tokens withdrawn.
+  Future<({int ended, int withdrawn})> changePassword({
     required String current,
     required String password,
+    required bool withdrawTokens,
   });
 
   /// The invites the reader has made, newest first. The people who run the

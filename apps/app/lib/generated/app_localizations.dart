@@ -2677,8 +2677,26 @@ abstract class AppLocalizations {
   /// No description provided for @passwordNote.
   ///
   /// In en, this message translates to:
-  /// **'Every other browser or app signed in to your account is signed out. Device tokens keep working.'**
+  /// **'Every other browser or app signed in to your account is signed out.'**
   String get passwordNote;
+
+  /// No description provided for @passwordWithdrawTokens.
+  ///
+  /// In en, this message translates to:
+  /// **'Also withdraw device tokens'**
+  String get passwordWithdrawTokens;
+
+  /// No description provided for @passwordWithdrawTokensHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Anything using one, such as a bridge for an e-reader, stops until you make it a new token. Untick to keep them working.'**
+  String get passwordWithdrawTokensHelp;
+
+  /// No description provided for @passwordTokensWithdrawn.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 device token withdrawn: make a new one for anything that should keep reporting.} other{{count} device tokens withdrawn: make new ones for anything that should keep reporting.}}'**
+  String passwordTokensWithdrawn(int count);
 
   /// No description provided for @passwordChange.
   ///

@@ -52,6 +52,8 @@ class _AccountPageState extends State<AccountPage> with Visits {
   String? _tokenProblem;
   String? _currentProblem;
   String? _nextProblem;
+  // Ticked to start with each time the page is opened.
+  bool _withdrawTokens = true;
 
   @override
   String get path => '/account';
@@ -116,15 +118,23 @@ class _AccountPageState extends State<AccountPage> with Visits {
       setState(() => _nextProblem = words.passwordTooShort);
       return;
     }
+    final hasTokens = _mine.access?.tokens.isNotEmpty ?? false;
     await attempt(context, () async {
-      final ended = await _mine.changePassword(
+      final done = await _mine.changePassword(
         current: _current.text,
         password: _next.text,
+        withdrawTokens: hasTokens && _withdrawTokens,
       );
-      if (ended == null) return false;
+      if (done == null) return false;
       _current.clear();
       _next.clear();
-      say(messenger, words.passwordChanged(ended));
+      say(
+        messenger,
+        [
+          words.passwordChanged(done.ended),
+          if (done.withdrawn > 0) words.passwordTokensWithdrawn(done.withdrawn),
+        ].join(' '),
+      );
       return true;
     });
   }
@@ -525,6 +535,17 @@ class _AccountPageState extends State<AccountPage> with Visits {
             ),
             const SizedBox(height: 8),
             Quiet(words.passwordNote),
+            // Asked each time, ticked to start with: a token made by
+            // someone who had the password would otherwise outlive it.
+            if (access.tokens.isNotEmpty)
+              CheckboxListTile(
+                value: _withdrawTokens,
+                onChanged: (on) => setState(() => _withdrawTokens = on ?? true),
+                title: Text(words.passwordWithdrawTokens),
+                subtitle: Text(words.passwordWithdrawTokensHelp),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
             const SizedBox(height: 8),
             OutlinedButton(
               onPressed: _changePassword,

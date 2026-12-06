@@ -144,20 +144,23 @@ class MyAccount extends ChangeNotifier {
     return ended;
   }
 
-  /// Changes the password, which ends every other sign-in. Answers how
-  /// many there were (null: not done, another change was on its way).
-  Future<int?> changePassword({
+  /// Changes the password, which ends every other sign-in and, with
+  /// [withdrawTokens], withdraws every device token. Answers how many of
+  /// each (null: not done, another change was on its way).
+  Future<({int ended, int withdrawn})?> changePassword({
     required String current,
     required String password,
+    required bool withdrawTokens,
   }) async {
-    int? ended;
+    ({int ended, int withdrawn})? done;
     await _change(
-      () async => ended = await _account.changePassword(
+      () async => done = await _account.changePassword(
         current: current,
         password: password,
+        withdrawTokens: withdrawTokens,
       ),
     );
-    return ended;
+    return done;
   }
 
   /// Makes an invite, with [note] as a reminder of who it is for.

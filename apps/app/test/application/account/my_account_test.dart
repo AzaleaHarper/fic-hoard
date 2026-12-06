@@ -320,12 +320,13 @@ void main() {
       test('takes the new one, and ends the other sign-ins', () async {
         await elsewhere();
 
-        final ended = await mine.changePassword(
+        final done = await mine.changePassword(
           current: _password,
           password: 'a much newer password',
+          withdrawTokens: false,
         );
 
-        expect(ended, 1);
+        expect(done, (ended: 1, withdrawn: 0));
         expect(mine.elsewhere, 0);
         expect(session.stage, SessionStage.signedIn);
         await expectLater(elsewhere(), throwsA(isA<ApiError>()));
@@ -338,7 +339,11 @@ void main() {
 
       test('with the wrong current one changes nothing', () async {
         await expectLater(
-          mine.changePassword(current: 'not it', password: 'a newer password'),
+          mine.changePassword(
+            current: 'not it',
+            password: 'a newer password',
+            withdrawTokens: true,
+          ),
           refusal('Wrong password.'),
         );
 

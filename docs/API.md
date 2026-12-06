@@ -189,7 +189,7 @@ readers its site shows: `likes` (kudos, favs, a forum's likes), `follows`
 | `DELETE /v1/sessions/current` | Sign out (revokes the token used). |
 | `GET /v1/account` | Username, optional email (not to a device token), settings. |
 | `GET /v1/account/export` | Everything held about the account. Sign-in token only. |
-| `POST /v1/account/password` `{current, password}` | Change the password. Every other sign-in ends (`{ended}`); device tokens keep working. |
+| `POST /v1/account/password` `{current, password, withdrawTokens?}` | Change the password. Every other sign-in ends (`ended`: how many). With `withdrawTokens: true` every device token is withdrawn too (`withdrawn`: how many); left out, they keep working. |
 | `DELETE /v1/account` `{password}` | Delete the account and all its data. An account on the server's admin list cannot delete itself. |
 | `GET /v1/tokens` · `POST /v1/tokens` `{name}` · `DELETE /v1/tokens/:id` | Device / bridge tokens. A token is shown once, when created. `GET` also lists the account's sign-ins (`sessions`: when each was made and last used, and which one is asking). |
 

@@ -164,10 +164,15 @@ export function createApp(opts: AppOptions) {
     await checkPassword(user, body.current, 'current');
     const password = str(body.password, 'password', 200, 10);
     const hash = await hashPassword(password);
+    // Device tokens go too when asked: one made by someone who had the password would outlive it.
+    // Left out, they keep working (a bridge on a reader's own e-reader would stop with them).
+    const withdrawTokens = body.withdrawTokens === true;
     return tx(db, () => {
       endIdleSessions(db, now());
       db.prepare('UPDATE users SET pw_hash = ? WHERE id = ?').run(hash, user.id);
-      return { ended: signOutEverywhere(db, user.id, user.tokenId) };
+      const ended = signOutEverywhere(db, user.id, user.tokenId);
+      const withdrawn = withdrawTokens ? Number(db.prepare("DELETE FROM tokens WHERE user_id = ? AND kind = 'api'").run(user.id).changes) : 0;
+      return { ended, withdrawn };
     });
   });
 

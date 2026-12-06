@@ -857,6 +857,58 @@ void main() {
       expect(find.text('Password changed.'), findsOneWidget);
     });
 
+    testWidgets('with device tokens asks whether to withdraw them, ticked to '
+        'start with, and withdraws them', (tester) async {
+      final api = await asReader();
+      final bridge = await api.createToken('Kobo bridge');
+      await open(tester);
+
+      await reveal(tester, find.text('Also withdraw device tokens'));
+      expect(
+        tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+        isTrue,
+      );
+      await typeInto(tester, 'Current password', _password);
+      await typeInto(tester, 'New password', 'a much newer password');
+      await pressOn(tester, changePassword);
+
+      expect(
+        find.text(
+          'Password changed. 1 device token withdrawn: make a new one for '
+          'anything that should keep reporting.',
+        ),
+        findsOneWidget,
+      );
+      await expectLater(
+        hoard.client(token: bridge.token).library(),
+        throwsA(anything),
+      );
+      await expectShown(tester, _here);
+    });
+
+    testWidgets('unticked, device tokens keep working', (tester) async {
+      final api = await asReader();
+      final bridge = await api.createToken('Kobo bridge');
+      await open(tester);
+
+      await reveal(tester, find.text('Also withdraw device tokens'));
+      await tester.tap(find.text('Also withdraw device tokens'));
+      await tester.pump();
+      await typeInto(tester, 'Current password', _password);
+      await typeInto(tester, 'New password', 'a much newer password');
+      await pressOn(tester, changePassword);
+
+      expect(find.text('Password changed.'), findsOneWidget);
+      expect(await hoard.client(token: bridge.token).library(), isEmpty);
+    });
+
+    testWidgets('with no device tokens does not ask', (tester) async {
+      await open(tester);
+
+      await reveal(tester, find.widgetWithText(TextField, 'New password'));
+      expect(find.text('Also withdraw device tokens'), findsNothing);
+    });
+
     testWidgets('neither password can be read on the screen', (tester) async {
       await open(tester);
 

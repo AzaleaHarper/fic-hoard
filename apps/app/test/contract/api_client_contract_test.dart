@@ -279,6 +279,7 @@ void _contract(HoardApi Function() connect) {
         () => program.changePassword(
           current: _password,
           password: 'a different password',
+          withdrawTokens: true,
         ),
         program.invites,
         program.createInvite,
@@ -372,7 +373,11 @@ void _contract(HoardApi Function() connect) {
     test('the password is changed only by who knows it, and to one long '
         'enough', () async {
       await expectLater(
-        api.changePassword(current: 'not the password', password: 'x' * 12),
+        api.changePassword(
+          current: 'not the password',
+          password: 'x' * 12,
+          withdrawTokens: false,
+        ),
         throwsA(
           isA<ApiError>()
               .having((e) => e.status, 'status', 401)
@@ -382,7 +387,11 @@ void _contract(HoardApi Function() connect) {
         ),
       );
       await expectLater(
-        api.changePassword(current: _password, password: 'too short'),
+        api.changePassword(
+          current: _password,
+          password: 'too short',
+          withdrawTokens: false,
+        ),
         throwsA(
           isA<ApiError>()
               .having((e) => e.code, 'code', 'invalid')
@@ -402,12 +411,13 @@ void _contract(HoardApi Function() connect) {
       final phone = await another(device: 'phone');
       final program = await bridge('Kobo bridge');
 
-      final ended = await api.changePassword(
+      final done = await api.changePassword(
         current: _password,
         password: 'a much better password',
+        withdrawTokens: false,
       );
 
-      expect(ended, 1);
+      expect(done, (ended: 1, withdrawn: 0));
       await expectLater(
         phone.account(),
         throwsA(isA<ApiError>().having((e) => e.signedOut, 'signedOut', true)),
@@ -423,6 +433,28 @@ void _contract(HoardApi Function() connect) {
         password: 'a much better password',
       );
       expect(again.username, 'reader');
+    });
+
+    test('a new password withdraws every device token when asked, and '
+        'keeps the sign-in that changed it', () async {
+      final kobo = await bridge('Kobo bridge');
+      final script = await bridge('Browser script');
+
+      final done = await api.changePassword(
+        current: _password,
+        password: 'a much better password',
+        withdrawTokens: true,
+      );
+
+      expect(done, (ended: 0, withdrawn: 2));
+      for (final program in [kobo, script]) {
+        await expectLater(
+          program.library(),
+          throwsA(isA<ApiError>().having((e) => e.status, 'status', 401)),
+        );
+      }
+      expect((await api.access()).tokens, isEmpty);
+      expect((await api.account()).username, 'reader');
     });
 
     test('where anyone may join, only who runs the server invites', () async {

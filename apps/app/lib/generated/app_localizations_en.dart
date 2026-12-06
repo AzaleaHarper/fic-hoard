@@ -1965,7 +1965,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get passwordNote =>
-      'Every other browser or app signed in to your account is signed out. Device tokens keep working.';
+      'Every other browser or app signed in to your account is signed out.';
+
+  @override
+  String get passwordWithdrawTokens => 'Also withdraw device tokens';
+
+  @override
+  String get passwordWithdrawTokensHelp =>
+      'Anything using one, such as a bridge for an e-reader, stops until you make it a new token. Untick to keep them working.';
+
+  @override
+  String passwordTokensWithdrawn(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$countString device tokens withdrawn: make new ones for anything that should keep reporting.',
+      one: '1 device token withdrawn: make a new one for anything that should keep reporting.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get passwordChange => 'Change password';

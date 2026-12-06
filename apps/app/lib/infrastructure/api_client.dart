@@ -181,18 +181,26 @@ class ApiClient implements HoardApi {
   );
 
   @override
-  Future<int> changePassword({
+  Future<({int ended, int withdrawn})> changePassword({
     required String current,
     required String password,
-  }) => _shaped(
-    () async =>
-        (await _object(
-              'POST',
-              '/account/password',
-              body: {'current': current, 'password': password},
-            ))['ended']
-            as int,
-  );
+    required bool withdrawTokens,
+  }) => _shaped(() async {
+    final answer = await _object(
+      'POST',
+      '/account/password',
+      body: {
+        'current': current,
+        'password': password,
+        'withdrawTokens': withdrawTokens,
+      },
+    );
+    return (
+      ended: answer['ended'] as int,
+      // (A server from before tokens could be withdrawn withdrew none.)
+      withdrawn: (answer['withdrawn'] as int?) ?? 0,
+    );
+  });
 
   @override
   Future<List<Invite>> invites() => _shaped(

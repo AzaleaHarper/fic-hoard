@@ -676,14 +676,20 @@ class _FakeApi implements HoardApi {
       _answer(() => _signOutEverywhere(_signedIn, except: _with));
 
   @override
-  Future<int> changePassword({
+  Future<({int ended, int withdrawn})> changePassword({
     required String current,
     required String password,
+    required bool withdrawTokens,
   }) => _answer(() {
     final reader = _signedIn;
     _checkPassword(reader, _text(current, 'current', 200));
     _at._users[reader]!.password = _text(password, 'password', 200, min: 10);
-    return _signOutEverywhere(reader, except: _with);
+    final ended = _signOutEverywhere(reader, except: _with);
+    final before = _at._tokens.length;
+    if (withdrawTokens) {
+      _at._tokens.removeWhere((_, held) => held.username == reader && held.api);
+    }
+    return (ended: ended, withdrawn: before - _at._tokens.length);
   });
 
   @override
