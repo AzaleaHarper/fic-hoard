@@ -17,8 +17,9 @@ export interface AppOptions {
   db: Db;
   /** Clock, injectable for tests. */
   now?: () => Date;
-  /** Who may create an account: anyone, holders of an invite code, or nobody. Default "open". */
-  signup?: SignupMode;
+  /** Who may create an account: anyone, holders of an invite code, or nobody. Said every time: a
+   * server started from its settings takes it from signupFromEnv, whose default is "invite". */
+  signup: SignupMode;
   /** How to reach whoever runs this instance; shown on the privacy page. */
   contact?: string;
   /** Usernames who run this instance: they can invite without limit and manage accounts. */
@@ -30,6 +31,15 @@ export interface AppOptions {
 }
 
 export type SignupMode = 'open' | 'invite' | 'closed';
+
+/** How sign-up works on a server started from its settings: SIGNUP, else "invite". A new server is
+ * not open to whoever finds its address until the person running it says so. ALLOW_SIGNUP=0 is the
+ * older spelling of "closed". */
+export function signupFromEnv(env: Record<string, string | undefined>): SignupMode {
+  const mode = env.ALLOW_SIGNUP === '0' ? 'closed' : (env.SIGNUP ?? 'invite');
+  if (mode !== 'open' && mode !== 'invite' && mode !== 'closed') throw new Error(`SIGNUP must be open, invite or closed (got "${mode}")`);
+  return mode;
+}
 
 const USERNAME = /^[A-Za-z0-9_-]{3,30}$/;
 
@@ -88,7 +98,7 @@ export function createApp(opts: AppOptions) {
 
   const refFromParams = (p: Record<string, string>): WorkRef => workRef({ site: p.site, siteWorkId: p.id });
 
-  const signup: SignupMode = opts.signup ?? 'open';
+  const { signup } = opts;
 
   router.on('GET', '/v1/health', () => ({ ok: true, signup, contact: opts.contact ?? null }), { auth: false });
 

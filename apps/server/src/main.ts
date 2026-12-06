@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { createApp } from './app.ts';
+import { createApp, signupFromEnv } from './app.ts';
 import { fileURLToPath } from 'node:url';
 import { openDb } from './db.ts';
 import { listen } from './serve.ts';
@@ -18,9 +18,8 @@ const built = fileURLToPath(new URL('../../app/build/web', import.meta.url));
 const webDir = process.env.FICHOARD_WEB ?? (existsSync(`${built}/flutter_bootstrap.js`) ? built : undefined);
 const web = webDir === undefined ? undefined : loadWeb(webDir, process.env.FICHOARD_ICONS ?? fileURLToPath(new URL('../../../assets', import.meta.url)));
 
-// SIGNUP = open | invite | closed. (ALLOW_SIGNUP=0 is the older spelling of "closed".)
-const signup = process.env.ALLOW_SIGNUP === '0' ? 'closed' : (process.env.SIGNUP ?? 'open');
-if (signup !== 'open' && signup !== 'invite' && signup !== 'closed') throw new Error(`SIGNUP must be open, invite or closed (got "${signup}")`);
+// SIGNUP = open | invite | closed, default invite.
+const signup = signupFromEnv(process.env);
 
 const admins = (process.env.FICHOARD_ADMINS ?? '').split(',').map((a) => a.trim()).filter(Boolean);
 

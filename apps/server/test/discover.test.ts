@@ -4,7 +4,7 @@ import { createApp } from '../src/app.ts';
 import { openDb } from '../src/db.ts';
 
 function setup() {
-  const app = createApp({ db: openDb(':memory:'), now: () => new Date('2026-01-01T00:00:00Z') });
+  const app = createApp({ db: openDb(':memory:'), signup: 'open', now: () => new Date('2026-01-01T00:00:00Z') });
   const call = async (method: string, path: string, body?: unknown, token?: string) => {
     const res = await app.handle(new Request(`http://test${path}`, {
       method, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },

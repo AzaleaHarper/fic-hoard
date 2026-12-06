@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { brotliDecompressSync } from 'node:zlib';
-import { createApp } from '../src/app.ts';
+import { createApp, signupFromEnv } from '../src/app.ts';
 import type { SignupMode } from '../src/app.ts';
 import { createInvite } from '../src/auth.ts';
 import { openDb } from '../src/db.ts';
@@ -14,7 +14,7 @@ import { loadWeb } from '../src/static.ts';
 function setup(opts: { signup?: SignupMode; admins?: string[]; invitesPerUser?: number } = {}) {
   let t = Date.parse('2026-01-10T00:00:00Z'); // after every date the sample fics carry: a date still to come is refused
   const db = openDb(':memory:');
-  const app = createApp({ db, now: () => new Date(t), ...opts });
+  const app = createApp({ db, signup: 'open', now: () => new Date(t), ...opts });
   const call = async (method: string, path: string, body?: unknown, token?: string, ip = '10.0.0.1') => {
     const res = await app.handle(
       new Request(`http://test${path}`, {
@@ -495,7 +495,7 @@ test('http: unknown routes, wrong methods, bad JSON, preflight', async () => {
   assert.equal((await s.call('GET', '/v1/nope')).status, 404);
   assert.equal((await s.call('DELETE', '/v1/health')).status, 405);
   assert.equal((await s.call('OPTIONS', '/v1/progress')).status, 204);
-  const app = createApp({ db: openDb(':memory:') });
+  const app = createApp({ db: openDb(':memory:'), signup: 'open' });
   const res = await app.handle(new Request('http://test/v1/accounts', { method: 'POST', body: '{not json' }));
   assert.equal(res.status, 400);
 });
@@ -512,7 +512,7 @@ function plainWeb(t: { after(end: () => void): void }) {
 
 test('web app: served outside /v1 with a strict content policy; unknown paths open the app', async (t) => {
   const web = plainWeb(t);
-  const app = createApp({ db: openDb(':memory:'), web });
+  const app = createApp({ db: openDb(':memory:'), signup: 'open', web });
   const get = (path: string) => app.handle(new Request(`http://test${path}`));
   const index = await get('/');
   assert.equal(index.status, 200);
@@ -527,9 +527,18 @@ test('web app: served outside /v1 with a strict content policy; unknown paths op
   assert.deepEqual(await (await get('/v1/health')).json(), { ok: true, signup: 'open', contact: null });
 });
 
+test('a server started from its settings takes invites unless SIGNUP says otherwise', () => {
+  assert.equal(signupFromEnv({}), 'invite', 'nothing said: invite');
+  assert.equal(signupFromEnv({ SIGNUP: 'open' }), 'open');
+  assert.equal(signupFromEnv({ SIGNUP: 'closed' }), 'closed');
+  assert.equal(signupFromEnv({ ALLOW_SIGNUP: '0' }), 'closed', 'the older spelling');
+  assert.equal(signupFromEnv({ ALLOW_SIGNUP: '0', SIGNUP: 'open' }), 'closed', 'the older spelling still closes');
+  assert.throws(() => signupFromEnv({ SIGNUP: 'yes' }), /SIGNUP must be open, invite or closed/);
+});
+
 test('web app: a file is sent once, then only when it has changed; a browser that reads brotli is sent less', async (t) => {
   const web = plainWeb(t);
-  const app = createApp({ db: openDb(':memory:'), web });
+  const app = createApp({ db: openDb(':memory:'), signup: 'open', web });
   const get = (path: string, headers: Record<string, string> = {}) => app.handle(new Request(`http://test${path}`, { headers }));
   const first = await get('/app.js');
   const tag = first.headers.get('etag') ?? '';
@@ -560,7 +569,7 @@ test('web app: a file is sent once, then only when it has changed; a browser tha
 
 test('web app: a file that is not there is not found, never answered with a page', async (t) => {
   const web = plainWeb(t);
-  const app = createApp({ db: openDb(':memory:'), web });
+  const app = createApp({ db: openDb(':memory:'), signup: 'open', web });
   const get = (path: string) => app.handle(new Request(`http://test${path}`));
   for (const path of ['/main.dart.js', '/assets/fonts/missing.otf', '/canvaskit/canvaskit.wasm', '/favicon.ico']) {
     const res = await get(path);
@@ -596,7 +605,7 @@ test('web app: one built by Flutter is served whole, with the policy its engine 
   put('assets/NOTICES', 'licences\n'.repeat(300));
   put('assets/assets/fonts/reader/literata/OFL.txt', 'SIL Open Font License');
   const web = loadWeb(dir, new URL('../../../assets', import.meta.url).pathname);
-  const app = createApp({ db: openDb(':memory:'), web });
+  const app = createApp({ db: openDb(':memory:'), signup: 'open', web });
   const get = (path: string) => app.handle(new Request(`http://test${path}`));
 
   const types: Record<string, string> = {

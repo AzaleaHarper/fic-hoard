@@ -64,12 +64,14 @@ open an issue.
 With Docker:
 
     docker build -t fic-hoard .
-    docker run -p 8787:8787 -v fic-hoard-data:/data fic-hoard
+    docker run --name fic-hoard -p 8787:8787 -v fic-hoard-data:/data fic-hoard
 
 The first build takes some minutes: it fetches Flutter, to build the app the
 server serves to a browser.
 
-Then open http://localhost:8787 and create an account. Put it behind HTTPS
+A new server takes accounts by invite only. Make the first invite with
+`docker exec fic-hoard node apps/server/src/invite.ts`, then open
+http://localhost:8787 and create an account with it. Put it behind HTTPS
 before using it from anywhere but your own machine.
 
 Settings (environment variables):
@@ -78,7 +80,7 @@ Settings (environment variables):
 |---|---|
 | `PORT`, `HOST` | Where to listen. Default `8787` on `127.0.0.1` (`0.0.0.0` in the container). |
 | `FICHOARD_DB` | The database file. |
-| `SIGNUP` | `open` (default), `invite` or `closed`. (`ALLOW_SIGNUP=0`, the older spelling, means `closed`.) |
+| `SIGNUP` | `invite` (default), `open` or `closed`. (`ALLOW_SIGNUP=0`, the older spelling, means `closed`.) |
 | `FICHOARD_ADMINS` | Usernames who run the server, separated by commas: unlimited invites and the People screen. |
 | `FICHOARD_INVITES_PER_USER` | Invites every other account may make. Default `0`. |
 | `FICHOARD_CONTACT` | How to reach whoever runs the server; shown on the privacy page. |

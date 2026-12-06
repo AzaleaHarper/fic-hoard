@@ -1,4 +1,4 @@
-// Create invite codes for an instance running with SIGNUP=invite.
+// Create invite codes for an instance running with SIGNUP=invite (the default).
 //   node apps/server/src/invite.ts [count] [note]
 // Inside the container: docker exec <name> node apps/server/src/invite.ts 3 "for friends"
 import { createInvite } from './auth.ts';

@@ -35,7 +35,9 @@ export interface Hoard {
   close(): Promise<void>;
 }
 
-export interface HoardOptions extends Omit<AppOptions, 'db'> {
+export interface HoardOptions extends Omit<AppOptions, 'db' | 'signup'> {
+  /** Who may sign up: anyone, unless a test says otherwise (the environment's reader signs up). */
+  signup?: AppOptions['signup'];
   /** The port to listen at; any free one when left out. */
   port?: number;
   /** The address to listen at: this machine only unless said (a phone on the network needs 0.0.0.0). */

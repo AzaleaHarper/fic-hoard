@@ -17,7 +17,7 @@ const PW = 'correct horse battery';
 function setup(opts: { signup?: SignupMode; admins?: string[]; invitesPerUser?: number } = {}) {
   let t = Date.parse('2026-01-10T00:00:00Z');
   const db = openDb(':memory:');
-  const app = createApp({ db, now: () => new Date(t), ...opts });
+  const app = createApp({ db, signup: 'open', now: () => new Date(t), ...opts });
   const call = async (method: string, path: string, body?: unknown, token?: string, ip = '10.0.0.1') => {
     const res = await app.handle(
       new Request(`http://test${path}`, {
