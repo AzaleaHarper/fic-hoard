@@ -1,5 +1,52 @@
 # Changelog
 
+## 0.18.0
+
+From a full review of the app, server and tests, with the choices it left
+open settled.
+
+- **A compact card.** A fic's card in your hoard holds what it is (title,
+  writer, fandoms, the start of its summary and one line of its tags),
+  where you are in it, and one button to read it: about three to a phone
+  screen. Everything else is under one **More** row: marking a chapter
+  read, More/Less like this, shelf, chapter, rating, note, download and
+  unhoard. Under **All**, each card says its shelf. On Home, **Just
+  finished** keeps More/Less like this on the card, since it asks about
+  them.
+- **Wide windows.** From 1000 wide, cards are two to a row (hoard, Home,
+  Discover). Boxes to type in and what sections say are no wider than is
+  good to read, and the reader view keeps lines to about 66 letters.
+- **Browse.** Your fandoms are one line of small chips that scrolls
+  sideways, and **Sort by** sits beside how many were found, just above
+  the list.
+- **Only the squares a site gives.** A rating, category or warnings a site
+  does not give no longer shows as a blank grey square.
+- **Changing your password asks about device tokens.** "Also withdraw
+  device tokens" is ticked to start with: a token made by someone who had
+  your password would otherwise outlive it. Untick it to keep a bridge
+  working. (API: `withdrawTokens`.)
+- **Privacy, plainly.** The privacy page says that on a server with few
+  readers the shared catalogue can give you away: the fics you open or add
+  by link go into it, Discover can show them to the others, and they stay
+  after your account is deleted. It also lists sign-ins and how far into a
+  chapter you are.
+- **A new server takes accounts by invite** unless `SIGNUP` says `open` or
+  `closed`. The README says how to make the first invite.
+- **Sturdier.** Downloads go whenever their reader is signed out; reading
+  done offline is told as of when it was read and never re-hoards a fic; a
+  fic unhoarded while the hoard was being fetched stays gone; a Wi-Fi
+  behind its sign-in page is not taken for online (Android); a value from
+  a newer server no longer stops the app. The server keeps device tokens
+  out of the export, removes sign-ins unused for 90 days, limits each
+  account's writes and costly searches, hashes passwords at today's cost
+  off the main thread, and a catalogue report with no date cannot move a
+  dated fic on.
+- **Easier to use with a keyboard or screen reader.** No Tab trap in the
+  filter string, names on the filter boxes, a focus ring that shows on any
+  ground, the keyboard kept in place when what it was on goes, errors
+  said beside the box they are about, and a red button when asked before
+  something is lost.
+
 ## 0.17.0
 
 - **Sort Browse by kudos and favs, and more.** Sort by now also has
