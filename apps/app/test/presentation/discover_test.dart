@@ -151,10 +151,17 @@ void main() {
       ]) {
         expect(onFound('Barricade Days', line), findsOneWidget, reason: line);
       }
-      // And its squares, each saying what it is.
+      // And its squares, each saying what it is: only those its site
+      // gives (it has no category, so no square for one).
+      expect(
+        find.descendant(
+          of: foundCardOf('Barricade Days'),
+          matching: find.byTooltip(RegExp('category', caseSensitive: false)),
+        ),
+        findsNothing,
+      );
       for (final said in [
         'Rating: Teen And Up Audiences',
-        'No category',
         'Archive Warnings: Major Character Death',
         'Work in progress',
       ]) {

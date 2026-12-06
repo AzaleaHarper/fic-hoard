@@ -135,21 +135,26 @@ class SiteSquares extends StatelessWidget {
       ),
     );
     const gap = SizedBox.square(dimension: 3);
-    // Two by two, as the site has them; two, one over the other, where the
-    // site says less.
-    return squares.length == 4
+    // Two to a row, as the site has them; one over the other where there
+    // are two or fewer.
+    return squares.length > 2
         ? Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [square(squares[0]), gap, square(squares[1])],
-              ),
-              gap,
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [square(squares[2]), gap, square(squares[3])],
-              ),
+              for (var at = 0; at < squares.length; at += 2) ...[
+                if (at > 0) gap,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    square(squares[at]),
+                    if (at + 1 < squares.length) ...[
+                      gap,
+                      square(squares[at + 1]),
+                    ],
+                  ],
+                ),
+              ],
             ],
           )
         : Column(
@@ -165,7 +170,9 @@ class SiteSquares extends StatelessWidget {
 }
 
 /// The squares for [work]: rating, category, warnings and complete on
-/// Archive of Our Own; rating and complete on FanFiction.Net.
+/// Archive of Our Own; rating and complete on FanFiction.Net. Only the
+/// squares the site gives: where it says nothing (no rating, no category,
+/// no warnings read), there is no square, not a blank one.
 List<SiteSquare> siteSquares(AppLocalizations words, ListedFic work) {
   final details = work.details;
   final complete = work.complete
@@ -187,20 +194,19 @@ List<SiteSquare> siteSquares(AppLocalizations words, ListedFic work) {
   // finished: a square for that, and none for what is not known.
   if (isStoryForum(work.site)) return [if (work.complete) complete];
   if (work.site != 'ao3') {
-    return [_ffnRating(words, details.rating), complete];
+    return [?_ffnRating(words, details.rating), complete];
   }
   return [
-    _ao3Rating(words, details.rating),
-    _category(words, details.categories),
-    _warnings(words, details.warnings),
+    ?_ao3Rating(words, details.rating),
+    ?_category(words, details.categories),
+    ?_warnings(words, details.warnings),
     complete,
   ];
 }
 
-SiteSquare _ao3Rating(AppLocalizations words, String? rating) {
-  final said = rating == null
-      ? words.squareNotRated
-      : words.squareRating(rating);
+SiteSquare? _ao3Rating(AppLocalizations words, String? rating) {
+  if (rating == null) return null;
+  final said = words.squareRating(rating);
   return switch (rating) {
     'General Audiences' => (
       sign: 'G',
@@ -222,30 +228,21 @@ SiteSquare _ao3Rating(AppLocalizations words, String? rating) {
   };
 }
 
-SiteSquare _ffnRating(AppLocalizations words, String? rating) {
+SiteSquare? _ffnRating(AppLocalizations words, String? rating) {
   final letter = rating?.trim();
-  final said = letter == null || letter.isEmpty
-      ? words.squareNotRated
-      : words.squareRated(letter);
+  if (letter == null || letter.isEmpty) return null;
+  final said = words.squareRated(letter);
   return switch (letter) {
     'K' => (sign: 'K', icon: null, fill: _green, ink: _white, said: said),
     'K+' => (sign: 'K+', icon: null, fill: _lime, ink: _dark, said: said),
     'T' => (sign: 'T', icon: null, fill: _yellow, ink: _dark, said: said),
     'M' => (sign: 'M', icon: null, fill: _red, ink: _white, said: said),
-    _ => (sign: letter ?? '', icon: null, fill: _grey, ink: _dark, said: said),
+    _ => (sign: letter, icon: null, fill: _grey, ink: _dark, said: said),
   };
 }
 
-SiteSquare _category(AppLocalizations words, List<String> categories) {
-  if (categories.isEmpty) {
-    return (
-      sign: '',
-      icon: null,
-      fill: _grey,
-      ink: _dark,
-      said: words.squareNoCategory,
-    );
-  }
+SiteSquare? _category(AppLocalizations words, List<String> categories) {
+  if (categories.isEmpty) return null;
   final said = words.squareCategory(categories.join(', '));
   if (categories.length > 1) {
     return (
@@ -267,16 +264,8 @@ SiteSquare _category(AppLocalizations words, List<String> categories) {
   return (sign: sign, icon: null, fill: fill, ink: _white, said: said);
 }
 
-SiteSquare _warnings(AppLocalizations words, List<String> warnings) {
-  if (warnings.isEmpty) {
-    return (
-      sign: '',
-      icon: null,
-      fill: _grey,
-      ink: _dark,
-      said: words.squareWarningsUnknown,
-    );
-  }
+SiteSquare? _warnings(AppLocalizations words, List<String> warnings) {
+  if (warnings.isEmpty) return null;
   final said = words.squareWarnings(warnings.join(', '));
   if (warnings.any(_majorWarnings.contains)) {
     return (sign: '!', icon: null, fill: _red, ink: _white, said: said);

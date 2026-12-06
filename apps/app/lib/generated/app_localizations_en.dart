@@ -1415,9 +1415,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get squareInProgress => 'Work in progress';
 
   @override
-  String get squareNotRated => 'Not rated';
-
-  @override
   String squareRating(String name) {
     return 'Rating: $name';
   }
@@ -1428,15 +1425,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get squareNoCategory => 'No category';
-
-  @override
   String squareCategory(String names) {
     return 'Category: $names';
   }
-
-  @override
-  String get squareWarningsUnknown => 'Archive Warnings not known';
 
   @override
   String squareWarnings(String names) {

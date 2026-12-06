@@ -788,7 +788,6 @@
   "factRating": "Rating",
   "squareComplete": "Complete work",
   "squareInProgress": "Work in progress",
-  "squareNotRated": "Not rated",
   "squareRating": "Rating: {name}",
   "@squareRating": {
     "placeholders": {
@@ -805,7 +804,6 @@
       }
     }
   },
-  "squareNoCategory": "No category",
   "squareCategory": "Category: {names}",
   "@squareCategory": {
     "placeholders": {
@@ -814,7 +812,6 @@
       }
     }
   },
-  "squareWarningsUnknown": "Archive Warnings not known",
   "squareWarnings": "Archive Warnings: {names}",
   "@squareWarnings": {
     "placeholders": {

@@ -63,7 +63,8 @@ void main() {
       ),
       ['E', 'Multi', '?', '✓'],
     );
-    // Nothing known, or nothing to warn of: the square is there, empty.
+    // Only the squares the site gives: "no warnings apply" is one (empty,
+    // as the site's is); a rating or category it does not give is none.
     expect(
       _signs(
         _fic(
@@ -72,7 +73,12 @@ void main() {
           },
         ),
       ),
-      ['', '', '', '…'],
+      ['', '…'],
+    );
+    expect(_signs(_fic()), ['…']);
+    expect(
+      [for (final square in siteSquares(_words, _fic())) square.said],
+      ['Work in progress'],
     );
     for (final (rating, sign) in [
       ('General Audiences', 'G'),
@@ -116,6 +122,7 @@ void main() {
     ]) {
       expect(_signs(_fic(site: 'ffn', meta: {'rating': rating})), [sign, '…']);
     }
+    expect(_signs(_fic(site: 'ffn')), ['…']);
     expect(
       siteSquares(_words, _fic(site: 'ffn', meta: {'rating': 'K+'})).first.said,
       'Rated: K+',

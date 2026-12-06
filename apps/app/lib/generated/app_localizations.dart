@@ -1966,12 +1966,6 @@ abstract class AppLocalizations {
   /// **'Work in progress'**
   String get squareInProgress;
 
-  /// No description provided for @squareNotRated.
-  ///
-  /// In en, this message translates to:
-  /// **'Not rated'**
-  String get squareNotRated;
-
   /// No description provided for @squareRating.
   ///
   /// In en, this message translates to:
@@ -1984,23 +1978,11 @@ abstract class AppLocalizations {
   /// **'Rated: {letter}'**
   String squareRated(String letter);
 
-  /// No description provided for @squareNoCategory.
-  ///
-  /// In en, this message translates to:
-  /// **'No category'**
-  String get squareNoCategory;
-
   /// No description provided for @squareCategory.
   ///
   /// In en, this message translates to:
   /// **'Category: {names}'**
   String squareCategory(String names);
-
-  /// No description provided for @squareWarningsUnknown.
-  ///
-  /// In en, this message translates to:
-  /// **'Archive Warnings not known'**
-  String get squareWarningsUnknown;
 
   /// No description provided for @squareWarnings.
   ///
