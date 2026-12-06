@@ -82,6 +82,34 @@ void main() {
       );
     });
 
+    testWidgets('says that on a small server the catalogue can give a reader '
+        'away, and keeps those fics after an account is deleted', (
+      tester,
+    ) async {
+      await open(tester);
+
+      await expectShown(
+        tester,
+        'On a server with only a few readers, the catalogue can give you '
+        'away. The fics you open with the app or the browser script, and '
+        'those you add by link, go into it whether you hoard them or not, '
+        'and Discover can show them to the others. With few readers, they '
+        'may guess which were yours. Those fics stay in the catalogue after '
+        'you delete your account.',
+      );
+    });
+
+    testWidgets('lists sign-ins with device tokens, and how far into a '
+        'chapter a reader is', (tester) async {
+      await open(tester);
+
+      await reveal(tester, find.text('Sign-ins and device tokens'));
+      await reveal(
+        tester,
+        find.textContaining('how far you are into the next one'),
+      );
+    });
+
     testWidgets('ends by saying what Fic Hoard is', (tester) async {
       await open(tester);
 

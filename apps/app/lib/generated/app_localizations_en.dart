@@ -2086,7 +2086,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyKeptHoardText =>
-      'For each fic on your shelves: its shelf, the chapter you have reached, the dates you added, started and finished it, and your own rating and note.';
+      'For each fic on your shelves: its shelf, the chapter you have reached and, when an app has said, how far you are into the next one, the dates you added, started and finished it, and your own rating and note.';
 
   @override
   String get privacyKeptLog => 'Your reading log';
@@ -2103,11 +2103,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Each \"more like this\", \"less like this\" and \"not interested\" you have chosen, and your list of tags never to suggest.';
 
   @override
-  String get privacyKeptTokens => 'Device tokens';
+  String get privacyKeptTokens => 'Sign-ins and device tokens';
 
   @override
   String get privacyKeptTokensText =>
-      'The names you gave them and when each was last used.';
+      'Each place you are signed in, and each device token: its name, when it was made and when it was last used. A sign-in unused for 90 days is removed.';
 
   @override
   String get privacyNever => 'What is never kept';
@@ -2139,6 +2139,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get privacyWhoText =>
       'Only you. Your hoard, ratings and notes are private. Nothing is sold or shared. Details about fics themselves (title, tags, chapter counts) go into a catalogue shared by everyone on this server, without any link to who reads them.';
+
+  @override
+  String get privacySmallServer =>
+      'On a server with only a few readers, the catalogue can give you away. The fics you open with the app or the browser script, and those you add by link, go into it whether you hoard them or not, and Discover can show them to the others. With few readers, they may guess which were yours. Those fics stay in the catalogue after you delete your account.';
 
   @override
   String get privacyRunners =>

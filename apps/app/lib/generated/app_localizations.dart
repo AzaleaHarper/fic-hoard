@@ -2899,7 +2899,7 @@ abstract class AppLocalizations {
   /// No description provided for @privacyKeptHoardText.
   ///
   /// In en, this message translates to:
-  /// **'For each fic on your shelves: its shelf, the chapter you have reached, the dates you added, started and finished it, and your own rating and note.'**
+  /// **'For each fic on your shelves: its shelf, the chapter you have reached and, when an app has said, how far you are into the next one, the dates you added, started and finished it, and your own rating and note.'**
   String get privacyKeptHoardText;
 
   /// No description provided for @privacyKeptLog.
@@ -2929,13 +2929,13 @@ abstract class AppLocalizations {
   /// No description provided for @privacyKeptTokens.
   ///
   /// In en, this message translates to:
-  /// **'Device tokens'**
+  /// **'Sign-ins and device tokens'**
   String get privacyKeptTokens;
 
   /// No description provided for @privacyKeptTokensText.
   ///
   /// In en, this message translates to:
-  /// **'The names you gave them and when each was last used.'**
+  /// **'Each place you are signed in, and each device token: its name, when it was made and when it was last used. A sign-in unused for 90 days is removed.'**
   String get privacyKeptTokensText;
 
   /// No description provided for @privacyNever.
@@ -2991,6 +2991,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Only you. Your hoard, ratings and notes are private. Nothing is sold or shared. Details about fics themselves (title, tags, chapter counts) go into a catalogue shared by everyone on this server, without any link to who reads them.'**
   String get privacyWhoText;
+
+  /// No description provided for @privacySmallServer.
+  ///
+  /// In en, this message translates to:
+  /// **'On a server with only a few readers, the catalogue can give you away. The fics you open with the app or the browser script, and those you add by link, go into it whether you hoard them or not, and Discover can show them to the others. With few readers, they may guess which were yours. Those fics stay in the catalogue after you delete your account.'**
+  String get privacySmallServer;
 
   /// No description provided for @privacyRunners.
   ///

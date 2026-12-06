@@ -846,8 +846,14 @@ final screenSays = <String, String>{
   'people, refused':
       'Could not load the list: Only the people who run this server '
       'can do that.',
-  'privacy': 'The names you gave them and when each was last used.',
-  'privacy, who to ask': 'The names you gave them and when each was last used.',
+  'privacy':
+      'Each place you are signed in, and each device token: its name, when '
+      'it was made and when it was last used. A sign-in unused for 90 days '
+      'is removed.',
+  'privacy, who to ask':
+      'Each place you are signed in, and each device token: its name, when '
+      'it was made and when it was last used. A sign-in unused for 90 days '
+      'is removed.',
   'privacy, before signing in': 'Go back to sign in',
   'a hoard that could not be fetched':
       'Your hoard could not be fetched. The server did not answer. '

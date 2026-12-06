@@ -267,7 +267,8 @@ posted on two sites.
   and removed once the chapter is read.
 - A reading log: when their position moved, and which client reported it.
 - What they have said to steer suggestions, and their never-suggest tags.
-- The names of their device tokens and when each was last used.
+- Their sign-ins and device tokens: each one's name, when it was made and
+  when it was last used. A sign-in unused for 90 days is removed.
 - Who invited them, and whether the account is suspended.
 
 Never stored on the server: fic text (a fic downloaded for offline
@@ -281,9 +282,15 @@ A reader can download everything held about them and delete their account.
 Deleting removes all of the above. Catalogue entries are about fics, not
 people, and stay.
 
+On a server with only a few readers, the catalogue can give a reader away.
+The fics they open with the app or the browser script, and those they add
+by link, go into it whether they hoard them or not, and Discover can show
+them to the others, who may guess whose they were. They stay after the
+account is deleted. The privacy page in the app says so.
+
 ## Running a server
 
-Sign-up can be open, by invite, or closed. The usernames listed as running
+Sign-up can be open, by invite (the default), or closed. The usernames listed as running
 the server can invite without limit and have a **People** screen showing,
 for each account, when it joined and was last active and who invited it.
 It never shows anyone's hoard. From it an account can be signed out, suspended,
