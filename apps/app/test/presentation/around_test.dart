@@ -8,7 +8,6 @@ import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
-import 'package:fic_hoard/presentation/hoard/fic_card.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/focus_ring.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
@@ -61,7 +60,10 @@ void main() {
     testWidgets('shows what was read somewhere else meanwhile', (tester) async {
       await pumpApp(tester, hoard: hoard, store: phone);
       expect(
-        onCard('The Long Way Round', 'Mark chapter 4 read'),
+        find.descendant(
+          of: cardOf('The Long Way Round'),
+          matching: find.textContaining('Chapter 3 of 7'),
+        ),
         findsOneWidget,
       );
       await readElsewhere();
@@ -69,7 +71,10 @@ void main() {
       await lookAway(tester, const Duration(minutes: 3));
 
       expect(
-        onCard('The Long Way Round', 'Mark chapter 6 read'),
+        find.descendant(
+          of: cardOf('The Long Way Round'),
+          matching: find.textContaining('Chapter 5 of 7'),
+        ),
         findsOneWidget,
       );
       expect(find.text('Looking…'), findsNothing);
@@ -84,7 +89,10 @@ void main() {
       await lookAway(tester, const Duration(seconds: 2));
 
       expect(
-        onCard('The Long Way Round', 'Mark chapter 4 read'),
+        find.descendant(
+          of: cardOf('The Long Way Round'),
+          matching: find.textContaining('Chapter 3 of 7'),
+        ),
         findsOneWidget,
       );
     });
@@ -97,7 +105,10 @@ void main() {
       await lookAway(tester, const Duration(minutes: 3));
 
       expect(
-        onCard('The Long Way Round', 'Mark chapter 4 read'),
+        find.descendant(
+          of: cardOf('The Long Way Round'),
+          matching: find.textContaining('Chapter 3 of 7'),
+        ),
         findsOneWidget,
       );
       expectOpenPlace(tester, 'Home');
@@ -891,17 +902,14 @@ void main() {
       );
       await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
 
-      final manage = onCard(
-        'The Long Way Round',
-        'Manage: shelf, chapter, rating, note, unhoard',
-      );
+      final manage = onCard('The Long Way Round', 'More');
       await reveal(tester, manage);
       await tester.tap(manage);
       await tester.pump();
       await tester.pump();
 
       // As tall already as it will be: nothing is still opening.
-      final card = find.ancestor(of: manage, matching: find.byType(FicCard));
+      final card = cardOf('The Long Way Round');
       final atOnce = tester.getSize(card).height;
       expect(onCard('The Long Way Round', 'Unhoard'), findsOneWidget);
       await tester.pumpAndSettle();

@@ -48,7 +48,9 @@ test('a screen reader is told of a fic being read: its title, how far the reader
   const told = await toldToScreenReaders(page);
 
   // Each a thing of its own, as the browser has it: nothing folded into another, nothing left out.
-  for (const thing of ['link: Continue at chapter 3', 'button: Mark chapter 3 read', 'button: Manage: shelf, chapter, rating, note, unhoard']) expect(told.filter((one) => one === thing), thing).toHaveLength(1);
+  for (const thing of ['link: Continue at chapter 3', 'button: More: mark read, shelf, chapter, rating, note, unhoard']) expect(told.filter((one) => one === thing), thing).toHaveLength(1);
+  // The rest of what can be done is folded under More, not said until it is opened.
+  expect(told.filter((one) => one.includes('Mark chapter'))).toEqual([]);
   expect(told.filter((one) => one.startsWith('heading:') && one.includes('An Invented Title'))).toHaveLength(1);
   // The bar says how far and nothing else: the card's words are not folded into it.
   expect(told.filter((one) => one.startsWith('progressbar:'))).toEqual(['progressbar: Reading progress 67%']);
@@ -209,6 +211,7 @@ test('coming back to the tab shows what was read somewhere else meanwhile', asyn
   await page.clock.install();
   await page.goto(`${hoard.origin}/hoard`);
   await signIn(page);
+  await button(page, 'More: mark read, shelf, chapter, rating, note, unhoard').click();
   await expect(button(page, 'Mark chapter 1 read')).toBeVisible();
 
   // Read in another tab, or on a phone; then this tab is looked at again.

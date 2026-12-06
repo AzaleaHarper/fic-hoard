@@ -175,7 +175,7 @@ away while it is out of sight.
 ### Offline reading
 
 A fic can be downloaded to the phone, to read where there is no
-connection: from **Manage** on its card, or by keeping the whole Reading
+connection: from **More** on its card, or by keeping the whole Reading
 shelf downloaded (Account, on Wi-Fi only, new chapters as they come).
 A download reads the fic's chapters from its site one page at a time,
 out of sight, as Browse reads the sites, with a pause between pages. It
@@ -186,7 +186,7 @@ sign-in or an age question is said, to answer once in the reader).
 
 The chapters are kept in the app's own folder, which nothing else on the
 phone can read, and are never sent to any server. A download is removed
-from Manage, and every download goes when the reader signs out.
+from More, and every download goes when the reader signs out.
 
 Opened with no connection, a downloaded fic is read from the phone, in
 the reader view only. The page that says the server does not answer
@@ -194,7 +194,7 @@ lists the downloaded fics. What is read there (chapters reached, the
 place inside one) is kept on the phone with what the hoard last said of
 the fic, and told the server when it next answers, with the time it
 happened: the server keeps the newer, so nothing read elsewhere since is
-undone. A download can be saved as an EPUB file (Manage, **Export as
+undone. A download can be saved as an EPUB file (More, **Export as
 EPUB**), written from the kept chapters; its pictures are their
 descriptions.
 

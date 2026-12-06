@@ -214,17 +214,16 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
     );
     await tester.pumpAndSettle();
   },
-  'the hoard, a fic shaped like a real one opened under Manage':
-      (tester) async {
-        final hoard = FakeHoard();
-        await pumpApp(
-          tester,
-          hoard: hoard,
-          store: await realShapedPhone(hoard),
-          location: '/hoard',
-        );
-        await pressOn(tester, find.textContaining('Manage: shelf').first);
-      },
+  'the hoard, a fic shaped like a real one opened under More': (tester) async {
+    final hoard = FakeHoard();
+    await pumpApp(
+      tester,
+      hoard: hoard,
+      store: await realShapedPhone(hoard),
+      location: '/hoard',
+    );
+    await pressOn(tester, find.text('More').first);
+  },
   'home with a hoard': (tester) async {
     final hoard = FakeHoard();
     await pumpApp(tester, hoard: hoard, store: await stockedPhone(hoard));
@@ -267,8 +266,8 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
       location: '/hoard',
     );
     await pressOn(tester, shelfChip('Finished'));
+    await press(tester, 'More');
     await press(tester, 'More like this');
-    await press(tester, 'Manage: shelf, chapter, rating, note, unhoard');
   },
   'a fic being read, managed, further down': (tester) async {
     final hoard = FakeHoard();
@@ -279,16 +278,10 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
       location: '/hoard',
     );
     await pressOn(tester, shelfChip('Reading'));
-    await pressOn(
-      tester,
-      onCard(
-        'The Long Way Round',
-        'Manage: shelf, chapter, rating, note, unhoard',
-      ),
-    );
+    await openMore(tester, 'The Long Way Round');
     await reveal(tester, find.text('Unhoard'));
   },
-  'a fic being read, downloaded to the phone, under Manage': showDownloaded,
+  'a fic being read, downloaded to the phone, under More': showDownloaded,
   'a fic downloading': (tester) => showDownloaded(tester, stallAt: 3),
   'a downloaded fic read with no connection': (tester) async {
     final keeping = await showDownloaded(tester);
@@ -743,20 +736,19 @@ final screenSays = <String, String>{
   'the place at /hoard, fics shaped like real ones': 'Reading  1',
   'the place at /discover, fics shaped like real ones':
       'AO3 · Words: 302,117 · Chapters: 64/80',
-  'the place at /discover/browse, fics shaped like real ones':
-      'Browse Marvel Cinematic Universe',
+  'the place at /discover/browse, fics shaped like real ones': 'Your fandoms:',
   'Browse, searching the sites with the catalogue':
       'FanFiction.Net: 1 fic, all it has',
   'Browse, most liked first: each site by its own count':
       'Most liked (kudos, favs)',
   'Browse on a phone, nothing typed: the newest updates everywhere':
-      'Browse Marvel Cinematic Universe',
+      'Your fandoms:',
   'Browse, a site that lists nothing and one that does not answer':
       'Open Archive of Our Own’s search',
   'Browse, a story forum searched too': 'SpaceBattles: 1 fic, all it has',
   "Browse, a story forum's fic in the list":
       'Ba Sing Se, after. Zuko learns to make tea again.',
-  'the hoard, a fic shaped like a real one opened under Manage':
+  'the hoard, a fic shaped like a real one opened under More':
       'Aizawa Shouta | Eraserhead/Yamada Hizashi | Present Mic',
   'home with a hoard': 'In progress · updated 2 weeks ago (Jun 1, 2026)',
   'home, further down': 'Just finished: want more like it?',
@@ -766,7 +758,7 @@ final screenSays = <String, String>{
   'a finished fic being managed':
       'More like this because of its… (tick none for all of it)',
   'a fic being read, managed, further down': 'Sherlock Holmes/John Watson',
-  'a fic being read, downloaded to the phone, under Manage':
+  'a fic being read, downloaded to the phone, under More':
       'Downloaded: 7 chapters, Jun 15, 2026',
   'a fic downloading': 'Downloading: 2 of 7 chapters',
   'a downloaded fic read with no connection': 'The kept text of chapter 4.',
@@ -803,7 +795,7 @@ final screenSays = <String, String>{
   'the place at /discover, a long list, at its end': 'That is all of them.',
   'the place at /discover/browse, a long list, at its end':
       'In progress · updated 3 years ago · may be abandoned',
-  'discover, the catalogue': 'Browse Les Misérables - Victor Hugo',
+  'discover, the catalogue': 'Les Misérables - Victor Hugo',
   'discover, the catalogue searched':
       'Sherlock Holmes/John Watson · Slow Burn · Hurt/Comfort',
   'discover, the search tips':
@@ -1081,7 +1073,7 @@ Future<void> showSitesSearched(
 }
 
 /// The hoard on a phone that keeps downloads, the fic being read opened
-/// under Manage after it was downloaded: all seven chapters, or (with
+/// under More after it was downloaded: all seven chapters, or (with
 /// [stallAt]) as far as the one before that, still going.
 Future<FakeKeeping> showDownloaded(WidgetTester tester, {int? stallAt}) async {
   final hoard = FakeHoard();
@@ -1102,13 +1094,7 @@ Future<FakeKeeping> showDownloaded(WidgetTester tester, {int? stallAt}) async {
     reader: phone.reader,
   );
   await pressOn(tester, shelfChip('Reading'));
-  await pressOn(
-    tester,
-    find.descendant(
-      of: cardOf('The Long Way Round'),
-      matching: find.textContaining('Manage'),
-    ),
-  );
+  await openMore(tester, 'The Long Way Round');
   await pressOn(tester, find.text('Download for offline reading'));
   final fic = idOf(longWay);
   await pumpUntil(

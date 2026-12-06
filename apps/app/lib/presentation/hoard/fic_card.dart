@@ -18,20 +18,46 @@ import 'package:fic_hoard/presentation/shell/app_shell.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// One fic of the reader's hoard: what it is, where they are in it, the
-/// one thing to do next, and (folded away) everything else.
-class FicCard extends StatelessWidget {
-  const new(this.entry, {super.key});
+/// One fic of the reader's hoard, compact: what it is (with the start of
+/// its summary and its tags), where they are in it, the one thing to do
+/// next, and one "More" row with everything else folded under it.
+class FicCard extends StatefulWidget {
+  const new(
+    this.entry, {
+    this.showShelf = false,
+    this.asksSteer = false,
+    super.key,
+  });
 
   final Entry entry;
+
+  /// Whether "More like this" and "Less like this" are on the card itself,
+  /// not under More: where the screen asks about the fics just finished.
+  final bool asksSteer;
+
+  /// Whether the card says which shelf the fic is on: where fics from every
+  /// shelf are listed together.
+  final bool showShelf;
+
+  @override
+  State<FicCard> createState() => _FicCardState();
+}
+
+class _FicCardState extends State<FicCard> {
+  late final Folds _folds = context.read<Folds>();
+  late bool _open = _folds.isOpen(widget.entry.key);
+
+  void _toggle() {
+    setState(() => _open = !_open);
+    _folds.set(widget.entry.key, _open);
+  }
 
   @override
   Widget build(BuildContext context) {
     final words = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final colors = HoardColors.of(context);
-    final hoard = context.read<Hoard>();
-    final e = entry;
+    final e = widget.entry;
     final work = e.work;
     final known = work.known;
     final posted = work.chaptersPosted ?? 0;
@@ -43,9 +69,20 @@ class FicCard extends StatelessWidget {
     final read = posted > 0
         ? (e.lastChapter / posted).clamp(0, 1).toDouble()
         : 0.0;
+    final summary = known ? work.summary : null;
+    // Its tags in its site's order, as many as fit on a line: the fic is
+    // recognised by them without opening anything.
+    final (:spans, left: _) = tagLine(work.details);
+    final shown = _open ? words.cardLess : words.cardMore;
+    final described = words.cardMoreSaid(
+      shown,
+      context.read<OfflineDevice?>() == null
+          ? words.manage
+          : words.manageOnPhone,
+    );
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 10),
       // To a screen reader the card is a group, and each thing on it a
       // thing of its own (its title, each line, its bar, each thing to
       // press). Left to be folded together, the card took the title's
@@ -57,7 +94,7 @@ class FicCard extends StatelessWidget {
           // (That group is the one above, not another inside it.)
           semanticContainer: false,
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -74,20 +111,34 @@ class FicCard extends StatelessWidget {
                   ),
                 ),
                 if (!known) Text(words.cardUnknown, style: muted),
-                if (known)
-                  StateLine(
-                    complete: work.complete,
-                    updatedAt: work.updatedAt,
-                    saysUnfinished: !isStoryForum(work.site),
+                if (known || widget.showShelf)
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 2,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (widget.showShelf)
+                        Semantics(
+                          label: words.cardOnShelf(shelfName(words, e.status)),
+                          excludeSemantics: true,
+                          child: Pill(shelfName(words, e.status)),
+                        ),
+                      if (known)
+                        StateLine(
+                          complete: work.complete,
+                          updatedAt: work.updatedAt,
+                          saysUnfinished: !isStoryForum(work.site),
+                        ),
+                    ],
                   ),
                 if (position != null)
                   Padding(
-                    padding: const EdgeInsets.only(top: 6),
+                    padding: const EdgeInsets.only(top: 4),
                     child: Text(position),
                   ),
                 if (posted > 0)
                   Padding(
-                    padding: const EdgeInsets.only(top: 8, bottom: 2),
+                    padding: const EdgeInsets.only(top: 6, bottom: 2),
                     child: LinearProgressIndicator(
                       value: read,
                       minHeight: 6,
@@ -97,66 +148,81 @@ class FicCard extends StatelessWidget {
                       semanticsValue: '${(read * 100).round()}%',
                     ),
                   ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                // Under More it is there whole.
+                if (summary != null && !_open)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      summary,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                if (known && spans.isNotEmpty && !_open)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text.rich(
+                      TextSpan(children: spans),
+                      style: muted,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     // What a reader does with a fic is read it: that is
                     // the one prominent thing to press.
-                    OutsideLink(
-                      Uri.parse(work.readUrl),
-                      builder: (context, open) => FilledButton(
-                        onPressed: open,
-                        child: Text(
-                          over
-                              ? words.cardOpen
-                              : e.lastChapter == 0 && stopped == null
-                              ? words.cardStart
-                              : e.unreadChapters > 0
-                              ? words.cardContinue(e.lastChapter + 1)
-                              : words.cardOpen,
+                    Flexible(
+                      child: OutsideLink(
+                        Uri.parse(work.readUrl),
+                        builder: (context, open) => FilledButton(
+                          onPressed: open,
+                          child: Text(
+                            over
+                                ? words.cardOpen
+                                : e.lastChapter == 0 && stopped == null
+                                ? words.cardStart
+                                : e.unreadChapters > 0
+                                ? words.cardContinue(e.lastChapter + 1)
+                                : words.cardOpen,
+                          ),
                         ),
                       ),
                     ),
-                    if (e.status != Shelf.dropped &&
-                        (!known || e.unreadChapters > 0))
-                      OutlinedButton(
-                        onPressed: () => attempt(
-                          context,
-                          () => hoard.reach(e, e.lastChapter + 1),
+                    const SizedBox(width: 8),
+                    // Everything else, on one row: said in full to a
+                    // screen reader and to a pointer resting on it.
+                    Tooltip(
+                      message: described,
+                      excludeFromSemantics: true,
+                      child: Semantics(
+                        button: true,
+                        expanded: _open,
+                        label: described,
+                        excludeSemantics: true,
+                        child: TextButton.icon(
+                          style: TextButton.styleFrom(
+                            foregroundColor: colors.muted,
+                          ),
+                          onPressed: _toggle,
+                          iconAlignment: IconAlignment.end,
+                          icon: Icon(
+                            _open ? Icons.expand_less : Icons.expand_more,
+                          ),
+                          label: Text(shown),
                         ),
-                        child: Text(words.cardMarkRead(e.lastChapter + 1)),
                       ),
+                    ),
                   ],
                 ),
-                // A fic that has been read (or given up on) is the moment
-                // to say what to suggest next.
-                if (known && over)
+                if (widget.asksSteer && known && over)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Semantics(
-                      container: true,
-                      label: words.steerGroup,
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final signal in [Steer.more, Steer.less])
-                            Pressed(
-                              label: _steerName(words, signal),
-                              on: e.signal == signal,
-                              onPressed: () => _steer(
-                                context,
-                                e,
-                                e.signal == signal ? null : signal,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
+                    child: _SteerChoice(e),
                   ),
-                _Manage(e),
+                if (_open) _More(e, steers: !widget.asksSteer),
               ],
             ),
           ),
@@ -250,6 +316,37 @@ Future<void> _steer(BuildContext context, Entry e, Steer? signal) {
   );
 }
 
+/// "More like this" and "Less like this" for a fic read (or given up on):
+/// the moment to say what to suggest next. Each stays pressed.
+class _SteerChoice extends StatelessWidget {
+  const new(this.entry);
+
+  final Entry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = AppLocalizations.of(context);
+    final e = entry;
+    return Semantics(
+      container: true,
+      label: words.steerGroup,
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final signal in [Steer.more, Steer.less])
+            Pressed(
+              label: _steerName(words, signal),
+              on: e.signal == signal,
+              onPressed: () =>
+                  _steer(context, e, e.signal == signal ? null : signal),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// What is new about a fic, and the way to stop being told.
 class _News extends StatelessWidget {
   const new(this.entry);
@@ -293,11 +390,15 @@ class _News extends StatelessWidget {
   }
 }
 
-/// Everything else about a fic, folded away under the one thing to do next.
-class _Manage extends StatelessWidget {
-  const new(this.entry);
+/// Everything else about a fic, folded under the card's "More" row.
+class _More extends StatelessWidget {
+  const new(this.entry, {required this.steers});
 
   final Entry entry;
+
+  /// Whether "More like this" and "Less like this" are here (not already
+  /// on the card).
+  final bool steers;
 
   @override
   Widget build(BuildContext context) {
@@ -305,7 +406,6 @@ class _Manage extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = HoardColors.of(context);
     final hoard = context.read<Hoard>();
-    final folds = context.read<Folds>();
     final e = entry;
     final work = e.work;
     final known = work.known;
@@ -335,23 +435,28 @@ class _Manage extends StatelessWidget {
       );
     }
 
-    return ExpansionTile(
-      key: ValueKey('manage ${e.key}'),
-      initiallyExpanded: folds.isOpen(e.key),
-      onExpansionChanged: (open) => folds.set(e.key, open),
-      title: Text(
-        context.read<OfflineDevice?>() == null
-            ? words.manage
-            : words.manageOnPhone,
-        style: muted,
-      ),
-      tilePadding: EdgeInsets.zero,
-      childrenPadding: const EdgeInsets.only(bottom: 4),
-      shape: const Border(),
-      collapsedShape: const Border(),
-      expandedCrossAxisAlignment: CrossAxisAlignment.start,
-      expandedAlignment: Alignment.topLeft,
+    return Column(
+      key: ValueKey('more ${e.key}'),
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (e.status != Shelf.dropped && (!known || e.unreadChapters > 0))
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 10),
+            child: OutlinedButton(
+              onPressed: () =>
+                  attempt(context, () => hoard.reach(e, e.lastChapter + 1)),
+              child: Text(words.cardMarkRead(e.lastChapter + 1)),
+            ),
+          ),
+        // A fic that has been read (or given up on) is the moment to say
+        // what to suggest next.
+        if (steers &&
+            known &&
+            (e.status == Shelf.finished || e.status == Shelf.dropped))
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 10),
+            child: _SteerChoice(e),
+          ),
         Choice<Shelf>(
           label: words.manageShelf,
           value: e.status,

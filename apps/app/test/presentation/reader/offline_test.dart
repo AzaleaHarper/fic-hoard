@@ -1,5 +1,5 @@
 // Fics downloaded to the phone for reading where there is no connection:
-// downloaded from Manage on a card, read from the phone (the reader shows
+// downloaded from under More on a card, read from the phone (the reader shows
 // the kept chapters as it shows a site's), saved as an EPUB, and taken
 // off the phone again. The Reading shelf can be kept downloaded on Wi-Fi.
 import 'dart:convert';
@@ -45,13 +45,7 @@ void main() {
     reader: phone.reader,
   );
 
-  Future<void> manage(WidgetTester tester) => pressOn(
-    tester,
-    find.descendant(
-      of: cardOf(_title),
-      matching: find.textContaining('Manage'),
-    ),
-  );
+  Future<void> manage(WidgetTester tester) => openMore(tester, _title);
 
   Future<void> download(WidgetTester tester) async {
     await pressOn(tester, onCard(_title, 'Download for offline reading'));
@@ -62,7 +56,7 @@ void main() {
   Future<void> seconds(WidgetTester tester, int count) =>
       passSeconds(tester, hoard, count);
 
-  testWidgets('a fic is downloaded from Manage on its card: every chapter '
+  testWidgets('a fic is downloaded from under More on its card: every chapter '
       'read from its site out of sight, and said to be on the phone', (
     tester,
   ) async {
@@ -121,7 +115,7 @@ void main() {
   });
 
   testWidgets('with a connection, the fic opens on its site as ever; the '
-      'downloaded copy is opened from Manage', (tester) async {
+      'downloaded copy is opened from under More', (tester) async {
     await hoardScreen(tester);
     await manage(tester);
     await download(tester);

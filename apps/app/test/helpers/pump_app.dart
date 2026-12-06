@@ -303,6 +303,11 @@ Finder cardOf(String title) =>
 Finder onCard(String title, String text) =>
     find.descendant(of: cardOf(title), matching: find.text(text));
 
+/// Opens the "More" row of the card of the fic called [title]: what is
+/// not on the card itself is under it.
+Future<void> openMore(WidgetTester tester, String title) =>
+    pressOn(tester, onCard(title, 'More'));
+
 /// Chooses [option] in the list named [label] (inside [within], when there
 /// is more than one such list on the screen).
 Future<void> choose(

@@ -90,13 +90,7 @@ void main() {
     await open(tester, device: 'wide');
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    await pressOn(
-      tester,
-      onCard(
-        'The Long Way Round',
-        'Manage: shelf, chapter, rating, note, unhoard',
-      ),
-    );
+    await openMore(tester, 'The Long Way Round');
     await pressOn(tester, onCard('The Long Way Round', 'Unhoard'));
     expect(find.text('Cancel'), findsOneWidget);
 
@@ -124,12 +118,18 @@ void main() {
 
   testWidgets('only the shelves a fic starts on are offered', (tester) async {
     await open(tester);
+    // (Behind the dialog, the cards under "All" say their shelves.)
+    int count(String text) => find.text(text).evaluate().length;
+    final behind = {
+      for (final shelf in ['Finished', 'Dropped']) shelf: count(shelf),
+    };
 
     await pressOn(tester, find.byWidgetPredicate((w) => w is DropdownButton));
 
     expect(find.text('Waiting until it is finished'), findsOneWidget);
-    expect(find.text('Finished'), findsNothing);
-    expect(find.text('Dropped'), findsNothing);
+    for (final shelf in ['Finished', 'Dropped']) {
+      expect(count(shelf), behind[shelf], reason: '$shelf is not offered');
+    }
   });
 
   testWidgets('what a share pastes (a title with the link in it) is '

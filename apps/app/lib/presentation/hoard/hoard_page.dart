@@ -211,7 +211,13 @@ class _HoardPageState extends State<HoardPage> {
             ),
           )
         else
-          for (final e in shown) FicCard(e, key: ValueKey('fic ${e.key}')),
+          for (final e in shown)
+            FicCard(
+              e,
+              // Under "All" each says its shelf.
+              showShelf: shelf == null,
+              key: ValueKey('fic ${e.key}'),
+            ),
       ],
     );
   }

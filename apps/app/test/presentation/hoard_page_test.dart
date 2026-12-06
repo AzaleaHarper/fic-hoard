@@ -14,7 +14,6 @@ import '../helpers/fake_hoard.dart';
 import '../helpers/fics.dart';
 import '../helpers/pump_app.dart';
 
-const _manage = 'Manage: shelf, chapter, rating, note, unhoard';
 const _unopened = 'https://archiveofourown.org/works/999';
 
 void main() {
@@ -130,6 +129,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Start reading'), findsOneWidget);
+      // (The rest, under More.)
+      await openMore(tester, _unopened);
       expect(find.text('Mark chapter 1 read'), findsOneWidget);
     });
 
@@ -322,10 +323,58 @@ void main() {
     });
   });
 
+  group('a card', () {
+    testWidgets('is compact: what the fic is, where the reader is, one '
+        'thing to press and one row of More', (tester) async {
+      await open(tester);
+
+      await reveal(tester, find.text('Paper Boats'));
+      expect(
+        find.descendant(
+          of: cardOf('Paper Boats'),
+          matching: find.byType(FilledButton),
+        ),
+        findsOneWidget,
+      );
+      expect(onCard('Paper Boats', 'More'), findsOneWidget);
+      for (final under in ['Mark chapter 3 read', 'Shelf', 'Unhoard']) {
+        expect(onCard('Paper Boats', under), findsNothing, reason: under);
+      }
+      expect(
+        tester.getSemantics(onCard('Paper Boats', 'More')),
+        isSemantics(
+          label: 'More: mark read, shelf, chapter, rating, note, unhoard',
+          isButton: true,
+          hasExpandedState: true,
+          isExpanded: false,
+        ),
+      );
+
+      await openMore(tester, 'Paper Boats');
+
+      expect(onCard('Paper Boats', 'Mark chapter 3 read'), findsOneWidget);
+      expect(onCard('Paper Boats', 'Less'), findsOneWidget);
+    });
+
+    testWidgets('says its shelf where every shelf is listed, and only there', (
+      tester,
+    ) async {
+      await open(tester);
+
+      await reveal(tester, find.text('Paper Boats'));
+      expect(onCard('Paper Boats', 'Reading'), findsOneWidget);
+      expect(find.bySemanticsLabel('Shelf: Reading'), findsWidgets);
+
+      await pressOn(tester, shelfChip('Reading'));
+
+      expect(onCard('Paper Boats', 'Reading'), findsNothing);
+    });
+  });
+
   group('managing a fic', () {
     Future<void> manage(WidgetTester tester, String title) async {
       await open(tester);
-      await pressOn(tester, onCard(title, _manage));
+      await openMore(tester, title);
     }
 
     testWidgets('it is moved to another shelf', (tester) async {
@@ -354,7 +403,7 @@ void main() {
       );
       await open(tester);
       await pressOn(tester, shelfChip('Reading'));
-      await pressOn(tester, onCard('Paper Boats', _manage));
+      await openMore(tester, 'Paper Boats');
 
       await choose(
         tester,
@@ -477,9 +526,10 @@ void main() {
         'scrolled far from its card and back', (tester) async {
       // A hoard long enough that the card is let go of when it is far off.
       final api = hoard.client(token: await phone.read(StoreKey.token));
-      await api.observe([
-        for (var i = 0; i < 12; i++) fic(id: '77$i', title: 'Filler $i'),
-      ]);
+      for (var i = 0; i < 12; i++) {
+        final filler = fic(id: '77$i', title: 'Filler $i');
+        await api.hoard(idOf(filler), meta: filler);
+      }
       api.close();
       await manage(tester, 'Paper Boats');
       final note = find.descendant(
@@ -549,9 +599,27 @@ void main() {
       expect(find.text('pairing'), findsNothing);
     });
 
-    testWidgets('its summary and tags are under Manage', (tester) async {
-      await manage(tester, 'The Long Way Round');
+    testWidgets('its summary and tags are on its card, the start of them; '
+        'under More, whole', (tester) async {
+      await open(tester);
 
+      await reveal(tester, find.text('The Long Way Round'));
+      final summary = tester.widget<Text>(
+        onCard('The Long Way Round', 'A case that will not stay closed.'),
+      );
+      expect(summary.maxLines, 2);
+      expect(
+        find.descendant(
+          of: cardOf('The Long Way Round'),
+          matching: find.textContaining(
+            'Sherlock Holmes/John Watson',
+            findRichText: true,
+          ),
+        ),
+        findsOneWidget,
+      );
+
+      await openMore(tester, 'The Long Way Round');
       await reveal(tester, find.text('Slow Burn'));
 
       expect(find.text('A case that will not stay closed.'), findsOneWidget);
@@ -605,21 +673,22 @@ void main() {
     });
 
     testWidgets('a fic finished or dropped offers "more" and "less like '
-        'this" on its card, as a choice that stays pressed', (tester) async {
+        'this" under More, as a choice that stays pressed', (tester) async {
       await open(tester);
       await pressOn(tester, shelfChip('Dropped'));
+      await press(tester, 'More');
+      // (First of all under More; once pressed, the Suggestions list
+      // further down says it too.)
+      final less = find.text('Less like this').first;
 
-      await press(tester, 'Less like this');
+      await pressOn(tester, less);
 
       expect(find.text('Noted: less like this.'), findsOneWidget);
-      expect(
-        tester.getSemantics(find.text('Less like this')),
-        isSemantics(isToggled: true),
-      );
+      expect(tester.getSemantics(less), isSemantics(isToggled: true));
       expect((await server(oldRoads)).signal, Steer.less);
 
       // Pressed again, it is taken back.
-      await press(tester, 'Less like this');
+      await pressOn(tester, less);
 
       expect((await server(oldRoads)).signal, isNull);
     });

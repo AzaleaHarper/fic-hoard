@@ -10,8 +10,6 @@ import '../helpers/fake_hoard.dart';
 import '../helpers/fics.dart';
 import '../helpers/pump_app.dart';
 
-const _manage = 'Manage: shelf, chapter, rating, note, unhoard';
-
 void main() {
   late FakeHoard hoard;
   late MemoryStore phone;
@@ -126,6 +124,7 @@ void main() {
   ) async {
     await pumpApp(tester, hoard: hoard, store: phone);
 
+    await openMore(tester, 'The Long Way Round');
     await pressOn(tester, onCard('The Long Way Round', 'Mark chapter 4 read'));
 
     expect(
@@ -265,6 +264,7 @@ void main() {
     await pumpApp(tester, hoard: hoard, store: phone);
     hoard.unreachable = true;
 
+    await openMore(tester, 'The Long Way Round');
     await pressOn(tester, onCard('The Long Way Round', 'Mark chapter 4 read'));
 
     expect(
@@ -286,6 +286,7 @@ void main() {
     final session = await pumpApp(tester, hoard: hoard, store: phone);
     hoard.endSignIns();
 
+    await openMore(tester, 'The Long Way Round');
     await pressOn(tester, onCard('The Long Way Round', 'Mark chapter 4 read'));
 
     expect(session.stage, SessionStage.signedOut);
@@ -348,12 +349,12 @@ void main() {
     expect(await phone.read(StoreKey.hoardView), isNull);
   });
 
-  testWidgets('a card opened under Manage stays open while it is used', (
+  testWidgets('a card opened under More stays open while it is used', (
     tester,
   ) async {
     await pumpApp(tester, hoard: hoard, store: phone);
 
-    await pressOn(tester, onCard('The Long Way Round', _manage));
+    await openMore(tester, 'The Long Way Round');
     await pressOn(tester, find.byTooltip('4 stars').first);
 
     expect(find.text('Your rating'), findsOneWidget);

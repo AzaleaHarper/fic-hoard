@@ -757,14 +757,38 @@ abstract class AppLocalizations {
   /// No description provided for @manage.
   ///
   /// In en, this message translates to:
-  /// **'Manage: shelf, chapter, rating, note, unhoard'**
+  /// **'mark read, shelf, chapter, rating, note, unhoard'**
   String get manage;
 
   /// No description provided for @manageOnPhone.
   ///
   /// In en, this message translates to:
-  /// **'Manage: shelf, chapter, download, rating, note, unhoard'**
+  /// **'mark read, shelf, chapter, download, rating, note, unhoard'**
   String get manageOnPhone;
+
+  /// No description provided for @cardMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get cardMore;
+
+  /// No description provided for @cardLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Less'**
+  String get cardLess;
+
+  /// No description provided for @cardMoreSaid.
+  ///
+  /// In en, this message translates to:
+  /// **'{shown}: {what}'**
+  String cardMoreSaid(String shown, String what);
+
+  /// No description provided for @cardOnShelf.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelf: {shelf}'**
+  String cardOnShelf(String shelf);
 
   /// No description provided for @manageShelf.
   ///
@@ -1513,7 +1537,7 @@ abstract class AppLocalizations {
   /// No description provided for @steeringNothing.
   ///
   /// In en, this message translates to:
-  /// **'You have not said anything yet. Use \"More like this\", \"Less like this\" and \"Not interested\" on suggestions, or under \"Manage\" on any fic in your hoard.'**
+  /// **'You have not said anything yet. Use \"More like this\", \"Less like this\" and \"Not interested\" on suggestions, or under \"More\" on any fic in your hoard.'**
   String get steeringNothing;
 
   /// No description provided for @steeringNotInterested.
@@ -3571,7 +3595,7 @@ abstract class AppLocalizations {
   /// No description provided for @offlineHelp.
   ///
   /// In en, this message translates to:
-  /// **'A fic downloaded to this phone can be read where there is no connection: open it from your hoard as usual. Download one from Manage on its card. The text is kept only on this phone, never on the server.'**
+  /// **'A fic downloaded to this phone can be read where there is no connection: open it from your hoard as usual. Download one under More on its card. The text is kept only on this phone, never on the server.'**
   String get offlineHelp;
 
   /// No description provided for @offlineKeepReading.

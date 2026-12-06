@@ -79,7 +79,14 @@ class HomePage extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(words.homeFinishedText, style: muted),
           ),
-          for (final e in done) FicCard(e, key: ValueKey('done ${e.key}')),
+          for (final e in done)
+            FicCard(
+              e,
+              // The question above is answered on each card, not under
+              // its More.
+              asksSteer: true,
+              key: ValueKey('done ${e.key}'),
+            ),
           // After the cards it is about, and saying what it does.
           Align(
             alignment: AlignmentDirectional.centerStart,

@@ -83,13 +83,7 @@ void main() {
 
   /// Unhoards the fic called [title], from its card on the hoard screen.
   Future<void> unhoard(WidgetTester tester, String title) async {
-    await pressOn(
-      tester,
-      find.descendant(
-        of: cardOf(title),
-        matching: find.textContaining('Manage'),
-      ),
-    );
+    await openMore(tester, title);
     await pressOn(tester, onCard(title, 'Unhoard'));
     await tester.tap(find.text('Unhoard').last);
     await tester.pumpAndSettle();
@@ -593,7 +587,7 @@ void main() {
       expect(
         find.text(
           'You have not said anything yet. Use "More like this", "Less like '
-          'this" and "Not interested" on suggestions, or under "Manage" on '
+          'this" and "Not interested" on suggestions, or under "More" on '
           'any fic in your hoard.',
         ),
         findsOneWidget,
@@ -677,7 +671,7 @@ void main() {
       );
     });
 
-    testWidgets('what was said of a hoarded fic under Manage is listed '
+    testWidgets('what was said of a hoarded fic under More is listed '
         'here too', (tester) async {
       await (await server()).steer(idOf(oldRoads), Steer.less);
       await open(tester);

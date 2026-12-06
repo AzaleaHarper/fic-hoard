@@ -556,11 +556,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get steerNotedUsual => 'Noted: back to learning from it as usual.';
 
   @override
-  String get manage => 'Manage: shelf, chapter, rating, note, unhoard';
+  String get manage => 'mark read, shelf, chapter, rating, note, unhoard';
 
   @override
   String get manageOnPhone =>
-      'Manage: shelf, chapter, download, rating, note, unhoard';
+      'mark read, shelf, chapter, download, rating, note, unhoard';
+
+  @override
+  String get cardMore => 'More';
+
+  @override
+  String get cardLess => 'Less';
+
+  @override
+  String cardMoreSaid(String shown, String what) {
+    return '$shown: $what';
+  }
+
+  @override
+  String cardOnShelf(String shelf) {
+    return 'Shelf: $shelf';
+  }
 
   @override
   String get manageShelf => 'Shelf';
@@ -1168,7 +1184,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get steeringNothing =>
-      'You have not said anything yet. Use \"More like this\", \"Less like this\" and \"Not interested\" on suggestions, or under \"Manage\" on any fic in your hoard.';
+      'You have not said anything yet. Use \"More like this\", \"Less like this\" and \"Not interested\" on suggestions, or under \"More\" on any fic in your hoard.';
 
   @override
   String get steeringNotInterested => 'Not interested';
@@ -2673,7 +2689,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get offlineHelp =>
-      'A fic downloaded to this phone can be read where there is no connection: open it from your hoard as usual. Download one from Manage on its card. The text is kept only on this phone, never on the server.';
+      'A fic downloaded to this phone can be read where there is no connection: open it from your hoard as usual. Download one under More on its card. The text is kept only on this phone, never on the server.';
 
   @override
   String get offlineKeepReading => 'Keep my Reading shelf downloaded';
