@@ -1,0 +1,136 @@
+// How a wide window is used: cards two to a row from 1000 wide (one
+// column under that), what is typed into no wider than is good to read,
+// and the reader's lines about 66 letters long. In the letters a device
+// has (`helpers/fonts.dart`): how much fits is a matter of how wide words
+// are.
+
+import 'package:fic_hoard/infrastructure/memory_store.dart';
+import 'package:fic_hoard/presentation/hoard/fic_card.dart';
+import 'package:fic_hoard/presentation/shared/section.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../helpers/fake_hoard.dart';
+import '../helpers/fics.dart';
+import '../helpers/fonts.dart';
+import '../helpers/pump_app.dart';
+import '../helpers/reader_screens.dart';
+import '../helpers/screen_checks.dart';
+
+void main() {
+  late FakeHoard hoard;
+  late MemoryStore phone;
+
+  setUpAll(useDeviceFonts);
+
+  setUp(() async {
+    hoard = FakeHoard();
+    phone = await stockedPhone(hoard);
+  });
+
+  void useWindow(WidgetTester tester, double width) {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = Size(width, 900);
+    addTearDown(tester.view.reset);
+  }
+
+  /// The left edges the hoard's cards start at.
+  Set<double> columns(WidgetTester tester) => {
+    for (final card in find.byType(FicCard).evaluate())
+      tester.getTopLeft(find.byWidget(card.widget)).dx,
+  };
+
+  testWidgets('from 1000 wide the hoard is two cards to a row, the first '
+      'on the left; the rest of the screen is one column', (tester) async {
+    useWindow(tester, 1280);
+    await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+
+    expect(columns(tester), hasLength(2));
+    final first = tester.getRect(find.byType(FicCard).at(0));
+    final second = tester.getRect(find.byType(FicCard).at(1));
+    expect(second.top, first.top, reason: 'side by side');
+    expect(second.left, greaterThan(first.right));
+    expect(
+      tester.getSize(find.widgetWithText(TextField, 'Search your hoard')).width,
+      lessThanOrEqualTo(760),
+    );
+    expect(wrongOnScreen(tester), isEmpty);
+  });
+
+  testWidgets('a place with no cards keeps one column in the middle, its '
+      'sections as wide as the column', (tester) async {
+    useWindow(tester, 1280);
+    await pumpApp(tester, hoard: hoard, store: phone, location: '/account');
+
+    final sections = [
+      for (final section in find.byType(Section).evaluate())
+        tester.getRect(find.byWidget(section.widget)),
+    ];
+    expect(sections, isNotEmpty);
+    for (final section in sections) {
+      expect(section.center.dx, moreOrLessEquals(640, epsilon: 1));
+      expect(section.width, sections.first.width);
+    }
+  });
+
+  testWidgets('under 1000 wide it is one column', (tester) async {
+    useWindow(tester, 960);
+    await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+
+    expect(columns(tester), hasLength(1));
+  });
+
+  testWidgets('what is typed into on Account is no wider than is good to '
+      'read, in a wide window', (tester) async {
+    useWindow(tester, 1280);
+    await pumpApp(tester, hoard: hoard, store: phone, location: '/account');
+
+    await reveal(tester, find.widgetWithText(TextField, 'New password'));
+    for (final box in ['Name for a new token', 'Current password']) {
+      await reveal(tester, find.widgetWithText(TextField, box));
+      expect(
+        tester.getSize(find.widgetWithText(TextField, box)).width,
+        lessThanOrEqualTo(readableWidth),
+        reason: box,
+      );
+    }
+  });
+
+  testWidgets("in a wide window the reader's lines are about 66 letters "
+      'long', (tester) async {
+    useWindow(tester, 1280);
+    await showReaderView(tester);
+
+    // The longest paragraph's lines, all but its last (which ends where
+    // the paragraph does).
+    final paragraph = tester
+        .renderObjectList<RenderParagraph>(find.byType(RichText))
+        .reduce(
+          (a, b) => a.text.toPlainText().length >= b.text.toPlainText().length
+              ? a
+              : b,
+        );
+    // The paragraph set again as it is drawn, to count the letters of
+    // each line.
+    final set = TextPainter(
+      text: paragraph.text,
+      textDirection: paragraph.textDirection,
+      textScaler: paragraph.textScaler,
+    )..layout(maxWidth: paragraph.size.width);
+    addTearDown(set.dispose);
+    final lines = set.computeLineMetrics();
+    expect(lines.length, greaterThan(2), reason: 'a paragraph of lines');
+    final perLine = [
+      for (final line in lines.take(lines.length - 1))
+        () {
+          final at = set.getPositionForOffset(Offset(1, line.baseline));
+          final range = set.getLineBoundary(at);
+          return range.end - range.start;
+        }(),
+    ];
+    final average = perLine.reduce((a, b) => a + b) / perLine.length;
+    expect(average, inInclusiveRange(55, 75), reason: '$perLine');
+  });
+}

@@ -37,6 +37,24 @@ const _barKey = Key('places');
 /// The widest a column of reading gets.
 const placeColumn = 760.0;
 
+/// From this width a list of cards is two side by side.
+const twoColumnsFrom = 1000.0;
+
+/// The widest a place with cards two side by side gets.
+const _twoColumns = 1240.0;
+
+/// One card of a list: in a wide window, two that follow one another are
+/// shown side by side (the first on the left), and everything else in the
+/// place keeps the width of one column.
+class PlaceCard extends StatelessWidget {
+  const new({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
+}
+
 /// What is around every screen of a reader who is signed in: the app's name,
 /// the way to hoard a fic, and the four places. It holds the reader's
 /// hoard for the screens inside it, from signing in to signing out.
@@ -780,19 +798,65 @@ class _PlaceBodyState extends State<PlaceBody> {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) => ScrollsWithKeys(
-      controller: _scroll,
-      child: ListView.builder(
+    builder: (context, box) {
+      // (Only a place with cards in it: any other keeps its one column in
+      // the middle.)
+      final paired =
+          box.maxWidth >= twoColumnsFrom &&
+          widget.children.any((child) => child is PlaceCard);
+      final column = paired ? _twoColumns : placeColumn;
+      final rows = paired ? _paired(widget.children) : widget.children;
+      return ScrollsWithKeys(
         controller: _scroll,
-        padding: EdgeInsets.symmetric(
-          horizontal: math.max(16, (box.maxWidth - placeColumn) / 2),
-          vertical: 18,
+        child: ListView.builder(
+          controller: _scroll,
+          padding: EdgeInsets.symmetric(
+            horizontal: math.max(16, (box.maxWidth - column) / 2),
+            vertical: 18,
+          ),
+          itemCount: rows.length,
+          itemBuilder: (context, index) => rows[index],
         ),
-        itemCount: widget.children.length,
-        itemBuilder: (context, index) => widget.children[index],
-      ),
-    ),
+      );
+    },
   );
+
+  /// Cards two to a row; all else no wider than one column, at the start.
+  static List<Widget> _paired(List<Widget> children) {
+    final rows = <Widget>[];
+    for (var at = 0; at < children.length; at++) {
+      final one = children[at];
+      if (one is! PlaceCard) {
+        rows.add(
+          Align(
+            alignment: AlignmentDirectional.topStart,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: placeColumn),
+              // As wide as that column, as it is where there is one.
+              child: SizedBox(width: double.infinity, child: one),
+            ),
+          ),
+        );
+        continue;
+      }
+      final next = at + 1 < children.length ? children[at + 1] : null;
+      final two = next is PlaceCard ? next : null;
+      if (two != null) at++;
+      rows.add(
+        Row(
+          key: one.key == null ? null : ValueKey(('pair', one.key)),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: one),
+            const SizedBox(width: 16),
+            // (The last alone keeps a card's width, not the row's.)
+            Expanded(child: two ?? const SizedBox.shrink()),
+          ],
+        ),
+      );
+    }
+    return rows;
+  }
 }
 
 /// The name of a part of a screen, with (sometimes) the one thing to do to

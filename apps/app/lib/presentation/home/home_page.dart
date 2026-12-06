@@ -47,7 +47,11 @@ class HomePage extends StatelessWidget {
         if (news.isEmpty)
           Text(words.homeNothingNew, style: muted)
         else
-          for (final e in news) FicCard(e, key: ValueKey('news ${e.key}')),
+          for (final e in news)
+            PlaceCard(
+              key: ValueKey('news ${e.key}'),
+              child: FicCard(e, key: ValueKey('news ${e.key}')),
+            ),
         const SizedBox(height: 12),
         SectionHeading(words.homeContinueTitle),
         if (next.isEmpty) ...[
@@ -71,7 +75,11 @@ class HomePage extends StatelessWidget {
             ),
           ),
         ] else
-          for (final e in next) FicCard(e, key: ValueKey('next ${e.key}')),
+          for (final e in next)
+            PlaceCard(
+              key: ValueKey('next ${e.key}'),
+              child: FicCard(e, key: ValueKey('next ${e.key}')),
+            ),
         if (done.isNotEmpty) ...[
           const SizedBox(height: 12),
           SectionHeading(words.homeFinishedTitle),
@@ -80,12 +88,15 @@ class HomePage extends StatelessWidget {
             child: Text(words.homeFinishedText, style: muted),
           ),
           for (final e in done)
-            FicCard(
-              e,
-              // The question above is answered on each card, not under
-              // its More.
-              asksSteer: true,
+            PlaceCard(
               key: ValueKey('done ${e.key}'),
+              child: FicCard(
+                e,
+                // The question above is answered on each card, not under
+                // its More.
+                asksSteer: true,
+                key: ValueKey('done ${e.key}'),
+              ),
             ),
           // After the cards it is about, and saying what it does.
           Align(

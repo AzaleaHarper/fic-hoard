@@ -890,9 +890,14 @@ void main() {
         // (The screen builds what is near: the order is read off the cards
         // built, which by now is all four.)
         await reveal(tester, foundCardOf('Barricade Days'));
+        // In reading order: further up, or on the same row and to the left
+        // (a wide window has two cards to a row).
+        final first = tester.getTopLeft(foundCardOf('Barricade Days'));
+        final then = tester.getTopLeft(foundCardOf('A Study in Rain'));
         expect(
-          tester.getTopLeft(foundCardOf('Barricade Days')).dy,
-          lessThan(tester.getTopLeft(foundCardOf('A Study in Rain')).dy),
+          first.dy < then.dy || (first.dy == then.dy && first.dx < then.dx),
+          isTrue,
+          reason: 'Barricade Days at $first, A Study in Rain at $then',
         );
       });
     }

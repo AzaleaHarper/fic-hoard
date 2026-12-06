@@ -268,10 +268,12 @@ class _DiscoverPageState extends State<DiscoverPage> {
           for (final item in list.items)
             // Paler while another search or order is on its way: what
             // is shown is still the answer to the last one.
-            Opacity(
+            PlaceCard(
               key: ValueKey('${view.name} ${item.work.key}'),
-              opacity: list.again ? 0.5 : 1,
-              child: FoundCard(item, view: view),
+              child: Opacity(
+                opacity: list.again ? 0.5 : 1,
+                child: FoundCard(item, view: view),
+              ),
             ),
         _Foot(view),
       ],

@@ -246,7 +246,8 @@ class _ChapterViewState extends State<ChapterView> {
     );
     Widget column(List<Widget> children) => Center(
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 40 * set.em),
+        // About 66 letters to a line: what is easiest to read.
+        constraints: BoxConstraints(maxWidth: 33 * set.em),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: look.margin.toDouble()),
           child: Column(

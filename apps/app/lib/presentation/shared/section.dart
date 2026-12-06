@@ -2,6 +2,10 @@ import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// The widest what a section says, and the boxes typed into, get: lines
+/// that can be read, and boxes no longer than what goes in them.
+const readableWidth = 560.0;
+
 /// One part of a screen that does several things, with its name.
 class Section extends StatelessWidget {
   const new({required this.title, required this.children, super.key});
@@ -27,7 +31,13 @@ class Section extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 6),
-            ...children,
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: readableWidth),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: children,
+              ),
+            ),
           ],
         ),
       ),
