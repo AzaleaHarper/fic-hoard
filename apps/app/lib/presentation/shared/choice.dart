@@ -29,6 +29,7 @@ class Choice<T> extends StatelessWidget {
     required this.value,
     required this.options,
     required this.onChanged,
+    this.menuWidth,
     super.key,
   });
 
@@ -38,6 +39,10 @@ class Choice<T> extends StatelessWidget {
   /// Each thing that can be chosen, with what it is called.
   final List<(T, String)> options;
   final ValueChanged<T> onChanged;
+
+  /// How wide the open list is, where the box is narrower than the names
+  /// in it (a choice put beside something else): null, as wide as the box.
+  final double? menuWidth;
 
   /// The room at each side of what is chosen, inside the box.
   static const _inset = 12.0;
@@ -83,6 +88,7 @@ class Choice<T> extends StatelessWidget {
                 child: DropdownButton<T>(
                   value: value,
                   isExpanded: true,
+                  menuWidth: menuWidth,
                   underline: const SizedBox.shrink(),
                   borderRadius: BorderRadius.circular(10),
                   dropdownColor: theme.colorScheme.surfaceContainer,

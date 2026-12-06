@@ -1,11 +1,15 @@
-// How Browse's filters and order sit on every screen: the order under the
-// filters, shown whole whichever is chosen; the filters, unfolded with
+// How Browse's filters and order sit on every screen: the order beside how
+// many were found, just above the list (above the count where both do not
+// fit on a line), shown whole whichever is chosen; the reader's fandoms on
+// one line; the filters, unfolded with
 // things chosen in them, with nothing cut short, drawn over or off the
 // edge, on a phone, a narrow phone, a wide window and in large print. In
 // the letters a device has (`helpers/fonts.dart`): what fits is a matter
 // of how wide words are.
 
 import 'package:fic_hoard/infrastructure/memory_store.dart';
+import 'package:fic_hoard/presentation/discover/found_card.dart';
+import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -76,6 +80,56 @@ void main() {
     }
     return wrong.toList();
   }
+
+  Rect sortBox(WidgetTester tester) => tester.getRect(
+    find.ancestor(
+      of: find.text('Sort by'),
+      matching: find.byWidgetPredicate((w) => w is Choice),
+    ),
+  );
+
+  testWidgets('on a phone the order sits beside how many were found, just '
+      'above the list, with the reader’s fandoms on one line above', (
+    tester,
+  ) async {
+    useDevice('phone');
+    await browse(tester);
+
+    await reveal(tester, find.text('Sort by'));
+    final sort = sortBox(tester);
+    final count = tester.getRect(find.textContaining('unhoarded fic'));
+    expect(count.left, lessThan(sort.left), reason: 'beside it, first');
+    expect(count.bottom, greaterThan(sort.top), reason: 'on its line');
+    expect(count.top, lessThan(sort.bottom), reason: 'on its line');
+    expect(
+      tester.getRect(find.byType(FoundCard).first).top,
+      greaterThanOrEqualTo(sort.bottom),
+    );
+    final chips = find.byType(ActionChip);
+    expect(chips, findsWidgets);
+    expect(
+      {
+        for (final chip in chips.evaluate())
+          tester.getRect(find.byWidget(chip.widget)).top,
+      },
+      hasLength(1),
+      reason: 'the fandoms are one line',
+    );
+    expect(wrongOnScreen(tester), isEmpty);
+  });
+
+  testWidgets('with a long order chosen, or large print, the order goes '
+      'above the count, whole', (tester) async {
+    useDevice('phone');
+    await browse(tester);
+
+    await choose(tester, 'Sort by', 'Most commented (comments, reviews)');
+
+    final sort = sortBox(tester);
+    final count = tester.getRect(find.textContaining('unhoarded fic'));
+    expect(count.top, greaterThanOrEqualTo(sort.bottom));
+    expect(wrongOnScreen(tester), isEmpty);
+  });
 
   testWidgets('on a phone every order is shown whole when chosen', (
     tester,

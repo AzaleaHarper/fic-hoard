@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:fic_hoard/application/discover/discover.dart';
 import 'package:fic_hoard/application/hoard/hoard.dart';
@@ -209,7 +210,9 @@ class _DiscoverPageState extends State<DiscoverPage> {
           ),
           if (list.runs.isNotEmpty) _Places(list),
         ],
-        if (list.loaded)
+        if (view == DiscoverView.browse)
+          _countAndSort(context, discover)
+        else if (list.loaded)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Wrap(
@@ -221,15 +224,11 @@ class _DiscoverPageState extends State<DiscoverPage> {
                 Semantics(
                   liveRegion: true,
                   child: Text(
-                    view == DiscoverView.forYou
-                        ? words.discoverSuggestions(list.total)
-                        : list.runs.isNotEmpty
-                        ? words.browseFoundCount(list.items.length)
-                        : words.discoverUnhoarded(list.total),
+                    words.discoverSuggestions(list.total),
                     style: muted,
                   ),
                 ),
-                if (view == DiscoverView.forYou && list.steered)
+                if (list.steered)
                   OutlinedButton(
                     onPressed: list.loading
                         ? null
@@ -393,7 +392,6 @@ class _DiscoverPageState extends State<DiscoverPage> {
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: HoardColors.of(context).muted,
     );
-    final query = discover.query;
     return [
       TextField(
         controller: _search,
@@ -471,26 +469,83 @@ class _DiscoverPageState extends State<DiscoverPage> {
             ),
         ],
       ),
-      // Under the filters, the order: every place searched is asked for
-      // it, and says so where it cannot list its fics that way.
-      const SizedBox(height: 8),
-      Choice<BrowseOrder>(
-        label: words.filterSort,
-        value: query.sort,
-        options: [
-          (BrowseOrder.updated, words.sortNewest),
-          (BrowseOrder.published, words.browsePublished),
-          (BrowseOrder.liked, words.browseLiked),
-          (BrowseOrder.followed, words.browseFollowed),
-          (BrowseOrder.commented, words.browseCommented),
-          (BrowseOrder.read, words.browseRead),
-          (BrowseOrder.longest, words.browseLongest),
-          (BrowseOrder.shortest, words.browseShortest),
-          (BrowseOrder.title, words.browseTitle),
-        ],
-        onChanged: (to) => _ask(query.copyWith(sort: to)),
-      ),
     ];
+  }
+
+  /// How many were found, with the order beside it where both fit on one
+  /// line (the order above it where they do not). Every place searched is
+  /// asked for the order, and says so where it cannot list its fics that
+  /// way.
+  Widget _countAndSort(BuildContext context, Discover discover) {
+    final words = AppLocalizations.of(context);
+    final list = discover.list(DiscoverView.browse);
+    final query = discover.query;
+    final muted = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(color: HoardColors.of(context).muted);
+    final count = !list.loaded
+        ? ''
+        : list.runs.isNotEmpty
+        ? words.browseFoundCount(list.items.length)
+        : words.discoverUnhoarded(list.total);
+    final options = [
+      (BrowseOrder.updated, words.sortNewest),
+      (BrowseOrder.published, words.browsePublished),
+      (BrowseOrder.liked, words.browseLiked),
+      (BrowseOrder.followed, words.browseFollowed),
+      (BrowseOrder.commented, words.browseCommented),
+      (BrowseOrder.read, words.browseRead),
+      (BrowseOrder.longest, words.browseLongest),
+      (BrowseOrder.shortest, words.browseShortest),
+      (BrowseOrder.title, words.browseTitle),
+    ];
+    final chosen = options.firstWhere((o) => o.$1 == query.sort).$2;
+    return LayoutBuilder(
+      builder: (context, room) {
+        final sortWide = Choice.widthFor(context, [chosen, words.filterSort]);
+        final countWide = (TextPainter(
+          text: TextSpan(text: count, style: muted),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1,
+        )..layout()).width;
+        final sort = Choice<BrowseOrder>(
+          label: words.filterSort,
+          value: query.sort,
+          options: options,
+          // Open, as wide as its longest name, or the screen.
+          menuWidth: min(
+            Choice.widthFor(context, [for (final (_, name) in options) name]),
+            room.maxWidth,
+          ),
+          onChanged: (to) => _ask(query.copyWith(sort: to)),
+        );
+        final said = Semantics(
+          liveRegion: true,
+          child: Text(count, style: muted),
+        );
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: countWide + 16 + sortWide <= room.maxWidth
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: said,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    SizedBox(width: sortWide, child: sort),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [sort, const SizedBox(height: 8), said],
+                ),
+        );
+      },
+    );
   }
 }
 
@@ -508,23 +563,36 @@ class _YourFandoms extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final said = AppLocalizations.of(context);
+    // One line of small chips, sideways for more: the list under it
+    // starts where it would with none.
     return Padding(
-      padding: const EdgeInsets.only(top: 12, bottom: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.only(top: 8, bottom: 4),
+      child: Row(
         children: [
           Text(said.browseYourFandoms),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final fandom in fandoms)
-                OutlinedButton(
-                  onPressed: () => onChosen(fandom),
-                  child: Text(said.browseFandom(fandom)),
-                ),
-            ],
+          const SizedBox(width: 8),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final (index, fandom) in fandoms.indexed) ...[
+                    if (index > 0) const SizedBox(width: 6),
+                    Semantics(
+                      label: said.browseFandom(fandom),
+                      button: true,
+                      excludeSemantics: true,
+                      child: ActionChip(
+                        label: Text(fandom),
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.padded,
+                        onPressed: () => onChosen(fandom),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         ],
       ),

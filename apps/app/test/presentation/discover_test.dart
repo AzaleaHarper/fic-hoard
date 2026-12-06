@@ -1013,18 +1013,29 @@ void main() {
       await browse(tester);
 
       await expectShown(tester, 'Your fandoms:');
+      // Small chips on one line, sideways for more; each says to a screen
+      // reader what pressing it does.
       final fandoms = [
-        for (final button in tester.widgetList<OutlinedButton>(
-          find.ancestor(
-            of: find.textContaining(RegExp('^Browse ')),
-            matching: find.byType(OutlinedButton),
-          ),
+        for (final chip in tester.widgetList<ActionChip>(
+          find.byType(ActionChip),
         ))
-          (button.child! as Text).data!,
+          (chip.label as Text).data!,
       ];
-      expect(fandoms, contains('Browse Les Misérables - Victor Hugo'));
+      expect(fandoms, contains('Les Misérables - Victor Hugo'));
+      final tops = {
+        for (final chip in find.byType(ActionChip).evaluate())
+          tester.getRect(find.byWidget(chip.widget)).top,
+      };
+      expect(tops, hasLength(1), reason: 'one line');
+      expect(
+        find.bySemanticsLabel('Browse Les Misérables - Victor Hugo'),
+        findsOneWidget,
+      );
 
-      await press(tester, 'Browse Les Misérables - Victor Hugo');
+      await pressOn(
+        tester,
+        find.widgetWithText(ActionChip, 'Les Misérables - Victor Hugo'),
+      );
 
       expect(opened, isEmpty, reason: 'no site opens on its own');
       await tester.pumpAndSettle();
