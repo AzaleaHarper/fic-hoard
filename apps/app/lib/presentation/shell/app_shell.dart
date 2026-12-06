@@ -761,9 +761,15 @@ class PlaceRoot extends StatelessWidget {
 /// read, in the middle of a wide window. Only what is near the screen is
 /// built: a hoard can be hundreds of fics.
 class PlaceBody extends StatefulWidget {
-  const new({required this.children, super.key});
+  const new({required this.children, this.cards = false, super.key});
 
   final List<Widget> children;
+
+  /// Whether this place lists cards ([PlaceCard]): in a wide window it is
+  /// as wide as two of them side by side. Said by the place, not read off
+  /// what it shows: a search that finds nothing does not change how wide
+  /// it is, nor take the box being typed in from under the keys.
+  final bool cards;
 
   @override
   State<PlaceBody> createState() => _PlaceBodyState();
@@ -799,11 +805,9 @@ class _PlaceBodyState extends State<PlaceBody> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      // (Only a place with cards in it: any other keeps its one column in
-      // the middle.)
-      final paired =
-          box.maxWidth >= twoColumnsFrom &&
-          widget.children.any((child) => child is PlaceCard);
+      // (Only a place of cards: any other keeps its one column in the
+      // middle.)
+      final paired = widget.cards && box.maxWidth >= twoColumnsFrom;
       final column = paired ? _twoColumns : placeColumn;
       final rows = paired ? _paired(widget.children) : widget.children;
       return ScrollsWithKeys(

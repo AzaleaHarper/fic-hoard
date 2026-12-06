@@ -63,6 +63,7 @@ class _HoardPageState extends State<HoardPage> {
     final muted = theme.textTheme.bodyMedium?.copyWith(color: colors.muted);
 
     return PlaceBody(
+      cards: true,
       children: [
         Semantics(
           header: true,

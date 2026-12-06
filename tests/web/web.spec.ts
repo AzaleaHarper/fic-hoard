@@ -58,6 +58,12 @@ test('a screen reader is told of a fic being read: its title, how far the reader
 
 test("the keyboard's keys scroll a long place as they scroll a page (Page Down, Space, the arrows, End, Home), and a space typed into a field is a space", async ({ page, hoard }) => {
   await seed(hoard);
+  // Long on any screen, two cards to a row included: more than three screens.
+  for (let i = 0; i < 24; i++) {
+    const work = { site: 'ao3', siteWorkId: `90${i}` };
+    await hoard.api('POST', '/observations', { works: [{ ...work, title: `Filler ${i}`, authors: [{ name: 'someone' }], fandoms: ['Sherlock Holmes'], relationships: [], tags: [], words: 1000, chaptersPosted: 1, chaptersPlanned: 1, complete: true, updatedAt: '2026-01-02' }] });
+    await hoard.api('PUT', '/library', { work, status: 'to_read' });
+  }
   await page.goto(`${hoard.origin}/hoard`);
   await signIn(page);
   await expect(page.getByLabel('Search your hoard', { exact: true })).toBeVisible();

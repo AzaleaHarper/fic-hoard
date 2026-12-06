@@ -132,6 +132,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
     }
 
     return PlaceBody(
+      cards: true,
       children: [
         Wrap(
           spacing: 12,

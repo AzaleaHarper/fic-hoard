@@ -33,6 +33,7 @@ class HomePage extends StatelessWidget {
     final next = hoard.toContinue;
     final done = hoard.justFinished;
     return PlaceBody(
+      cards: true,
       children: [
         SectionHeading(
           words.homeNewTitle,

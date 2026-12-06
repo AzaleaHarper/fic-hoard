@@ -75,6 +75,37 @@ void main() {
     }
   });
 
+  testWidgets('a search that finds nothing keeps the box being typed in, '
+      'and the width of the place', (tester) async {
+    useWindow(tester, 1280);
+    await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+    final box = find.widgetWithText(TextField, 'Search your hoard');
+    final wide = tester.getRect(box);
+
+    await tester.tap(box);
+    await tester.pump();
+    final field = tester.state<EditableTextState>(find.byType(EditableText));
+    for (final typed in ['z', 'zz', 'zzq']) {
+      tester.testTextInput.updateEditingValue(
+        TextEditingValue(
+          text: typed,
+          selection: TextSelection.collapsed(offset: typed.length),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.byType(FicCard), findsNothing, reason: 'nothing matches');
+    expect(
+      tester.state<EditableTextState>(find.byType(EditableText)),
+      same(field),
+      reason: 'the same box, not one made again',
+    );
+    expect(field.widget.focusNode.hasFocus, isTrue);
+    expect(field.textEditingValue.text, 'zzq');
+    expect(tester.getRect(box), wide);
+  });
+
   testWidgets('under 1000 wide it is one column', (tester) async {
     useWindow(tester, 960);
     await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
