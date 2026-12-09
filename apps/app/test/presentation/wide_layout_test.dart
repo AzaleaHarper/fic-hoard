@@ -7,6 +7,7 @@
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:fic_hoard/presentation/hoard/fic_card.dart';
 import 'package:fic_hoard/presentation/shared/section.dart';
+import 'package:fic_hoard/presentation/shared/site_look.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -105,6 +106,56 @@ void main() {
     expect(field.textEditingValue.text, 'zzq');
     expect(tester.getRect(box), wide);
   });
+
+  for (final (width, print, over) in [
+    (412.0, 1.3, false),
+    (320.0, 1.3, false),
+    (412.0, 1.6, true),
+    (412.0, 2.0, true),
+    (320.0, 2.0, true),
+  ]) {
+    testWidgets('in print $print times the usual on a phone $width wide, a '
+        'card is whole: its squares have grown with the print, and its '
+        'title has room for its words '
+        '(${over ? 'under them' : 'beside them'})', (tester) async {
+      useWindow(tester, width);
+      tester.platformDispatcher.textScaleFactorTestValue = print;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final stocked = FakeHoard();
+      await pumpApp(
+        tester,
+        hoard: stocked,
+        store: await realShapedPhone(stocked),
+        location: '/hoard',
+      );
+
+      final card = find.byType(FicCard).first;
+      await reveal(tester, card);
+      final squares = tester.getRect(
+        find.descendant(of: card, matching: find.byType(SiteSquares)),
+      );
+      final title = tester.getRect(
+        find.descendant(
+          of: card,
+          matching: find.textContaining('the kettle is always on'),
+        ),
+      );
+      if (over) {
+        // (All three in one row, over the title.)
+        expect(squares.size, Size(3 * 30 * print + 2 * 3, 30 * print));
+        expect(title.top, greaterThan(squares.bottom));
+        expect(title.left, squares.left);
+      } else {
+        // (Two squares to a row and the gap between them.)
+        expect(squares.width, 2 * 30 * print + 3);
+        expect(title.left, greaterThan(squares.right));
+      }
+      // Seven letters of its own print across, at the least.
+      expect(title.width, greaterThan(7 * 16 * print));
+      expect(title.right, lessThanOrEqualTo(tester.getRect(card).right));
+      expect(wrongOnScreen(tester), isEmpty);
+    });
+  }
 
   testWidgets('under 1000 wide it is one column', (tester) async {
     useWindow(tester, 960);

@@ -83,25 +83,40 @@ const _choseNot = 'Creator Chose Not To Use Archive Warnings';
 
 /// The squares at the head of a fic, as its site's listings have them.
 class SiteSquares extends StatelessWidget {
-  const new(this.work, {super.key});
+  const new(this.work, {this.inOneRow = false, super.key});
 
   final ListedFic work;
 
-  /// How wide and high one square is.
+  /// All in one row, and not two to a row as the site has them: where
+  /// they are over the title (see [SiteHead]).
+  final bool inOneRow;
+
+  /// How wide and high one square is, at the usual size of print.
   static const double size = 30;
+
+  /// How far apart two squares are.
+  static const double gap = 3;
+
+  /// How much larger than at the usual print the squares are drawn: as
+  /// much as the reader's print is (a letter in a square is read like any
+  /// other), twice at most, and never smaller.
+  static double larger(BuildContext context) =>
+      (MediaQuery.textScalerOf(context).scale(size) / size).clamp(1.0, 2.0);
 
   @override
   Widget build(BuildContext context) {
     final words = AppLocalizations.of(context);
     final squares = siteSquares(words, work);
+    final larger = SiteSquares.larger(context);
+    final side = size * larger;
     Widget square(SiteSquare it) => Semantics(
       label: it.said,
       excludeSemantics: true,
       child: Tooltip(
         message: it.said,
         child: Container(
-          width: size,
-          height: size,
+          width: side,
+          height: side,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: it.fill,
@@ -116,12 +131,12 @@ class SiteSquares extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: it.icon != null
-                  ? Icon(it.icon, size: 18, color: it.ink)
+                  ? Icon(it.icon, size: 18 * larger, color: it.ink)
                   : Text(
                       it.sign,
-                      // (Sized to the square, not to the reader's text
-                      // size: what it says is said in words beside it.)
-                      textScaler: TextScaler.noScaling,
+                      // (With the square, by as much: not by the print's
+                      // own measure a second time.)
+                      textScaler: TextScaler.linear(larger),
                       style: TextStyle(
                         color: it.ink,
                         fontSize: 12,
@@ -134,7 +149,14 @@ class SiteSquares extends StatelessWidget {
         ),
       ),
     );
-    const gap = SizedBox.square(dimension: 3);
+    if (inOneRow) {
+      return Wrap(
+        spacing: SiteSquares.gap,
+        runSpacing: SiteSquares.gap,
+        children: [for (final it in squares) square(it)],
+      );
+    }
+    const gap = SizedBox.square(dimension: SiteSquares.gap);
     // Two to a row, as the site has them; one over the other where there
     // are two or fewer.
     return squares.length > 2
@@ -422,46 +444,65 @@ class SiteHead extends StatelessWidget {
     final details = work.details;
     final authors = details.authors;
     final fandoms = details.fandoms;
+    final named = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [title, ?beside],
+          ),
+        ),
+        if (work.known) ...[
+          Text(
+            authors.isEmpty
+                ? words.cardAnonymous
+                : words.cardBy(_some(words, authors, 3)),
+            style: muted,
+          ),
+          if (fandoms.isNotEmpty) Text(_some(words, fandoms, 2), style: muted),
+        ],
+      ],
+    );
+    if (!work.known) return named;
+    // In large print the squares, grown with it, would leave the title a
+    // word to a line on a phone. From [overFrom] times the usual print
+    // they go over it, in one row, and the title has the card's width.
+    //
+    // (By the print alone, not by the room there is: asking the layout
+    // for the room, with a LayoutBuilder here, makes Flutter 3.50.1 throw
+    // while it works out what a screen reader is told, when the card is
+    // drawn again as a list on it closes.)
+    if (SiteSquares.larger(context) >= overFrom) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SiteSquares(work, inOneRow: true),
+          const SizedBox(height: 8),
+          named,
+        ],
+      );
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (work.known) ...[
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: SiteSquares(work),
-          ),
-          const SizedBox(width: 12),
-        ],
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  spacing: 12,
-                  runSpacing: 4,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [title, ?beside],
-                ),
-              ),
-              if (work.known) ...[
-                Text(
-                  authors.isEmpty
-                      ? words.cardAnonymous
-                      : words.cardBy(_some(words, authors, 3)),
-                  style: muted,
-                ),
-                if (fandoms.isNotEmpty)
-                  Text(_some(words, fandoms, 2), style: muted),
-              ],
-            ],
-          ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: SiteSquares(work),
         ),
+        const SizedBox(width: 12),
+        Expanded(child: named),
       ],
     );
   }
+
+  /// How many times the usual print it takes for the squares to go over
+  /// the title.
+  static const double overFrom = 1.5;
 }
 
 /// The first [most] of [names], and how many more there are.

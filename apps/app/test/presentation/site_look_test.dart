@@ -4,10 +4,13 @@
 import 'package:fic_hoard/domain/work/work.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/site_look.dart';
+import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 final AppLocalizations _words = lookupAppLocalizations(const Locale('en'));
+
+const _title = 'The Long Way Round';
 
 ListedFic _fic({
   String site = 'ao3',
@@ -87,6 +90,155 @@ void main() {
     ]) {
       expect(_signs(_fic(meta: {'rating': rating})).first, sign);
     }
+  });
+
+  group('the squares and the reader’s print', () {
+    final fic = _fic(
+      meta: {
+        'rating': 'Teen And Up Audiences',
+        'categories': ['F/M'],
+        'warnings': ['Major Character Death'],
+      },
+    );
+
+    Future<void> show(WidgetTester tester, double print) async {
+      tester.platformDispatcher.textScaleFactorTestValue = print;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(body: Center(child: SiteSquares(fic))),
+        ),
+      );
+    }
+
+    /// How large the letter of the first square is drawn.
+    double letter(WidgetTester tester) => tester.getSize(find.text('T')).height;
+    Size square(WidgetTester tester) => tester.getSize(
+      find.ancestor(of: find.text('T'), matching: find.byType(Container)).first,
+    );
+
+    testWidgets('at the usual size a square is 30 across', (tester) async {
+      await show(tester, 1);
+
+      expect(square(tester), const Size.square(30));
+    });
+
+    testWidgets('grow with larger print, letter and square alike, so the '
+        'letter stays inside it', (tester) async {
+      await show(tester, 1);
+      final usual = letter(tester);
+
+      await show(tester, 1.5);
+
+      expect(square(tester), const Size.square(45));
+      expect(letter(tester), closeTo(usual * 1.5, 0.5));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('no more than twice the size, however large the print: the '
+        'title beside them keeps its room', (tester) async {
+      await show(tester, 3);
+
+      expect(square(tester), const Size.square(60));
+    });
+
+    testWidgets('and no smaller with small print', (tester) async {
+      await show(tester, 0.85);
+
+      expect(square(tester), const Size.square(30));
+    });
+
+    Future<void> head(
+      WidgetTester tester, {
+      required double width,
+      required double print,
+    }) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = Size(width, 640);
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = print;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              // (As far in from the screen's edge as a card's inside is.)
+              padding: const EdgeInsets.all(30),
+              child: SiteHead(
+                work: _fic(
+                  complete: true,
+                  meta: {
+                    'rating': 'Teen And Up Audiences',
+                    'categories': ['F/M'],
+                    'warnings': ['Major Character Death'],
+                    'authors': [
+                      {'name': 'quillfeather'},
+                    ],
+                    'fandoms': ['Sherlock Holmes - Arthur Conan Doyle'],
+                  },
+                ),
+                title: const Text(_title),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byType(Container), findsNWidgets(4));
+    }
+
+    testWidgets('at the usual print the squares are beside the title, two '
+        'to a row, on the narrowest phone too', (tester) async {
+      await head(tester, width: 320, print: 1);
+
+      final squares = tester.getRect(find.byType(SiteSquares));
+      final words = tester.getRect(find.text(_title));
+      expect(squares.size, const Size(63, 63));
+      expect(words.left, greaterThan(squares.right));
+      expect(words.top, lessThan(squares.bottom));
+    });
+
+    testWidgets('in somewhat larger print they are still beside it, on '
+        'the narrowest phone too', (tester) async {
+      await head(tester, width: 320, print: 1.3);
+
+      final squares = tester.getRect(find.byType(SiteSquares));
+      final words = tester.getRect(find.text(_title));
+      expect(squares.size, const Size(81, 81));
+      expect(words.left, greaterThan(squares.right));
+      // Seven letters of its own print across, at the least.
+      expect(words.right - words.left, greaterThan(7 * 16 * 1.3));
+    });
+
+    testWidgets('from one and a half times the usual print they are over '
+        'it, in one row', (tester) async {
+      await head(tester, width: 412, print: 1.5);
+
+      final squares = tester.getRect(find.byType(SiteSquares));
+      final words = tester.getRect(find.text(_title));
+      expect(squares.size, const Size(4 * 45 + 3 * 3, 45));
+      expect(words.top, greaterThan(squares.bottom));
+      expect(words.left, squares.left);
+    });
+
+    testWidgets('in the largest print on the narrowest phone too, and the '
+        'title has the card’s width', (tester) async {
+      await head(tester, width: 320, print: 2);
+
+      final squares = tester.getRect(find.byType(SiteSquares));
+      final words = tester.getRect(find.text(_title));
+      expect(squares.size, const Size(4 * 60 + 3 * 3, 60));
+      expect(words.top, greaterThan(squares.bottom));
+      expect(words.left, squares.left);
+      expect(words.right, lessThanOrEqualTo(320 - 30));
+      // (Its whole width, not what the squares left of it.)
+      final by = tester.getRect(find.text('by quillfeather'));
+      expect(by.left, squares.left);
+    });
   });
 
   test('each square says in words what it shows', () {

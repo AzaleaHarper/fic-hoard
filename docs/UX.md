@@ -98,7 +98,9 @@ How the voice is used:
     gone to at its top.)
 11. **Readable by everyone**: WCAG AA contrast, 44 px controls where space
     allows (never under 24), and a name for every control that a screen
-    reader can announce.
+    reader can announce. Larger print makes everything larger with it, the
+    squares at the head of a fic too; from one and a half times the usual
+    print they go over the title, which then has the card's width.
 
 ## The review
 
@@ -147,6 +149,8 @@ and answers these, screen by screen:
 **Does it hold together?**
 - Phone and desktop, light and dark: same names, same order, nothing cut
   off, crowded or lost.
+- In the largest print a phone has: is anything cut, or squeezed to a word
+  a line?
 - Spacing and alignment: any dead gaps, orphaned buttons, uneven rows?
 
 Anything found is fixed before release, or raised as an issue with the
