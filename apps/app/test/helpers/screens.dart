@@ -226,6 +226,23 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
     );
     await pressOn(tester, find.text('More').first);
   },
+  'the hoard, under More, what the squares show in words': (tester) async {
+    final hoard = FakeHoard();
+    await pumpApp(
+      tester,
+      hoard: hoard,
+      store: await realShapedPhone(hoard),
+      location: '/hoard',
+    );
+    await pressOn(tester, find.text('More').first);
+    final rating = find.text(
+      'Rating: Teen And Up Audiences',
+      findRichText: true,
+    );
+    await reveal(tester, rating);
+    await Scrollable.ensureVisible(tester.element(rating), alignment: 0.5);
+    await tester.pumpAndSettle();
+  },
   'home with a hoard': (tester) async {
     final hoard = FakeHoard();
     await pumpApp(tester, hoard: hoard, store: await stockedPhone(hoard));
@@ -809,6 +826,8 @@ final screenSays = <String, String>{
       'Ba Sing Se, after. Zuko learns to make tea again.',
   'the hoard, a fic shaped like a real one opened under More':
       'Aizawa Shouta | Eraserhead/Yamada Hizashi | Present Mic',
+  'the hoard, under More, what the squares show in words':
+      'Archive Warnings: Creator Chose Not To Use Archive Warnings',
   'home with a hoard': 'In progress · updated 2 weeks ago (Jun 1, 2026)',
   'home, further down': 'Just finished: want more like it?',
   'the hoard': 'You finished it Jun 13, 2026 · 3 chapters · 9,800 words',

@@ -522,6 +522,59 @@ void main() {
       expect((await server(paperBoats)).note, isNull);
     });
 
+    testWidgets('what the squares at its head show is there in words, by '
+        'its site’s names for them: a square is a letter and a colour', (
+      tester,
+    ) async {
+      final api = hoard.client(token: await phone.read(StoreKey.token));
+      final onArchive = {
+        ...fic(id: '4242', title: 'Salt and Silence'),
+        'rating': 'Teen And Up Audiences',
+        'categories': ['F/M', 'Gen'],
+        'warnings': ['Major Character Death'],
+      };
+      final onFfn = {
+        ...fic(site: 'ffn', id: '4343', title: 'Kite Weather'),
+        'rating': 'K+',
+      };
+      await api.hoard(idOf(onArchive), meta: onArchive);
+      await api.hoard(idOf(onFfn), meta: onFfn);
+      api.close();
+      await open(tester);
+      Finder said(String title, String words) => find.descendant(
+        of: cardOf(title),
+        matching: find.text(words, findRichText: true),
+      );
+
+      expect(
+        said('Salt and Silence', 'Rating: Teen And Up Audiences'),
+        findsNothing,
+      );
+      await openMore(tester, 'Salt and Silence');
+
+      for (final words in [
+        'Rating: Teen And Up Audiences',
+        'Archive Warnings: Major Character Death',
+        'Categories: F/M · Gen',
+      ]) {
+        await reveal(tester, said('Salt and Silence', words));
+        expect(said('Salt and Silence', words), findsOneWidget, reason: words);
+      }
+
+      await openMore(tester, 'Kite Weather');
+      await reveal(tester, said('Kite Weather', 'Rated: K+'));
+      expect(said('Kite Weather', 'Rated: K+'), findsOneWidget);
+      // (A site that gives a fic no warnings or category has no line for
+      // them.)
+      expect(
+        find.descendant(
+          of: cardOf('Kite Weather'),
+          matching: find.textContaining('Archive Warnings', findRichText: true),
+        ),
+        findsNothing,
+      );
+    });
+
     testWidgets('a note half typed is still there after the list has been '
         'scrolled far from its card and back', (tester) async {
       // A hoard long enough that the card is let go of when it is far off.

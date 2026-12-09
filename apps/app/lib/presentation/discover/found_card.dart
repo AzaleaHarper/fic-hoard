@@ -238,22 +238,8 @@ class _DetailsState extends State<_Details> {
     // opened.
     final (:spans, left: more) = tagLine(details);
 
-    Widget? fact(String label, List<String> values) => values.isEmpty
-        ? null
-        : Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: '$label: ',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  TextSpan(text: values.join(' · ')),
-                ],
-              ),
-            ),
-          );
+    Widget? fact(String label, List<String> values) =>
+        values.isEmpty ? null : Fact(label, values);
 
     final fold = ExpansionTile(
       key: ValueKey(_fold),

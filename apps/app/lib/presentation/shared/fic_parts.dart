@@ -130,6 +130,34 @@ class StateLine extends StatelessWidget {
   }
 }
 
+/// "Rating: Teen And Up Audiences": something a fic's site says of it, by
+/// the site's own name for it.
+class Fact extends StatelessWidget {
+  const new(this.label, this.values, {super.key});
+
+  final String label;
+
+  /// What it says, in the site's order. (Never empty: a site that says
+  /// nothing has no line.)
+  final List<String> values;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 6),
+    child: Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '$label: ',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          TextSpan(text: values.join(' · ')),
+        ],
+      ),
+    ),
+  );
+}
+
 /// A button that stays pressed: a choice that is on or off, and says which
 /// to a screen reader.
 class Pressed extends StatelessWidget {

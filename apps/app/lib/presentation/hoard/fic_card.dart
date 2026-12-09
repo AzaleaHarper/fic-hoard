@@ -413,6 +413,8 @@ class _More extends StatelessWidget {
     final posted = work.chaptersPosted ?? 0;
     final summary = work.summary;
     final tags = [...work.relationships, ...work.tags];
+    final details = work.details;
+    final rating = details.rating;
     final label = theme.textTheme.bodyMedium?.copyWith(
       fontWeight: FontWeight.w600,
     );
@@ -581,6 +583,28 @@ class _More extends StatelessWidget {
               ),
           ],
           if (summary != null) ...[const SizedBox(height: 12), Text(summary)],
+          // What the squares at the card's head show, in words and by
+          // its site's names for them: a square is a letter and a colour,
+          // and what it stands for otherwise comes up only over a pointer
+          // resting on it.
+          if (rating != null ||
+              details.warnings.isNotEmpty ||
+              details.categories.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            if (rating != null)
+              Fact(work.site == 'ao3' ? words.factRating : words.factRated, [
+                rating,
+              ]),
+            if (details.warnings.isNotEmpty)
+              Fact(words.factArchiveWarnings, details.warnings),
+            if (details.categories.isNotEmpty)
+              Fact(
+                details.categories.length > 1
+                    ? words.factCategories
+                    : words.factCategory,
+                details.categories,
+              ),
+          ],
           if (work.authors.length > 2 || work.fandoms.length > 2) ...[
             const SizedBox(height: 8),
             Text(
