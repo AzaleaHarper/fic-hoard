@@ -569,6 +569,23 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
     );
     await tester.pumpAndSettle();
   },
+  'discover, the keyboard on what the filter string offers': (tester) async {
+    await _discover(tester, at: '/discover/browse');
+    await openFilters(tester);
+    await pressOn(tester, find.widgetWithText(TextField, 'Filter string'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+  },
+  'discover, the keyboard on a fandom to choose': (tester) async {
+    await _discover(tester, at: '/discover/browse');
+    await openFilters(tester);
+    await typeInto(tester, 'Any fandom', 'a');
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+  },
   'discover, the filters with things chosen': (tester) async {
     await _discover(tester, at: '/discover/browse');
     await openFilters(tester);
@@ -904,6 +921,10 @@ final screenSays = <String, String>{
   'discover, the filter string offering keys':
       'teen, mature, …; several: teen,mature',
   'discover, the filter string offering fandoms': '1 fic',
+  'discover, the keyboard on what the filter string offers':
+      'teen, mature, …; several: teen,mature',
+  'discover, the keyboard on a fandom to choose':
+      'Sherlock Holmes - Arthur Conan Doyle (3)',
   'discover, the filters with things chosen': 'Filters (3 chosen)',
   'discover, the filters further down': 'Filters (6 chosen)',
   'discover, nothing matches': 'Nothing unhoarded matches.',

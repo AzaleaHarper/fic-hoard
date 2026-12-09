@@ -123,20 +123,58 @@ export async function typeKeysInto(page: Page, label: string, text: string): Pro
 
 /**
  * What the browser itself tells a screen reader is on the page: each thing's role and name, from
- * the browser's own accessibility tree (the developer-tools protocol). Not what the page's markup
- * says: a browser leaves out what its rules say cannot be there (whatever is inside a progress
- * bar, say), and the locators above would still find it.
+ * the browser's own accessibility tree (the developer-tools protocol), in the order a screen
+ * reader goes through them: the tree walked from its top (the list the browser gives is in no
+ * order of its own, and what one thing is said to own is under it only in the tree). Not what the
+ * page's markup says: a browser leaves out what its rules say cannot be there (whatever is inside
+ * a progress bar, say), and the locators above would still find it.
  */
 export async function toldToScreenReaders(page: Page): Promise<string[]> {
   const tools = await page.context().newCDPSession(page);
   try {
     const { nodes } = await tools.send('Accessibility.getFullAXTree');
-    return nodes
-      .filter((node) => !node.ignored && typeof node.name?.value === 'string' && node.name.value !== '')
-      .map((node) => `${node.role?.value}: ${node.name?.value}`);
+    const byId = new Map(nodes.map((node) => [node.nodeId, node]));
+    const told: string[] = [];
+    const walk = (id: string) => {
+      const node = byId.get(id);
+      if (!node) return;
+      if (!node.ignored && typeof node.name?.value === 'string' && node.name.value !== '') told.push(`${node.role?.value}: ${node.name.value}`);
+      for (const child of node.childIds ?? []) walk(child);
+    };
+    for (const node of nodes) if (!node.parentId) walk(node.nodeId);
+    return told;
   } finally {
     await tools.detach();
   }
+}
+
+/**
+ * Keeps what the app says to a screen reader in passing (a count that changed, a list that came):
+ * the browser is given such words in a part of the page made for them, for a moment each. Called
+ * before the page is opened; {@link heard} then gives what was said.
+ */
+export async function listenIn(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const said: string[] = ((window as unknown as { saidInPassing: string[] }).saidInPassing = []);
+    const watched = new WeakSet<Element>();
+    const look = () => {
+      for (const place of document.querySelectorAll('flt-announcement-polite, flt-announcement-assertive')) {
+        if (watched.has(place)) continue;
+        watched.add(place);
+        new MutationObserver(() => {
+          // (The same words twice in a row are told apart by a space that does not show.)
+          const words = (place.textContent ?? '').replace(/\u00a0/g, '').trim();
+          if (words) said.push(words);
+        }).observe(place, { childList: true, characterData: true, subtree: true });
+      }
+    };
+    new MutationObserver(look).observe(document, { childList: true, subtree: true });
+  });
+}
+
+/** What the app has said to a screen reader in passing since this was last asked ({@link listenIn}). */
+export function heard(page: Page): Promise<string[]> {
+  return page.evaluate(() => (window as unknown as { saidInPassing: string[] }).saidInPassing.splice(0));
 }
 
 /** Signs in on the sign-in screen that is showing. */

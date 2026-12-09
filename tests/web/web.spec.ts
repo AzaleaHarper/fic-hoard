@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { reader } from '../env/hoard.ts';
 import { seed, seedSample } from '../env/seed.ts';
-import { button, expect, expectKeyboardIn, password, place, pressInto, said, showWhole, signIn, test, toldToScreenReaders, typeKeysInto } from './served.ts';
+import { button, expect, expectKeyboardIn, heard, listenIn, password, place, pressInto, said, showWhole, signIn, test, toldToScreenReaders, typeKeysInto } from './served.ts';
 
 const fic = 'https://archiveofourown.org/works/555';
 
@@ -503,6 +503,78 @@ test('a part of a screen is a heading that is its name and nothing more, and a p
   await expect(page.getByRole('heading', { level: 2, name: 'Privacy', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { level: 3, name: 'What is kept', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+});
+
+test('a list under a filter box is told to a screen reader: how many it offers, the one the arrows are on, and Enter takes that one', async ({ page, hoard }) => {
+  await seed(hoard);
+  await listenIn(page);
+  await page.goto(`${hoard.origin}/discover/browse`);
+  await signIn(page);
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  const line = page.getByRole('textbox', { name: /^Filter string/ });
+  await expect(line).toBeVisible();
+  // The last thing said in passing, once it is `words`: what was said on the way there (a list
+  // changing letter by letter) is not what is asked about.
+  const lastSaid = async (words: string) => {
+    const all: string[] = [];
+    await expect.poll(async () => (all.push(...(await heard(page))), all.at(-1)), `"${words}" is said`).toBe(words);
+  };
+  await heard(page);
+
+  // At a desk there is a keyboard: the box says which keys its list takes, after its name.
+  await expect(line).toHaveAccessibleDescription('Down arrow goes through the suggestions, Enter takes one');
+
+  // The filter string: its list comes when it has the keyboard, and says how many it offers.
+  await pressInto(page, 'Filter string');
+  const list = page.getByRole('group', { name: '14 suggestions', exact: true });
+  await expect(list).toBeVisible();
+  await lastSaid('14 suggestions');
+  await expect(list.getByRole('button')).toHaveCount(14);
+
+  // The arrows: the one they are on is said, with where in the list it is.
+  await page.keyboard.press('ArrowDown');
+  await lastSaid('fandom: a fandom, 1 of 14');
+  await page.keyboard.press('ArrowDown');
+  await lastSaid('rating: teen, mature, …; several: teen,mature, 2 of 14');
+
+  // Enter takes it: written on the line, which is not left, and goes on to offer what it takes.
+  // The browser's keyboard is still in the line too: what is typed next goes on from there.
+  await page.keyboard.press('Enter');
+  await expect(line).toHaveValue('rating:');
+  await expect(page.getByRole('group', { name: '5 suggestions', exact: true })).toBeVisible();
+  await lastSaid('5 suggestions');
+  await expectKeyboardIn(page, 'Filter string');
+  await page.keyboard.type('te');
+  await expect(line).toHaveValue('rating:te');
+  await lastSaid('1 suggestion');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('group', { name: /suggestions?$/ })).toHaveCount(0);
+
+  // The fandom box: Enter takes the first from the start, so to someone typing on a keyboard the
+  // first is the one lit, and said. The list is told straight after its box.
+  const fandom = page.getByRole('textbox', { name: /^Fandom/ });
+  await pressInto(page, 'Fandom');
+  await expect(page.getByRole('group', { name: /suggestions?$/ })).toBeVisible();
+  await page.keyboard.type('sher');
+  await lastSaid('Sherlock Holmes - Arthur Conan Doyle (2), 1 of 2');
+  const told = await toldToScreenReaders(page);
+  const box = told.findIndex((one) => one.startsWith('textbox: Fandom'));
+  expect(box).toBeGreaterThan(-1);
+  // (Past what is typed in the box, which is the box's own.)
+  expect(told.slice(box + 1).find((one) => !/^(StaticText|InlineTextBox): /.test(one))).toBe('group: Sherlock Holmes - Arthur Conan Doyle (2), 1 of 2');
+  await page.keyboard.press('ArrowDown');
+  await lastSaid('Sherlock (TV) (1), 2 of 2');
+
+  // Nothing left to offer is said too (a list that goes says nothing by going); and the
+  // framework's own words for a list are not said as well as these.
+  await page.keyboard.type('zz');
+  await lastSaid('No suggestions');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Backspace');
+  await lastSaid('Sherlock Holmes - Arthur Conan Doyle (2), 1 of 2');
+  await page.keyboard.press('Enter');
+  await expect(fandom).toHaveValue('Sherlock Holmes - Arthur Conan Doyle');
+  await expect(page.getByRole('group', { name: /suggestions?$/ })).toHaveCount(0);
 });
 
 test("the keyboard starts at the top of the page: the app's name, then on to the screen", async ({ page, hoard }, info) => {

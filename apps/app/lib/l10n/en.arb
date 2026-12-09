@@ -2027,6 +2027,32 @@
   "filterFewerGenres": "Show fewer genres",
   "filterClearFandom": "Clear the fandom",
   "filterYourFandoms": "Your fandoms",
+  "filterOffered": "{count, plural, =1{1 suggestion} other{{count} suggestions}}",
+  "@filterOffered": {
+    "description": "Said to a screen reader by the list under a box that offers things as it is typed into: how many it offers.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filterOfferedLit": "{option}, {at} of {count}",
+  "@filterOfferedLit": {
+    "description": "Said to a screen reader as the arrow keys move through such a list: the one they are on, and where in the list it is.",
+    "placeholders": {
+      "option": {
+        "type": "String"
+      },
+      "at": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filterOfferedNone": "No suggestions",
+  "filterOfferedKeys": "Down arrow goes through the suggestions, Enter takes one",
   "filterCharacters": "Characters",
   "filterRelationships": "Relationships",
   "filterTagsIn": "Tags to include",

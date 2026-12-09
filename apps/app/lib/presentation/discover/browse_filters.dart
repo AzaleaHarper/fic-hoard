@@ -8,8 +8,11 @@ import 'package:fic_hoard/domain/discover/filters.dart';
 import 'package:fic_hoard/domain/work/names.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
+import 'package:fic_hoard/presentation/shared/enter_pressed.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -398,8 +401,8 @@ typedef _Hint = ({String shown, String? note, VoidCallback choose});
 /// values (the ratings, genres, languages; fandoms and, in the fandom
 /// written, its characters and pairings, most fics first). A key chosen
 /// goes on to offer its values; a value chosen is searched for at once.
-/// With a keyboard: up and down go through what is offered, Tab takes one,
-/// Escape puts the list away.
+/// With a keyboard: up and down go through what is offered, Enter or Tab
+/// takes the one they are on, Escape puts the list away.
 class _FilterLine extends StatefulWidget {
   const new({
     required this.controller,
@@ -421,11 +424,15 @@ class _FilterLine extends StatefulWidget {
   State<_FilterLine> createState() => _FilterLineState();
 }
 
-class _FilterLineState extends State<_FilterLine> {
+class _FilterLineState extends State<_FilterLine> with _KeyboardWatched {
+  final _none = _NoneLeft();
   List<_Hint> _hints = const [];
-  List<GlobalKey> _spots = const [];
   int _lit = -1;
   bool _away = false;
+
+  /// True from Enter taking what was lit until the box has said what was
+  /// entered: that is not to be searched for as well.
+  bool _took = false;
   TextEditingValue? _seen;
   bool _seenFocus = false;
   int _asked = 0;
@@ -483,9 +490,13 @@ class _FilterLineState extends State<_FilterLine> {
       if (!mounted || asked != _asked) return;
       setState(() {
         _hints = hints;
-        _spots = [for (final _ in hints) GlobalKey()];
         _lit = -1;
       });
+      _none.offers(
+        context,
+        hints.length,
+        typing: widget.focus.hasFocus && !_away,
+      );
     }
 
     final value = widget.controller.value;
@@ -563,18 +574,6 @@ class _FilterLineState extends State<_FilterLine> {
         key == LogicalKeyboardKey.arrowUp) {
       final by = key == LogicalKeyboardKey.arrowDown ? 1 : -1;
       setState(() => _lit = (_lit + by).clamp(0, _hints.length - 1));
-      // (Down the list, where it scrolls.)
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        // (Unless what was lit has gone: taken, or the list changed.)
-        if (!mounted || _lit < 0 || _lit >= _spots.length) return;
-        final spot = _spots[_lit].currentContext;
-        if (spot != null && spot.mounted) {
-          Scrollable.ensureVisible(
-            spot,
-            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-          );
-        }
-      });
       return KeyEventResult.handled;
     }
     // Tab takes what the arrows lit, and only that: otherwise (nothing lit,
@@ -582,9 +581,8 @@ class _FilterLineState extends State<_FilterLine> {
     // any box, and nothing is written.
     if (key == LogicalKeyboardKey.tab &&
         event is KeyDownEvent &&
-        _lit >= 0 &&
-        !HardwareKeyboard.instance.isShiftPressed) {
-      _hints[_lit].choose();
+        !HardwareKeyboard.instance.isShiftPressed &&
+        _takeLit()) {
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.escape) {
@@ -592,9 +590,31 @@ class _FilterLineState extends State<_FilterLine> {
         _away = true;
         _hints = const [];
       });
+      _none.offers(context, 0, typing: false);
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
+  }
+
+  /// Takes what the arrows lit. False when nothing is lit.
+  bool _takeLit() {
+    final lit = _lit;
+    if (lit < 0 || lit >= _hints.length) return false;
+    _hints[lit].choose();
+    return true;
+  }
+
+  // Enter takes what the arrows lit, as Tab does, and the line is not
+  // left: a key taken goes on to offer its values. With nothing lit the
+  // line is done with, and searched for as it is.
+  //
+  // (This is the key of a keyboard on glass. Enter pressed on a keyboard
+  // of keys is taken before it comes to this: see [EnterPressed].)
+  void _entered() {
+    _took = _takeLit();
+    if (_took) return;
+    widget.controller.clearComposing();
+    widget.focus.unfocus();
   }
 
   @override
@@ -608,25 +628,38 @@ class _FilterLineState extends State<_FilterLine> {
       children: [
         // (Room above for the box's name, drawn on its edge.)
         const SizedBox(height: 8),
-        TextField(
-          controller: widget.controller,
-          focusNode: widget.focus,
-          autocorrect: false,
-          enableSuggestions: false,
-          textInputAction: TextInputAction.search,
-          // (All of it shown, over as many lines as it takes: Enter
-          // searches.)
-          keyboardType: TextInputType.text,
-          minLines: 1,
-          maxLines: 5,
-          style: mono,
-          onChanged: widget.onTyped,
-          onSubmitted: widget.onSearch,
-          decoration: InputDecoration(
-            labelText: words.filterLine,
-            hintText: words.filterLineHint,
-            helperText: words.filterLineHelp,
-            helperMaxLines: 3,
+        EnterPressed(
+          onEnter: _takeLit,
+          child: Semantics(
+            hint: keyboardThere ? words.filterOfferedKeys : null,
+            child: TextField(
+              controller: widget.controller,
+              focusNode: widget.focus,
+              autocorrect: false,
+              enableSuggestions: false,
+              textInputAction: TextInputAction.search,
+              // (All of it shown, over as many lines as it takes: Enter
+              // searches.)
+              keyboardType: TextInputType.text,
+              minLines: 1,
+              maxLines: 5,
+              style: mono,
+              onChanged: widget.onTyped,
+              onEditingComplete: _entered,
+              onSubmitted: (line) {
+                if (_took) {
+                  _took = false;
+                } else {
+                  widget.onSearch(line);
+                }
+              },
+              decoration: InputDecoration(
+                labelText: words.filterLine,
+                hintText: words.filterLineHint,
+                helperText: words.filterLineHelp,
+                helperMaxLines: 3,
+              ),
+            ),
           ),
         ),
         if (_hints.isNotEmpty)
@@ -639,40 +672,52 @@ class _FilterLineState extends State<_FilterLine> {
             child: ExcludeFocus(
               child: Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Material(
-                  elevation: 2,
-                  color: theme.colorScheme.surfaceContainerHigh,
-                  shape: RoundedRectangleBorder(
-                    side: BorderSide(color: colors.edge),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 360),
-                    child: ListView(
-                      shrinkWrap: true,
-                      padding: EdgeInsets.zero,
-                      children: [
-                        for (final (index, hint) in _hints.indexed)
-                          ListTile(
-                            key: _spots[index],
-                            dense: true,
-                            selected: index == _lit,
-                            title: Wrap(
-                              spacing: 12,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Text(hint.shown, style: mono),
-                                if (hint.note case final note?)
-                                  Text(
-                                    note,
-                                    style: TextStyle(color: colors.muted),
-                                  ),
-                              ],
+                child: _OffersTold(
+                  options: [
+                    for (final hint in _hints)
+                      if (hint.note case final note?)
+                        '${hint.shown} $note'
+                      else
+                        hint.shown,
+                  ],
+                  lit: _lit < 0 ? null : _lit,
+                  child: Material(
+                    elevation: 2,
+                    color: theme.colorScheme.surfaceContainerHigh,
+                    shape: RoundedRectangleBorder(
+                      side: BorderSide(color: colors.edge),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 360),
+                      child: _Rows(
+                        children: [
+                          for (final (index, hint) in _hints.indexed)
+                            _Option(
+                              lit: index == _lit,
+                              // (Part of the page, which scrolls with it.)
+                              page: true,
+                              title: Wrap(
+                                spacing: 12,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(hint.shown, style: mono),
+                                  if (hint.note case final note?)
+                                    Text(
+                                      note,
+                                      style: TextStyle(
+                                        color: index == _lit
+                                            ? colors.onChosen
+                                            : colors.muted,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              onTap: hint.choose,
                             ),
-                            onTap: hint.choose,
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -696,24 +741,35 @@ class _FandomBox extends StatefulWidget {
   State<_FandomBox> createState() => _FandomBoxState();
 }
 
-class _FandomBoxState extends State<_FandomBox> {
+class _FandomBoxState extends State<_FandomBox> with _KeyboardWatched {
   final _typed = TextEditingController();
   final _focus = FocusNode();
+  final GlobalKey _field = GlobalKey();
+  final _none = _NoneLeft();
+
+  // (Enter takes the first fandom offered from the start: for someone on
+  // a keyboard it is lit from the start.)
+  late final _inList = _InList(_field, fromTheStart: true);
 
   @override
   void initState() {
     super.initState();
     _roomBelow(context, _focus);
-    _typed.text = widget.chosen ?? '';
+    _typed
+      ..text = widget.chosen ?? ''
+      ..addListener(_inList.typed);
     // Left with something typed and not chosen: what is typed is the
     // fandom; left empty: any fandom.
-    _focus.addListener(() {
-      if (_focus.hasFocus) return;
-      final typed = _typed.text.trim();
-      if (typed != (widget.chosen ?? '')) {
-        widget.onChosen(typed.isEmpty ? null : typed);
-      }
-    });
+    _focus
+      ..addListener(() {
+        _inList.focused(has: _focus.hasFocus);
+        if (_focus.hasFocus) return;
+        final typed = _typed.text.trim();
+        if (typed != (widget.chosen ?? '')) {
+          widget.onChosen(typed.isEmpty ? null : typed);
+        }
+      })
+      ..onKeyEvent = (_, event) => _inList.key(event);
   }
 
   @override
@@ -728,6 +784,7 @@ class _FandomBoxState extends State<_FandomBox> {
   void dispose() {
     _typed.dispose();
     _focus.dispose();
+    _inList.dispose();
     super.dispose();
   }
 
@@ -738,64 +795,74 @@ class _FandomBoxState extends State<_FandomBox> {
     final hoard = context.watch<Hoard>();
     final all = discover.fandoms;
     final mine = {for (final name in hoard.fandoms) fandomKey(name)};
-    return RawAutocomplete<Fandom>(
-      textEditingController: _typed,
-      focusNode: _focus,
-      displayStringForOption: (fandom) => fandom.fandom,
-      optionsBuilder: (typed) {
-        final want = fold(typed.text);
-        if (want.isEmpty || typed.text == widget.chosen) {
-          // The reader's own, most fics first.
-          return all.where((fandom) => mine.contains(fandom.key)).take(8);
-        }
-        return all
-            .where(
-              (fandom) =>
-                  fold(fandom.fandom).contains(want) ||
-                  fandom.key.contains(want),
-            )
-            .take(8);
-      },
-      onSelected: (fandom) {
-        widget.onChosen(fandom.fandom);
-        _focus.unfocus();
-      },
-      // (Named for a screen reader by the title over it, as for the eye.)
-      fieldViewBuilder: (context, controller, focus, submit) => Semantics(
-        label: words.filterFandom,
-        child: TextField(
-          controller: controller,
-          focusNode: focus,
-          autocorrect: false,
-          textInputAction: TextInputAction.search,
-          onSubmitted: (_) {
-            submit();
-            focus.unfocus();
-          },
-          decoration: InputDecoration(
-            hintText: words.browseAnyFandom,
-            suffixIcon: widget.chosen == null
-                ? null
-                : IconButton(
-                    tooltip: words.filterClearFandom,
-                    icon: const Icon(Icons.close),
-                    onPressed: () {
-                      controller.clear();
-                      widget.onChosen(null);
-                    },
-                  ),
+    return _ToldHere(
+      child: RawAutocomplete<Fandom>(
+        textEditingController: _typed,
+        focusNode: _focus,
+        displayStringForOption: (fandom) => fandom.fandom,
+        optionsBuilder: (typed) {
+          final want = fold(typed.text);
+          final found = [
+            if (want.isEmpty || typed.text == widget.chosen)
+              // The reader's own, most fics first.
+              ...all.where((fandom) => mine.contains(fandom.key)).take(8)
+            else
+              ...all
+                  .where(
+                    (fandom) =>
+                        fold(fandom.fandom).contains(want) ||
+                        fandom.key.contains(want),
+                  )
+                  .take(8),
+          ];
+          _none.offers(context, found.length, typing: _focus.hasFocus);
+          return found;
+        },
+        onSelected: (fandom) {
+          widget.onChosen(fandom.fandom);
+          _focus.unfocus();
+        },
+        // (Named for a screen reader by the title over it, as for the
+        // eye.)
+        fieldViewBuilder: (context, controller, focus, submit) => Semantics(
+          label: words.filterFandom,
+          hint: keyboardThere ? words.filterOfferedKeys : null,
+          child: TextField(
+            key: _field,
+            controller: controller,
+            focusNode: focus,
+            autocorrect: false,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) {
+              submit();
+              focus.unfocus();
+            },
+            decoration: InputDecoration(
+              hintText: words.browseAnyFandom,
+              suffixIcon: widget.chosen == null
+                  ? null
+                  : IconButton(
+                      tooltip: words.filterClearFandom,
+                      icon: const Icon(Icons.close),
+                      onPressed: () {
+                        controller.clear();
+                        widget.onChosen(null);
+                      },
+                    ),
+            ),
           ),
         ),
-      ),
-      optionsViewBuilder: (context, choose, options) => _Offered(
-        heading: fold(_typed.text).isEmpty ? words.filterYourFandoms : null,
-        options: [
-          for (final fandom in options)
-            (
-              () => choose(fandom),
-              words.browseFandomCount(fandom.fandom, fandom.works),
-            ),
-        ],
+        optionsViewBuilder: (context, choose, options) => _Offered(
+          inList: _inList,
+          heading: fold(_typed.text).isEmpty ? words.filterYourFandoms : null,
+          options: [
+            for (final fandom in options)
+              (
+                () => choose(fandom),
+                words.browseFandomCount(fandom.fandom, fandom.works),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -828,20 +895,36 @@ class _NamesBox extends StatefulWidget {
   State<_NamesBox> createState() => _NamesBoxState();
 }
 
-class _NamesBoxState extends State<_NamesBox> {
+class _NamesBoxState extends State<_NamesBox> with _KeyboardWatched {
   final _typed = TextEditingController();
   final _focus = FocusNode();
+  final GlobalKey _field = GlobalKey();
+  final _none = _NoneLeft();
+  int _asked = 0;
+
+  // (Enter takes what is typed, until an arrow has gone into the list:
+  // from then one of the names is lit, and Enter takes that.)
+  late final _inList = _InList(_field, fromTheStart: false);
+
+  /// True when Enter took a name from the list: what is typed is then
+  /// not taken as well.
+  bool _took = false;
 
   @override
   void initState() {
     super.initState();
     _roomBelow(context, _focus);
+    _typed.addListener(_inList.typed);
+    _focus
+      ..addListener(() => _inList.focused(has: _focus.hasFocus))
+      ..onKeyEvent = (_, event) => _inList.key(event);
   }
 
   @override
   void dispose() {
     _typed.dispose();
     _focus.dispose();
+    _inList.dispose();
     super.dispose();
   }
 
@@ -884,43 +967,71 @@ class _NamesBoxState extends State<_NamesBox> {
           ),
           const SizedBox(height: 8),
         ],
-        RawAutocomplete<CatalogueName>(
-          textEditingController: _typed,
-          focusNode: _focus,
-          displayStringForOption: (name) => name.name,
-          optionsBuilder: (typed) async {
-            final offered = await discover.names(
-              widget.kind,
-              fandom: widget.fandom,
-              typed: typed.text,
-            );
-            return offered.where(
-              (name) =>
-                  !widget.chosen.any((each) => fold(each) == fold(name.name)),
-            );
-          },
-          onSelected: (name) => _add(name.name),
-          // (Named for a screen reader by the title over it, as it is for
-          // the eye: "Type a name" says nothing of which box this is.)
-          fieldViewBuilder: (context, controller, focus, submit) => Semantics(
-            label: widget.name,
-            child: TextField(
-              controller: controller,
-              focusNode: focus,
-              autocorrect: false,
-              textInputAction: TextInputAction.done,
-              onSubmitted: _add,
-              decoration: InputDecoration(hintText: words.filterTypeName),
+        _ToldHere(
+          child: RawAutocomplete<CatalogueName>(
+            textEditingController: _typed,
+            focusNode: _focus,
+            displayStringForOption: (name) => name.name,
+            optionsBuilder: (typed) async {
+              final asked = ++_asked;
+              final offered = await discover.names(
+                widget.kind,
+                fandom: widget.fandom,
+                typed: typed.text,
+              );
+              final left = [
+                for (final name in offered)
+                  if (!widget.chosen.any(
+                    (each) => fold(each) == fold(name.name),
+                  ))
+                    name,
+              ];
+              // (Unless more has been typed since: that answer says.)
+              if (mounted && asked == _asked) {
+                _none.offers(
+                  this.context,
+                  left.length,
+                  typing: _focus.hasFocus,
+                );
+              }
+              return left;
+            },
+            onSelected: (name) {
+              _took = true;
+              _add(name.name);
+            },
+            // (Named for a screen reader by the title over it, as it is
+            // for the eye: "Type a name" says nothing of which box this
+            // is.)
+            fieldViewBuilder: (context, controller, focus, submit) => Semantics(
+              label: widget.name,
+              hint: keyboardThere ? words.filterOfferedKeys : null,
+              child: TextField(
+                key: _field,
+                controller: controller,
+                focusNode: focus,
+                autocorrect: false,
+                textInputAction: TextInputAction.done,
+                // Enter takes the name the arrows are on; with none
+                // lit, what is typed.
+                onSubmitted: (typed) {
+                  _took = false;
+                  if (_inList.value) submit();
+                  if (!_took) _add(typed);
+                },
+                decoration: InputDecoration(hintText: words.filterTypeName),
+              ),
             ),
-          ),
-          optionsViewBuilder: (context, choose, options) => _Offered(
-            options: [
-              for (final name in options)
-                (
-                  () => choose(name),
-                  words.browseFandomCount(name.name, name.works),
-                ),
-            ],
+            optionsViewBuilder: (context, choose, options) => _Offered(
+              inList: _inList,
+              options: [
+                for (final name in options)
+                  (
+                    () => choose(name),
+                    words.browseFandomCount(name.name, name.works),
+                  ),
+              ],
+            ),
           ),
         ),
       ],
@@ -928,49 +1039,328 @@ class _NamesBoxState extends State<_NamesBox> {
   }
 }
 
-/// What a box offers, under it.
+/// What a box offers, under it. While the keyboard is in the list, the
+/// one Enter takes is lit, and said to a screen reader as the arrows move
+/// it.
 class _Offered extends StatelessWidget {
-  const new({required this.options, this.heading});
+  const new({required this.options, required this.inList, this.heading});
 
   final String? heading;
   final List<(VoidCallback, String)> options;
+  final _InList inList;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = HoardColors.of(context);
     final heading = this.heading;
+    final on = AutocompleteHighlightedOption.of(context);
     return Align(
       alignment: Alignment.topLeft,
-      child: Material(
-        elevation: 4,
-        color: theme.colorScheme.surfaceContainerHigh,
-        shape: RoundedRectangleBorder(
-          side: BorderSide(color: colors.edge),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 320, maxWidth: 420),
-          child: ListView(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            shrinkWrap: true,
-            children: [
-              if (heading != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                  child: Text(
-                    heading,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: colors.muted,
-                    ),
+      child: ValueListenableBuilder(
+        valueListenable: inList,
+        builder: (context, inList, _) {
+          final lit = inList ? on : null;
+          return _OffersTold(
+            options: [for (final (_, name) in options) name],
+            lit: lit,
+            child: Material(
+              elevation: 4,
+              color: theme.colorScheme.surfaceContainerHigh,
+              shape: RoundedRectangleBorder(
+                side: BorderSide(color: colors.edge),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              // (What is lit is filled to the list's edge, and its corners
+              // are round. Cut here, inside the list's own line, which is
+              // drawn as it always was.)
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxHeight: 320,
+                    maxWidth: 420,
+                  ),
+                  child: _Rows(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    children: [
+                      if (heading != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                          child: Text(
+                            heading,
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: colors.muted,
+                            ),
+                          ),
+                        ),
+                      for (final (index, (choose, name)) in options.indexed)
+                        _Option(
+                          lit: index == lit,
+                          title: Text(name),
+                          onTap: choose,
+                        ),
+                    ],
                   ),
                 ),
-              for (final (choose, name) in options)
-                ListTile(dense: true, title: Text(name), onTap: choose),
-            ],
-          ),
-        ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
+}
+
+/// Whether the keyboard is in the list under a box: one of what is
+/// offered is then lit, the arrows move through them, and Enter takes the
+/// one that is lit. A finger on glass is never in it: nothing is lit for
+/// a finger, which presses what it wants.
+///
+/// The list's own keys (the framework's) hold the first as lit from the
+/// moment there is a list, whoever is looking, and the first arrow goes
+/// on to the second. So the first arrow is taken here, and lights the
+/// first.
+class _InList extends ValueNotifier<bool> {
+  new(this._field, {required this.fromTheStart}) : super(false);
+
+  /// The box itself, under the list's own keys.
+  final GlobalKey _field;
+
+  /// True for a box where Enter takes the first thing offered from the
+  /// start: the keyboard is in its list as soon as it is in the box.
+  /// False for one where Enter takes what is typed: there an arrow goes
+  /// into the list, and typing comes out of it.
+  final bool fromTheStart;
+
+  static bool get _onKeyboard =>
+      FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+
+  /// The box has the keyboard, or has lost it.
+  void focused({required bool has}) =>
+      value = has && fromTheStart && _onKeyboard;
+
+  /// Typed into: another list. Its first is the one lit, or none is.
+  void typed() {
+    if (!fromTheStart) {
+      value = false;
+    } else if (value) {
+      _first();
+    }
+  }
+
+  /// A key pressed in the box.
+  KeyEventResult key(KeyEvent event) {
+    // (Not a key of the keyboard on the glass, which some of those send
+    // as if they had been pressed: that is no keyboard to walk with.)
+    if (event is KeyUpEvent || value || !_onKeyboard) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowDown ||
+        key == LogicalKeyboardKey.arrowUp) {
+      // (Nothing is offered: the arrow is the box's own.)
+      if (!_first()) return KeyEventResult.ignored;
+      value = true;
+      return KeyEventResult.handled;
+    }
+    if (fromTheStart) value = true;
+    return KeyEventResult.ignored;
+  }
+
+  /// Has the list hold its first as the lit one; false when there is no
+  /// list to.
+  bool _first() {
+    final field = _field.currentContext;
+    if (field == null) return false;
+    const first = AutocompleteFirstOptionIntent();
+    final action = Actions.maybeFind<AutocompleteFirstOptionIntent>(field);
+    if (action == null || !action.isEnabled(first)) return false;
+    Actions.invoke(field, first);
+    return true;
+  }
+}
+
+/// The rows of a list under a box, which scrolls when it is taller than
+/// its room. All of them are there, in sight or not (there are never
+/// many): the one the keyboard is on can then always be brought into
+/// sight, wherever in the list it is.
+class _Rows extends StatelessWidget {
+  const new({required this.children, this.padding = EdgeInsets.zero});
+
+  final EdgeInsets padding;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    // (Not the page's own scrolling, which a key or the top of the
+    // screen moves.)
+    primary: false,
+    padding: padding,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    ),
+  );
+}
+
+/// A list under a box, as a screen reader has it: a thing of its own that
+/// says how many it offers, when it comes and when that changes; and,
+/// while the keyboard is on one of them, which one that is and where in
+/// the list. Each thing offered is told after it, by itself.
+class _OffersTold extends StatelessWidget {
+  const new({required this.options, required this.lit, required this.child});
+
+  /// Each thing offered, as it is said.
+  final List<String> options;
+
+  /// The one the keyboard is on; null while it is on none.
+  final int? lit;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = AppLocalizations.of(context);
+    final lit = this.lit;
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      liveRegion: true,
+      label: lit == null || lit >= options.length
+          ? words.filterOffered(options.length)
+          : words.filterOfferedLit(options[lit], lit + 1, options.length),
+      child: child,
+    );
+  }
+}
+
+/// One thing a box offers. The one the keyboard is on is drawn as what is
+/// chosen is everywhere in the app, and kept in sight as the arrows move
+/// it up and down the list.
+class _Option extends StatefulWidget {
+  const new({
+    required this.lit,
+    required this.title,
+    required this.onTap,
+    this.page = false,
+  });
+
+  final bool lit;
+  final Widget title;
+  final VoidCallback onTap;
+
+  /// True when the list is part of the page, which then scrolls with it.
+  /// A list laid over the page is put where all of it is in sight, and
+  /// only scrolls itself.
+  final bool page;
+
+  @override
+  State<_Option> createState() => _OptionState();
+}
+
+class _OptionState extends State<_Option> {
+  @override
+  void didUpdateWidget(_Option old) {
+    super.didUpdateWidget(old);
+    if (!widget.lit || old.lit) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final row = context.findRenderObject();
+      if (row == null) return;
+      // Its foot, then its head: whichever is out of sight comes in.
+      for (final policy in const [
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ]) {
+        unawaited(
+          widget.page
+              ? Scrollable.ensureVisible(context, alignmentPolicy: policy)
+              : Scrollable.of(context).position
+                    .ensureVisible(row, alignmentPolicy: policy),
+        );
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = HoardColors.of(context);
+    return ListTile(
+      dense: true,
+      selected: widget.lit,
+      selectedTileColor: colors.chosen,
+      selectedColor: colors.onChosen,
+      title: widget.title,
+      onTap: widget.onTap,
+    );
+  }
+}
+
+/// Whether the reader has a keyboard to press keys on: someone who has is
+/// told which keys a box's list takes, and a finger on glass is told no
+/// keys. A desk has one; a phone has one while its keys are being pressed.
+/// Built again when that changes.
+mixin _KeyboardWatched<T extends StatefulWidget> on State<T> {
+  bool get keyboardThere => switch (defaultTargetPlatform) {
+    TargetPlatform.linux ||
+    TargetPlatform.macOS ||
+    TargetPlatform.windows => true,
+    TargetPlatform.android || TargetPlatform.iOS || TargetPlatform.fuchsia =>
+      FocusManager.instance.highlightMode == FocusHighlightMode.traditional,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addHighlightModeListener(_handed);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_handed);
+    super.dispose();
+  }
+
+  void _handed(FocusHighlightMode _) {
+    if (mounted) setState(() {});
+  }
+}
+
+/// Says to a screen reader that a box has nothing left to offer: a list
+/// that was there and has gone says nothing by going. Only while the
+/// reader is typing in the box: a list they put away themselves, or left
+/// behind, is no news to them.
+class _NoneLeft {
+  bool _some = false;
+
+  /// What the box offers now: [count] things, to a reader who is [typing]
+  /// in it or is not.
+  void offers(BuildContext context, int count, {required bool typing}) {
+    final gone = _some && count == 0 && typing;
+    _some = count > 0 && typing;
+    if (!gone || !MediaQuery.supportsAnnounceOf(context)) return;
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        AppLocalizations.of(context).filterOfferedNone,
+        Directionality.of(context),
+      ),
+    );
+  }
+}
+
+/// What a box offers is told by its list, here: the framework's own words
+/// for it ("Search results found"), which say neither how many nor which,
+/// are not said as well.
+class _ToldHere extends StatelessWidget {
+  const new({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(supportsAnnounce: false),
+    child: child,
+  );
 }

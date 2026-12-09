@@ -105,7 +105,12 @@ How the voice is used:
     own, as a fic's title has, they are told after the name. Larger print
     makes everything larger with it, the squares at the head of a fic
     too; from one and a half times the usual print they go over the
-    title, which then has the card's width. A screen reader is given a
+    title, which then has the card's width. A list that a box offers as
+    it is typed in is one thing to a screen reader: it says how many it
+    offers, the one the arrows are on as they go through it, and that
+    none are left. The one Enter would take is drawn as what is chosen
+    is, for a keyboard; a finger presses the one it wants, and nothing is
+    lit for it. A screen reader is given a
     page in parts:
     the places as a navigation, the screen as the page's main part, the
     app's name as the one heading of the first level, a screen's name of
@@ -149,6 +154,9 @@ and answers these, screen by screen:
 - With a keyboard: do Page Down, Space, the arrows, End and Home move the
   screen as they move a page in a browser (and a chapter in the reader
   view), and is a space typed into a field still a space?
+- With a keyboard in a box that offers a list: do the arrows show and say
+  where they are, does Enter take that one, and does what is typed next
+  still go into the box (in a browser too)?
 - After every refusal: is what was typed still there, and is the way forward clear?
 - After a filter, "Show more" or a button on a card far down a list: is the
   reader still where they were?

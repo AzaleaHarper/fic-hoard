@@ -4384,6 +4384,30 @@ abstract class AppLocalizations {
   /// **'Your fandoms'**
   String get filterYourFandoms;
 
+  /// Said to a screen reader by the list under a box that offers things as it is typed into: how many it offers.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 suggestion} other{{count} suggestions}}'**
+  String filterOffered(int count);
+
+  /// Said to a screen reader as the arrow keys move through such a list: the one they are on, and where in the list it is.
+  ///
+  /// In en, this message translates to:
+  /// **'{option}, {at} of {count}'**
+  String filterOfferedLit(String option, int at, int count);
+
+  /// No description provided for @filterOfferedNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No suggestions'**
+  String get filterOfferedNone;
+
+  /// No description provided for @filterOfferedKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Down arrow goes through the suggestions, Enter takes one'**
+  String get filterOfferedKeys;
+
   /// No description provided for @filterCharacters.
   ///
   /// In en, this message translates to:

@@ -3199,6 +3199,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filterYourFandoms => 'Your fandoms';
 
   @override
+  String filterOffered(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count suggestions',
+      one: '1 suggestion',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String filterOfferedLit(String option, int at, int count) {
+    return '$option, $at of $count';
+  }
+
+  @override
+  String get filterOfferedNone => 'No suggestions';
+
+  @override
+  String get filterOfferedKeys =>
+      'Down arrow goes through the suggestions, Enter takes one';
+
+  @override
   String get filterCharacters => 'Characters';
 
   @override

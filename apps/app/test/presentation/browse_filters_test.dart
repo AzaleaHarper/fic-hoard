@@ -5,8 +5,14 @@
 // brings its characters and pairings, offered as they are typed, most
 // fics first; "Clear filters" takes everything away.
 
+import 'dart:ui' show Tristate;
+
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
+import 'package:fic_hoard/presentation/shared/contrast.dart';
+import 'package:fic_hoard/presentation/shared/theme.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -333,6 +339,459 @@ void main() {
     expect(line(tester), '');
     expect(_focusedIn(tester, box), isFalse, reason: 'Shift+Tab went back');
   });
+
+  testWidgets('with a keyboard: Enter takes what the arrows lit, and the '
+      'line is not left; with nothing lit it searches for the line as it '
+      'is', (tester) async {
+    await browse(tester);
+    await openFilters(tester);
+    final box = find.widgetWithText(TextField, 'Filter string');
+    await pressOn(tester, box);
+    await tester.enterText(box, 'com');
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    expect(line(tester), 'complete:');
+    expect(_focusedIn(tester, box), isTrue, reason: 'still typing there');
+    await expectShown(tester, 'yes');
+
+    // Nothing lit: what is written is searched for, as before.
+    await tester.enterText(box, 'rating:mature');
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(line(tester), 'rating:mature');
+    expect(await foundTitles(tester), ['The Owl Lady']);
+  });
+
+  testWidgets('Enter pressed on a keyboard is a key of its own to the '
+      'line: taken by what the arrows lit, and the keyboard is not asked '
+      'whether the typing is done (asked, a browser lets go of the box '
+      'while it is drawn as having the keys); held, it takes no more; '
+      'with nothing lit it is left to the box', (tester) async {
+    await browse(tester);
+    await openFilters(tester);
+    final box = find.widgetWithText(TextField, 'Filter string');
+    await pressOn(tester, box);
+    await tester.enterText(box, 'com');
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+
+    expect(await tester.sendKeyDownEvent(LogicalKeyboardKey.enter), isTrue);
+    await tester.pumpAndSettle();
+    expect(line(tester), 'complete:');
+    expect(_focusedIn(tester, box), isTrue, reason: 'still typing there');
+    await expectShown(tester, 'yes');
+
+    // Held down: the same press, which has been used.
+    expect(await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter), isTrue);
+    await tester.pumpAndSettle();
+    expect(line(tester), 'complete:');
+    expect(_focusedIn(tester, box), isTrue);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+
+    // The pad's Enter is Enter too.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.numpadEnter),
+      isTrue,
+    );
+    await tester.pumpAndSettle();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.numpadEnter);
+    // (A value taken is done with: the next filter can be typed.)
+    expect(line(tester), 'complete:yes ');
+
+    // Nothing lit: the box's own, which searches for the line as it is.
+    await tester.enterText(box, 'rating:mature');
+    await tester.pumpAndSettle();
+    expect(await tester.sendKeyDownEvent(LogicalKeyboardKey.enter), isFalse);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+  });
+
+  testWidgets('what the filter string offers is drawn and told for the '
+      'keyboard: the one the arrows are on stands out as what is chosen '
+      'does, stays in sight up the list as down it, and is said to a '
+      'screen reader as it moves; the list says how many it offers when '
+      'it comes and when that changes, and that there are none left', (
+    tester,
+  ) async {
+    await browse(tester);
+    await openFilters(tester);
+    final box = find.widgetWithText(TextField, 'Filter string');
+    await pressOn(tester, box);
+    await expectShown(tester, 'rating:');
+
+    // The list is a thing of its own, which says how many it offers; each
+    // of them is something to press.
+    var list = _offered(tester);
+    expect(list.said, '14 suggestions');
+    expect(list.options, hasLength(14));
+    expect(list.options.take(2), [
+      'fandom:\na fandom',
+      'rating:\nteen, mature, …; several: teen,mature',
+    ]);
+    expect(list.lit, isEmpty);
+    expect(_drawnLit(tester), isEmpty);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    list = _offered(tester);
+    expect(list.lit, ['rating:\nteen, mature, …; several: teen,mature']);
+    expect(list.said, 'rating: teen, mature, …; several: teen,mature, 2 of 14');
+    // Drawn as what is chosen is, everywhere in the app: seen against the
+    // list (3:1), and read on it (4.5:1).
+    final lit = _drawnLit(tester).single;
+    final theme = Theme.of(tester.element(box));
+    expect(lit.selectedTileColor, HoardColors.light.chosen);
+    expect(lit.selectedColor, HoardColors.light.onChosen);
+    expect(
+      contrast(lit.selectedTileColor!, theme.colorScheme.surfaceContainerHigh),
+      greaterThanOrEqualTo(3),
+    );
+    expect(
+      contrast(lit.selectedColor!, lit.selectedTileColor!),
+      greaterThanOrEqualTo(4.5),
+    );
+    expect(
+      tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byWidget(lit),
+              matching: find.textContaining('several'),
+            ),
+          )
+          .style
+          ?.color,
+      HoardColors.light.onChosen,
+      reason: 'the word on what it takes is read on the same ground',
+    );
+
+    // Down to the last, which the list scrolls to; and back up to the
+    // first, which it scrolls back to.
+    for (var i = 0; i < 12; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    }
+    await tester.pumpAndSettle();
+    expect(_offered(tester).said, 'site: ao3 or ffn, 14 of 14');
+    expect(_litInSight(tester), isTrue, reason: 'the last, lit');
+    for (var i = 0; i < 13; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    }
+    await tester.pumpAndSettle();
+    expect(_offered(tester).said, 'fandom: a fandom, 1 of 14');
+    expect(_litInSight(tester), isTrue, reason: 'the first, lit again');
+
+    // Typed into: another list, which says how many it has; nothing is
+    // lit in it yet.
+    tester.takeAnnouncements();
+    await tester.enterText(box, 'ra');
+    await tester.pumpAndSettle();
+    list = _offered(tester);
+    expect(list.said, '1 suggestion');
+    expect(list.lit, isEmpty);
+
+    // Nothing left to offer: said, since a list that goes says nothing.
+    await tester.enterText(box, 'author:');
+    await tester.pumpAndSettle();
+    expect(_list(tester), isNull);
+    expect(_announced(tester), ['No suggestions']);
+
+    // Put away by the reader, or left: nothing is said of that.
+    await tester.enterText(box, 'ra');
+    await tester.pumpAndSettle();
+    tester.takeAnnouncements();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(_list(tester), isNull);
+    expect(_announced(tester), isEmpty);
+  });
+
+  testWidgets('the box says how its list is used to someone who has a '
+      'keyboard, after its name: at a desk from the start, on a phone once '
+      'its keys are pressed; a finger on glass is told no keys', (
+    tester,
+  ) async {
+    const keys = 'Down arrow goes through the suggestions, Enter takes one';
+    await browse(tester);
+    await openFilters(tester);
+    final box = find.widgetWithText(TextField, 'Filter string');
+    await pressOn(tester, box);
+    await tester.pumpAndSettle();
+    String hint() => tester
+        .getSemantics(
+          find.descendant(of: box, matching: find.byType(EditableText)),
+        )
+        .getSemanticsData()
+        .hint;
+
+    expect(hint(), isEmpty);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+    expect(hint(), keys);
+
+    // A desk has a keyboard, whatever was last pressed there (in a
+    // browser, coming to a box by itself counts as a finger).
+    await tester.tap(box);
+    await tester.pumpAndSettle();
+    expect(hint(), isEmpty);
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await tester.pumpWidget(const SizedBox());
+    await browse(tester);
+    await openFilters(tester);
+    await pressOn(tester, box);
+    await tester.pumpAndSettle();
+    expect(hint(), keys);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('with a keyboard in the fandom box: the one Enter takes is '
+      'lit from the start, the arrows move it, and a screen reader is told '
+      'which it is; a finger on glass sees none lit', (tester) async {
+    await browse(tester);
+    await openFilters(tester);
+    final box = find.widgetWithText(TextField, 'Any fandom');
+    await pressOn(tester, box);
+    await tester.enterText(box, 'fal');
+    await tester.pumpAndSettle();
+
+    // A finger on glass: how many, and none lit.
+    var list = _offered(tester);
+    expect(list.options, ['Gravity Falls (1)']);
+    expect(list.said, '1 suggestion');
+    await tester.enterText(box, 'o');
+    await tester.pumpAndSettle();
+    list = _offered(tester);
+    expect(list.options, [
+      'The Owl House (Cartoon) (3)',
+      'Sherlock Holmes - Arthur Conan Doyle (2)',
+      'Les Misérables - Victor Hugo (1)',
+    ]);
+    expect(list.said, '3 suggestions');
+    expect(list.lit, isEmpty);
+    expect(_drawnLit(tester), isEmpty);
+
+    // On a keyboard: the first is what Enter takes, and is lit.
+    await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+    list = _offered(tester);
+    expect(list.lit, ['The Owl House (Cartoon) (3)']);
+    expect(list.said, 'The Owl House (Cartoon) (3), 1 of 3');
+    expect(_drawnLit(tester), hasLength(1));
+
+    final before = scrolledTo(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    list = _offered(tester);
+    expect(list.lit, ['Sherlock Holmes - Arthur Conan Doyle (2)']);
+    expect(list.said, 'Sherlock Holmes - Arthur Conan Doyle (2), 2 of 3');
+    expect(scrolledTo(tester), before, reason: 'the page stays where it is');
+
+    // Typed into again: another list, and its first is the one lit.
+    await tester.enterText(box, 'fal');
+    await tester.pumpAndSettle();
+    expect(_offered(tester).said, 'Gravity Falls (1), 1 of 1');
+    await tester.enterText(box, 'o');
+    await tester.pumpAndSettle();
+    expect(_offered(tester).said, 'The Owl House (Cartoon) (3), 1 of 3');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(line(tester), 'fandom:"Sherlock Holmes - Arthur Conan Doyle"');
+  });
+
+  testWidgets('in the fandom box an arrow pressed by someone who came with '
+      'a finger lights the first, and does not step past it', (tester) async {
+    await browse(tester);
+    await openFilters(tester);
+    final box = find.widgetWithText(TextField, 'Any fandom');
+    await pressOn(tester, box);
+    await tester.enterText(box, 'o');
+    await tester.pumpAndSettle();
+    expect(_offered(tester).lit, isEmpty);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(_offered(tester).said, 'The Owl House (Cartoon) (3), 1 of 3');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(
+      _offered(tester).said,
+      'Sherlock Holmes - Arthur Conan Doyle (2), 2 of 3',
+    );
+
+    // A finger again, on another of them: that one is taken.
+    await press(tester, 'Les Misérables - Victor Hugo (1)');
+    expect(line(tester), 'fandom:"Les Misérables - Victor Hugo"');
+  });
+
+  testWidgets('someone who walks into the fandom box with Tab finds the '
+      'first lit, as Enter takes it', (tester) async {
+    await browse(tester);
+    await openFilters(tester);
+    final box = find.widgetWithText(TextField, 'Any fandom');
+    await reveal(tester, box);
+    // (From the button before it.)
+    final before = find.text('Show all genres');
+    Focus.of(tester.element(before)).requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(_focusedIn(tester, box), isTrue);
+
+    final list = _offered(tester);
+    expect(list.lit, hasLength(1));
+    expect(list.said, endsWith(', 1 of ${list.options.length}'));
+  });
+
+  testWidgets('with a keyboard in a box of names: nothing is lit until an '
+      'arrow lights the first; Enter takes what is lit, and what is typed '
+      'when nothing is', (tester) async {
+    await browse(tester);
+    await openFilters(tester);
+    final tagsIn = find.descendant(
+      of: find
+          .ancestor(
+            of: find.text('Tags to include'),
+            matching: find.byType(Column),
+          )
+          .first,
+      matching: find.byType(TextField),
+    );
+    await reveal(tester, tagsIn);
+    await pressOn(tester, tagsIn);
+    await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.enterText(tagsIn, 'r');
+    await tester.pumpAndSettle();
+
+    var list = _offered(tester);
+    expect(list.options, [
+      'Slow Burn (3)',
+      'Romance (2)',
+      'Character Study (1)',
+      'Humor (1)',
+    ]);
+    expect(list.said, '4 suggestions');
+    expect(list.lit, isEmpty, reason: 'Enter takes what is typed');
+    expect(_drawnLit(tester), isEmpty);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    list = _offered(tester);
+    expect(list.lit, ['Slow Burn (3)'], reason: 'the first, not the second');
+    expect(list.said, 'Slow Burn (3), 1 of 4');
+    expect(_drawnLit(tester), hasLength(1));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(_offered(tester).said, 'Romance (2), 2 of 4');
+
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(line(tester), 'tag:Romance');
+
+    // Typed and not lit: what is typed is taken, though others are
+    // offered.
+    await reveal(tester, tagsIn);
+    await pressOn(tester, tagsIn);
+    await tester.enterText(tagsIn, 'Hum');
+    await tester.pumpAndSettle();
+    expect(_offered(tester).lit, isEmpty, reason: 'a new list, none lit');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(line(tester), 'tag:Romance tag:Hum');
+  });
+}
+
+/// What is said to a screen reader in passing, since the last time this
+/// was asked.
+List<String> _announced(WidgetTester tester) => [
+  for (final said in tester.takeAnnouncements()) said.message,
+];
+
+/// The list under a box as a screen reader has it: what it says of itself
+/// (how many it offers, or the one the keyboard is on), each thing in it
+/// that can be pressed, and those of them marked as the chosen one.
+({String said, List<String> options, List<String> lit}) _offered(
+  WidgetTester tester,
+) {
+  final list = _list(tester);
+  expect(list, isNotNull, reason: 'a list that says what it offers');
+  final options = <String>[];
+  final lit = <String>[];
+  void each(SemanticsNode node) {
+    final told = node.getSemanticsData();
+    if (told.flagsCollection.isButton) {
+      expect(told.hasAction(SemanticsAction.tap), isTrue);
+      options.add(told.label);
+      if (told.flagsCollection.isSelected == Tristate.isTrue) {
+        lit.add(told.label);
+      }
+    }
+    node.visitChildren((child) {
+      each(child);
+      return true;
+    });
+  }
+
+  list!.visitChildren((child) {
+    each(child);
+    return true;
+  });
+  return (said: list.getSemanticsData().label, options: options, lit: lit);
+}
+
+/// The list under a box, to a screen reader: the thing that says how many
+/// it offers, or which of them the keyboard is on. Null while no box is
+/// offering anything.
+SemanticsNode? _list(WidgetTester tester) {
+  SemanticsNode? list;
+  void look(SemanticsNode node) {
+    final told = node.getSemanticsData();
+    if (told.flagsCollection.isLiveRegion &&
+        RegExp(r'(suggestions?| of \d+)$').hasMatch(told.label)) {
+      expect(list, isNull, reason: 'one list at a time');
+      list = node;
+    }
+    node.visitChildren((child) {
+      look(child);
+      return true;
+    });
+  }
+
+  look(
+    tester.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!,
+  );
+  return list;
+}
+
+/// The rows of a list under a box that are drawn as the one the keyboard
+/// is on.
+List<ListTile> _drawnLit(WidgetTester tester) => [
+  for (final row in tester.widgetList<ListTile>(find.byType(ListTile)))
+    if (row.selected) row,
+];
+
+/// True when all of the row the keyboard is on is inside what its list
+/// shows.
+bool _litInSight(WidgetTester tester) {
+  final row = find.byWidget(_drawnLit(tester).single);
+  final at = tester.getRect(row);
+  final list = tester.getRect(
+    find.ancestor(of: row, matching: find.byType(Scrollable)).first,
+  );
+  return at.top >= list.top - 0.5 && at.bottom <= list.bottom + 0.5;
 }
 
 /// True when the keyboard is in [box]'s text (not merely on something
