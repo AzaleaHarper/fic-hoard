@@ -617,6 +617,25 @@ void main() {
       expect(isOn(tester, shelfChip('All')), isTrue);
     });
 
+    testWidgets('what a button with no words on it is for comes up when '
+        'the keyboard reaches it, and goes when the keyboard goes on', (
+      tester,
+    ) async {
+      useDevice('wide');
+      await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+      // (The words that come up, not the name a screen reader is given.)
+      final says = find.text('Go to Home');
+      expect(says, findsNothing);
+
+      await tab(tester);
+      expect(isOn(tester, find.byTooltip('Go to Home')), isTrue);
+      expect(says, findsOneWidget);
+
+      await tab(tester);
+      expect(isOn(tester, placeCalled('Home')), isTrue);
+      expect(says, findsNothing);
+    });
+
     testWidgets('on a phone it starts on the app’s name too, and the '
         'places come after the screen, where they are', (tester) async {
       useDevice('phone');

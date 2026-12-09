@@ -98,9 +98,12 @@ How the voice is used:
     gone to at its top.)
 11. **Readable by everyone**: WCAG AA contrast, 44 px controls where space
     allows (never under 24), and a name for every control that a screen
-    reader can announce. Larger print makes everything larger with it, the
-    squares at the head of a fic too; from one and a half times the usual
-    print they go over the title, which then has the card's width.
+    reader can announce. What a button with only a picture on it is for
+    comes up for a pointer resting on it, and for the keyboard walked to
+    it with Tab or an arrow (Escape takes it away). Larger print makes
+    everything larger with it, the squares at the head of a fic too; from
+    one and a half times the usual print they go over the title, which
+    then has the card's width.
 
 ## The review
 

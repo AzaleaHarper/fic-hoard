@@ -163,7 +163,8 @@ abstract final class AppTheme {
       materialTapTargetSize: MaterialTapTargetSize.padded,
       // What comes up over something pointed at stays while the pointer
       // is on it, and a moment after it has left: someone reading under a
-      // magnifier moves onto the words to read them.
+      // magnifier moves onto the words to read them. (For the keyboard
+      // it comes up too: see FocusTip.)
       tooltipTheme: const TooltipThemeData(
         ignorePointer: false,
         exitDuration: Duration(milliseconds: 400),

@@ -5,6 +5,7 @@ import 'package:fic_hoard/domain/discover/catalogue.dart';
 import 'package:fic_hoard/domain/discover/on_the_sites.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -241,6 +242,17 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
     );
     await reveal(tester, rating);
     await Scrollable.ensureVisible(tester.element(rating), alignment: 0.5);
+    await tester.pumpAndSettle();
+  },
+  'the hoard, the keyboard on the app’s name': (tester) async {
+    final hoard = FakeHoard();
+    await pumpApp(
+      tester,
+      hoard: hoard,
+      store: await stockedPhone(hoard),
+      location: '/hoard',
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pumpAndSettle();
   },
   'home with a hoard': (tester) async {
@@ -828,6 +840,8 @@ final screenSays = <String, String>{
       'Aizawa Shouta | Eraserhead/Yamada Hizashi | Present Mic',
   'the hoard, under More, what the squares show in words':
       'Archive Warnings: Creator Chose Not To Use Archive Warnings',
+  // (What comes up beside the app's name, with the keyboard on it.)
+  'the hoard, the keyboard on the app’s name': 'Go to Home',
   'home with a hoard': 'In progress · updated 2 weeks ago (Jun 1, 2026)',
   'home, further down': 'Just finished: want more like it?',
   'the hoard': 'You finished it Jun 13, 2026 · 3 chapters · 9,800 words',
