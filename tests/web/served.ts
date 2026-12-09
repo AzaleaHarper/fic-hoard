@@ -93,6 +93,22 @@ export async function typeInto(page: Page, label: string, text: string): Promise
 }
 
 /**
+ * Waits until the keyboard is in the field called `label`, to the browser and to the app alike:
+ * the browser has it as the one being typed into, and the app's engine listens to it. (The app
+ * draws a field as having the keyboard on its own say; these are what make typing arrive.)
+ */
+export async function expectKeyboardIn(page: Page, label: string): Promise<void> {
+  await expect(page.getByRole('textbox', { name: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) })).toBeFocused();
+  await expect.poll(() => takesTyping(page, label), `the app takes typing into "${label}"`).toBe(true);
+}
+
+/** Presses the field called `label`, as a mouse does, and waits until the keyboard is in it. */
+export async function pressInto(page: Page, label: string): Promise<void> {
+  await page.getByRole('textbox', { name: new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).click();
+  await expectKeyboardIn(page, label);
+}
+
+/**
  * Types into the field called `label` key by key, as a keyboard does: every key goes through the
  * app, which may have another use for it. Waits until a field on the page holds what was typed.
  */

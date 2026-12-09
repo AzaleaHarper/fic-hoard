@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
+import { reader } from '../env/hoard.ts';
 import { seed, seedSample } from '../env/seed.ts';
-import { button, expect, password, place, said, showWhole, signIn, test, toldToScreenReaders, typeKeysInto } from './served.ts';
+import { button, expect, expectKeyboardIn, password, place, pressInto, said, showWhole, signIn, test, toldToScreenReaders, typeKeysInto } from './served.ts';
 
 const fic = 'https://archiveofourown.org/works/555';
 
@@ -407,6 +408,55 @@ test('a screen reader is given the page in parts: the places, the screen itself,
   await place(page, 'Discover').click();
   await expect(page.getByRole('heading', { level: 2, name: 'Discover', exact: true })).toBeVisible();
   await expect(page.getByRole('navigation')).toHaveCount(2);
+});
+
+test('Enter in an empty box on the way in says what is missing, and the keyboard is in that box: what is typed next goes into it', async ({ page, hoard }) => {
+  await page.goto(hoard.origin);
+  await expect(button(page, 'Sign in')).toBeVisible();
+  const username = page.getByRole('textbox', { name: /^Username/ });
+  const secret = page.getByRole('textbox', { name: /^Password/ });
+  const emptied = async (box: typeof secret) => {
+    for (let left = (await box.inputValue()).length; left > 0; left--) await page.keyboard.press('Backspace');
+    await expect(box).toHaveValue('');
+  };
+
+  // The box Enter is pressed in is the empty one: it keeps the keyboard (the browser's too, and
+  // not only as the app draws it).
+  await pressInto(page, 'Username');
+  await page.keyboard.type(reader.username);
+  await pressInto(page, 'Password');
+  await page.keyboard.press('Enter');
+  await expect(said(page, 'Fill in every box first.')).toBeVisible();
+  await expect(secret).toHaveAccessibleDescription('Type your password.');
+  await expectKeyboardIn(page, 'Password');
+  await page.keyboard.type('not it');
+  await expect(secret).toHaveValue('not it');
+
+  // The button, pressed with the mouse while an empty box has the keyboard: the same. (Pressed as
+  // a hand presses, down and then up. A press with no time between the two is only ever a
+  // machine's, and that one the engine does drop: it lets go of the box a moment after the press
+  // went down, by which time such a press has already had the box taken up again.)
+  await emptied(secret);
+  await button(page, 'Sign in').click({ delay: 120 });
+  await expect(secret).toHaveAccessibleDescription('Type your password.');
+  await expectKeyboardIn(page, 'Password');
+  await page.keyboard.type(password);
+  await expect(secret).toHaveValue(password);
+
+  // Another box is the empty one: the keyboard goes there.
+  await pressInto(page, 'Username');
+  await emptied(username);
+  await pressInto(page, 'Password');
+  await page.keyboard.press('Enter');
+  await expect(username).toHaveAccessibleDescription('Type your username.');
+  await expectKeyboardIn(page, 'Username');
+
+  // Nothing missing: Enter in the last box is the way in.
+  await page.keyboard.type(reader.username);
+  await expect(username).toHaveValue(reader.username);
+  await pressInto(page, 'Password');
+  await page.keyboard.press('Enter');
+  await expect(said(page, 'Your hoard is empty')).toBeVisible();
 });
 
 test('"Read the licences" shows what the app is made with and the licence of each typeface it carries', async ({ page, hoard, seen }) => {

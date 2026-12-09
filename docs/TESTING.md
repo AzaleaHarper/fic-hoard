@@ -28,7 +28,7 @@ server that people use, and no test signs in to a real account.
 | Suite | Command | Where | What it drives |
 |---|---|---|---|
 | App | `bash apps/app/tool/check.sh` | Flutter | The app (one codebase for Android and the browser): its state against the real server, every screen against a stand-in for it that is held to the real server's answers, each screen through the accessibility guidelines, for what a reader would see wrong (stray words, words that do not fit) and for what a screen reader would be told wrong (things folded into one another, a heading told with more than its own words), at phone and wide size, light and dark. A picture of every screen is kept. |
-| App in a browser | `npm run test:web` | Chromium (Playwright) | The app as built for the browser, served by the real server under its real content policy: nothing is fetched from anywhere else, sign-in survives a reload, addresses inside the app, a shared link, "Download my data", what the browser itself tells a screen reader of a fic's card and of a page's parts and headings, a long place scrolled with the keyboard's keys. |
+| App in a browser | `npm run test:web` | Chromium (Playwright) | The app as built for the browser, served by the real server under its real content policy: nothing is fetched from anywhere else, sign-in survives a reload, addresses inside the app, a shared link, "Download my data", what the browser itself tells a screen reader of a fic's card and of a page's parts and headings, a long place scrolled with the keyboard's keys, and that the keyboard is still in a box after Enter was pressed in it (the browser's own keyboard, which is where typing goes). |
 | Browser script | `npm run test:script` | Chromium (Playwright) | The browser script on sample fic pages, against the real server: connecting with a code, a fic hoarded and its chapters marked read, the place in a chapter kept, a listing marked and hoarded, what a script on the page cannot do or read (a made-up press, what a mark says), the panel in a very short window. Then what the app's reader runs in a site's page. Pictures of the panel are kept. |
 | Test environment | `npm run test:env` | Node | That an environment starts empty, shares nothing with another, and is gone when closed. |
 | Unit and API | `npm test` | Node | The server through its HTTP API with a real database in memory; the site adapters and the reader-view sanitiser on sample pages. |
@@ -114,7 +114,8 @@ not once more through that client's screen.
 
 No step waits a set time and hopes. A test of a screen waits until the app
 has nothing left to do; a test in a browser waits for what the page says
-(its accessibility tree, the same a screen reader is given); a test on a
+(its accessibility tree, the same a screen reader is given), and presses
+keys in a box only once the app listens to that box; a test on a
 phone waits for words on the screen or for what the server holds. The only
 waits by the clock show that something does *not* happen (a chapter is not
 marked read before its end is reached), and are marked as such where they

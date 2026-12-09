@@ -7,6 +7,7 @@ import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/domain/account/account.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,6 +20,11 @@ String _typedIn(WidgetTester tester, String label) => tester
     .widget<TextField>(find.widgetWithText(TextField, label))
     .controller!
     .text;
+
+bool _hasKeys(WidgetTester tester, String box) => tester
+    .widget<TextField>(find.widgetWithText(TextField, box))
+    .focusNode!
+    .hasFocus;
 
 void main() {
   setUp(() => useDevice('phone'));
@@ -184,6 +190,89 @@ void main() {
       expect(find.text('Type your username.'), findsOneWidget);
       expect(find.text('Type your password.'), findsOneWidget);
       expect(hasKeys('Username'), isTrue);
+    });
+
+    testWidgets('Enter pressed on a keyboard in a box is a key of its own: '
+        'it sends the form, and when a box is empty the keys are in that '
+        'box and were never out of it (asked whether the typing is done, a '
+        'browser lets go of a box that is given the keys back at once: '
+        'drawn as having them, and taking no typing)', (tester) async {
+      final hoard = FakeHoard()..join('reader');
+      final session = await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phoneWithServer(),
+      );
+      final password = find.widgetWithText(TextField, 'Password');
+      final left = <String>[];
+      void watch(String box) {
+        final keys = tester
+            .widget<TextField>(find.widgetWithText(TextField, box))
+            .focusNode!;
+        keys.addListener(() {
+          if (!keys.hasFocus) left.add(box);
+        });
+      }
+
+      await typeInto(tester, 'Username', 'reader');
+      await pressOn(tester, password);
+      watch('Password');
+
+      expect(await tester.sendKeyDownEvent(LogicalKeyboardKey.enter), isTrue);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('Fill in every box first.'), findsOneWidget);
+      expect(find.text('Type your password.'), findsOneWidget);
+      expect(_hasKeys(tester, 'Password'), isTrue);
+      expect(left, isEmpty, reason: 'the keys stayed in the box');
+
+      // Held down, it is one press: the form is not sent over and over.
+      await tester.enterText(password, _password);
+      expect(await tester.sendKeyDownEvent(LogicalKeyboardKey.enter), isTrue);
+      expect(await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter), isTrue);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(session.stage, SessionStage.signedIn);
+    });
+
+    testWidgets('creating an account with an invite: Enter in the password '
+        'box is not the end of the form (the code comes after it), and in '
+        'the box for the code it is', (tester) async {
+      final hoard = FakeHoard(signup: Signup.invite)..invite(code: 'welcome');
+      final session = await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phoneWithServer(),
+      );
+      await press(tester, 'New here? Create an account');
+      await typeInto(tester, 'Username', 'newcomer');
+      final password = find.widgetWithText(
+        TextField,
+        'Password (10 or more characters)',
+      );
+      await pressOn(tester, password);
+
+      expect(await tester.sendKeyDownEvent(LogicalKeyboardKey.enter), isFalse);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('Fill in every box first.'), findsNothing);
+
+      await tester.enterText(password, _password);
+      await pressOn(tester, find.widgetWithText(TextField, 'Invite code'));
+      expect(await tester.sendKeyDownEvent(LogicalKeyboardKey.enter), isTrue);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('Type your invite code.'), findsOneWidget);
+      expect(_hasKeys(tester, 'Invite code'), isTrue);
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Invite code'),
+        'welcome',
+      );
+      expect(await tester.sendKeyDownEvent(LogicalKeyboardKey.enter), isTrue);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(session.stage, SessionStage.signedIn);
     });
 
     testWidgets('creating an account, the empty boxes are said in its own '

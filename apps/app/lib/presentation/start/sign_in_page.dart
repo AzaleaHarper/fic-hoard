@@ -7,6 +7,7 @@ import 'package:fic_hoard/domain/account/account.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
+import 'package:fic_hoard/presentation/shared/enter_pressed.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/section.dart';
@@ -180,48 +181,62 @@ class _SignInPageState extends State<SignInPage> {
                 ),
               ),
               const SizedBox(height: 12),
-              TextField(
-                key: const Key('auth-password'),
-                controller: _password,
-                focusNode: _passwordFocus,
-                obscureText: true,
-                onChanged: (_) => typedIn(_password),
-                textInputAction: withInvite
-                    ? TextInputAction.next
-                    : TextInputAction.go,
-                onSubmitted: withInvite ? null : (_) => submit(),
-                autofillHints: [
-                  if (creating)
-                    AutofillHints.newPassword
-                  else
-                    AutofillHints.password,
-                ],
-                decoration: InputDecoration(
-                  labelText: creating
-                      ? words.authNewPassword
-                      : words.authPassword,
-                  errorText: !_missing.contains(_password)
-                      ? null
-                      : creating
-                      ? words.authMissingNewPassword
-                      : words.authMissingPassword,
+              EnterPressed(
+                // (With a code to give, the form goes on after this box.)
+                onEnter: () {
+                  if (withInvite) return false;
+                  submit();
+                  return true;
+                },
+                child: TextField(
+                  key: const Key('auth-password'),
+                  controller: _password,
+                  focusNode: _passwordFocus,
+                  obscureText: true,
+                  onChanged: (_) => typedIn(_password),
+                  textInputAction: withInvite
+                      ? TextInputAction.next
+                      : TextInputAction.go,
+                  onSubmitted: withInvite ? null : (_) => submit(),
+                  autofillHints: [
+                    if (creating)
+                      AutofillHints.newPassword
+                    else
+                      AutofillHints.password,
+                  ],
+                  decoration: InputDecoration(
+                    labelText: creating
+                        ? words.authNewPassword
+                        : words.authPassword,
+                    errorText: !_missing.contains(_password)
+                        ? null
+                        : creating
+                        ? words.authMissingNewPassword
+                        : words.authMissingPassword,
+                  ),
                 ),
               ),
               if (withInvite) ...[
                 const SizedBox(height: 12),
-                TextField(
-                  key: const Key('auth-invite'),
-                  controller: _invite,
-                  focusNode: _inviteFocus,
-                  autocorrect: false,
-                  textInputAction: TextInputAction.go,
-                  onSubmitted: (_) => submit(),
-                  onChanged: (_) => typedIn(_invite),
-                  decoration: InputDecoration(
-                    labelText: words.authInvite,
-                    errorText: _missing.contains(_invite)
-                        ? words.authMissingInvite
-                        : null,
+                EnterPressed(
+                  onEnter: () {
+                    submit();
+                    return true;
+                  },
+                  child: TextField(
+                    key: const Key('auth-invite'),
+                    controller: _invite,
+                    focusNode: _inviteFocus,
+                    autocorrect: false,
+                    textInputAction: TextInputAction.go,
+                    onSubmitted: (_) => submit(),
+                    onChanged: (_) => typedIn(_invite),
+                    decoration: InputDecoration(
+                      labelText: words.authInvite,
+                      errorText: _missing.contains(_invite)
+                          ? words.authMissingInvite
+                          : null,
+                    ),
                   ),
                 ),
               ],
