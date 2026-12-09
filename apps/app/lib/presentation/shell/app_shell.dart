@@ -545,8 +545,12 @@ class _TopBar extends StatelessWidget {
         // name and its press are taken for the whole screen's.
         child: Semantics(
           container: true,
+          // What comes up over it is what pressing it does: told after
+          // its name, and not as the first words of the name.
+          hint: words.goHome,
           child: Tooltip(
             message: words.goHome,
+            excludeFromSemantics: true,
             child: InkWell(
               focusNode: first,
               onTap: onHome,

@@ -227,7 +227,7 @@ void main() {
         useDevice(device);
         await pumpApp(tester, hoard: hoard, store: phone, location: '/account');
 
-        await pressOn(tester, find.byTooltip('Go to Home'));
+        await pressOn(tester, tipped('Go to Home'));
 
         expectOpenPlace(tester, 'Home');
       });
@@ -605,7 +605,7 @@ void main() {
       await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
 
       await tab(tester);
-      expect(isOn(tester, find.byTooltip('Go to Home')), isTrue);
+      expect(isOn(tester, tipped('Go to Home')), isTrue);
       for (final place in ['Home', 'Discover', 'Hoard', 'Account']) {
         await tab(tester);
         expect(isOn(tester, placeCalled(place)), isTrue, reason: place);
@@ -628,7 +628,7 @@ void main() {
       expect(says, findsNothing);
 
       await tab(tester);
-      expect(isOn(tester, find.byTooltip('Go to Home')), isTrue);
+      expect(isOn(tester, tipped('Go to Home')), isTrue);
       expect(says, findsOneWidget);
 
       await tab(tester);
@@ -642,7 +642,7 @@ void main() {
       await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
 
       await tab(tester);
-      expect(isOn(tester, find.byTooltip('Go to Home')), isTrue);
+      expect(isOn(tester, tipped('Go to Home')), isTrue);
       await tab(tester);
       expect(isOn(tester, find.text('Hoard a fic').first), isTrue);
       await tab(tester);
@@ -802,10 +802,52 @@ void main() {
           ),
           findsNothing,
         );
-        await pressOn(tester, find.byTooltip('Go to Home'));
+        await pressOn(tester, tipped('Go to Home'));
         expectOpenPlace(tester, 'Home');
       });
     }
+
+    testWidgets('a fic’s name is one thing on a phone, a heading that is '
+        'also the link to its site; what comes up over it is told after '
+        'its name, as what pressing it does, and is not part of its name', (
+      tester,
+    ) async {
+      useDevice('phone');
+      await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+      await reveal(tester, find.text('The Long Way Round'));
+
+      final title = tester.getSemantics(find.text('The Long Way Round'));
+      expect(
+        title,
+        isSemantics(
+          label: 'The Long Way Round',
+          hint: 'Open the fic on its site',
+          isHeader: true,
+          isLink: true,
+          hasTapAction: true,
+        ),
+      );
+      expect(title.getSemanticsData().headingLevel, 3);
+      expect(title.getSemanticsData().tooltip, isEmpty);
+    });
+
+    testWidgets('the app’s name is told by its name, and what comes up '
+        'over it as what pressing it does', (tester) async {
+      useDevice('phone');
+      await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+
+      final name = tester.getSemantics(
+        find.descendant(
+          of: tipped('Go to Home'),
+          matching: find.text('Fic Hoard'),
+        ),
+      );
+      expect(
+        name,
+        isSemantics(label: 'Fic Hoard', hint: 'Go to Home', hasTapAction: true),
+      );
+      expect(name.getSemanticsData().tooltip, isEmpty);
+    });
 
     testWidgets('the way in, which has no places yet, is a main part of '
         'its page too, under the app’s name as its first heading', (
@@ -955,6 +997,41 @@ void main() {
       );
 
       expect(made, contains(('/', outside: false)));
+    });
+
+    testWidgets('a fic’s name there is a heading around the link to its '
+        'site: a browser tells a thing as a heading or as a link, and of '
+        'one told as both it makes a heading that leads nowhere', (
+      tester,
+    ) async {
+      useDevice('phone');
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phone,
+        location: '/hoard',
+        realLinks: real,
+      );
+      await reveal(tester, find.text('The Long Way Round'));
+
+      final link = tester.getSemantics(find.text('The Long Way Round'));
+      expect(
+        link,
+        isSemantics(
+          label: 'The Long Way Round',
+          hint: 'Open the fic on its site',
+          isLink: true,
+          hasTapAction: true,
+        ),
+      );
+      final told = link.getSemanticsData();
+      expect(told.flagsCollection.isHeader, isFalse);
+      expect(told.headingLevel, 0);
+      expect(told.tooltip, isEmpty);
+      final heading = link.parent!;
+      expect(heading.getSemanticsData().headingLevel, 3);
+      expect(heading.getSemanticsData().label, isEmpty);
+      expect(heading.childrenCount, 1);
     });
 
     testWidgets('a fic is one, to its site: pressing it is left to the '
@@ -1112,7 +1189,7 @@ void main() {
       await pumpApp(tester, hoard: hoard, store: phone);
       await scrollDown(tester);
 
-      await tester.tap(find.byTooltip('Go to Home'));
+      await tester.tap(tipped('Go to Home'));
       await tester.pumpAndSettle();
 
       expect(scrolled(tester), 0);

@@ -44,6 +44,14 @@ final Finder placesBar = find.byKey(const Key('places'));
 /// The names on the four places, in their order.
 const placeNames = ['Home', 'Discover', 'Hoard', 'Account'];
 
+/// What says [message] over itself, to a pointer resting on it or to the
+/// keyboard walked to it. (`find.byTooltip` goes by what a screen reader
+/// is told of a thing: something with a name of its own, as the app's
+/// name has, is not told what comes up over it as part of that name.)
+Finder tipped(String message) => find.byWidgetPredicate(
+  (widget) => widget is Tooltip && widget.message == message,
+);
+
 /// The place called [name], in the bar.
 Finder placeCalled(String name) =>
     find.descendant(of: placesBar, matching: find.text(name));

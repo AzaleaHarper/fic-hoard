@@ -52,6 +52,11 @@ test('a screen reader is told of a fic being read: its title, how far the reader
   // The rest of what can be done is folded under More, not said until it is opened.
   expect(told.filter((one) => one.includes('Mark chapter'))).toEqual([]);
   expect(told.filter((one) => one.startsWith('heading:') && one.includes('An Invented Title'))).toHaveLength(1);
+  // The title is a heading by its own name, around the link to the fic on its site. What comes up
+  // over the link says what pressing it does: told after its name, not as the first words of it.
+  const title = page.getByRole('heading', { level: 3, name: 'An Invented Title', exact: true });
+  await expect(title).toHaveCount(1);
+  await expect(title.getByRole('link', { name: 'An Invented Title', exact: true })).toHaveAccessibleDescription('Open the fic on its site');
   // The bar says how far and nothing else: the card's words are not folded into it.
   expect(told.filter((one) => one.startsWith('progressbar:'))).toEqual(['progressbar: Reading progress 67%']);
 });
@@ -386,8 +391,10 @@ test('a screen reader is given the page in parts: the places, the screen itself,
 
   await expect(page.getByRole('heading', { level: 2, name: 'Your hoard', exact: true })).toBeVisible();
   // Over it, the app's name: the one heading of the first level, and still the link Home.
-  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-  await expect(page.getByRole('heading', { level: 1 }).getByRole('link', { name: /Fic Hoard/ })).toBeAttached();
+  const name = page.getByRole('heading', { level: 1 });
+  await expect(name).toHaveCount(1);
+  await expect(name).toHaveAccessibleName('Fic Hoard');
+  await expect(name.getByRole('link', { name: 'Fic Hoard', exact: true })).toHaveAccessibleDescription('Go to Home');
   await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toBeAttached();
   await expect(page.getByRole('main')).toHaveCount(1);
   // A fic is a heading under the screen's own, and inside the main part of the page.

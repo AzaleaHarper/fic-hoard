@@ -23,14 +23,24 @@ class FicTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = AppLocalizations.of(context);
-    return OutsideLink(
+    // A browser tells a thing as a heading or as a link, and of one told
+    // as both it makes a heading that leads nowhere: there the heading is
+    // a thing of its own around the link. Anywhere else it is one thing,
+    // as a phone's screen reader tells it: "heading, link".
+    final apart = context.read<RealLink?>() != null;
+    final link = OutsideLink(
       Uri.parse(url),
-      builder: (context, open) => Tooltip(
-        message: words.cardOpenOnSite,
-        child: Semantics(
-          header: true,
-          headingLevel: 3,
-          link: true,
+      builder: (context, open) => Semantics(
+        container: apart,
+        header: apart ? null : true,
+        headingLevel: apart ? null : 3,
+        link: true,
+        // What comes up over it is what pressing it does: told after its
+        // name, and not as the first words of the name.
+        hint: words.cardOpenOnSite,
+        child: Tooltip(
+          message: words.cardOpenOnSite,
+          excludeFromSemantics: true,
           child: InkWell(
             borderRadius: BorderRadius.circular(6),
             onTap: open,
@@ -49,6 +59,13 @@ class FicTitle extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (!apart) return link;
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      headingLevel: 3,
+      child: link,
     );
   }
 }
