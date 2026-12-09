@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.19.0
+
+From a pass over the app on a real phone, and the rest of what the full
+review found.
+
+- **The reader no longer sits on "Loading…".** A chapter that has not come
+  after eight seconds says "Still waiting for the site's page.", and an
+  address that is not a fic's (a search, a writer's page) opens as the
+  site's page at once.
+- **"Check for new chapters" answers.** With nothing new it says
+  "Checked at 14:05: no new chapters." instead of nothing.
+- **FanFiction.Net on a phone.** A list of more than one fandom's fics
+  (a search, Just In) is read with each fic's own fandom, rating and
+  language: those lists name the fandom first, which was taken for the
+  rating.
+- **Gentler on the sites.** The pages the app reads out of sight are kept
+  apart on each site, whoever asks: Browse's searches and downloads share
+  one pace, and a download pauses between one fic and the next.
+- **Signing in.** A box left empty says so under that box, and the
+  keyboard goes to it. Each of the first screens has its own title in the
+  browser's tab ("Sign in · Fic Hoard").
+- **For a screen reader.** Buttons that repeat down a list are named for
+  their fic ("Hoard it: The Long Way Round"); more of a list arriving is
+  said ("20 more fics."). What comes up over something pointed at stays
+  while the pointer is on it.
+- **The browser script.** What a mark on a listing says (your shelf, the
+  chapter you reached) is closed to the page, as the panel is: the site's
+  scripts and its advertisers' cannot read it. A mark stands after a
+  fic's title, never inside the title's link, and "+ Hoard" is named for
+  its fic. The panel takes at most two fifths of a short window.
+- **Named as they are.** Help lines name every site the app reads, the
+  forums included, from the one list of them.
+- **Sturdier.** A refusal that arrives late for a sign-in already ended no
+  longer signs out the reader who has just signed in again. Words typed
+  into Browse a moment before a filter is chosen are searched for with
+  it. A long screen keeps each of its rows when the rows above change. A
+  download with a character an EPUB may not hold still exports. A setting
+  that cannot be saved no longer stops the ones after it. A writer named
+  again without their page keeps the page.
+- **The server's limits are written down.** A request body over 256 KB is
+  refused and a list is 50 at most; `docs/API.md` says both.
+- **Kobo bridge (example).** Titles and names with `&` in them arrive as
+  written, a field too long for the server is cut to fit, and one refused
+  detail no longer holds back a fic's progress.
+
 ## 0.18.0
 
 From a full review of the app, server and tests, with the choices it left
