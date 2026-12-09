@@ -37,6 +37,13 @@ class Addresses(unittest.TestCase):
         self.assertEqual(len(kb.plain("x" * 5000, limit=100)), 100)
         self.assertEqual(kb.plain(None), "")
 
+    def test_a_long_summary_is_cut_as_the_server_counts(self):
+        # The server counts as a browser does: an emoji is two. 80 of them are 160 to it.
+        cut = kb.plain("\U0001F409" * 80, limit=100)
+        self.assertEqual((kb.units(cut), cut[-1]), (99, "…"))
+        self.assertEqual(kb.cut("ab\U0001F409cd", 3), "ab")  # never half a character
+        self.assertEqual(kb.cut("  kept whole  ", 50), "kept whole")
+
     def test_times(self):
         self.assertEqual(kb.iso("2026-01-02 03:04:05.123456"), "2026-01-02T03:04:05Z")
         self.assertIsNone(kb.iso("yesterday"))
@@ -109,6 +116,16 @@ class HandOver(unittest.TestCase):
             (sent, failed), _ = self.run_with([entry("ao3", "1", "to_read", url=bad)])
             self.assertEqual((sent, failed), (0, 1), bad)
         self.assertEqual(self.handed(), [])
+
+    def test_the_command_is_given_the_address_written_here_not_the_servers_words(self):
+        # Each names the right fic, with more after it: none of that reaches the command.
+        (sent, failed), _ = self.run_with([
+            entry("ao3", "1", "to_read", url="https://archiveofourown.org/works/1/../../users/someone"),
+            entry("ao3", "2", "to_read", url="https://archiveofourown.org/works/2?view_adult=true#--output=x"),
+            entry("ffn", "3", "to_read", url="https://m.fanfiction.net/s/3/9/A-Name"),
+        ])
+        self.assertEqual((sent, failed), (3, 0))
+        self.assertEqual(self.handed(), ["https://archiveofourown.org/works/1", "https://archiveofourown.org/works/2", "https://www.fanfiction.net/s/3/1/"])
 
     def test_a_dry_run_runs_nothing_and_remembers_nothing(self):
         (sent, failed), state = self.run_with([entry("ao3", "1", "to_read")], dry=True)
@@ -287,6 +304,74 @@ class AWholeRun(unittest.TestCase):
         everything = json.dumps(self.sent)
         for private in ("MY PRIVATE NOTE", "to-reread", "bookmark", "kudos"):
             self.assertNotIn(private, everything)
+
+    def write_meta(self, work_id, **fields):
+        file = Path(os.environ["FANFICFARE_META"]).parent / f"{work_id}.json"
+        file.write_text(json.dumps({**json.loads(file.read_text()), **fields}))
+
+    def test_names_and_tags_are_sent_as_their_site_shows_them(self):
+        # FanFicFare's file holds them as HTML text.
+        self.write_meta("101", title="Salt &amp; Smoke &lt;3", author="A &amp; B, C&#39;s pen", category="Law &amp; Order",
+                        ships="Ann &amp; Bee, Ann/Bee", characters="Ann, Bee &quot;the Bee&quot;", freeformtags="Hurt &amp; Comfort, a &amp;amp; in the tag", rating="Teen &amp; Up")
+        kb.run({}, dry=False)
+        meta = self.by_fic()["101"][2]["meta"]
+        self.assertEqual(meta["title"], "Salt & Smoke <3")
+        self.assertEqual(meta["authors"], [{"name": "A & B"}, {"name": "C's pen"}])
+        self.assertEqual((meta["fandoms"], meta["relationships"]), (["Law & Order"], ["Ann & Bee", "Ann/Bee"]))
+        self.assertEqual(meta["characters"], ["Ann", 'Bee "the Bee"'])
+        # (Once: a tag that spells an entity out keeps it.)
+        self.assertEqual((meta["tags"], meta["rating"]), (["Hurt & Comfort", "a &amp; in the tag"], "Teen & Up"))
+
+    def test_nothing_is_sent_longer_than_the_server_takes(self):
+        dragon = "\U0001F409"  # two of the units the server counts
+        self.write_meta("101", title=dragon * 400, author=dragon * 150 + ", " + "n" * 300, freeformtags=dragon * 150 + ", ok", rating="r" * 300, ships="   ,  ,")
+        kb.run({}, dry=False)
+        meta = self.by_fic()["101"][2]["meta"]
+        self.assertEqual(kb.units(meta["title"]), 500)
+        self.assertEqual([kb.units(a["name"]) for a in meta["authors"]], [200, 200])
+        self.assertEqual(([kb.units(t) for t in meta["tags"]], kb.units(meta["rating"]), meta["relationships"]), ([200, 2], 100, []))
+        # Whole characters only.
+        self.assertEqual((meta["title"], meta["tags"][0]), (dragon * 250, dragon * 100))
+
+    def test_details_the_server_refuses_do_not_hold_the_reading_back(self):
+        self.call.stop()
+        refused = []
+
+        def call(tok, method, path, body=None):
+            if body and "meta" in body and body["work"]["siteWorkId"] == "101":
+                refused.append(path)
+                raise kb.Refused('HTTP 400: "meta.title" must be 1-500 characters.')
+            self.sent.append((method, path, body))
+            return {"status": "reading", "lastChapter": 2, "work": {"chaptersPosted": 4}}
+
+        picky = mock.patch.object(kb, "call", side_effect=call)
+        picky.start()
+        state = {}
+        try:
+            with mock.patch.object(kb, "log") as said:
+                self.assertEqual(kb.run(state, dry=False), 0)
+        finally:
+            picky.stop()
+            self.call.start()
+        self.assertEqual(refused, ["/progress"])
+        method, path, body = self.by_fic()["101"]
+        self.assertEqual((method, path, body["fraction"], "meta" in body), ("POST", "/progress", 0.5, False))
+        self.assertEqual(len(self.places()), 1)  # and where in the chapter, after it
+        self.assertIn("ao3:101", state)          # not sent again every run
+        self.assertTrue(any("refused what describes it" in str(c) for c in said.call_args_list))
+
+    def test_a_bridge_that_reads_the_details_another_way_sends_every_fic_once_more(self):
+        state = {}
+        kb.run(state, dry=False)
+        self.sent.clear()
+        # As a bridge before this one remembered them.
+        older = {name: [v for v in sig if v != kb.DETAILS] for name, sig in state.items()}
+        self.assertNotEqual(older, state)
+        kb.run(older, dry=False)
+        self.assertEqual(sorted(self.by_fic()), ["101", "202", "303", "707"])
+        self.sent.clear()
+        kb.run(older, dry=False)
+        self.assertEqual(self.sent, [])
 
     def test_a_second_run_sends_only_what_changed(self):
         state = {}

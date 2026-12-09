@@ -34,6 +34,7 @@ Settings (environment variables):
 Exit status 1 when any report failed.
 """
 import glob
+import html
 import json
 import os
 import re
@@ -53,7 +54,13 @@ WANTED_PER_RUN = 5          # fics handed over per run
 WANTED_RETRY_S = 24 * 3600  # ask again if one still has not arrived after a day...
 WANTED_TRIES = 3            # ...at most this many times
 WANTED_CMD_TIMEOUT_S = 120  # a hand-over command that hangs must not hold every later run
-LIST_MAX, ITEM_MAX = 300, 200  # the server's limits for a list of tags and for one tag
+LIST_MAX, ITEM_MAX = 300, 200  # the server's limits for a list of tags and for one tag...
+TITLE_MAX, NAME_MAX, AUTHORS_MAX, WORD_MAX = 500, 200, 50, 100  # ...a title, an author's name, how many authors, a rating or language
+# How a fic's details are read from FanFicFare's file. A change to it sends every fic once more,
+# so details an older bridge sent wrongly are put right without anyone running --all.
+DETAILS = 2
+# A fic's address, written here from which fic it is.
+ADDRESS = {"ao3": "https://archiveofourown.org/works/{}", "ffn": "https://www.fanfiction.net/s/{}/1/"}
 
 
 def setting(name, default=None):
@@ -81,8 +88,30 @@ def work_key(url):
     return (site, m.group(2)) if site else None
 
 
+def units(text):
+    """How long the server takes `text` to be. It counts as a browser does, so an emoji is two."""
+    return len(text.encode("utf-16-le")) // 2
+
+
+def cut(text, limit):
+    """`text` in at most `limit` of the units the server counts, and never half a character."""
+    out, used = [], 0
+    for ch in text:
+        used += 2 if ord(ch) > 0xFFFF else 1
+        if used > limit:
+            break
+        out.append(ch)
+    return "".join(out).strip()
+
+
+def said(value):
+    """A title, name or tag as its site shows it. FanFicFare's file holds them as HTML text:
+    "A &amp; B" for "A & B"."""
+    return html.unescape(str(value or "")).strip()
+
+
 def split(v):
-    return [x.strip() for x in (v or "").split(",") if x.strip()]
+    return [t for t in (said(x) for x in str(v or "").split(",")) if t]
 
 
 class _Text(HTMLParser):
@@ -110,7 +139,7 @@ def plain(html, limit=3000):
     p = _Text()
     p.feed(html or "")
     text = re.sub(r"\n{3,}", "\n\n", re.sub(r" *\n *", "\n", "".join(p.parts))).strip()
-    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+    return text if units(text) <= limit else cut(text, limit - 1) + "…"
 
 
 def story_details():
@@ -129,12 +158,13 @@ def story_details():
             continue
         key = work_key(d.get("storyUrl"))
         chapters = int(re.sub(r"\D", "", str(d.get("numChapters") or "")) or 0)
-        if not key or not d.get("title") or not chapters:
+        title = cut(said(d.get("title")), TITLE_MAX)
+        if not key or not title or not chapters:
             continue
         complete = d.get("status") == "Completed"
         meta = {
-            "site": key[0], "siteWorkId": key[1], "title": d["title"][:500],
-            "authors": [{"name": a} for a in split(d.get("author"))][:50],
+            "site": key[0], "siteWorkId": key[1], "title": title,
+            "authors": [{"name": n} for n in (cut(a, NAME_MAX) for a in split(d.get("author"))) if n][:AUTHORS_MAX],
             "fandoms": split(d.get("category")),
             "relationships": split(d.get("ships")),
             "characters": split(d.get("characters")),
@@ -149,10 +179,11 @@ def story_details():
         if complete:
             meta["chaptersPlanned"] = chapters
         for k in ("fandoms", "relationships", "characters", "tags", "warnings"):
-            meta[k] = [t[:ITEM_MAX] for t in meta[k] if t][:LIST_MAX]
+            meta[k] = [t for t in (cut(t, ITEM_MAX) for t in meta[k]) if t][:LIST_MAX]
         for k, src in (("rating", "rating"), ("language", "language")):
-            if d.get(src):
-                meta[k] = d[src][:100]
+            word = cut(said(d.get(src)), WORD_MAX)
+            if word:
+                meta[k] = word
         summary = plain(d.get("description"))
         if summary:
             meta["summary"] = summary
@@ -222,6 +253,10 @@ def kobo_rows():
     return [(key, *progress.get(b, (None, None, None))[:2], status.get(b, 0), progress.get(b, (None, None, None))[2]) for b, key in books.items()]
 
 
+class Refused(RuntimeError):
+    """The server would not take what was sent, and sending the same again will not change that."""
+
+
 def call(tok, method, path, body=None):
     req = urllib.request.Request(setting("FICHOARD_URL").rstrip("/") + "/v1" + path, data=None if body is None else json.dumps(body).encode(),
                                  method=method, headers={"content-type": "application/json", "authorization": f"Bearer {tok}"})
@@ -229,7 +264,7 @@ def call(tok, method, path, body=None):
         with urllib.request.urlopen(req, timeout=20) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
-        raise RuntimeError(f"HTTP {e.code}: {e.read().decode(errors='replace')[:200]}") from None
+        raise (Refused if e.code == 400 else RuntimeError)(f"HTTP {e.code}: {e.read().decode(errors='replace')[:200]}") from None
     except ValueError:
         # A proxy's own page (a sign-in wall, "service unavailable") arrives as 200 and is not JSON.
         raise RuntimeError("the answer was not from a Fic Hoard server (not JSON)") from None
@@ -269,15 +304,17 @@ def hand_over_wanted(tok, state, dry):
             log(f"DRY would hand over {name} ({w['title'] or w['url']})")
             sent += 1
             continue
-        # The address goes to a command: only one that names the very fic the entry is about.
-        if work_key(w.get("url")) != key or not str(w["url"]).startswith("https://"):
+        # The address goes to a command: never the server's own words for it. It is written here
+        # from which fic it is, and only when the server's address names that very fic.
+        if work_key(w.get("url")) != key or not str(w["url"]).startswith("https://") or key[0] not in ADDRESS:
             failed += 1
             log(f"HAND-OVER SKIPPED {name}: the server gave an address that is not this fic's")
             continue
+        address = ADDRESS[key[0]].format(key[1])
         # Counted before the command runs: if this run dies half way, the try is not forgotten.
         asked[name] = {"at": now, "tries": last["tries"] + 1}
         try:
-            r = subprocess.run([*cmd, w["url"]], capture_output=True, text=True, timeout=WANTED_CMD_TIMEOUT_S)
+            r = subprocess.run([*cmd, address], capture_output=True, text=True, timeout=WANTED_CMD_TIMEOUT_S)
         except (subprocess.TimeoutExpired, OSError) as e:
             failed += 1
             log(f"HAND-OVER FAILED {name}: {e}")
@@ -340,7 +377,7 @@ def run(state, dry):
             continue  # no metadata file: nothing reliable to say about its chapters
         meta, chapters, mtime = known
         place = place_in(*where, chapters) if where and read != 1 and (pct or 0) > 0 else None
-        sig = [pct, read, mtime] + ([list(place)] if place else [])
+        sig = [pct, read, mtime, DETAILS] + ([list(place)] if place else [])
         name = f"{key[0]}:{key[1]}"
         if state.get(name) == sig:
             continue
@@ -363,17 +400,23 @@ def run(state, dry):
             log(f"DRY {method} {path} {name} " + json.dumps({k: v for k, v in body.items() if k not in ("meta", "work")}) + (f" + place ch {place[0]} at {round(place[1] * 100)}%" if place else ""))
             continue
         try:
-            r = call(tok, method, path, body)
-            said = f"{name}: {r['status']} ch {r['lastChapter']}/{r['work']['chaptersPosted']}" + (" (moved)" if r.get("moved") else "")
+            try:
+                r = call(tok, method, path, body)
+            except Refused as e:
+                # What describes the fic is the likeliest thing to be refused, and the same again
+                # next run: where the reader is must still get through.
+                log(f"{name}: the server refused what describes it ({e}); sent again without")
+                r = call(tok, method, path, {k: v for k, v in body.items() if k != "meta"})
+            told = f"{name}: {r['status']} ch {r['lastChapter']}/{r['work']['chaptersPosted']}" + (" (moved)" if r.get("moved") else "")
             if place:
                 # Where inside the chapter: the app opens it there. (Not progress: it marks nothing read.)
                 chapter, through = place
                 at = {"chapter": chapter, "fraction": round(through, 4), **({"at": iso(mod)} if iso(mod) else {})}
                 call(tok, "PUT", f"/library/{urllib.parse.quote(key[0], safe='')}/{urllib.parse.quote(key[1], safe='')}/place", at)
-                said += f", in ch {chapter} at {round(through * 100)}%"
+                told += f", in ch {chapter} at {round(through * 100)}%"
             state[name] = sig
             sent += 1
-            log(said)
+            log(told)
         except (RuntimeError, OSError) as e:
             failed += 1
             log(f"REPORT FAILED {name}: {e}")
