@@ -648,9 +648,12 @@ void main() {
       expect((await kept(longWay)).lastChapter, 4);
     });
 
-    test('a page that is no chapter is shown as its site has it after two '
-        'looks, and the next chapter is back in the reader view', () async {
-      await reader.open(_front);
+    test('a page that is no chapter, come to from a chapter, is shown as its '
+        'site has it after two looks, and the next chapter is back in the '
+        'reader view', () async {
+      await read(longWay, 4);
+      // (A link in the chapter, to somewhere else on the site.)
+      await reader.follow(_front);
       expect(reader.showsChapter, isTrue);
 
       await wait(1);
@@ -666,16 +669,74 @@ void main() {
       expect(reader.showsChapter, isTrue);
     });
 
-    test('a page still loading is waited for', () async {
+    test('a page that is no fic’s, opened by itself (a site’s search), is '
+        'shown as its site has it from the start, however slow it is, and '
+        'the choice of view is left alone', () async {
       site.slow = true;
-      await reader.open(_front);
+      await reader.open(_search);
+
+      expect(reader.showsChapter, isFalse);
+      expect(reader.canSwitch, isFalse);
+      expect(settings.prefersReaderView, isTrue);
+
+      // Nothing is said of waiting: the page itself shows how far it is.
+      await wait(20);
+      expect(reader.showsChapter, isFalse);
+      expect(reader.line, isNull);
+
+      // A fic opened from there is back in the reader view.
+      site.slow = false;
+      await read(longWay, 4);
+      expect(reader.showsChapter, isTrue);
+    });
+
+    test('a chapter still loading is waited for, and after eight seconds '
+        'the reader is told it is, once, until it comes', () async {
+      final at = ao3Chapter(longWay, 4);
+      site
+        ..put(at, storyPage(longWay, here: 4), chapter: chapterOf(longWay, 4))
+        ..slow = true
+        ..blank = true;
+      await reader.open(at);
+
+      await wait(7);
+      expect(reader.showsChapter, isTrue);
+      expect(reader.line, isNull);
+
+      await wait(1);
+      expect(reader.line, isA<SlowLine>());
+      expect(reader.showsChapter, isTrue);
+      final told = changes;
+      await wait(30);
+      expect(reader.line, isA<SlowLine>());
+      expect(changes, told);
+
+      // It comes: nothing is waited for, and the chapter is read.
+      site
+        ..blank = false
+        ..finish();
+      expect(reader.line, isNull);
+      await wait(1);
+      expect(reader.showsChapter, isTrue);
+      expect(reader.chapter, isNotNull);
+      expect(reader.line, isA<HoardedLine>());
+    });
+
+    test('a page that is no chapter and still loading is waited for too, '
+        'and shown as its site has it once it has come', () async {
+      await read(longWay, 4);
+      site.slow = true;
+      await reader.follow(_front);
 
       await wait(5);
       expect(reader.showsChapter, isTrue);
+      await wait(3);
+      expect(reader.line, isA<SlowLine>());
 
       site.finish();
       await wait(2);
       expect(reader.showsChapter, isFalse);
+      expect(reader.line, isNull);
     });
 
     test('a fic’s address that shows something else first says the site '
@@ -1245,4 +1306,33 @@ void main() {
       isTrue,
     );
   });
+
+  test('a setting the device would not keep is that one not kept, and no '
+      'more: it holds while the app is open, and the next is kept', () async {
+    final refusing = _Refusing();
+    final mine = await ReaderSettings.load(refusing);
+
+    refusing.full = true;
+    mine.look = mine.look.but(size: 22);
+    await mine.kept;
+    refusing.full = false;
+    mine.prefersReaderView = false;
+    await mine.kept;
+
+    expect(mine.look.size, 22);
+    final again = await ReaderSettings.load(refusing);
+    expect(again.look.size, 18);
+    expect(again.prefersReaderView, isFalse);
+  });
+}
+
+/// A device that keeps nothing while it is [full].
+class _Refusing extends MemoryStore {
+  bool full = false;
+
+  @override
+  Future<void> write(StoreKey key, String? value) async {
+    if (full) throw Exception('no room');
+    await super.write(key, value);
+  }
 }

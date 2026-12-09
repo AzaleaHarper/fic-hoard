@@ -4,6 +4,8 @@
 // read overtaken by another are no answer.
 
 import 'package:fic_hoard/application/discover/site_lister.dart';
+import 'package:fic_hoard/application/offline/chapter_fetcher.dart';
+import 'package:fic_hoard/application/reader/site_pacer.dart';
 import 'package:fic_hoard/domain/discover/on_the_sites.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -146,6 +148,83 @@ void main() {
       expect(next, isA<ListingPage>(), reason: asked);
       expect(windows.length, made + 1, reason: asked);
     }
+  });
+
+  group('with the pages asked of a site out of sight kept apart', () {
+    late DateTime clock;
+    late List<Duration> paused;
+    late SitePacer pacer;
+    late HiddenSiteLister paced;
+
+    setUp(() {
+      clock = DateTime.utc(2026, 12, 9, 12);
+      paused = [];
+      pacer = SitePacer(
+        now: () => clock,
+        pause: (gap) async {
+          paused.add(gap);
+          clock = clock.add(gap);
+        },
+      );
+      paced = HiddenSiteLister(
+        () {
+          final window = FakeSite()..pages.addAll(_pages);
+          windows.add(window);
+          return window;
+        },
+        pacer: pacer,
+        within: const Duration(milliseconds: 400),
+        settle: const Duration(milliseconds: 60),
+      );
+      _pages[_search] = listingOf([longWay]);
+      _pages[_checked] = listingOf([studyInRain]);
+    });
+
+    test('a second list of the same site waits a second after the first '
+        'was asked for; another site’s waits for nothing', () async {
+      await paced.read(_search);
+      expect(paused, isEmpty);
+
+      await paced.read(siteListing('ffn', 'lantern'));
+      expect(paused, isEmpty);
+
+      expect(await paced.read(_checked), isA<ListingPage>());
+      expect(paused, [const Duration(seconds: 1)]);
+    });
+
+    test('a read overtaken while it waits its turn is not asked for at '
+        'all', () async {
+      await paced.read(_search);
+      windows.single.history.clear();
+
+      final first = paced.read(_search);
+      final second = paced.read(_checked);
+
+      expect(await first, isNull);
+      expect(await second, isA<ListingPage>());
+      expect(windows.single.history, [_checked]);
+    });
+
+    test('a chapter read for a download waits for a list Browse has just '
+        'asked the same site for, and the other way round', () async {
+      final at = ao3Chapter(longWay, 2);
+      final site = FakeSite()
+        ..put(at, storyPage(longWay, here: 2), chapter: chapterOf(longWay, 2));
+      final fetcher = HiddenChapterFetcher(
+        () => site,
+        pacer: pacer,
+        within: const Duration(milliseconds: 300),
+        settle: const Duration(milliseconds: 50),
+      );
+
+      await paced.read(_search);
+      expect(await fetcher.fetch(at), isA<FetchedChapter>());
+      expect(paused, [const Duration(seconds: 3)]);
+
+      paused.clear();
+      await paced.read(_checked);
+      expect(paused, [const Duration(seconds: 1)]);
+    });
   });
 }
 

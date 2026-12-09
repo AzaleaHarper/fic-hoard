@@ -220,6 +220,42 @@ abstract class AppLocalizations {
   /// **'Fill in every box first.'**
   String get authFillIn;
 
+  /// No description provided for @authMissingUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Type your username.'**
+  String get authMissingUsername;
+
+  /// No description provided for @authMissingPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Type your password.'**
+  String get authMissingPassword;
+
+  /// No description provided for @authMissingNewPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a password.'**
+  String get authMissingNewPassword;
+
+  /// No description provided for @authMissingInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Type your invite code.'**
+  String get authMissingInvite;
+
+  /// No description provided for @serverPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your server'**
+  String get serverPage;
+
+  /// No description provided for @unreachablePage.
+  ///
+  /// In en, this message translates to:
+  /// **'Server not answering'**
+  String get unreachablePage;
+
   /// No description provided for @unreachableTitle.
   ///
   /// In en, this message translates to:
@@ -471,6 +507,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sufficient Velocity'**
   String get siteSv;
+
+  /// No description provided for @sitesOr.
+  ///
+  /// In en, this message translates to:
+  /// **'{most} or {last}'**
+  String sitesOr(String most, String last);
+
+  /// No description provided for @sitesAnd.
+  ///
+  /// In en, this message translates to:
+  /// **'{most} and {last}'**
+  String sitesAnd(String most, String last);
+
+  /// No description provided for @actionFor.
+  ///
+  /// In en, this message translates to:
+  /// **'{action}: {title}'**
+  String actionFor(String action, String title);
 
   /// No description provided for @wordCount.
   ///
@@ -823,13 +877,13 @@ abstract class AppLocalizations {
   /// No description provided for @chapterBack.
   ///
   /// In en, this message translates to:
-  /// **'Back one chapter'**
+  /// **'− 1: back one chapter'**
   String get chapterBack;
 
   /// No description provided for @chapterForward.
   ///
   /// In en, this message translates to:
-  /// **'Forward one chapter'**
+  /// **'+ 1: forward one chapter'**
   String get chapterForward;
 
   /// No description provided for @chapterReached.
@@ -997,8 +1051,8 @@ abstract class AppLocalizations {
   /// No description provided for @addLinkHelp.
   ///
   /// In en, this message translates to:
-  /// **'Any page of the fic on Archive of Our Own or FanFiction.Net.'**
-  String get addLinkHelp;
+  /// **'Any page of the fic on {sites}.'**
+  String addLinkHelp(String sites);
 
   /// No description provided for @addShelf.
   ///
@@ -1195,8 +1249,8 @@ abstract class AppLocalizations {
   /// No description provided for @addNotAFic.
   ///
   /// In en, this message translates to:
-  /// **'That is not the link of a fic on Archive of Our Own or FanFiction.Net. Check it and try again.'**
-  String get addNotAFic;
+  /// **'That is not the link of a fic on {sites}. Check it and try again.'**
+  String addNotAFic(String sites);
 
   /// No description provided for @signedOutElsewhere.
   ///
@@ -1417,8 +1471,8 @@ abstract class AppLocalizations {
   /// No description provided for @importNoFics.
   ///
   /// In en, this message translates to:
-  /// **'No fics found. {count, plural, =1{The 1 link in it is not} other{None of the {count} links in it is}} a fic on Archive of Our Own or FanFiction.Net.'**
-  String importNoFics(int count);
+  /// **'No fics found. {count, plural, =1{The 1 link in it is not} other{None of the {count} links in it is}} a fic on {sites}.'**
+  String importNoFics(int count, String sites);
 
   /// No description provided for @importToImport.
   ///
@@ -1441,8 +1495,8 @@ abstract class AppLocalizations {
   /// No description provided for @importOther.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 other link is} other{{count} other links are}} not a fic on Archive of Our Own or FanFiction.Net, and will be left out.'**
-  String importOther(int count);
+  /// **'{count, plural, =1{1 other link is} other{{count} other links are}} not a fic on {sites}, and will be left out.'**
+  String importOther(int count, String sites);
 
   /// No description provided for @importOver.
   ///
@@ -1575,6 +1629,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Loading more…'**
   String get discoverLoadingMore;
+
+  /// No description provided for @discoverMoreArrived.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more fic.} other{{count} more fics.}}'**
+  String discoverMoreArrived(int count);
 
   /// No description provided for @discoverAll.
   ///
@@ -2419,8 +2479,8 @@ abstract class AppLocalizations {
   /// No description provided for @scriptHelp.
   ///
   /// In en, this message translates to:
-  /// **'The Fic Hoard browser script marks chapters read as you finish them, and shows your shelves on Archive of Our Own and FanFiction.Net listings, with a button to add any fic.'**
-  String get scriptHelp;
+  /// **'The Fic Hoard browser script marks chapters read as you finish them, and shows your shelves in the lists of fics on {sites}, with a button to add any fic.'**
+  String scriptHelp(String sites);
 
   /// No description provided for @scriptStep1.
   ///
@@ -3109,7 +3169,7 @@ abstract class AppLocalizations {
   /// No description provided for @tokenRemoveFor.
   ///
   /// In en, this message translates to:
-  /// **'Remove the token {name}'**
+  /// **'Remove token: {name}'**
   String tokenRemoveFor(String name);
 
   /// No description provided for @tokenRemoveAsk.
@@ -3151,7 +3211,7 @@ abstract class AppLocalizations {
   /// No description provided for @inviteWithdrawFor.
   ///
   /// In en, this message translates to:
-  /// **'Withdraw the invite: {note}'**
+  /// **'Withdraw invite: {note}'**
   String inviteWithdrawFor(String note);
 
   /// No description provided for @passwordChanged.
@@ -3531,6 +3591,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check for new chapters'**
   String get downloadUpdate;
+
+  /// No description provided for @downloadNothingNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked at {time}: no new chapters.'**
+  String downloadNothingNew(String time);
 
   /// No description provided for @downloadNew.
   ///
@@ -4041,6 +4107,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Loading…'**
   String get readerLoading;
+
+  /// No description provided for @readerSlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Still waiting for the site’s page.'**
+  String get readerSlow;
 
   /// No description provided for @readerSitePage.
   ///

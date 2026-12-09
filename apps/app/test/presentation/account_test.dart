@@ -506,8 +506,8 @@ void main() {
       await api.createToken('Spare');
       await open(tester);
 
-      await expectSaid(tester, 'Remove the token Kobo bridge');
-      await expectSaid(tester, 'Remove the token Spare');
+      await expectSaid(tester, 'Remove token: Kobo bridge');
+      await expectSaid(tester, 'Remove token: Spare');
     });
   });
 
@@ -698,8 +698,8 @@ void main() {
         await api.createInvite();
         await open(tester);
 
-        await expectSaid(tester, 'Withdraw the invite: Wren');
-        await expectSaid(tester, 'Withdraw the invite: No note');
+        await expectSaid(tester, 'Withdraw invite: Wren');
+        await expectSaid(tester, 'Withdraw invite: No note');
       });
     });
 

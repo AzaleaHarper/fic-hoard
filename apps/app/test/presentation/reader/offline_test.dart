@@ -86,6 +86,59 @@ void main() {
     expect(phone.windows, 0, reason: 'no reader was opened for it');
   });
 
+  testWidgets('"Check for new chapters" says what it found: none, with when '
+      'it looked; a new one is downloaded, and then nothing more is said', (
+    tester,
+  ) async {
+    await hoardScreen(tester);
+    await manage(tester);
+    await download(tester);
+    final nothingNew = find.descendant(
+      of: cardOf(_title),
+      matching: find.textContaining(
+        RegExp(r'^Checked at \d{1,2}:\d\d( [AP]M)?: no new chapters\.$'),
+      ),
+    );
+    expect(nothingNew, findsNothing, reason: 'a first download is no check');
+    Future<void> check() async {
+      keeping.asked.clear();
+      await pressOn(tester, onCard(_title, 'Check for new chapters'));
+      await pumpUntil(
+        tester,
+        () => keeping.downloads.checked(idOf(longWay)) != null,
+        'the check',
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await check();
+
+    expect(keeping.asked, hasLength(1), reason: 'its last chapter, again');
+    expect(nothingNew, findsOneWidget);
+    // (Said to someone who cannot see it appear, too.)
+    expect(
+      tester
+          .getSemantics(nothingNew)
+          .getSemanticsData()
+          .flagsCollection
+          .isLiveRegion,
+      isTrue,
+    );
+
+    // An eighth chapter is posted, which the server has not heard of.
+    keeping.post(longWay, 8);
+    await check();
+
+    expect(nothingNew, findsNothing);
+    expect(
+      find.descendant(
+        of: cardOf(_title),
+        matching: find.textContaining('Downloaded: 8 chapters'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('with no connection, the fic opens from the phone where the '
       'reader is, a chapter at a time, and no site is asked', (tester) async {
     await hoardScreen(tester);

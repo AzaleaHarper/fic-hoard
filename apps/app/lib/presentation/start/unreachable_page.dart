@@ -25,6 +25,7 @@ class UnreachablePage extends StatelessWidget {
     final server = '${session.api?.server ?? ''}';
     final why = session.unreachableWhy;
     return FrontPage(
+      page: words.unreachablePage,
       children: [
         const SizedBox(height: 24),
         Semantics(

@@ -43,6 +43,7 @@ class DownloadPart extends StatelessWidget {
     final trouble = downloads.trouble(fic);
     final posted = entry.work.chaptersPosted;
     final kept = copy?.count ?? 0;
+    final checked = downloads.checked(fic);
 
     final said = switch ((run, waiting, trouble)) {
       ((:final got, :final of), _, _) => words.downloadRunning(
@@ -63,6 +64,14 @@ class DownloadPart extends StatelessWidget {
       _ => words.downloadNone,
     };
     final going = run != null || waiting;
+    // A look for new chapters that found none changes nothing above: it is
+    // said, or the button would seem to have done nothing.
+    final nothingNew =
+        !going && trouble == null && kept > 0 && checked?.added == 0
+        ? words.downloadNothingNew(
+            TimeOfDay.fromDateTime(checked!.at.toLocal()).format(context),
+          )
+        : null;
 
     return Padding(
       padding: const EdgeInsets.only(top: 10),
@@ -72,6 +81,8 @@ class DownloadPart extends StatelessWidget {
           Text(words.downloadTitle, style: label),
           const SizedBox(height: 4),
           Text(said, style: trouble != null && !going ? null : muted),
+          if (nothingNew != null)
+            Semantics(liveRegion: true, child: Text(nothingNew, style: muted)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,

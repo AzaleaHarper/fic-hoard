@@ -201,7 +201,8 @@ test('a browser that kept the service worker of the web app before this one is r
 
 test("the browser's tab says which place is open", async ({ page, hoard }) => {
   await page.goto(`${hoard.origin}/account`);
-  await expect(page).toHaveTitle('Fic Hoard');
+  // (Asked for before signing in: the screen that is shown is the one to sign in on, and the tab says so.)
+  await expect(page).toHaveTitle('Sign in · Fic Hoard');
   await signIn(page);
 
   await expect(page).toHaveTitle('Account · Fic Hoard');

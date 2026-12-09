@@ -118,6 +118,8 @@ class FoundCard extends StatelessWidget {
                           ])
                             Pressed(
                               label: name,
+                              // (As "Hoard it" above: which fic it is for.)
+                              name: words.actionFor(name, work.title),
                               on: work.signal == signal,
                               onPressed: () => attempt(context, () async {
                                 final said = await discover.steer(
@@ -143,7 +145,13 @@ class FoundCard extends StatelessWidget {
                               () => discover.hide(view, item),
                               done: words.foundHidden,
                             ),
-                            child: Text(words.foundNotInterested),
+                            child: Text(
+                              words.foundNotInterested,
+                              semanticsLabel: words.actionFor(
+                                words.foundNotInterested,
+                                work.title,
+                              ),
+                            ),
                           ),
                         ],
                       ),

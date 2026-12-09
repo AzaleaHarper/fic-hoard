@@ -161,6 +161,13 @@ abstract final class AppTheme {
       scaffoldBackgroundColor: page,
       extensions: [colors],
       materialTapTargetSize: MaterialTapTargetSize.padded,
+      // What comes up over something pointed at stays while the pointer
+      // is on it, and a moment after it has left: someone reading under a
+      // magnifier moves onto the words to read them.
+      tooltipTheme: const TooltipThemeData(
+        ignorePointer: false,
+        exitDuration: Duration(milliseconds: 400),
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: colors.brand,
         foregroundColor: colors.onBrand,

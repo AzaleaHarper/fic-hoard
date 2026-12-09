@@ -34,6 +34,12 @@
     }
   },
   "authFillIn": "Fill in every box first.",
+  "authMissingUsername": "Type your username.",
+  "authMissingPassword": "Type your password.",
+  "authMissingNewPassword": "Choose a password.",
+  "authMissingInvite": "Type your invite code.",
+  "serverPage": "Your server",
+  "unreachablePage": "Server not answering",
   "unreachableTitle": "Fic Hoard could not reach your server",
   "unreachableText": "{server} did not answer. Nothing is lost: try again in a moment.",
   "@unreachableText": {
@@ -120,6 +126,12 @@
   "siteFfn": "FanFiction.Net",
   "siteSb": "SpaceBattles",
   "siteSv": "Sufficient Velocity",
+  "sitesOr": "{most} or {last}",
+  "@sitesOr": {"placeholders": {"most": {"type": "String"}, "last": {"type": "String"}}},
+  "sitesAnd": "{most} and {last}",
+  "@sitesAnd": {"placeholders": {"most": {"type": "String"}, "last": {"type": "String"}}},
+  "actionFor": "{action}: {title}",
+  "@actionFor": {"placeholders": {"action": {"type": "String"}, "title": {"type": "String"}}},
   "wordCount": "{count} words",
   "@wordCount": {
     "placeholders": {
@@ -375,8 +387,8 @@
   },
   "confirmFinishYes": "Move to Finished",
   "manageChapter": "Chapter reached",
-  "chapterBack": "Back one chapter",
-  "chapterForward": "Forward one chapter",
+  "chapterBack": "− 1: back one chapter",
+  "chapterForward": "+ 1: forward one chapter",
   "chapterReached": "{chapter} of {posted}",
   "@chapterReached": {
     "placeholders": {
@@ -461,7 +473,8 @@
   "unhoarded": "Unhoarded.",
   "addLink": "Link to the fic",
   "addLinkHint": "https://archiveofourown.org/works/…",
-  "addLinkHelp": "Any page of the fic on Archive of Our Own or FanFiction.Net.",
+  "addLinkHelp": "Any page of the fic on {sites}.",
+  "@addLinkHelp": {"placeholders": {"sites": {"type": "String"}}},
   "addShelf": "Put it on",
   "addSubmit": "Hoard it",
   "addEmpty": "Enter the link first.",
@@ -546,7 +559,8 @@
       }
     }
   },
-  "addNotAFic": "That is not the link of a fic on Archive of Our Own or FanFiction.Net. Check it and try again.",
+  "addNotAFic": "That is not the link of a fic on {sites}. Check it and try again.",
+  "@addNotAFic": {"placeholders": {"sites": {"type": "String"}}},
   "signedOutElsewhere": "You were signed out. Sign in again.",
   "importTitle": "Import fics",
   "importBack": "Go back to Account",
@@ -597,12 +611,15 @@
       }
     }
   },
-  "importNoFics": "No fics found. {count, plural, =1{The 1 link in it is not} other{None of the {count} links in it is}} a fic on Archive of Our Own or FanFiction.Net.",
+  "importNoFics": "No fics found. {count, plural, =1{The 1 link in it is not} other{None of the {count} links in it is}} a fic on {sites}.",
   "@importNoFics": {
     "placeholders": {
       "count": {
         "type": "int",
         "format": "decimalPattern"
+      },
+      "sites": {
+        "type": "String"
       }
     }
   },
@@ -633,12 +650,15 @@
       }
     }
   },
-  "importOther": "{count, plural, =1{1 other link is} other{{count} other links are}} not a fic on Archive of Our Own or FanFiction.Net, and will be left out.",
+  "importOther": "{count, plural, =1{1 other link is} other{{count} other links are}} not a fic on {sites}, and will be left out.",
   "@importOther": {
     "placeholders": {
       "count": {
         "type": "int",
         "format": "decimalPattern"
+      },
+      "sites": {
+        "type": "String"
       }
     }
   },
@@ -713,6 +733,8 @@
   "discoverRefresh": "Refresh suggestions",
   "discoverLooking": "Looking…",
   "discoverLoadingMore": "Loading more…",
+  "discoverMoreArrived": "{count, plural, =1{1 more fic.} other{{count} more fics.}}",
+  "@discoverMoreArrived": {"placeholders": {"count": {"type": "int", "format": "decimalPattern"}}},
   "discoverAll": "That is all of them.",
   "discoverEmptyNoHoard": "Hoard a few fics you like first: suggestions are built from your shelves.",
   "browseNoMatch": "Nothing unhoarded matches.",
@@ -1192,7 +1214,8 @@
   "runningHelp": "See who has an account, suspend or delete accounts, and withdraw access someone has given.",
   "runningManage": "Manage people",
   "scriptTitle": "Track reading in your browser",
-  "scriptHelp": "The Fic Hoard browser script marks chapters read as you finish them, and shows your shelves on Archive of Our Own and FanFiction.Net listings, with a button to add any fic.",
+  "scriptHelp": "The Fic Hoard browser script marks chapters read as you finish them, and shows your shelves in the lists of fics on {sites}, with a button to add any fic.",
+  "@scriptHelp": {"placeholders": {"sites": {"type": "String"}}},
   "scriptStep1": "1. Install a userscript manager in your browser, such as Violentmonkey or Tampermonkey. In Chrome it also needs your permission to run scripts: on Chrome's Extensions page, open the manager's Details and turn on \"Allow User Scripts\".",
   "scriptStep2": "2. Install the Fic Hoard script in that browser.",
   "scriptInstall": "Install the Fic Hoard script",
@@ -1352,7 +1375,7 @@
       }
     }
   },
-  "tokenRemoveFor": "Remove the token {name}",
+  "tokenRemoveFor": "Remove token: {name}",
   "@tokenRemoveFor": {
     "placeholders": {
       "name": {
@@ -1409,7 +1432,7 @@
       }
     }
   },
-  "inviteWithdrawFor": "Withdraw the invite: {note}",
+  "inviteWithdrawFor": "Withdraw invite: {note}",
   "@inviteWithdrawFor": {
     "placeholders": {
       "note": {
@@ -1718,6 +1741,8 @@
   "downloadStop": "Stop the download",
   "downloadRead": "Read the downloaded copy",
   "downloadUpdate": "Check for new chapters",
+  "downloadNothingNew": "Checked at {time}: no new chapters.",
+  "@downloadNothingNew": {"placeholders": {"time": {"type": "String"}}},
   "downloadNew": "{count, plural, =1{Download the new chapter} other{Download the {count} new chapters}}",
   "@downloadNew": {"placeholders": {"count": {"type": "int"}}},
   "downloadExport": "Export as EPUB",
@@ -1840,6 +1865,7 @@
   "readerMenuOpen": "Open menu",
   "readerMenuClose": "Close menu",
   "readerLoading": "Loading…",
+  "readerSlow": "Still waiting for the site’s page.",
   "readerSitePage": "The page as its site shows it",
   "readerSignIn": "Sign in to Fic Hoard to keep your place here.",
   "readerBackToApp": "Go back to Fic Hoard",

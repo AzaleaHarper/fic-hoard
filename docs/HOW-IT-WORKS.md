@@ -104,6 +104,11 @@ advertising the site carries. So:
 - Its panel is closed to the page, and it acts only on a press made by the
   reader, never on one a script made up. The same goes for "+ Hoard" on a
   listing.
+- What it writes beside the fics of a listing (the shelf a fic is on and
+  the chapter reached, or "+ Hoard") is closed to the page too, each mark
+  on its own. The page's scripts can see that a mark is there and how much
+  room it takes, not what it says. A mark stands after the fic's title,
+  never inside the title's link.
 - The connection code is asked for in the browser's own box, not in a
   field in the page, where the page could read what is pasted.
 - What a writer types into a fic (sites allow some HTML there) is never
@@ -138,7 +143,10 @@ page", and the way out. The first chapter read on a phone says so, once.
 A line that asks something of the reader comes by itself, once in each
 chapter: that the fic is not hoarded ("Hoard it"), that nobody is signed
 in, that they were taken back to where they stopped ("Start chapter
-again"). It goes when they read on.
+again"). It goes when they read on. A chapter that has not come after
+eight seconds says so ("Still waiting for the site's page."); the menu and
+"View site page" are there all the while. An address that is not a fic's
+(a search, a writer's page) is shown as the site's page at once.
 
 Where the text comes from: the phone loads the fic's own page from its own
 site, as a browser would, and keeps it behind the reader view. A small
@@ -164,6 +172,12 @@ and it has no way to call the app. The app asks the page what it shows and
 sends every report to the reader's server itself. Signing in to a fic site
 happens on that site's own page; Fic Hoard never sees it.
 
+The marks on a listing are the one thing the app draws into the site's
+page. They are closed to the page as the browser script's are. Here,
+though, the app's script runs as part of the page and not apart from it,
+so a site that set out to read its marks could: which of the listed fics
+are in the hoard, on which shelf, and the chapter reached.
+
 The page's answers could have been written by those scripts, so the app
 believes them only so far. Which site and which fic a page is about is
 taken from its address, and an answer naming another fic is dropped. A
@@ -178,7 +192,11 @@ A fic can be downloaded to the phone, to read where there is no
 connection: from **More** on its card, or by keeping the whole Reading
 shelf downloaded (Account, on Wi-Fi only, new chapters as they come).
 A download reads the fic's chapters from its site one page at a time,
-out of sight, as Browse reads the sites, with a pause between pages. It
+out of sight, as Browse reads the sites, with a pause between pages. The
+pages asked of one site out of sight are kept apart whoever asks for
+them, Browse or a download: a second at least since the last page before
+a list is asked for, three before a chapter, and three between one fic
+and the next. It
 keeps each chapter as the page script told it: the same stripped text
 the reader view draws, never the site's page itself. Only this fic's
 chapters, in order, are kept; anything else stops the download (a
@@ -186,7 +204,10 @@ sign-in or an age question is said, to answer once in the reader).
 
 The chapters are kept in the app's own folder, which nothing else on the
 phone can read, and are never sent to any server. A download is removed
-from More, and every download goes when the reader signs out.
+from More, and every download goes when the reader signs out. **Check for
+new chapters**, beside it, reads the fic again from where the download
+ends; when nothing new has been posted it says so, with the time it
+looked ("Checked at 14:05: no new chapters.").
 
 Opened with no connection, a downloaded fic is read from the phone, in
 the reader view only. The page that says the server does not answer

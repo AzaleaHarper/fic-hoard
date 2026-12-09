@@ -809,7 +809,8 @@ class _PlaceBodyState extends State<PlaceBody> {
       // middle.)
       final paired = widget.cards && box.maxWidth >= twoColumnsFrom;
       final column = paired ? _twoColumns : placeColumn;
-      final rows = paired ? _paired(widget.children) : widget.children;
+      final rows = _named(paired ? _paired(widget.children) : widget.children);
+      final places = {for (final (index, row) in rows.indexed) row.key!: index};
       return ScrollsWithKeys(
         controller: _scroll,
         child: ListView.builder(
@@ -819,11 +820,55 @@ class _PlaceBodyState extends State<PlaceBody> {
             vertical: 18,
           ),
           itemCount: rows.length,
+          // A row that is still there after a change is found where it now
+          // is, and goes on as it was: one added above it does not take
+          // the box being typed in from under the keys.
+          findChildIndexCallback: (key) => places[key],
           itemBuilder: (context, index) => rows[index],
         ),
       );
     },
   );
+
+  /// Each row with a name of its own, which the list knows it by. Without
+  /// one a row is known by where it is, and whatever comes to that place
+  /// is taken for it: a row put where a button was just pressed was kept
+  /// as that button is, in being though far off the screen and never laid
+  /// out. A row with no key is named for what it is and which of those it
+  /// is ("the second section").
+  ///
+  /// What a row shows is built when the row is laid out, and only then. A
+  /// row can be in being without being on the screen or near it (the box
+  /// being typed in, scrolled away from; a row found again far from where
+  /// it was): it builds nothing new there. So the end of a list, which
+  /// fetches more by being built, is not built by being moved; and no
+  /// words come to be that were never laid out (what lets words be chosen
+  /// and copied asks each of them where on the screen it is).
+  static List<Widget> _named(List<Widget> rows) {
+    final seen = <Key>{};
+    final counted = <Type, int>{};
+    Key nameOf(Widget row) {
+      if (row.key case final key? when key is! GlobalKey && seen.add(key)) {
+        return key;
+      }
+      final nth = counted.update(
+        row.runtimeType,
+        (count) => count + 1,
+        ifAbsent: () => 0,
+      );
+      final key = ValueKey((row.runtimeType, nth));
+      seen.add(key);
+      return key;
+    }
+
+    return [
+      for (final row in rows)
+        KeyedSubtree(
+          key: nameOf(row),
+          child: LayoutBuilder(builder: (context, _) => row),
+        ),
+    ];
+  }
 
   /// Cards two to a row; all else no wider than one column, at the start.
   static List<Widget> _paired(List<Widget> children) {

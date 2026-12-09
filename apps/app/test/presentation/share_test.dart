@@ -209,8 +209,9 @@ void main() {
 
       expect(
         find.text(
-          'That is not the link of a fic on Archive of Our Own or '
-          'FanFiction.Net. Check it and try again.',
+          'That is not the link of a fic on Archive of Our Own, '
+          'FanFiction.Net, SpaceBattles or Sufficient Velocity. Check it and '
+          'try again.',
         ),
         findsOneWidget,
       );

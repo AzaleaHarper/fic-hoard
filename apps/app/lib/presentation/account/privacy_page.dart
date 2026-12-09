@@ -43,6 +43,14 @@ class FrontPrivacyPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = AppLocalizations.of(context);
+    return Title(
+      title: words.pageTitle(words.privacyTitle),
+      color: Theme.of(context).colorScheme.primary,
+      child: _page(context, words),
+    );
+  }
+
+  Widget _page(BuildContext context, AppLocalizations words) {
     return Scaffold(
       body: SafeArea(
         child: LayoutBuilder(

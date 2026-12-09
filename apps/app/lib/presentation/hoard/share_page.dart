@@ -80,7 +80,7 @@ class _SharePageState extends State<SharePage> {
       say(
         messenger,
         failure is ApiError && failure.code == 'invalid'
-            ? words.addNotAFic
+            ? words.addNotAFic(sitesSaid(words))
             : words.didNotWork(failureText(words, failure)),
         bad: true,
         hide: words.hideMessage,

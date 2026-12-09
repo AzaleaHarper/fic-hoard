@@ -15,6 +15,9 @@ import 'package:material_ui/material_ui.dart';
 ///   - what is chosen in a list of choices cut short, where its name is a
 ///     short one (an order, a shelf: a fandom's name can be any length,
 ///     and one too long for its place is cut on purpose);
+///   - something to press called, to a screen reader, by a name without
+///     the words that are on it (speaking to the phone, "tap Remove
+///     token" finds nothing called "Remove the token Kobo");
 ///   - a picture of the app's own that is neither described to a screen
 ///     reader nor kept from it as decoration;
 ///   - the bar of places (Home, Discover, Hoard, Account) not wholly on
@@ -61,6 +64,31 @@ List<String> wrongOnScreen(WidgetTester tester) {
           wrong.add(
             'words past the edge of a ${button.widget.runtimeType}: "$said" '
             '(${at.width.round()} wide in ${edge.width.round()})',
+          );
+        }
+      }
+      element.visitChildren(look);
+    }
+
+    button.visitChildren(look);
+  }
+
+  // What something to press is called to a screen reader, without the
+  // words that are on it: someone who speaks to their phone ("tap Remove
+  // token") says the words they see, and a name without them is not found.
+  for (final button
+      in find.byWidgetPredicate(_isPressedForItsWords).evaluate()) {
+    void look(Element element) {
+      final words = element.widget;
+      if (words is Text) {
+        final shown = words.data?.trim() ?? '';
+        final told = words.semanticsLabel;
+        if (shown.isNotEmpty &&
+            told != null &&
+            !told.toLowerCase().contains(shown.toLowerCase())) {
+          wrong.add(
+            'a ${button.widget.runtimeType} that says "$shown" is called '
+            '"$told", without those words',
           );
         }
       }

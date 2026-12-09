@@ -1,4 +1,5 @@
 import 'package:fic_hoard/application/reader/hidden_window.dart';
+import 'package:fic_hoard/application/reader/site_pacer.dart';
 import 'package:fic_hoard/application/reader/site_view.dart';
 import 'package:fic_hoard/domain/reader/chapter.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
@@ -41,11 +42,21 @@ abstract interface class ChapterFetcher {
 class HiddenChapterFetcher implements ChapterFetcher {
   new(
     this._window, {
+    this._pacer,
     this.within = const Duration(seconds: 40),
     this.settle = const Duration(seconds: 3),
+    this.rest = const Duration(seconds: 3),
   });
 
   final SiteView Function() _window;
+
+  /// What keeps the pages asked of one site out of sight apart, whoever
+  /// asks for them. Null: nothing does.
+  final SitePacer? _pacer;
+
+  /// How long after the last page asked of a site out of sight a chapter
+  /// is asked for, at the soonest.
+  final Duration rest;
 
   /// How long a page has to show its chapter.
   final Duration within;
@@ -61,6 +72,7 @@ class HiddenChapterFetcher implements ChapterFetcher {
   Future<Fetched?> fetch(Uri address) async {
     if (!isStorySite(address)) return null;
     final site = siteOf(address);
+    await _pacer?.turn(site, rest);
     // (A window the device ended is made again.)
     final window = switch (_windows[site]) {
       final kept? when !kept.died => kept,

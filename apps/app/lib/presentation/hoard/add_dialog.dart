@@ -84,7 +84,7 @@ class _AddDialogState extends State<_AddDialog> {
         // The server's sentence for this one names a field of its API: the
         // reader is told what was wrong with what they typed instead.
         () => _problem = failure is ApiError && failure.code == 'invalid'
-            ? words.addNotAFic
+            ? words.addNotAFic(sitesSaid(words))
             : failureText(words, failure),
       );
     } finally {
@@ -117,7 +117,7 @@ class _AddDialogState extends State<_AddDialog> {
               decoration: InputDecoration(
                 labelText: words.addLink,
                 hintText: words.addLinkHint,
-                helperText: words.addLinkHelp,
+                helperText: words.addLinkHelp(sitesSaid(words)),
                 helperMaxLines: 3,
               ),
             ),

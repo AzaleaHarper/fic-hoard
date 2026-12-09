@@ -137,10 +137,15 @@ class Pressed extends StatelessWidget {
     required this.label,
     required this.on,
     required this.onPressed,
+    this.name,
     super.key,
   });
 
   final String label;
+
+  /// What a screen reader is told in place of [label]: on a card among
+  /// many, which fic the button is for. It starts with [label].
+  final String? name;
   final bool on;
   final VoidCallback onPressed;
 
@@ -161,6 +166,7 @@ class Pressed extends StatelessWidget {
           icon: on ? const Icon(Icons.check, size: 18) : null,
           label: Text(
             label,
+            semanticsLabel: name,
             style: on ? const TextStyle(fontWeight: FontWeight.w700) : null,
           ),
         ),

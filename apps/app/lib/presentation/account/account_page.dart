@@ -273,7 +273,7 @@ class _AccountPageState extends State<AccountPage> with Visits {
         Section(
           title: words.scriptTitle,
           children: [
-            Quiet(words.scriptHelp),
+            Quiet(words.scriptHelp(sitesSaid(words, all: true))),
             const SizedBox(height: 10),
             Text(words.scriptStep1),
             const SizedBox(height: 8),

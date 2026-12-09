@@ -43,6 +43,7 @@ class _ServerPageState extends State<ServerPage> {
     final busy = context.select<Session, bool>((s) => s.busy);
     final problem = _problem;
     return FrontPage(
+      page: words.serverPage,
       children: [
         const SizedBox(height: 24),
         Text(words.serverIntro),

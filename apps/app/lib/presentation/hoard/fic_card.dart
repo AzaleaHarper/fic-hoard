@@ -337,6 +337,7 @@ class _SteerChoice extends StatelessWidget {
           for (final signal in [Steer.more, Steer.less])
             Pressed(
               label: _steerName(words, signal),
+              name: words.actionFor(_steerName(words, signal), e.work.title),
               on: e.signal == signal,
               onPressed: () =>
                   _steer(context, e, e.signal == signal ? null : signal),

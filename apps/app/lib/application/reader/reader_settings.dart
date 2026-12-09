@@ -45,7 +45,7 @@ class ReaderSettings extends ChangeNotifier {
   void hintedMenu() {
     if (_menuHinted) return;
     _menuHinted = true;
-    _kept = _kept.then((_) => _store.write(StoreKey.menuHint, 'shown'));
+    _write(StoreKey.menuHint, 'shown');
   }
 
   /// Completes when the last change has been kept.
@@ -66,7 +66,20 @@ class ReaderSettings extends ChangeNotifier {
 
   void _keep(StoreKey key, String? value) {
     notifyListeners();
-    // One after another: the last change is the one that stays kept.
-    _kept = _kept.then((_) => _store.write(key, value));
+    _write(key, value);
+  }
+
+  // One after another: the last change is the one that stays kept. A
+  // write the device refuses (it has no room left) is that one change not
+  // kept, and no more: it holds while the app is open, and the next
+  // change is written all the same.
+  void _write(StoreKey key, String? value) {
+    _kept = _kept.then((_) async {
+      try {
+        await _store.write(key, value);
+      } on Object {
+        // (Nothing more to do with it: see above.)
+      }
+    });
   }
 }

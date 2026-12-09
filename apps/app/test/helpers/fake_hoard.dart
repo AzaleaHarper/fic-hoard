@@ -361,6 +361,7 @@ class _FakeApi implements HoardApi {
     // as with a real server that is slow to be heard from.
     late final T result;
     ApiFailure? failed;
+    final sent = token;
     try {
       _at._fail();
       result = answer();
@@ -368,6 +369,16 @@ class _FakeApi implements HoardApi {
       failed = failure;
     }
     await hold.future;
+    // (As the app's own client has it: a refusal that comes when another
+    // sign-in is held is of the one it was asked with.)
+    if (failed case ApiError(status: 401) when sent != token) {
+      throw ApiError(
+        status: failed.status,
+        code: failed.code,
+        message: failed.message,
+        overtaken: true,
+      );
+    }
     if (failed != null) throw failed;
     return result;
   }

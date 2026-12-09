@@ -79,6 +79,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authFillIn => 'Fill in every box first.';
 
   @override
+  String get authMissingUsername => 'Type your username.';
+
+  @override
+  String get authMissingPassword => 'Type your password.';
+
+  @override
+  String get authMissingNewPassword => 'Choose a password.';
+
+  @override
+  String get authMissingInvite => 'Type your invite code.';
+
+  @override
+  String get serverPage => 'Your server';
+
+  @override
+  String get unreachablePage => 'Server not answering';
+
+  @override
   String get unreachableTitle => 'Fic Hoard could not reach your server';
 
   @override
@@ -240,6 +258,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get siteSv => 'Sufficient Velocity';
+
+  @override
+  String sitesOr(String most, String last) {
+    return '$most or $last';
+  }
+
+  @override
+  String sitesAnd(String most, String last) {
+    return '$most and $last';
+  }
+
+  @override
+  String actionFor(String action, String title) {
+    return '$action: $title';
+  }
 
   @override
   String wordCount(int count) {
@@ -608,10 +641,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manageChapter => 'Chapter reached';
 
   @override
-  String get chapterBack => 'Back one chapter';
+  String get chapterBack => '− 1: back one chapter';
 
   @override
-  String get chapterForward => 'Forward one chapter';
+  String get chapterForward => '+ 1: forward one chapter';
 
   @override
   String chapterReached(int chapter, int posted) {
@@ -741,8 +774,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addLinkHint => 'https://archiveofourown.org/works/…';
 
   @override
-  String get addLinkHelp =>
-      'Any page of the fic on Archive of Our Own or FanFiction.Net.';
+  String addLinkHelp(String sites) {
+    return 'Any page of the fic on $sites.';
+  }
 
   @override
   String get addShelf => 'Put it on';
@@ -886,8 +920,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get addNotAFic =>
-      'That is not the link of a fic on Archive of Our Own or FanFiction.Net. Check it and try again.';
+  String addNotAFic(String sites) {
+    return 'That is not the link of a fic on $sites. Check it and try again.';
+  }
 
   @override
   String get signedOutElsewhere => 'You were signed out. Sign in again.';
@@ -1015,7 +1050,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String importNoFics(int count) {
+  String importNoFics(int count, String sites) {
     final intl.NumberFormat countNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
@@ -1026,7 +1061,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: 'None of the $countString links in it is',
       one: 'The 1 link in it is not',
     );
-    return 'No fics found. $_temp0 a fic on Archive of Our Own or FanFiction.Net.';
+    return 'No fics found. $_temp0 a fic on $sites.';
   }
 
   @override
@@ -1075,7 +1110,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String importOther(int count) {
+  String importOther(int count, String sites) {
     final intl.NumberFormat countNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
@@ -1086,7 +1121,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$countString other links are',
       one: '1 other link is',
     );
-    return '$_temp0 not a fic on Archive of Our Own or FanFiction.Net, and will be left out.';
+    return '$_temp0 not a fic on $sites, and will be left out.';
   }
 
   @override
@@ -1203,6 +1238,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get discoverLoadingMore => 'Loading more…';
+
+  @override
+  String discoverMoreArrived(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString more fics.',
+      one: '1 more fic.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get discoverAll => 'That is all of them.';
@@ -1829,8 +1879,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scriptTitle => 'Track reading in your browser';
 
   @override
-  String get scriptHelp =>
-      'The Fic Hoard browser script marks chapters read as you finish them, and shows your shelves on Archive of Our Own and FanFiction.Net listings, with a button to add any fic.';
+  String scriptHelp(String sites) {
+    return 'The Fic Hoard browser script marks chapters read as you finish them, and shows your shelves in the lists of fics on $sites, with a button to add any fic.';
+  }
 
   @override
   String get scriptStep1 =>
@@ -2256,7 +2307,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String tokenRemoveFor(String name) {
-    return 'Remove the token $name';
+    return 'Remove token: $name';
   }
 
   @override
@@ -2302,7 +2353,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String inviteWithdrawFor(String note) {
-    return 'Withdraw the invite: $note';
+    return 'Withdraw invite: $note';
   }
 
   @override
@@ -2646,6 +2697,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get downloadUpdate => 'Check for new chapters';
 
   @override
+  String downloadNothingNew(String time) {
+    return 'Checked at $time: no new chapters.';
+  }
+
+  @override
   String downloadNew(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2928,6 +2984,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get readerLoading => 'Loading…';
+
+  @override
+  String get readerSlow => 'Still waiting for the site’s page.';
 
   @override
   String get readerSitePage => 'The page as its site shows it';

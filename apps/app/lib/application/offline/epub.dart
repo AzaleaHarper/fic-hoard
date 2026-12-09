@@ -159,7 +159,20 @@ table { border-collapse: collapse; }
 td, th { border: 1px solid #999; padding: 0.2em 0.4em; }
 ''';
 
+/// What an XML file has no way to hold, however it is written: the
+/// control characters but tab and the ends of lines (a form feed or a
+/// vertical tab comes with text pasted out of a word processor), and half
+/// of a character that takes two. A reader's device refuses a whole
+/// chapter with one of them in it.
+final _notXml = RegExp(
+  r'[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]'
+  r'|[\uD800-\uDBFF](?![\uDC00-\uDFFF])'
+  r'|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]',
+);
+
+/// [text] as it stands in an XML file.
 String _esc(String text) => text
+    .replaceAll(_notXml, '')
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')

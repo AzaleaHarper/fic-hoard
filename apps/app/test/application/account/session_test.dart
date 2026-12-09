@@ -560,6 +560,30 @@ void main() {
       expect(await store.read(StoreKey.token), isNull);
     });
 
+    test('asked with a sign-in that was ended, and answered only after the '
+        'reader has signed in again: the reader stays signed in', () async {
+      hoard.endSignIns();
+      // (Two things asked as the app comes back, as it does: the first
+      // refusal signs the reader out; the second is slow to come.)
+      final slow = hoard.holding = Completer<void>();
+      final late = s.refreshAccount();
+      // (Asked, and on its way: what is asked from here on is not held.)
+      await Future<void>.delayed(Duration.zero);
+      hoard.holding = null;
+      await s.signedOutElsewhere();
+      expect(s.stage, SessionStage.signedOut);
+      await s.signIn(username: 'reader', password: _password);
+      final held = await store.read(StoreKey.token);
+
+      slow.complete();
+      await late;
+
+      expect(s.stage, SessionStage.signedIn);
+      expect(s.account!.username, 'reader');
+      expect(await store.read(StoreKey.token), held);
+      expect(held, isNotNull);
+    });
+
     test('an account that has been deleted leaves nothing of it here, and '
         'keeps the server', () async {
       await s.accountGone();

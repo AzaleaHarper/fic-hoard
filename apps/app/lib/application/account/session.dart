@@ -342,8 +342,14 @@ class Session extends ChangeNotifier {
   /// invites it has left) changes as it is used. A server that does not
   /// answer changes nothing.
   Future<void> refreshAccount() async {
+    final api = _api!;
+    final asked = api.token;
     try {
-      _account = await _api!.account();
+      final account = await api.account();
+      // (Whose it is may have changed while the answer was on its way:
+      // it is not the account of whoever is signed in now.)
+      if (!identical(api, _api) || api.token != asked) return;
+      _account = account;
       notifyListeners();
     } on ApiFailure catch (e) {
       if (e is ApiError && e.signedOut) await signedOutElsewhere();

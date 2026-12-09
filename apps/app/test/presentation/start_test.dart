@@ -155,15 +155,55 @@ void main() {
       expect(placesBar, findsNothing);
     });
 
-    testWidgets('an empty box is said before the server is asked', (
-      tester,
-    ) async {
+    testWidgets('an empty box is said before the server is asked, at the '
+        'box itself, which is where the keys go; it is no longer said once '
+        'something is typed in it', (tester) async {
       await pumpApp(tester, store: phoneWithServer());
+      bool hasKeys(String box) => tester
+          .widget<TextField>(find.widgetWithText(TextField, box))
+          .focusNode!
+          .hasFocus;
 
       await typeInto(tester, 'Username', 'reader');
       await press(tester, 'Sign in');
 
       expect(find.text('Fill in every box first.'), findsOneWidget);
+      expect(find.text('Type your password.'), findsOneWidget);
+      expect(find.text('Type your username.'), findsNothing);
+      expect(hasKeys('Password'), isTrue);
+
+      await typeInto(tester, 'Password', 'x');
+      await tester.pump();
+      expect(find.text('Type your password.'), findsNothing);
+
+      // Nothing typed at all: each box says so, and the first has the keys.
+      await typeInto(tester, 'Username', '');
+      await typeInto(tester, 'Password', '');
+      await press(tester, 'Sign in');
+
+      expect(find.text('Type your username.'), findsOneWidget);
+      expect(find.text('Type your password.'), findsOneWidget);
+      expect(hasKeys('Username'), isTrue);
+    });
+
+    testWidgets('creating an account, the empty boxes are said in its own '
+        'words, and going to the other form says none of it', (tester) async {
+      final hoard = FakeHoard(signup: Signup.invite);
+      await pumpApp(tester, hoard: hoard, store: phoneWithServer());
+
+      await press(tester, 'New here? Create an account');
+      await typeInto(tester, 'Username', 'newcomer');
+      await press(tester, 'Create account');
+
+      expect(find.text('Choose a password.'), findsOneWidget);
+      expect(find.text('Type your invite code.'), findsOneWidget);
+      expect(find.text('Type your username.'), findsNothing);
+
+      await press(tester, 'Have an account? Sign in');
+
+      expect(find.text('Fill in every box first.'), findsNothing);
+      expect(find.text('Choose a password.'), findsNothing);
+      expect(find.text('Type your password.'), findsNothing);
     });
 
     testWidgets('a server that stops answering is said, not blamed on the '

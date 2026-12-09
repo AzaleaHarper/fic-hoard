@@ -182,7 +182,42 @@ void main() {
       expect(tabTitle(tester), 'Account · Fic Hoard');
 
       await press(tester, 'Sign out');
-      expect(tabTitle(tester), 'Fic Hoard');
+      expect(tabTitle(tester), 'Sign in · Fic Hoard');
+    });
+
+    testWidgets('before the reader is in, which screen it is: choosing the '
+        'server, signing in, creating an account', (tester) async {
+      await pumpApp(tester);
+      expect(tabTitle(tester), 'Your server · Fic Hoard');
+
+      await typeInto(tester, 'Server address', 'hoard.example');
+      await press(tester, 'Connect');
+      expect(tabTitle(tester), 'Sign in · Fic Hoard');
+
+      await press(tester, 'New here? Create an account');
+      expect(tabTitle(tester), 'Create account · Fic Hoard');
+    });
+
+    testWidgets('with the server not answering: Server not answering · Fic '
+        'Hoard', (tester) async {
+      hoard.unreachable = true;
+      await pumpApp(tester, hoard: hoard, store: phone);
+
+      expect(tabTitle(tester), 'Server not answering · Fic Hoard');
+    });
+
+    testWidgets('the privacy page read before signing in: Privacy · Fic '
+        'Hoard', (tester) async {
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phoneWithServer(),
+        location: '/privacy',
+        inBrowser: true,
+      );
+
+      expect(find.text('Go back to sign in'), findsOneWidget);
+      expect(tabTitle(tester), 'Privacy · Fic Hoard');
     });
   });
 

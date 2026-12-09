@@ -230,6 +230,30 @@ void main() {
     expect(wrongOnScreen(tester), isEmpty);
   });
 
+  testWidgets('something to press that is called by a name without the '
+      'words on it is found; a name that has them in it is not', (
+    tester,
+  ) async {
+    Widget button(String name) => OutlinedButton(
+      onPressed: () {},
+      child: Text('Remove token', semanticsLabel: name),
+    );
+    await show(tester, button('Remove the token Kobo'));
+
+    const found =
+        'a OutlinedButton that says "Remove token" is called "Remove the '
+        'token Kobo", without those words';
+    expect(wrongOnScreen(tester), [found]);
+
+    await show(tester, button('Remove token: Kobo'));
+    expect(wrongOnScreen(tester), isEmpty);
+
+    // (Words that are not on something to press are named as they are
+    // meant: "12k" is "12,000 words".)
+    await show(tester, const Text('12k', semanticsLabel: '12,000 words'));
+    expect(wrongOnScreen(tester), isEmpty);
+  });
+
   testWidgets('something to press inside something else to press is found; '
       'side by side they are not', (tester) async {
     final parts = [

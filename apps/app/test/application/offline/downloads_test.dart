@@ -161,6 +161,91 @@ void main() {
     expect(downloads.copyOf(id)!.count, 3);
   });
 
+  test('a look for new chapters that goes to its end is remembered, with '
+      'how many it added: none is something to say', () async {
+    postAll(2);
+    downloads.download(id);
+    await settled();
+    expect(downloads.checked(id), isNull, reason: 'a first download is not');
+
+    downloads.download(id);
+    await settled();
+    expect(downloads.checked(id), (
+      at: DateTime.utc(2026, 12, 3, 12),
+      added: 0,
+    ));
+
+    postAll(3);
+    downloads.download(id);
+    expect(downloads.checked(id), isNull, reason: 'looking again');
+    await settled();
+    expect(downloads.checked(id)!.added, 1);
+
+    // One that stopped before its end found nothing out.
+    site.pages[at(3)] = null;
+    downloads.download(id);
+    await settled();
+    expect(downloads.trouble(id), DownloadTrouble.noAnswer);
+    expect(downloads.checked(id), isNull);
+
+    postAll(3);
+    downloads.download(id);
+    await settled();
+    expect(downloads.checked(id)!.added, 0);
+    await downloads.forget(id);
+    expect(downloads.checked(id), isNull);
+  });
+
+  test('one fic after another: the pause between pages is kept between '
+      'fics too, and taking the rest out of line ends it', () async {
+    const other = WorkId(site: 'ao3', siteWorkId: '5050');
+    const third = WorkId(site: 'ao3', siteWorkId: '6060');
+    Uri start(WorkId fic) =>
+        Uri.parse('https://archiveofourown.org/works/${fic.siteWorkId}');
+    postAll(1);
+    site.pages[start(other)] = chapter(1, of: other);
+    site.pages[start(third)] = chapter(1, of: third);
+
+    downloads
+      ..download(id)
+      ..download(other);
+    await settled();
+
+    expect(site.asked, [first(), start(other)]);
+    expect(
+      paused,
+      hasLength(1),
+      reason:
+          'one page each: the pause is the '
+          'one between the two fics',
+    );
+
+    // Stopped while it waits its turn, in the pause: not asked for.
+    site.asked.clear();
+    paused.clear();
+    final waiting = Completer<void>();
+    final slow = Downloads(
+      kept,
+      site,
+      pause: (gap) {
+        paused.add(gap);
+        return waiting.future;
+      },
+    );
+    await slow.load();
+    slow
+      ..download(id)
+      ..download(third);
+    await settled();
+    expect(site.asked, [first()]);
+    expect(slow.waiting(third), isTrue);
+    slow.stop(third);
+    waiting.complete();
+    await settled();
+    expect(site.asked, [first()]);
+    expect(slow.copyOf(third), isNull);
+  });
+
   test('a site that asks something first stops it, and says why; what '
       'was kept stays', () async {
     postAll(3);

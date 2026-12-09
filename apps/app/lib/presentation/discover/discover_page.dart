@@ -57,6 +57,12 @@ class _DiscoverPageState extends State<DiscoverPage> {
   String _neverFor = '';
   Timer? _pause;
 
+  // How many fics the list had when more of it was asked for: what came
+  // is said to a screen reader, to whom a list growing further down says
+  // nothing.
+  int? _before;
+  bool _anew = false;
+
   @override
   void initState() {
     super.initState();
@@ -93,15 +99,44 @@ class _DiscoverPageState extends State<DiscoverPage> {
     // visit to wait for.
     final list = _discover.list(widget.view);
     if (list.stale && !list.loading) _visited();
+    _sayWhatCame(list);
     final kept = _discover.exclusions.join(', ');
     if (kept == _neverFor) return;
     if (_never.text == _neverFor) _never.text = kept;
     _neverFor = kept;
   }
 
+  void _sayWhatCame(FoundList list) {
+    final count = list.items.length;
+    if (list.loading || list.runs.values.any((run) => run.loading)) {
+      // (A list fetched from its start is another list: the count at its
+      // top says that one.)
+      if (list.again || !list.loaded) _anew = true;
+      _before ??= count;
+      return;
+    }
+    final before = _before;
+    final anew = _anew;
+    _before = null;
+    _anew = false;
+    if (before == null || anew || count <= before || !mounted) return;
+    // (Only where the reader is: the other list is behind this one.)
+    if (_route.currentConfiguration.uri.path != widget.view.path) return;
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        AppLocalizations.of(context).discoverMoreArrived(count - before),
+        Directionality.of(context),
+      ),
+    );
+  }
+
+  // Whatever else is being changed (a filter, the order), the words asked
+  // for are the ones in the box now: typed a moment ago, they have not
+  // been asked for yet, and the wait that would have asked ends here.
   void _ask(BrowseQuery query) {
     _pause?.cancel();
-    unawaited(_discover.ask(query));
+    unawaited(_discover.ask(query.copyWith(q: _search.text)));
   }
 
   @override
@@ -349,7 +384,13 @@ class _DiscoverPageState extends State<DiscoverPage> {
                       await discover.clear(said);
                       return true;
                     }, done: words.steeringCleared),
-                    child: Text(words.steeringClear),
+                    child: Text(
+                      words.steeringClear,
+                      semanticsLabel: words.actionFor(
+                        words.steeringClear,
+                        said.title.isEmpty ? said.url : said.title,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -830,7 +871,8 @@ class _Foot extends StatelessWidget {
               )
             : said == null
             ? const SizedBox(height: 1)
-            : Quiet(said, center: true),
+            // (Said as it changes: "Show more", pressed, becomes this.)
+            : Semantics(liveRegion: true, child: Quiet(said, center: true)),
       );
     }
     // Only what is near the screen is built: being built is being near.
@@ -871,7 +913,10 @@ class _Foot extends StatelessWidget {
         ? const SizedBox(height: 1)
         : Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Quiet(text, center: true),
+            child: Semantics(
+              liveRegion: true,
+              child: Quiet(text, center: true),
+            ),
           );
   }
 }

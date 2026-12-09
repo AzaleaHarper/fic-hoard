@@ -630,6 +630,36 @@ void main() {
       expect(find.text('Loading…'), findsNothing);
       expect(find.text('Chapter 4'), findsOneWidget);
     });
+
+    testWidgets('slow to come says so after eight seconds, with the way to '
+        'the menu beside it, until it comes', (tester) async {
+      final at = chapter(longWay, 4);
+      phone.site
+        ..blank = true
+        ..slow = true;
+      await read(tester, at);
+
+      await seconds(tester, 6);
+      expect(find.text('Loading…'), findsOneWidget);
+      expect(find.text('Still waiting for the site’s page.'), findsNothing);
+      expect(find.byTooltip('Open menu'), findsNothing);
+
+      await seconds(tester, 2);
+      expect(find.text('Loading…'), findsOneWidget);
+      expect(find.text('Still waiting for the site’s page.'), findsOneWidget);
+      await pressOn(tester, find.byTooltip('Open menu'));
+      expect(items(tester), contains('Close reader'));
+      await pressOn(tester, find.byTooltip('Close menu'));
+
+      phone.site
+        ..blank = false
+        ..finish();
+      await seconds(tester, 1);
+
+      expect(find.text('Still waiting for the site’s page.'), findsNothing);
+      expect(find.text('Loading…'), findsNothing);
+      expect(find.text('Chapter 4'), findsOneWidget);
+    });
   });
 
   group('how the text looks', () {
@@ -912,6 +942,26 @@ void main() {
       expect(onTopIs(tester), ['Go back', 'Open in browser']);
       await pressOn(tester, find.byTooltip('Open menu'));
       expect(items(tester), ['Close reader']);
+    });
+
+    testWidgets('slow to come is its site’s own page from the start, with '
+        'the ways out along its top: never “Loading…”', (tester) async {
+      list();
+      phone.site.slow = true;
+
+      await read(tester, _search);
+
+      expect(find.text('Loading…'), findsNothing);
+      expect(onTopIs(tester), ['Go back', 'Open in browser']);
+      expect(
+        find.text('The site’s page at $_search').hitTestable(),
+        findsOneWidget,
+      );
+
+      await seconds(tester, 15);
+      expect(find.text('Loading…'), findsNothing);
+      expect(find.text('Still waiting for the site’s page.'), findsNothing);
+      expect(onTopIs(tester), ['Go back', 'Open in browser']);
     });
 
     testWidgets('is hoarded whole, on the shelf the reader chooses', (

@@ -635,6 +635,8 @@ class ApiClient implements HoardApi {
           status: response.statusCode,
           code: '${error['code']}',
           message: '${error['message']}',
+          // (Asked as one sign-in, answered when another is held.)
+          overtaken: auth && token != this.token,
         );
       }
       throw Unreachable(

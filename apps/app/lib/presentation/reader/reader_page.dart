@@ -274,7 +274,7 @@ class _ReaderPageState extends State<ReaderPage>
     final news =
         line.runtimeType != _said &&
         switch (line) {
-          FailedLine() => true,
+          FailedLine() || SlowLine() => true,
           NotHoardedLine() ||
           SignInLine() ||
           BackWhereLine() => _told.add(line.runtimeType),
@@ -1081,6 +1081,7 @@ class _Status extends StatelessWidget {
         null,
       ),
       SiteAsksLine() => (words.readerSiteAsks, null, null),
+      SlowLine() => (words.readerSlow, null, null),
       ListingLine(:final hoarded, :final fics, :final next) => (
         words.readerListing(hoarded, fics),
         unhoarded == 0

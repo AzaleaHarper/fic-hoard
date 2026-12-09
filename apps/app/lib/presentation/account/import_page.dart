@@ -369,14 +369,14 @@ class _ImportPageState extends State<ImportPage> {
     final have = check.have.length;
     final others = [
       if (check.unsupportedCount > 0)
-        Text(words.importOther(check.unsupportedCount)),
+        Text(words.importOther(check.unsupportedCount, sitesSaid(words))),
       if (found.over > 0) Text(words.importOver(importMost)),
     ];
     if (fresh + have == 0) {
       return [
         Text(
           check.unsupportedCount > 0
-              ? words.importNoFics(check.unsupportedCount)
+              ? words.importNoFics(check.unsupportedCount, sitesSaid(words))
               : words.importNoLinks,
         ),
       ];

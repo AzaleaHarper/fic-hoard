@@ -519,6 +519,21 @@ void main() {
       expect(await said(idOf(barricadeDays)), isNull);
     });
 
+    testWidgets('the buttons on a suggestion are each named for its fic to '
+        'a screen reader, which goes from button to button; so is "Clear '
+        'choice" on what was steered', (tester) async {
+      await (await server()).steer(idOf(oldRoads), Steer.less);
+      await open(tester);
+
+      for (final button in ['More like this', 'Less like this']) {
+        await expectSaid(tester, '$button: Barricade Days');
+      }
+      await expectSaid(tester, 'Not interested: Barricade Days');
+
+      await press(tester, '$_steering (1 choice)');
+      await expectSaid(tester, 'Clear choice: Old Roads');
+    });
+
     testWidgets('"Not interested" takes the fic off the list, and says it '
         'will stay off', (tester) async {
       await open(tester);
@@ -728,9 +743,19 @@ void main() {
       await open(tester, at: '/discover/browse');
       await expectShown(tester, '49 unhoarded fics');
 
-      // The end of what has come says more is coming, while it is.
+      // The end of what has come says more is coming, while it is: to a
+      // screen reader too, when it comes to be there.
       final answer = hoard.holding = Completer<void>();
       await reveal(tester, find.text('Loading more…'));
+      expect(
+        tester
+            .getSemantics(find.text('Loading more…'))
+            .getSemanticsData()
+            .flagsCollection
+            .isLiveRegion,
+        isTrue,
+      );
+      tester.takeAnnouncements();
       final position = tester
           .state<ScrollableState>(find.byType(Scrollable).first)
           .position;
@@ -744,9 +769,18 @@ void main() {
 
       expect(position.maxScrollExtent, greaterThan(length));
       expect(position.pixels, at);
+      // What came is said to a screen reader, to whom a list growing
+      // further down says nothing.
+      List<String> said() => [
+        for (final said in tester.takeAnnouncements()) said.message,
+      ];
+      expect(said(), ['20 more fics.']);
 
+      // (Read on to its end: the last nine come when the reader is near
+      // them, and are said then.)
       final titles = await foundTitles(tester);
       expect(titles, hasLength(49));
+      expect(said(), ['9 more fics.']);
       expect(find.text('That is all of them.'), findsOneWidget);
       // Nothing has been searched for: the sites' own searches are not
       // offered.
@@ -956,6 +990,38 @@ void main() {
       await expectShown(tester, '1 unhoarded fic');
       expect(await foundTitles(tester), ['A Study in Rain']);
       expect(find.text('2 matches are already in your hoard.'), findsOneWidget);
+    });
+
+    testWidgets('words typed a moment before a filter is chosen are asked '
+        'for with it: the list is of what the box says', (tester) async {
+      // (A screen tall enough to have the box and the filter on it at once.)
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(1280, 2400);
+      addTearDown(tester.view.reset);
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phone,
+        location: '/discover/browse',
+      );
+      await openFilters(tester);
+      await reveal(tester, find.text('Complete only'));
+
+      // (Typed, and the filter pressed before the wait for typing to stop
+      // is over.)
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Search the catalogue'),
+        'kites',
+      );
+      await tester.tap(find.text('Complete only'));
+      await tester.pumpAndSettle();
+
+      expect(
+        typingIn(tester, 'Search the catalogue').textEditingValue.text,
+        'kites',
+      );
+      expect(await foundTitles(tester), ['Kites Over Ba Sing Se']);
     });
 
     testWidgets("the keyboard's search key asks at once", (tester) async {

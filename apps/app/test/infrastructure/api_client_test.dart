@@ -146,6 +146,41 @@ void main() {
     );
   });
 
+  test(
+    'a refusal that comes when another sign-in is held is of the one it '
+    'was asked with: it does not say the one held now is no longer good',
+    () async {
+      final refused = Completer<void>();
+      final api = ApiClient(
+        server: Uri.parse('https://hoard.example'),
+        token: 'ended elsewhere',
+        client: MockClient((request) async {
+          await refused.future;
+          return http.Response(
+            jsonEncode({
+              'error': {'code': 'unauthorized', 'message': 'Sign in again.'},
+            }),
+            401,
+          );
+        }),
+      );
+
+      final asked = api.account();
+      // (The reader has signed in again before it is heard from.)
+      api.token = 'new';
+      refused.complete();
+
+      await expectLater(
+        asked,
+        throwsA(
+          isA<ApiError>()
+              .having((e) => e.overtaken, 'overtaken', isTrue)
+              .having((e) => e.signedOut, 'signedOut', isFalse),
+        ),
+      );
+    },
+  );
+
   test('a page that is not a Fic Hoard answer counts as unreachable', () async {
     final html = clientAnswering(
       (_) => http.Response('<html>Welcome to nginx</html>', 200),

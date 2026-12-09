@@ -1,4 +1,5 @@
 import 'package:fic_hoard/application/reader/hidden_window.dart';
+import 'package:fic_hoard/application/reader/site_pacer.dart';
 import 'package:fic_hoard/application/reader/site_view.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/reader/story_site.dart';
@@ -28,8 +29,10 @@ class HiddenSiteLister implements SiteLister {
   new(
     this._window, {
     this._webView,
+    this._pacer,
     this.within = const Duration(seconds: 20),
     this.settle = const Duration(seconds: 3),
+    this.rest = const Duration(seconds: 1),
   });
 
   final SiteView Function() _window;
@@ -37,6 +40,14 @@ class HiddenSiteLister implements SiteLister {
   /// What shows a site's page on this device, where it is a part with a
   /// version of its own (Android's): asked each time.
   final Future<WebViewPart?> Function()? _webView;
+
+  /// What keeps the pages asked of one site out of sight apart, whoever
+  /// asks for them. Null: nothing does.
+  final SitePacer? _pacer;
+
+  /// How long after the last page asked of a site out of sight its list
+  /// is asked for, at the soonest. (Short: the reader is waiting for it.)
+  final Duration rest;
 
   /// How long a site has to show its list.
   final Duration within;
@@ -61,6 +72,11 @@ class HiddenSiteLister implements SiteLister {
     final site = siteOf(address);
     final turn = _turns[site] = (_turns[site] ?? 0) + 1;
     bool overtaken() => _turns[site] != turn;
+    // (One overtaken while it waited its turn is not asked for at all.)
+    if (_pacer case final pacer?
+        when !await pacer.turn(site, rest, still: () => !overtaken())) {
+      return null;
+    }
     // (A window the device ended is made again.)
     final window = switch (_windows[site]) {
       final kept? when !kept.died => kept,

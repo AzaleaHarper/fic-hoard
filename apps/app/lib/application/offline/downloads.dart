@@ -51,6 +51,10 @@ enum DownloadTrouble {
 /// A download going on: how many chapters are kept, of how many.
 typedef DownloadRun = ({int got, int? of});
 
+/// A look for new chapters of a fic already downloaded, that went to its
+/// end: when, and how many chapters it added to the copy.
+typedef DownloadCheck = ({DateTime at, int added});
+
 /// The fics downloaded to the phone, and the downloading of them: one at
 /// a time, a chapter at a time, with a pause between pages so that a
 /// site is never asked for much at once.
@@ -75,6 +79,7 @@ class Downloads extends ChangeNotifier {
   final _copies = <WorkId, KeptCopy>{};
   final _queue = Queue<WorkId>();
   final _troubles = <WorkId, DownloadTrouble>{};
+  final _checks = <WorkId, DownloadCheck>{};
   final _stopping = <WorkId>{};
   WorkId? _current;
   DownloadRun? _run;
@@ -97,6 +102,10 @@ class Downloads extends ChangeNotifier {
 
   /// Why [fic]'s last download stopped before the end. Null: it did not.
   DownloadTrouble? trouble(WorkId fic) => _troubles[fic];
+
+  /// What the last look for new chapters of [fic] found, since the app was
+  /// opened. Null: there was none (or it did not get to its end).
+  DownloadCheck? checked(WorkId fic) => _checks[fic];
 
   /// Reads what is kept on the phone. Once.
   Future<void> load() async {
@@ -142,6 +151,7 @@ class Downloads extends ChangeNotifier {
   Future<void> forget(WorkId fic) async {
     stop(fic);
     _troubles.remove(fic);
+    _checks.remove(fic);
     _copies.remove(fic);
     _changed();
     await _store.forget(fic);
@@ -159,6 +169,7 @@ class Downloads extends ChangeNotifier {
     await _idle?.future;
     _copies.clear();
     _troubles.clear();
+    _checks.clear();
     _stopping.clear();
     _loaded = true;
     _changed();
@@ -173,14 +184,30 @@ class Downloads extends ChangeNotifier {
     _working = true;
     final idle = _idle = Completer<void>();
     try {
+      var first = true;
       while (_queue.isNotEmpty && !_disposed) {
+        // The pause between pages is kept between one fic and the next
+        // too: a shelf of fics is not a run of pages asked for at once.
+        if (!first) {
+          await _pause(gap);
+          if (_queue.isEmpty || _disposed) break;
+        }
+        first = false;
         final fic = _queue.removeFirst();
+        final before = _copies[fic]?.count ?? 0;
         _current = fic;
-        _run = (got: _copies[fic]?.count ?? 0, of: null);
+        _run = (got: before, of: null);
+        _checks.remove(fic);
         _changed();
         final trouble = await _download(fic);
-        if (trouble != null) _troubles[fic] = trouble;
-        _stopping.remove(fic);
+        final stopped = _stopping.remove(fic);
+        if (trouble != null) {
+          _troubles[fic] = trouble;
+        } else if (!stopped && before > 0 && _copies.containsKey(fic)) {
+          // A copy looked at again, to its end: what that found is kept
+          // to be said, for it may have found nothing.
+          _checks[fic] = (at: _now(), added: _copies[fic]!.count - before);
+        }
         _current = null;
         _run = null;
         _changed();

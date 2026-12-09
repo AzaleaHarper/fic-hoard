@@ -6,6 +6,7 @@ import 'package:fic_hoard/application/account/old_shell.dart';
 import 'package:fic_hoard/application/account/old_web_app.dart';
 import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/discover/site_lister.dart';
+import 'package:fic_hoard/application/reader/site_pacer.dart';
 import 'package:fic_hoard/infrastructure/api_client.dart';
 import 'package:fic_hoard/infrastructure/browser_kept_stub.dart'
     if (dart.library.js_interop) 'package:fic_hoard/infrastructure/browser_kept_web.dart';
@@ -96,8 +97,11 @@ Future<void> main() async {
   final site = await siteWindowHere(standIns: standIns);
   // Fics downloaded for reading where there is no connection: read out of
   // sight in windows of their own, as Browse reads the sites.
+  // (Whatever reads a site out of sight keeps its pages apart by this.)
+  final pacer = SitePacer();
   final offline = await offlineHere(
     window: site == null ? null : () => site().view,
+    pacer: pacer,
   );
   // Fics downloaded are one reader's own: they go whenever that reader is
   // signed out, however it is found out, a cold start included. So this is
@@ -130,6 +134,7 @@ Future<void> main() async {
               lister: HiddenSiteLister(
                 () => site().view,
                 webView: webViewPartHere,
+                pacer: pacer,
               ),
               offline: offline,
             ),

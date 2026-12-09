@@ -52,6 +52,8 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
       showReader(tester, reading: true, touched: true),
   'the reader, a chapter marked read': (tester) =>
       showReader(tester, paragraphs: 2, seconds: 6, touched: true),
+  'the reader, a chapter slow to come': (tester) =>
+      showReader(tester, slow: true, seconds: 9),
   'the reader, on a phone whose web view is too old': (tester) =>
       showReader(tester, webView: 69),
   'the reader, a fic not in the hoard': (tester) =>
@@ -283,6 +285,16 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
   },
   'a fic being read, downloaded to the phone, under More': showDownloaded,
   'a fic downloading': (tester) => showDownloaded(tester, stallAt: 3),
+  'a download checked for new chapters, nothing new': (tester) async {
+    final keeping = await showDownloaded(tester);
+    await pressOn(tester, find.text('Check for new chapters'));
+    await pumpUntil(
+      tester,
+      () => keeping.downloads.checked(idOf(longWay)) != null,
+      'the check for new chapters',
+    );
+    await reveal(tester, find.text(_checkedAtNoon));
+  },
   'a downloaded fic read with no connection': (tester) async {
     final keeping = await showDownloaded(tester);
     keeping.online = false;
@@ -659,6 +671,16 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
   },
 };
 
+/// What a download checked at the server's noon says, on a phone in this
+/// machine's time zone: the time is written as the phone has it.
+final String _checkedAtNoon = () {
+  final at = DateTime.utc(2026, 6, 15, 12).toLocal();
+  final hour = at.hour % 12 == 0 ? 12 : at.hour % 12;
+  final minute = '${at.minute}'.padLeft(2, '0');
+  final half = at.hour < 12 ? 'AM' : 'PM';
+  return 'Checked at $hour:$minute $half: no new chapters.';
+}();
+
 /// Words each screen of [screens] shows, and the fewest others do: an entry
 /// that ends anywhere else (a spinner, an empty page, the screen before)
 /// is found out before its screen is checked.
@@ -683,6 +705,7 @@ final screenSays = <String, String>{
       'reader and more.',
   'the reader, the menu over a chapter': 'View site page',
   'the reader, a chapter marked read': 'Chapter 4 of 7 marked read.',
+  'the reader, a chapter slow to come': 'Still waiting for the site’s page.',
   'the reader, on a phone whose web view is too old':
       'Update Android System WebView',
   'the reader, a fic not in the hoard':
@@ -761,6 +784,7 @@ final screenSays = <String, String>{
   'a fic being read, downloaded to the phone, under More':
       'Downloaded: 7 chapters, Jun 15, 2026',
   'a fic downloading': 'Downloading: 2 of 7 chapters',
+  'a download checked for new chapters, nothing new': _checkedAtNoon,
   'a downloaded fic read with no connection': 'The kept text of chapter 4.',
   'the server not answering, fics downloaded to the phone':
       'Downloaded to this phone',
@@ -769,10 +793,12 @@ final screenSays = <String, String>{
       'Sign out anyway',
   'account on a phone that keeps downloads': 'Keep my Reading shelf downloaded',
   'hoarding a fic':
-      'Any page of the fic on Archive of Our Own or FanFiction.Net.',
+      'Any page of the fic on Archive of Our Own, FanFiction.Net, '
+      'SpaceBattles or Sufficient Velocity.',
   'hoarding a fic, refused':
-      'That is not the link of a fic on Archive of Our Own or '
-      'FanFiction.Net. Check it and try again.',
+      'That is not the link of a fic on Archive of Our Own, '
+      'FanFiction.Net, SpaceBattles or Sufficient Velocity. Check it and try '
+      'again.',
   'importing': 'Check the list',
   'importing, a list checked':
       '1 more is already in your hoard and will not be touched.',

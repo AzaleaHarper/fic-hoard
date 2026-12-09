@@ -74,6 +74,13 @@ class SiteAsksLine extends ReaderLine {
   const new();
 }
 
+/// The page asked for has not come yet, after a good while: the reader is
+/// still waiting, and is told so (with the way to everything else there
+/// is to do beside it).
+class SlowLine extends ReaderLine {
+  const new();
+}
+
 /// The page is a list of fics.
 class ListingLine extends ReaderLine {
   const new({required this.hoarded, required this.fics, required this.next});
@@ -127,6 +134,10 @@ class Reader extends ChangeNotifier implements SiteEvents {
   /// How long a chapter list sending the reader on is waited for.
   static const forwardLasts = Duration(seconds: 8);
 
+  /// How long a page is waited for before the reader is told that it is
+  /// slow to come.
+  static const slowAfter = Duration(seconds: 8);
+
   /// The most fics of one list that are told to the catalogue and looked
   /// up, and how many go in one request of each.
   static const mostListed = 500;
@@ -149,6 +160,9 @@ class Reader extends ChangeNotifier implements SiteEvents {
   /// dropped.
   var _page = 0;
   var _finished = false;
+
+  /// When the page now awaited was asked for.
+  DateTime? _askedAt;
   var _disposed = false;
   var _looking = false;
 
@@ -215,6 +229,7 @@ class Reader extends ChangeNotifier implements SiteEvents {
     _page++;
     _lookedAt = null;
     _finished = false;
+    _askedAt = _now();
     _askedChapter = false;
     _asked = false;
     _ready = false;
@@ -239,7 +254,14 @@ class Reader extends ChangeNotifier implements SiteEvents {
   }
 
   @override
-  void pageFinished() => _finished = true;
+  void pageFinished() {
+    _finished = true;
+    // It came: nothing is waited for any more.
+    if (_line is SlowLine) {
+      _line = null;
+      _changed();
+    }
+  }
 
   /// The chapter has been drawn: the time it has to be there to count as
   /// read runs from now. From the first time it is drawn, that is: drawn
@@ -295,6 +317,14 @@ class Reader extends ChangeNotifier implements SiteEvents {
   /// Opens [address] to read.
   Future<void> open(Uri address) async {
     if (!isStorySite(address)) return;
+    // A page that is no fic's (a site's search, a list of fics, its front
+    // page) has no chapter to wait for: it shows as its site has it from
+    // the start, however long it takes to come.
+    if (!chapterOnly && _showsChapter && ficAt(address) == null) {
+      _showsChapter = false;
+      _changed();
+    }
+    _askedAt = _now();
     await _site.open(address);
   }
 
@@ -312,6 +342,7 @@ class Reader extends ChangeNotifier implements SiteEvents {
   }
 
   Future<void> _look() async {
+    _slow();
     var page = _page;
     final address = await _site.address();
     if (_gone(page) || address == null || !isStorySite(address)) return;
@@ -345,6 +376,16 @@ class Reader extends ChangeNotifier implements SiteEvents {
   }
 
   bool _gone(int page) => _disposed || page != _page;
+
+  /// A chapter awaited for [slowAfter] with nothing shown yet is said to
+  /// be slow, once. (Over a site's own page nothing is said: the page
+  /// itself shows how far it has come.)
+  void _slow() {
+    final asked = _askedAt;
+    if (asked == null || chapterOnly || _finished || !_showsChapter) return;
+    if (_chapter != null || _line != null) return;
+    if (_now().difference(asked) >= slowAfter) _say(const SlowLine());
+  }
 
   Future<void> _other(OtherPage seen, Uri address, int page) async {
     final forward = seen.forward;

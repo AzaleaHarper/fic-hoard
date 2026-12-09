@@ -96,6 +96,46 @@ void main() {
     expect(files['OEBPS/toc.ncx'], contains('Chapter 1: Arrival'));
   });
 
+  test('what a book file cannot hold at all is left out of it: the control '
+      'characters a word processor leaves in pasted text, and half of a '
+      'character; a whole character of two halves stays', () {
+    const pasted =
+        'page\u000Cbreak, line\u000Bbreak, a bell\u0007, '
+        'tab\tkept, half \uD83D gone, other half \uDC09 gone, whole 🐉 kept';
+    final odd = KeptCopy(
+      fic: copy.fic,
+      title: 'A\u000CTitle',
+      authors: const ['quill\u0000feather'],
+      chapters: [copy.chapters.first],
+      keptAt: copy.keptAt,
+    );
+
+    final files = _unzip(
+      epubOf(odd, [
+        chapter(1, const [
+          Paragraph([Words(pasted)]),
+        ], title: 'One\u000B'),
+      ], at: DateTime.utc(2026, 12, 3)),
+    );
+
+    final c1 = files['OEBPS/c1.xhtml']!;
+    expect(
+      c1,
+      contains(
+        '<p>pagebreak, linebreak, a bell, tab\tkept, half  gone, other half '
+        ' gone, whole 🐉 kept</p>',
+      ),
+    );
+    expect(c1, contains('<h2>One</h2>'));
+    expect(files['OEBPS/content.opf'], contains('<dc:title>ATitle</dc:title>'));
+    expect(files['OEBPS/content.opf'], contains('>quillfeather</dc:creator>'));
+    // Nothing of the kind is left anywhere in the book.
+    final forbidden = RegExp(r'[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]');
+    for (final MapEntry(key: name, value: text) in files.entries) {
+      expect(forbidden.hasMatch(text), isFalse, reason: name);
+    }
+  });
+
   test('its file name is the title, with nothing a name cannot hold', () {
     expect(epubName(copy), 'The Long Way Round Part 1.epub');
   });

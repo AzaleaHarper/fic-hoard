@@ -126,8 +126,8 @@ void main() {
       );
       expect(
         find.text(
-          '1 other link is not a fic on Archive of Our Own or '
-          'FanFiction.Net, and will be left out.',
+          '1 other link is not a fic on Archive of Our Own, FanFiction.Net, '
+          'SpaceBattles or Sufficient Velocity, and will be left out.',
         ),
         findsOneWidget,
       );
@@ -319,7 +319,7 @@ void main() {
       expect(
         find.text(
           'No fics found. The 1 link in it is not a fic on Archive of Our '
-          'Own or FanFiction.Net.',
+          'Own, FanFiction.Net, SpaceBattles or Sufficient Velocity.',
         ),
         findsOneWidget,
       );
@@ -334,7 +334,7 @@ void main() {
       expect(
         find.text(
           'No fics found. None of the 2 links in it is a fic on Archive of '
-          'Our Own or FanFiction.Net.',
+          'Our Own, FanFiction.Net, SpaceBattles or Sufficient Velocity.',
         ),
         findsOneWidget,
       );

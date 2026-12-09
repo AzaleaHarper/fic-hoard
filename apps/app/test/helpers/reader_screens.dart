@@ -180,7 +180,8 @@ final Chapter _chapter = sampleChapter();
 /// does, and if [touched], touched after that (the menu comes down); then
 /// with each of [presses] pressed in turn (by its words, or by its name
 /// where it is a picture). With [firstTime], on a phone that has not
-/// read in the reader view before.
+/// read in the reader view before. With [slow], the site's page never
+/// comes to its end, and has nothing on it yet.
 Future<void> showReader(
   WidgetTester tester, {
   bool hoarded = true,
@@ -192,6 +193,7 @@ Future<void> showReader(
   bool reading = false,
   bool touched = false,
   bool firstTime = false,
+  bool slow = false,
   int? webView,
 }) async {
   await tester.runAsync(ReaderFonts.loadAll);
@@ -233,6 +235,11 @@ Future<void> showReader(
       storyPage(fic, here: 4),
       chapter: chapterOf(fic, 4, paragraphs: paragraphs),
     );
+  }
+  if (slow) {
+    phone.site
+      ..blank = true
+      ..slow = true;
   }
   await pumpApp(
     tester,

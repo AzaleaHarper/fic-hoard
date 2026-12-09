@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fic_hoard/domain/hoard/entry.dart';
+import 'package:fic_hoard/domain/reader/story_site.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:flutter/widgets.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -34,6 +35,18 @@ String siteName(AppLocalizations words, String site) => switch (site) {
   'sv' => words.siteSv,
   _ => site,
 };
+
+/// Every site a fic can be hoarded from, by name, as a sentence lists
+/// them: "A, B or C" ([all]: "A, B and C"). Made from the sites the app
+/// knows, so a sentence that names them cannot leave a new one out.
+String sitesSaid(AppLocalizations words, {bool all = false}) {
+  final names = [for (final site in storySites) siteName(words, site.id)];
+  if (names.length < 2) return names.join();
+  final most = names.sublist(0, names.length - 1).join(', ');
+  return all
+      ? words.sitesAnd(most, names.last)
+      : words.sitesOr(most, names.last);
+}
 
 /// When [iso] was: a site's bare date (`2026-03-04`), or a moment.
 DateTime? _when(String? iso) => iso == null

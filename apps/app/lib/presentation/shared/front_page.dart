@@ -6,16 +6,23 @@ import 'package:material_ui/material_ui.dart';
 /// The frame of every screen shown before the reader is in: the app's name,
 /// a line about it, and whatever the screen is for, in one narrow column.
 class FrontPage extends StatelessWidget {
-  const new({required this.children, super.key});
+  const new({required this.children, this.page, super.key});
 
   final List<Widget> children;
+
+  /// What this screen is, for the browser's tab and a screen reader's
+  /// "which page is this": "Sign in". Null: the app's name alone.
+  final String? page;
 
   @override
   Widget build(BuildContext context) {
     final words = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return Title(
-      title: words.appName,
+      title: switch (page) {
+        final page? => words.pageTitle(page),
+        null => words.appName,
+      },
       color: theme.colorScheme.primary,
       child: _page(context, words, theme),
     );
