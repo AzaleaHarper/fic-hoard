@@ -8,6 +8,7 @@ import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:fic_hoard/presentation/reader/chapter_view.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/fake_hoard.dart';
 import '../../helpers/fake_offline.dart';
@@ -324,8 +325,125 @@ void main() {
     await pressOn(tester, find.text('Sign out').first);
     await tester.pumpAndSettle();
 
+    // Asked first: it takes something off the phone.
+    final asked = find.byType(AlertDialog);
+    expect(
+      find.descendant(
+        of: asked,
+        matching: find.text(
+          'Sign out? The fic downloaded to this phone is deleted.',
+        ),
+      ),
+      findsOneWidget,
+    );
+    await pressOn(tester, find.text('Cancel'));
+    expect(keeping.copies.kept, isNotEmpty);
+    expect(await store.read(StoreKey.token), isNotNull);
+
+    await pressOn(tester, find.text('Sign out').first);
+    await pressOn(
+      tester,
+      find.descendant(of: asked, matching: find.text('Sign out')),
+    );
+
+    expect(find.text('Signed out.'), findsOneWidget);
     expect(keeping.copies.kept, isEmpty);
     expect(keeping.copies.text, isEmpty);
     expect(await store.read(StoreKey.outbox), isNull);
+  });
+
+  testWidgets('signing out with nothing on the phone to lose is one press, '
+      'as it was', (tester) async {
+    await pumpApp(
+      tester,
+      hoard: hoard,
+      store: store,
+      location: '/account',
+      reader: phone.reader,
+    );
+
+    await pressOn(tester, find.text('Sign out').first);
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Signed out.'), findsOneWidget);
+  });
+
+  group('signed out by the server while away, with a chapter read from '
+      'the phone', () {
+    /// Chapter 4 is read with no connection; every sign-in is ended from
+    /// somewhere else meanwhile; back home, the server answers and says
+    /// so.
+    Future<void> readAwayThenSignedOut(WidgetTester tester) async {
+      await hoardScreen(tester);
+      await manage(tester);
+      await download(tester);
+
+      hoard.unreachable = true;
+      keeping.online = false;
+      await hoardScreen(tester);
+      await pressOn(tester, find.text('Read $_title'));
+      await seconds(tester, 1);
+      await tester.drag(find.byType(ChapterView), const Offset(0, -30000));
+      await tester.pumpAndSettle();
+      await seconds(tester, 5);
+      await touchPage(tester);
+      expect(find.text('Chapter 4 of 7 marked read.'), findsOneWidget);
+
+      hoard
+        ..unreachable = false
+        ..endSignIns();
+      keeping.online = true;
+      await press(tester, 'Close reader');
+      await press(tester, 'Try again');
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> signIn(WidgetTester tester, String username) async {
+      await typeInto(tester, 'Username', username);
+      await typeInto(tester, 'Password', 'correct horse battery');
+      await press(tester, 'Sign in');
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('what was read is still on the phone, and the way in says '
+        'so; the downloads have gone with the sign-in. Signing in again '
+        'tells the server', (tester) async {
+      await readAwayThenSignedOut(tester);
+
+      expect(find.text('You were signed out. Sign in again.'), findsOneWidget);
+      expect(
+        find.text(
+          'What you read on this phone without the server is still here. '
+          'It is told to the server when you sign in again.',
+        ),
+        findsOneWidget,
+      );
+      expect(keeping.copies.kept, isEmpty);
+      final kept = await store.read(StoreKey.outbox);
+      expect(kept, contains('"chapter":4'));
+      expect(kept, isNot(contains('"known"')));
+
+      await signIn(tester, 'reader');
+
+      expect((await held(hoard, store, idOf(longWay))).lastChapter, 4);
+      expect(await store.read(StoreKey.outbox), isNull);
+      // (And the hoard on the screen is as the server now has it.)
+      expect(find.text('Continue at chapter 5'), findsWidgets);
+    });
+
+    testWidgets('someone else who signs in on the phone is not told it: '
+        'their own hoard stays as it was', (tester) async {
+      // (Someone with the same fic in their hoard, at its start.)
+      final other = hoard.client(token: hoard.join('someone-else'));
+      await other.observe([longWay]);
+      await other.hoard(idOf(longWay));
+      await readAwayThenSignedOut(tester);
+
+      await signIn(tester, 'someone-else');
+
+      // (Asked with the sign-in the phone now holds: theirs.)
+      expect((await held(hoard, store, idOf(longWay))).lastChapter, 0);
+      expect(await store.read(StoreKey.outbox), isNull);
+    });
   });
 }

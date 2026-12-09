@@ -1687,6 +1687,8 @@
   },
   "unreachableSignOutUntold": "Reading done here that the server has not heard of yet is lost.",
   "unreachableSignOutYes": "Sign out anyway",
+  "accountSignOutAsk": "Sign out?",
+  "noticeUntoldKept": "What you read on this phone without the server is still here. It is told to the server when you sign in again.",
   "pageTitle": "{page} · Fic Hoard",
   "@pageTitle": {
     "placeholders": {

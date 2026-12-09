@@ -208,14 +208,19 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       var sending = false;
       Future<void> tell() async {
         final entries = _hoard.entries;
+        // (Whose hoard it is: nobody's while they are being signed out.)
+        final reader = session.account?.username;
         // (Again when the hoard has changed, or a download has come.)
         final kept = offline.downloads.copies.length;
-        if (entries == null || (identical(entries, told) && kept == copies)) {
+        if (entries == null ||
+            reader == null ||
+            (identical(entries, told) && kept == copies)) {
           return;
         }
         told = entries;
         copies = kept;
         await outbox.remember(
+          reader,
           entries,
           (fic) => offline.downloads.copyOf(fic) != null,
         );

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/application/account/session.dart';
+import 'package:fic_hoard/application/offline/outbox.dart';
 import 'package:fic_hoard/domain/account/account.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
@@ -34,6 +35,10 @@ class _SignInPageState extends State<SignInPage> {
   late bool _creating = _invited;
   String? _problem;
 
+  // Whether the phone still holds what the reader read with no connection
+  // before the server signed them out: said with how they came here.
+  bool _untoldKept = false;
+
   // The boxes left empty at the last press, each said at its own box
   // until something is typed in it.
   final _missing = <TextEditingController>{};
@@ -42,6 +47,17 @@ class _SignInPageState extends State<SignInPage> {
   final _inviteFocus = FocusNode();
 
   bool get _invited => (widget.invite ?? '').isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_lookForUntold());
+  }
+
+  Future<void> _lookForUntold() async {
+    final kept = await context.read<Outbox?>()?.untold() ?? false;
+    if (mounted && kept) setState(() => _untoldKept = true);
+  }
 
   @override
   void dispose() {
@@ -126,7 +142,19 @@ class _SignInPageState extends State<SignInPage> {
     return FrontPage(
       page: creating ? words.authCreate : words.authSignIn,
       children: [
-        if (notice != null) Notice(children: [Text(notice)]),
+        if (notice != null)
+          Notice(
+            children: [
+              Text(notice),
+              // (Theirs still: signed out by the server, they chose to
+              // lose nothing.)
+              if (_untoldKept &&
+                  session.notice == SessionNotice.wasSignedOut) ...[
+                const SizedBox(height: 6),
+                Text(words.noticeUntoldKept),
+              ],
+            ],
+          ),
         const SizedBox(height: 24),
         if (creating && _invited) ...[
           Text(words.authInvited),

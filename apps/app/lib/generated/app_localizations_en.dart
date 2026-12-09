@@ -2601,6 +2601,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unreachableSignOutYes => 'Sign out anyway';
 
   @override
+  String get accountSignOutAsk => 'Sign out?';
+
+  @override
+  String get noticeUntoldKept =>
+      'What you read on this phone without the server is still here. It is told to the server when you sign in again.';
+
+  @override
   String pageTitle(String page) {
     return '$page · Fic Hoard';
   }

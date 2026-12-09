@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/hoard_api.dart';
+import 'package:fic_hoard/application/offline/outbox.dart';
 import 'package:fic_hoard/domain/account/account.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:flutter/foundation.dart';
@@ -122,13 +123,19 @@ class Session extends ChangeNotifier {
     StoreKey.outbox,
   ];
 
-  final _alsoForgotten = <Future<void> Function()>[];
+  final _alsoForgotten = <Future<void> Function({required bool byServer})>[];
 
   /// Adds [what] to what goes from this device whenever the reader signs
   /// out or is signed out, however that happens (here, elsewhere, found out
   /// at a cold start): run inside the forgetting itself, so nothing that
-  /// listens late can miss it. Returns what takes it off again.
-  VoidCallback alsoForget(Future<void> Function() what) {
+  /// listens late can miss it. It is told whether the server ended the
+  /// sign-in (`byServer`) and not the reader: then what they read with no
+  /// connection and had not told it is still kept on the device (see
+  /// [_forget]), and what holds a copy of that reads it again. Returns
+  /// what takes it off again.
+  VoidCallback alsoForget(
+    Future<void> Function({required bool byServer}) what,
+  ) {
     _alsoForgotten.add(what);
     return () => _alsoForgotten.remove(what);
   }
@@ -198,13 +205,16 @@ class Session extends ChangeNotifier {
   /// server again finds them. Nothing changes on the server.
   Future<void> forgetServer() => _ask(() async {
     final api = _api;
-    if (api != null && api.token != null) {
+    if (api != null) {
+      // (With nobody signed in there is nothing of a reader's here, but
+      // for what one whom the server signed out had not told it: that
+      // stays with the server's address too, for when they are back.)
       final theirs = <String, String>{};
       for (final key in _ofReader) {
         final value = await _store.read(key);
         if (value != null) theirs[key.name] = value;
       }
-      await _keepFor(api.server.origin, theirs);
+      if (theirs.isNotEmpty) await _keepFor(api.server.origin, theirs);
     }
     api?.close();
     _api = null;
@@ -216,7 +226,7 @@ class Session extends ChangeNotifier {
     // (What is kept above for the reconnect is theirs to have back; what
     // is only on this device, such as downloads, goes, as at a sign-out:
     // the next server's reader must not find it.)
-    await _forgetTheRest();
+    await _forgetTheRest(byServer: false);
     _become(SessionStage.needsServer);
   });
 
@@ -366,22 +376,32 @@ class Session extends ChangeNotifier {
   /// how they had their hoard shown, not their answers. How the reader
   /// view's text is set is the device's, and stays, and so does the name
   /// typed for Import.
+  ///
+  /// One thing more stays when it was the server that ended the sign-in
+  /// ([SessionNotice.wasSignedOut]) and not the reader: what they read
+  /// with no connection and had not yet told it ([Outbox.untoldOf]). They
+  /// did not choose to leave, and would lose it; it is told when they sign
+  /// in again, and to nobody else.
   Future<void> _forget({SessionNotice? notice}) async {
+    final byServer = notice == SessionNotice.wasSignedOut;
     _api!.token = null;
     _account = null;
     _notice = notice;
+    final untold = byServer
+        ? Outbox.untoldOf(await _store.read(StoreKey.outbox))
+        : null;
     for (final key in _ofReader) {
-      await _store.write(key, null);
+      await _store.write(key, key == StoreKey.outbox ? untold : null);
     }
-    await _forgetTheRest();
+    await _forgetTheRest(byServer: byServer);
     _become(SessionStage.signedOut);
   }
 
   /// What else is the reader's (see [alsoForget]) goes from the device.
-  Future<void> _forgetTheRest() async {
+  Future<void> _forgetTheRest({required bool byServer}) async {
     for (final what in [..._alsoForgotten]) {
       try {
-        await what();
+        await what(byServer: byServer);
       } on Object catch (error, stack) {
         // (Said, never swallowed: the rest still goes.)
         FlutterError.reportError(

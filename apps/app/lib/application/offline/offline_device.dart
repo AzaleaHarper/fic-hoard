@@ -52,5 +52,6 @@ class OfflineDevice {
   /// phone whenever that reader is signed out, however it is found out (a
   /// cold start included). Called before [session] first asks the server
   /// anything.
-  void belongsTo(Session session) => session.alsoForget(downloads.forgetAll);
+  void belongsTo(Session session) =>
+      session.alsoForget(({required byServer}) => downloads.forgetAll());
 }

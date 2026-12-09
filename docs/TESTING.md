@@ -79,6 +79,8 @@ is given a proxy that leads there and nowhere else.
 | Download a fic; read it with no connection; Export as EPUB | A | – | A (on a phone too) | – |
 | Check a download for new chapters; nothing new is said, with the time | A | – | – | – |
 | Reading done with no connection told the server later | A | – | – | – |
+| Signed out by the server before it was told: kept on the phone, told when the same reader signs in again, never told someone else | A | – | – | – |
+| Sign out asks first when it takes downloads or untold reading off the phone | A | – | – | – |
 | Browse searching the sites with the catalogue, out of sight | A | – | A (on a phone too) | – |
 | Reader view; "Adjust text"; site page and back | – | – | A (on a phone too) | – |
 | A question a site's page asks ("Are you sure?") is asked by the app | – | – | A (on a phone too) | – |

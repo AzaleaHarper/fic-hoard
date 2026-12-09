@@ -328,6 +328,42 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
         );
         await press(tester, 'Sign out of this app instead');
       },
+  'account, asked before signing out with downloads on the phone':
+      (tester) async {
+        final keeping = await showDownloaded(tester);
+        await pumpApp(
+          tester,
+          hoard: keeping.hoard,
+          store: keeping.store,
+          location: '/account',
+          reader: keeping.phone!.reader,
+        );
+        await press(tester, 'Sign out');
+      },
+  'signing in, signed out by the server with reading still on the phone':
+      (tester) async {
+        // A chapter was read from the phone with no connection; every
+        // sign-in was ended from somewhere else before the server heard.
+        final hoard = FakeHoard();
+        final store = await stockedPhone(hoard);
+        await store.write(
+          StoreKey.outbox,
+          '{"reader":"reader","reached":[{"site":"ao3","id":"1234567",'
+          '"chapter":4,"reread":false,"at":"2026-06-14T21:10:00.000Z"}],'
+          '"places":[]}',
+        );
+        hoard.endSignIns();
+        await pumpApp(
+          tester,
+          hoard: hoard,
+          store: store,
+          reader: (FakePhone()..keeping = FakeKeeping()).reader,
+        );
+        expect(
+          find.textContaining('is still here. It is told to the server'),
+          findsOneWidget,
+        );
+      },
   'account on a phone that keeps downloads': (tester) async {
     final hoard = FakeHoard();
     final store = await stockedPhone(hoard);
@@ -791,6 +827,11 @@ final screenSays = <String, String>{
   'the server not answering, asked before signing out with '
           'downloads':
       'Sign out anyway',
+  'account, asked before signing out with downloads on the phone':
+      'Sign out? The fic downloaded to this phone is deleted.',
+  'signing in, signed out by the server with reading still on the phone':
+      'What you read on this phone without the server is still here. It is '
+      'told to the server when you sign in again.',
   'account on a phone that keeps downloads': 'Keep my Reading shelf downloaded',
   'hoarding a fic':
       'Any page of the fic on Archive of Our Own, FanFiction.Net, '

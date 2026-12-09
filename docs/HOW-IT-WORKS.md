@@ -219,6 +219,16 @@ undone. A download can be saved as an EPUB file (More, **Export as
 EPUB**), written from the kept chapters; its pictures are their
 descriptions.
 
+Signing out takes the downloads off the phone, and with them any reading
+the server has not heard of: where there is something to lose, the app
+asks first and says what. A sign-in the server ended (from somewhere
+else, or because it was unused for 90 days) is another matter: the reader
+did not choose to leave. The downloads still go, but what was read and
+not yet told stays on the phone (which fic, which chapter, when), the way
+in says so, and it is told the server when the same reader signs in
+again. Someone else who signs in on that phone first is not told it: it
+is let go.
+
 ## How it learns about new chapters
 
 The server keeps one **catalogue** entry per fic, shared by everyone on

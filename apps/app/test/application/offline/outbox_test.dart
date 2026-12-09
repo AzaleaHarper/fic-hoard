@@ -30,7 +30,7 @@ void main() {
     outbox = Outbox(store);
     // What the hoard said of the fic when it was downloaded: chapter 3.
     final api = hoard.client(token: await store.read(StoreKey.token));
-    await outbox.remember(await api.library(), (fic) => fic == id);
+    await outbox.remember('reader', await api.library(), (fic) => fic == id);
   });
 
   test(
@@ -127,6 +127,106 @@ void main() {
     await store.write(StoreKey.outbox, keptForThem);
     outbox.reread();
     expect(await outbox.untold(), isTrue);
+  });
+
+  group('a sign-in ended by the server, with reading not yet told it', () {
+    /// As the session leaves the phone's store when the server ends the
+    /// reader's sign-in, and tells what holds a copy to read it again.
+    Future<void> signedOutByServer() async {
+      await store.write(
+        StoreKey.outbox,
+        Outbox.untoldOf(await store.read(StoreKey.outbox)),
+      );
+      outbox.reread();
+    }
+
+    test('what was read stays on the phone for the reader it was, and is '
+        'told the server when they sign in again; what the hoard said of '
+        'the downloads goes with them', () async {
+      hoard.unreachable = true;
+      final offline = await fics();
+      await offline.progress(id, chapter: 4);
+      await offline.keepPlace(id, chapter: 5, fraction: 0.5);
+      hoard.unreachable = false;
+
+      await signedOutByServer();
+
+      expect(await outbox.untold(), isTrue);
+      expect(await outbox.known(id), isNull);
+      final kept = await store.read(StoreKey.outbox);
+      expect(kept, contains('"reader":"reader"'));
+      expect(kept, isNot(contains('"known"')));
+
+      // They sign in again: the hoard comes in, and what was held is told.
+      final api = await server();
+      await outbox.remember('reader', await api.library(), (fic) => false);
+      expect(outbox.holding, isTrue);
+      expect(await outbox.send(api), isTrue);
+      final now = await held(hoard, store, id);
+      expect(now.lastChapter, 4);
+      expect(now.place?.chapter, 5);
+      expect(await store.read(StoreKey.outbox), isNull);
+    });
+
+    test('someone else who signs in on the phone after them is not told '
+        'it, and it is let go', () async {
+      hoard.unreachable = true;
+      await (await fics()).progress(id, chapter: 4);
+      hoard.unreachable = false;
+      await signedOutByServer();
+
+      // (Someone with the same fic in their hoard, at its start.)
+      final other = hoard.client(token: hoard.join('someone-else'));
+      await other.observe([longWay]);
+      await other.hoard(id);
+      await outbox.remember(
+        'someone-else',
+        await other.library(),
+        (_) => false,
+      );
+
+      expect(outbox.holding, isFalse);
+      expect(await outbox.send(other), isTrue);
+      expect((await other.entry(id)).lastChapter, 0);
+      expect(await store.read(StoreKey.outbox), isNull);
+    });
+
+    test('with nothing untold, nothing stays', () async {
+      await signedOutByServer();
+
+      expect(await store.read(StoreKey.outbox), isNull);
+      expect(await outbox.untold(), isFalse);
+    });
+
+    test('what an older app held, which did not say whose it was, is the '
+        "reader's who holds the sign-in; with the sign-in ended it is "
+        "nobody's, and goes", () async {
+      hoard.unreachable = true;
+      await (await fics()).progress(id, chapter: 4);
+      // As the app before this one kept it: no reader named.
+      final old = (await store.read(StoreKey.outbox))!
+          .replaceFirst('"reader":"reader",', '');
+      expect(old, isNot(contains('"reader"')));
+
+      await store.write(StoreKey.outbox, old);
+      outbox.reread();
+      expect(await outbox.untold(), isTrue, reason: 'still held');
+      hoard.unreachable = false;
+      final api = await server();
+      await outbox.remember('reader', await api.library(), (fic) => fic == id);
+      expect(outbox.holding, isTrue, reason: 'and theirs to tell');
+
+      await store.write(StoreKey.outbox, old);
+      outbox.reread();
+      await signedOutByServer();
+      expect(await store.read(StoreKey.outbox), isNull);
+    });
+
+    test('what cannot be read is not kept', () async {
+      expect(Outbox.untoldOf('not what this app wrote'), isNull);
+      expect(Outbox.untoldOf('[1, 2]'), isNull);
+      expect(Outbox.untoldOf(null), isNull);
+    });
   });
 
   test('the server in trouble or busy is not a refusal for good: '

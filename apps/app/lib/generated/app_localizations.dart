@@ -3448,6 +3448,18 @@ abstract class AppLocalizations {
   /// **'Sign out anyway'**
   String get unreachableSignOutYes;
 
+  /// No description provided for @accountSignOutAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out?'**
+  String get accountSignOutAsk;
+
+  /// No description provided for @noticeUntoldKept.
+  ///
+  /// In en, this message translates to:
+  /// **'What you read on this phone without the server is still here. It is told to the server when you sign in again.'**
+  String get noticeUntoldKept;
+
   /// No description provided for @pageTitle.
   ///
   /// In en, this message translates to:

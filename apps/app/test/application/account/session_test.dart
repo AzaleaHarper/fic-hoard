@@ -145,7 +145,7 @@ void main() {
     await store.write(StoreKey.token, token);
     hoard.endSignIns();
     var gone = 0;
-    final s = session()..alsoForget(() async => gone++);
+    final s = session()..alsoForget(({required byServer}) async => gone++);
 
     await s.start();
 
@@ -157,7 +157,7 @@ void main() {
       'server that does not answer', () async {
     hoard.join('reader');
     var gone = 0;
-    final s = session()..alsoForget(() async => gone++);
+    final s = session()..alsoForget(({required byServer}) async => gone++);
     await s.start();
     await s.chooseServer('hoard.example');
     await s.signIn(username: 'reader', password: _password);
@@ -176,7 +176,7 @@ void main() {
       'from their server too', () async {
     hoard.join('reader');
     var gone = 0;
-    final s = session()..alsoForget(() async => gone++);
+    final s = session()..alsoForget(({required byServer}) async => gone++);
     await s.start();
     await s.chooseServer('hoard.example');
     await s.signIn(username: 'reader', password: _password);
@@ -306,6 +306,105 @@ void main() {
       await deleted.accountGone();
       await expectReaderGone();
       await expectDeviceKept();
+    });
+
+    group('what was read with no connection and is not yet told the '
+        'server', () {
+      // As the phone keeps it: whose it is, what they read, and what the
+      // hoard said of the fic they had downloaded.
+      const read =
+          '"reached":[{"site":"ao3","id":"7","chapter":4,"reread":false,'
+          '"at":"2026-06-01T10:00:00.000Z"}],"places":[]';
+      const held = '{"reader":"reader",$read,"known":[{"of":"the fic"}]}';
+      const untold = '{"reader":"reader",$read}';
+
+      test('stays on the device when the server ends the sign-in: the '
+          'reader did not choose to leave, and tells it when they are '
+          'back. What else is theirs goes', () async {
+        final s = await signedIn();
+        await store.write(StoreKey.outbox, held);
+        final told = <bool>[];
+        s.alsoForget(({required byServer}) async => told.add(byServer));
+
+        await s.signedOutElsewhere();
+
+        expect(s.notice, SessionNotice.wasSignedOut);
+        expect(await store.read(StoreKey.outbox), untold);
+        expect(told, [true]);
+        await expectReaderGone();
+        await expectDeviceKept();
+      });
+
+      test('the same when it is found out as the app starts', () async {
+        final token = hoard.join('reader');
+        await store.write(StoreKey.server, 'https://hoard.example');
+        await store.write(StoreKey.token, token);
+        await store.write(StoreKey.outbox, held);
+        hoard.endSignIns();
+
+        await session().start();
+
+        expect(await store.read(StoreKey.token), isNull);
+        expect(await store.read(StoreKey.outbox), untold);
+      });
+
+      test('goes with a reader who signs out, with or without the server, '
+          'or deletes their account', () async {
+        for (final leave in <Future<void> Function(Session)>[
+          (s) => s.signOut(),
+          (s) => s.signOutHere(),
+          (s) => s.accountGone(),
+        ]) {
+          store = MemoryStore();
+          hoard = FakeHoard();
+          final s = await signedIn();
+          await store.write(StoreKey.outbox, held);
+          final told = <bool>[];
+          s.alsoForget(({required byServer}) async => told.add(byServer));
+
+          await leave(s);
+
+          expect(await store.read(StoreKey.outbox), isNull);
+          expect(told, [false]);
+        }
+      });
+
+      test('with nothing untold, nothing stays when the server ends the '
+          'sign-in', () async {
+        final s = await signedIn();
+        await store.write(
+          StoreKey.outbox,
+          '{"reader":"reader","reached":[],"places":[],'
+          '"known":[{"of":"the fic"}]}',
+        );
+
+        await s.signedOutElsewhere();
+
+        expect(await store.read(StoreKey.outbox), isNull);
+      });
+
+      test('stays with its server when the device is disconnected from '
+          'it afterwards, and is back when that server is chosen '
+          'again', () async {
+        final s = await signedIn();
+        await store.write(StoreKey.outbox, held);
+        await s.signedOutElsewhere();
+        var reread = 0;
+        s.alsoReread(() => reread++);
+
+        await s.forgetServer();
+        expect(await store.read(StoreKey.outbox), isNull);
+        await s.chooseServer('other.example');
+        expect(await store.read(StoreKey.outbox), isNull);
+        await s.forgetServer();
+
+        await s.chooseServer('hoard.example');
+
+        expect(s.stage, SessionStage.signedOut);
+        expect(await store.read(StoreKey.outbox), untold);
+        expect(await store.read(StoreKey.signIns), isNull);
+        expect(reread, 2, reason: 'said each time a server was chosen');
+      });
     });
 
     test('disconnecting from a server keeps the sign-in with it: the same '

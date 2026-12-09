@@ -13,6 +13,7 @@ import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/section.dart';
+import 'package:fic_hoard/presentation/shared/sign_out.dart';
 import 'package:fic_hoard/presentation/shared/visits.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
@@ -198,7 +199,9 @@ class _AccountPageState extends State<AccountPage> with Visits {
                   child: Text(words.unreachableRetry),
                 ),
                 OutlinedButton(
-                  onPressed: session.busy ? null : session.signOut,
+                  onPressed: session.busy
+                      ? null
+                      : () => signOutAsked(context, withoutServer: false),
                   child: Text(words.accountSignOut),
                 ),
               ],
@@ -235,7 +238,9 @@ class _AccountPageState extends State<AccountPage> with Visits {
               runSpacing: 8,
               children: [
                 OutlinedButton(
-                  onPressed: session.busy ? null : session.signOut,
+                  onPressed: session.busy
+                      ? null
+                      : () => signOutAsked(context, withoutServer: false),
                   child: Text(words.accountSignOut),
                 ),
                 // Offered when there is somewhere else: with nowhere to

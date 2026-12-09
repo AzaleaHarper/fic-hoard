@@ -14,10 +14,21 @@ import 'package:fic_hoard/domain/work/work.dart';
 ///
 /// It also keeps what the hoard last said of each downloaded fic, so that
 /// a fic read with no connection still knows its shelf and chapter.
+///
+/// What is held is one reader's: the one signed in on the phone when it
+/// was read. Signed out by themselves, they take it with them (it is
+/// asked first). Signed out by the server (somewhere else, or because the
+/// sign-in was old), they lose none of it: it stays on the phone
+/// ([untoldOf]) until they sign in again, and is told then. Someone else
+/// who signs in first is not told it, and it is let go ([remember]).
 class Outbox {
   new(this._store);
 
   final AppStore _store;
+
+  /// Whose what is held is. Null: nothing was ever held for anyone, or an
+  /// app before this one kept it and did not say.
+  String? _reader;
 
   /// In order: (fic, chapter, re-read, when). When is null only for what
   /// an older app kept.
@@ -48,6 +59,7 @@ class Outbox {
     if (kept == null) return;
     try {
       final json = jsonDecode(kept) as Map<String, dynamic>;
+      _reader = json['reader'] as String?;
       for (final each in json['reached'] as List? ?? const []) {
         final m = each as Map<String, dynamic>;
         final at = m['at'] as String?;
@@ -72,9 +84,39 @@ class Outbox {
       }
     } on Object {
       // (What cannot be read is as good as not kept.)
-      _reached.clear();
-      _places.clear();
-      _known.clear();
+      _letGo();
+    }
+  }
+
+  void _letGo() {
+    _reader = null;
+    _reached.clear();
+    _places.clear();
+    _known.clear();
+  }
+
+  /// What stays on the phone of what was [kept] there when the server ends
+  /// the reader's sign-in: what they read and have not told it, with whose
+  /// it is. Not what the hoard said of the fics downloaded: the downloads
+  /// go with the sign-in. Null when nothing is untold, or when it is not
+  /// known whose it is (nobody could be told it).
+  static String? untoldOf(String? kept) {
+    if (kept == null) return null;
+    try {
+      final json = jsonDecode(kept) as Map<String, dynamic>;
+      final reader = json['reader'];
+      final reached = json['reached'] as List? ?? const [];
+      final places = json['places'] as List? ?? const [];
+      if (reader is! String || (reached.isEmpty && places.isEmpty)) {
+        return null;
+      }
+      return jsonEncode({
+        'reader': reader,
+        'reached': reached,
+        'places': places,
+      });
+    } on Object {
+      return null;
     }
   }
 
@@ -86,18 +128,16 @@ class Outbox {
   /// was is signed out, or the device is disconnected from their server.
   Future<void> clear() {
     _loaded = true;
-    _reached.clear();
-    _places.clear();
-    _known.clear();
+    _letGo();
     return _save();
   }
 
-  /// Reads what the phone keeps again when next needed: it holds another
-  /// reader's now (connecting back to a server put theirs back).
+  /// Reads what the phone keeps again when next needed: it is not what
+  /// was read from it before (connecting back to a server put its
+  /// reader's back; the server ended the reader's sign-in, and only what
+  /// they had not told it was left).
   void reread() {
-    _reached.clear();
-    _places.clear();
-    _known.clear();
+    _letGo();
     _loaded = false;
   }
 
@@ -106,6 +146,7 @@ class Outbox {
     _reached.isEmpty && _places.isEmpty && _known.isEmpty
         ? null
         : jsonEncode({
+            'reader': ?_reader,
             'reached': [
               for (final (fic, chapter, reread, at) in _reached)
                 {
@@ -132,13 +173,21 @@ class Outbox {
   );
 
   /// Remembers what the hoard says now ([entries]) of the fics [kept] on
-  /// the phone.
-  Future<void> remember(Iterable<Entry> entries, bool Function(WorkId) kept) =>
-      _change(() {
-        for (final entry in entries) {
-          if (kept(entry.work.id)) _known[entry.work.id] = entry;
-        }
-      });
+  /// the phone, for [reader], who is signed in: what is held from here on
+  /// is theirs. What was held for someone else is let go first, untold:
+  /// the server signed them out before it could be told, and it is not
+  /// this reader's to tell.
+  Future<void> remember(
+    String reader,
+    Iterable<Entry> entries,
+    bool Function(WorkId) kept,
+  ) => _change(() {
+    if (_reader != null && _reader != reader) _letGo();
+    _reader = reader;
+    for (final entry in entries) {
+      if (kept(entry.work.id)) _known[entry.work.id] = entry;
+    }
+  });
 
   /// Forgets what was kept of [fic]: its download is gone.
   Future<void> forget(WorkId fic) => _change(() => _known.remove(fic));

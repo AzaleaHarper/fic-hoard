@@ -390,8 +390,10 @@ class _FicHoardAppState extends State<FicHoardApp> {
   );
 
   /// What was read offline and not yet told the server is one reader's
-  /// own: it goes when they are signed out, as the rest of what is theirs
-  /// does (downloads are forgotten by the session itself, see main).
+  /// own: it goes when they sign out, as the rest of what is theirs does
+  /// (downloads are forgotten by the session itself, see main). Signed
+  /// out by the server, they keep it: the session leaves it on the phone,
+  /// and it is read from there again.
   late final VoidCallback _unforget;
   late final VoidCallback _unreread;
 
@@ -449,8 +451,12 @@ class _FicHoardAppState extends State<FicHoardApp> {
     // A confirmation belongs to the screen it was earned on: it goes when
     // the reader goes elsewhere.
     _router.routeInformationProvider.addListener(_went);
-    _unforget = widget.session.alsoForget(() async {
-      await _outbox?.clear();
+    _unforget = widget.session.alsoForget(({required byServer}) async {
+      if (byServer) {
+        _outbox?.reread();
+      } else {
+        await _outbox?.clear();
+      }
     });
     _unreread = widget.session.alsoReread(() => _outbox?.reread());
     // A link to a fic's page opened with the app, to start it or while it
