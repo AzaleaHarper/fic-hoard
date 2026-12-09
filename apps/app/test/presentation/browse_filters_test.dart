@@ -202,6 +202,49 @@ void main() {
     expect(find.text('Characters'), findsNothing);
   });
 
+  testWidgets('with a keyboard: the two boxes for words are the only stops '
+      'there, with nothing unseen to stop on before them; leaving them '
+      'searches for what was typed', (tester) async {
+    await browse(tester);
+    await openFilters(tester);
+
+    // Where the keyboard is: the box, or the chip, it is in.
+    String? at() {
+      final context = FocusManager.instance.primaryFocus?.context;
+      final box = context?.findAncestorWidgetOfExactType<TextField>();
+      final chip = context?.findAncestorWidgetOfExactType<FilterChip>();
+      final tick = context?.findAncestorWidgetOfExactType<CheckboxListTile>();
+      return box?.decoration?.labelText ??
+          (chip?.label as Text?)?.data ??
+          (tick?.title as Text?)?.data;
+    }
+
+    await reveal(tester, find.widgetWithText(TextField, 'From'));
+    await tester.tap(find.widgetWithText(TextField, 'From'));
+    await tester.pumpAndSettle();
+    expect(at(), 'From');
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+    expect(at(), 'Creator Chose Not To Use Archive Warnings');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(at(), 'From');
+    tester.testTextInput.enterText('10k');
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(at(), 'To');
+    expect(line(tester), '');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(at(), 'Complete only');
+    expect(line(tester), 'words>10k');
+  });
+
   testWidgets('a name not offered can be typed and chosen; words, complete '
       'only and a language are written too; "Clear filters" takes them all '
       'away', (tester) async {

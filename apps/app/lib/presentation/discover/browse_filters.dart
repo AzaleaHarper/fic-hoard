@@ -256,6 +256,11 @@ class _BrowseFiltersState extends State<BrowseFilters> {
           words.filterWords,
           Focus(
             focusNode: _wordsFocus,
+            // (Only watched: around the two boxes it is nothing to stop
+            // on with the keyboard, and nothing to a screen reader.)
+            canRequestFocus: false,
+            skipTraversal: true,
+            includeSemantics: false,
             // Left: what is in the boxes is searched for.
             onFocusChange: (focused) {
               if (!focused) _words();
