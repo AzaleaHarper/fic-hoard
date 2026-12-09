@@ -1901,6 +1901,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get codeShown => 'Your connection code. It is not shown again.';
 
   @override
+  String get codeBox => 'Connection code';
+
+  @override
   String get codeCopy => 'Copy code';
 
   @override
@@ -1970,6 +1973,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inviteShown => 'Send this link. It is not shown again.';
+
+  @override
+  String get inviteBox => 'Invite link';
 
   @override
   String get inviteCopy => 'Copy link';
@@ -2298,6 +2304,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String tokenShown(String name) {
     return 'Copy the token for \"$name\" now. It is not shown again.';
+  }
+
+  @override
+  String tokenBox(String name) {
+    return 'Token for \"$name\"';
   }
 
   @override

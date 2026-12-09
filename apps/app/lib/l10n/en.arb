@@ -1221,6 +1221,7 @@
   "scriptInstall": "Install the Fic Hoard script",
   "scriptStep3": "3. Create a connection code here, open any fic page, choose Connect in the Fic Hoard panel, and paste it.",
   "codeShown": "Your connection code. It is not shown again.",
+  "codeBox": "Connection code",
   "codeCopy": "Copy code",
   "codeCopied": "Code copied.",
   "codeCreate": "Create connection code",
@@ -1243,6 +1244,7 @@
   "invitesClosed": "Invites are only needed while sign-up is by invite. Right now this server takes no new accounts.",
   "invitesAnswer": "You answer for the people you invite: if you are removed for misuse, they can be too.",
   "inviteShown": "Send this link. It is not shown again.",
+  "inviteBox": "Invite link",
   "inviteCopy": "Copy link",
   "inviteCopied": "Link copied.",
   "inviteNote": "Who is it for? (optional)",
@@ -1360,6 +1362,8 @@
     }
   },
   "tokenShown": "Copy the token for \"{name}\" now. It is not shown again.",
+  "tokenBox": "Token for \"{name}\"",
+  "@tokenBox": {"placeholders": {"name": {"type": "String"}}},
   "@tokenShown": {
     "placeholders": {
       "name": {

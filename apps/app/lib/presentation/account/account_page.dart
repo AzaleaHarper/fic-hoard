@@ -299,7 +299,7 @@ class _AccountPageState extends State<AccountPage> with Visits {
               Notice(
                 children: [
                   Text(words.codeShown),
-                  Secret(newCode),
+                  Secret(newCode, name: words.codeBox),
                   FilledButton(
                     onPressed: () => _copy(newCode, words.codeCopied),
                     child: Text(words.codeCopy),
@@ -327,7 +327,7 @@ class _AccountPageState extends State<AccountPage> with Visits {
               Notice(
                 children: [
                   Text(words.tokenShown(newToken.name)),
-                  Secret(newToken.token),
+                  Secret(newToken.token, name: words.tokenBox(newToken.name)),
                   FilledButton(
                     onPressed: () => _copy(newToken.token, words.tokenCopied),
                     child: Text(words.tokenCopy),
@@ -409,7 +409,10 @@ class _AccountPageState extends State<AccountPage> with Visits {
                 Notice(
                   children: [
                     Text(words.inviteShown),
-                    Secret('${mine.inviteLink(newInvite)}'),
+                    Secret(
+                      '${mine.inviteLink(newInvite)}',
+                      name: words.inviteBox,
+                    ),
                     Quiet(words.inviteCodeAlone(newInvite.code)),
                     const SizedBox(height: 8),
                     FilledButton(

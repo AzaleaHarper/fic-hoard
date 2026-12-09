@@ -2512,6 +2512,12 @@ abstract class AppLocalizations {
   /// **'Your connection code. It is not shown again.'**
   String get codeShown;
 
+  /// No description provided for @codeBox.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection code'**
+  String get codeBox;
+
   /// No description provided for @codeCopy.
   ///
   /// In en, this message translates to:
@@ -2643,6 +2649,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Send this link. It is not shown again.'**
   String get inviteShown;
+
+  /// No description provided for @inviteBox.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite link'**
+  String get inviteBox;
 
   /// No description provided for @inviteCopy.
   ///
@@ -3159,6 +3171,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copy the token for \"{name}\" now. It is not shown again.'**
   String tokenShown(String name);
+
+  /// No description provided for @tokenBox.
+  ///
+  /// In en, this message translates to:
+  /// **'Token for \"{name}\"'**
+  String tokenBox(String name);
 
   /// No description provided for @tokenLastUsed.
   ///

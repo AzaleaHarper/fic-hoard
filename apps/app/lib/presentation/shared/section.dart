@@ -116,9 +116,13 @@ class Listed extends StatelessWidget {
 /// own. One press on it selects all of it, ready to copy; it never runs
 /// off the screen.
 class Secret extends StatefulWidget {
-  const new(this.text, {super.key});
+  const new(this.text, {required this.name, super.key});
 
   final String text;
+
+  /// What is in the box, for someone who is read its letters one by one
+  /// and does not see what is written over it.
+  final String name;
 
   @override
   State<Secret> createState() => _SecretState();
@@ -142,23 +146,27 @@ class _SecretState extends State<Secret> {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
-    child: TextField(
-      controller: _shown,
-      // Shown, not typed into: no keyboard comes up for it.
-      readOnly: true,
-      maxLines: null,
-      onTap: () => _shown.selection = TextSelection(
-        baseOffset: 0,
-        extentOffset: _shown.text.length,
-      ),
-      style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
-      decoration: const InputDecoration(
-        isDense: true,
-        // (Filled as every box is: lighter than the notice it is in.)
-        filled: true,
-        contentPadding: EdgeInsets.all(10),
-        border: _plain,
-        enabledBorder: _plain,
+    child: Semantics(
+      container: true,
+      label: widget.name,
+      child: TextField(
+        controller: _shown,
+        // Shown, not typed into: no keyboard comes up for it.
+        readOnly: true,
+        maxLines: null,
+        onTap: () => _shown.selection = TextSelection(
+          baseOffset: 0,
+          extentOffset: _shown.text.length,
+        ),
+        style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
+        decoration: const InputDecoration(
+          isDense: true,
+          // (Filled as every box is: lighter than the notice it is in.)
+          filled: true,
+          contentPadding: EdgeInsets.all(10),
+          border: _plain,
+          enabledBorder: _plain,
+        ),
       ),
     ),
   );

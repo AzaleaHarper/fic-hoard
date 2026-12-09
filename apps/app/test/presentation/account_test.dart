@@ -269,6 +269,14 @@ void main() {
       );
       final code = tester.widget<Secret>(box).text;
       expect(find.text(code), findsOneWidget);
+      // A screen reader is told what the box holds, not only its letters.
+      expect(
+        find.descendant(
+          of: box,
+          matching: find.bySemanticsLabel('Connection code'),
+        ),
+        findsOneWidget,
+      );
       // One press on it selects all of it, ready to copy; no keyboard
       // comes up for it.
       TextField field() => tester.widget<TextField>(
