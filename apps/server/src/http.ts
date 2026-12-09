@@ -34,7 +34,8 @@ interface Route<U> {
   handler: Handler<U>;
 }
 
-const MAX_BODY = 256 * 1024;
+/** The longest request body taken, in characters. (docs/API.md says it too: a test holds the two together.) */
+export const MAX_BODY = 256 * 1024;
 
 const CORS = {
   // The API is authenticated by bearer token only (no cookies), so any origin may call it.

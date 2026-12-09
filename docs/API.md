@@ -21,9 +21,9 @@ e-reader or another tool. There is no second, private interface.
   again. Besides the limits on signing in and up, each account may make
   240 writes a minute (adding, progress, places, steering, imports,
   observations) and 60 searches or recommendation pages a minute. A
-  request body over 1 MB is refused with `413`.
+  request body over 256 KB is refused with `413`.
 - Limits: a list of tags holds at most 300 names of at most 200 characters
-  each; `limit` on lists is 1 to 100; dates are real calendar days, at most
+  each; `limit` on lists is 1 to 50 (more is answered as 50); dates are real calendar days, at most
   a day ahead (a site's own time zone); a time is an ISO 8601 UTC time
   (`2026-01-02T03:04:05Z`).
 - Only what describes a fic is accepted: its details and the author's

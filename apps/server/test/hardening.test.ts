@@ -1,14 +1,15 @@
 /** What a hostile or merely unlucky client can send: found by a review of the whole server, 2026-12. */
 import assert from 'node:assert/strict';
 import { randomBytes, scryptSync } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
-import { createApp } from '../src/app.ts';
+import { MOST_LISTED, createApp } from '../src/app.ts';
 import type { SignupMode } from '../src/app.ts';
 import { SCRYPT, createInvite } from '../src/auth.ts';
 import { openDb } from '../src/db.ts';
-import { RateLimiter } from '../src/http.ts';
+import { MAX_BODY, RateLimiter } from '../src/http.ts';
 import { clientAddress, listen } from '../src/serve.ts';
 
 const DAY = 86_400_000;
@@ -97,6 +98,17 @@ test('rate limits: a flood of other keys does not wipe a guesser\'s count', () =
   for (let i = 0; i < 4; i++) try { l.hit('guesser', 0); } catch { /* now over the limit */ }
   for (let i = 0; i <= RateLimiter.MAX_KEYS + 10; i++) l.hit(`junk${i}`, 1);
   assert.throws(() => l.hit('guesser', 2), /Too many/);
+});
+
+test('limits: a body too long is refused, a list is no longer than asked for at most, and the API doc says both as they are', async () => {
+  const s = setup();
+  const me = await s.signUp('reader');
+  const long = { work: AO3, note: 'x'.repeat(MAX_BODY) };
+  assert.equal((await s.call('PUT', '/v1/library', long, me)).status, 413);
+  assert.equal((await s.call('PUT', '/v1/library', { work: AO3 }, me)).status, 200);
+  const doc = readFileSync(new URL('../../../docs/API.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(doc.includes(`request body over ${MAX_BODY / 1024} KB is refused with \`413\``), 'the body limit');
+  assert.ok(doc.includes(`\`limit\` on lists is 1 to ${MOST_LISTED} (more is answered as ${MOST_LISTED})`), 'the list limit');
 });
 
 test('sign-in: guesses are counted per address across accounts, and per account across addresses', async () => {
@@ -289,6 +301,21 @@ test('catalogue: a report that says less does not erase what was known', async (
   // Saying "the writer does not know how many chapters" is saying something.
   await s.call('POST', '/v1/observations', { works: [meta({ chaptersPlanned: null })] }, t);
   assert.equal((await s.call('GET', '/v1/library/ao3/1234', undefined, t)).body.work.chaptersPlanned, null);
+});
+
+test('catalogue: an author named again without their page keeps the page', async () => {
+  const s = setup();
+  const t = await s.signUp();
+  const page = 'https://archiveofourown.org/users/someone/pseuds/someone';
+  await s.call('PUT', '/v1/library', { work: AO3, meta: meta({ authors: [{ name: 'someone', url: page }, { name: 'a co-writer' }] }) }, t);
+  const authors = async () => (await s.call('GET', '/v1/library/ao3/1234', undefined, t)).body.work.meta.authors;
+  // An e-reader bridge: names only, and one it has that the site's page did not.
+  await s.call('POST', '/v1/observations', { works: [meta({ authors: [{ name: 'someone' }, { name: 'a third' }] })] }, t);
+  assert.deepEqual(await authors(), [{ name: 'someone', url: page }, { name: 'a third' }]);
+  // A page given is the page: it is never the held one that wins.
+  const moved = 'https://archiveofourown.org/users/someone/pseuds/renamed';
+  await s.call('POST', '/v1/observations', { works: [meta({ authors: [{ name: 'someone', url: moved }] })] }, t);
+  assert.deepEqual(await authors(), [{ name: 'someone', url: moved }]);
 });
 
 test('a fic shelved as Finished before its length was known counts as read once it is known', async () => {

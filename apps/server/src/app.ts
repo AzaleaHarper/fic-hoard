@@ -436,7 +436,7 @@ export function createApp(opts: AppOptions) {
       complete: complete === null || complete === '' ? undefined : complete === '1',
       sort: sort ? oneOf(sort, 'sort', SORTS) : undefined,
       hideMine: q.get('hideMine') === '1',
-      limit: page(q.get('limit'), 20, 1, 50),
+      limit: page(q.get('limit'), 20, 1, MOST_LISTED),
       offset: page(q.get('offset'), 0, 0, 1_000_000),
     });
   });
@@ -450,7 +450,7 @@ export function createApp(opts: AppOptions) {
         kind: oneOf(q.get('kind') ?? '', 'kind', ['character', 'relationship', 'tag', 'category', 'warning'] as const),
         fandom: q.get('fandom') || undefined,
         q: q.get('q') ?? undefined,
-        limit: page(q.get('limit'), 12, 1, 50),
+        limit: page(q.get('limit'), 12, 1, MOST_LISTED),
       }),
     };
   });
@@ -459,7 +459,7 @@ export function createApp(opts: AppOptions) {
     searches(user);
     const complete = url.searchParams.get('complete');
     return recommend(db, user.id, {
-      limit: page(url.searchParams.get('limit'), 20, 1, 50),
+      limit: page(url.searchParams.get('limit'), 20, 1, MOST_LISTED),
       offset: page(url.searchParams.get('offset'), 0, 0, 1_000_000),
       complete: complete === null || complete === '' ? undefined : complete === '1',
     });
@@ -515,6 +515,9 @@ export function createApp(opts: AppOptions) {
 }
 
 /** A whole number from a query string, kept inside its range ("1.5", "Infinity" and "x" are not errors, only wrong). */
+/** The most a list answers with at a time, whatever `limit` asks for. (docs/API.md says it too: a test holds the two together.) */
+export const MOST_LISTED = 50;
+
 function page(given: string | null, fallback: number, min: number, max: number): number {
   const n = Math.trunc(Number(given));
   return Number.isFinite(n) && given !== null && given !== '' ? Math.min(max, Math.max(min, n)) : fallback;

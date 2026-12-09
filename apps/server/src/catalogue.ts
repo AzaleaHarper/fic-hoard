@@ -65,6 +65,12 @@ export function observe(db: Db, meta: WorkMeta, now: string): WorkRow {
   for (const k of ['authors', 'fandoms', 'relationships', 'characters', 'tags', 'warnings', 'categories', 'series'] as const) {
     if (!meta[k]?.length && held[k]?.length) (keep as Record<string, unknown>)[k] = held[k];
   }
+  // An author named again without their page (an e-reader bridge knows names only) keeps the
+  // page held for that name: the same writer, seen from further away.
+  const pages = new Map((held.authors ?? []).flatMap((a) => (a.url ? [[a.name, a.url] as const] : [])));
+  if (pages.size && meta.authors.some((a) => !a.url && pages.has(a.name))) {
+    keep.authors = meta.authors.map((a) => (a.url || !pages.has(a.name) ? a : { ...a, url: pages.get(a.name) }));
+  }
   if (heldDate && !meta.updatedAt) {
     for (const k of ['chaptersPosted', 'chaptersPlanned', 'words', 'wordsRounded'] as const) {
       if (held[k] !== undefined) (keep as Record<string, unknown>)[k] = held[k];
