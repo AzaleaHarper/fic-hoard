@@ -40,6 +40,7 @@ function isComplete(posted: number | undefined, planned: number | null | undefin
 
 export const ao3: SiteAdapter = {
   site: 'ao3',
+  name: 'Archive of Our Own',
 
   ownsUrl(url) {
     try {

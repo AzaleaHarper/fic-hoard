@@ -11,7 +11,7 @@
 import { safeHtml, siteOf } from '@fic-hoard/core';
 import type { FandomListed, SiteAdapter, WorkMeta } from '@fic-hoard/core';
 import { goTo, through } from './place.ts';
-import { MARK_CSS } from './ui.ts';
+import { hoardName, makeMark, markBy, putMark } from './ui.ts';
 import { SHELF } from './words.ts';
 
 /** How the app describes a hoarded fic when it asks for marks to be drawn. */
@@ -132,27 +132,22 @@ export function makePageReader(doc: Document) {
     mark(json: string): number {
       if (seen.kind !== 'listing') return 0;
       const mine = JSON.parse(json) as Record<string, Mark>;
-      if (!doc.getElementById('fichoard-mark-style')) {
-        const style = doc.createElement('style');
-        style.id = 'fichoard-mark-style';
-        style.textContent = MARK_CSS;
-        doc.head.append(style);
-      }
       let drawn = 0;
+      const titles = new Map(seen.works.map((work) => [work.siteWorkId, work.title]));
       for (const { siteWorkId, anchor } of seen.adapter.listingAnchors(doc)) {
-        anchor.querySelector('.fichoard-mark')?.remove();
+        markBy(anchor)?.remove();
         const e = mine[siteWorkId];
         if (e) {
           const span = doc.createElement('span');
-          span.className = `fichoard-mark${e.newChapters > 0 ? ' new' : ''}`;
+          if (e.newChapters > 0) span.className = 'new';
           span.textContent = `${SHELF[e.status] ?? e.status}${e.lastChapter > 0 ? ` · ch ${e.lastChapter}/${e.chaptersPosted ?? '?'}` : ''}${e.newChapters > 0 ? ` · ${e.newChapters} new` : ''}`;
           span.title = 'In your Fic Hoard';
-          anchor.append(span);
+          putMark(anchor, makeMark(doc, span));
         } else {
           const button = doc.createElement('button');
           button.type = 'button';
-          button.className = 'fichoard-mark';
           button.textContent = '+ Hoard';
+          button.setAttribute('aria-label', hoardName(titles.get(siteWorkId)));
           button.title = 'Hoard it: it goes on your To read shelf';
           button.addEventListener('click', (ev) => {
             ev.preventDefault();
@@ -162,7 +157,7 @@ export function makePageReader(doc: Document) {
             button.textContent = 'Hoarding…';
             wanted.push(siteWorkId);
           });
-          anchor.append(button);
+          putMark(anchor, makeMark(doc, button));
         }
         drawn++;
       }

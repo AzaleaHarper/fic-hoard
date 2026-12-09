@@ -102,8 +102,21 @@ async function press(label: string): Promise<void> {
   await site.mouse.click(at!.x, at!.y);
 }
 
-/** What stands beside each fic of a list: `BUTTON:+ Hoard`, or `SPAN:` and the shelf it is on. */
-const marks = (): Promise<string[]> => site.evaluate(`[...document.querySelectorAll('.fichoard-mark')].map((e) => e.tagName + ':' + e.textContent)`) as Promise<string[]>;
+/**
+ * What stands beside each fic of a list: `BUTTON:+ Hoard`, or `SPAN:` and the shelf it is on. Each mark keeps what it says in
+ * a shadow root of its own: looked into here because these tests have them made open (in use they are closed to the page).
+ */
+const marks = (): Promise<string[]> =>
+  site.evaluate(`[...document.querySelectorAll('.fichoard-mark')].map((e) => { const said = e.shadowRoot.querySelector('.mark'); return said.tagName + ':' + said.textContent; })`) as Promise<string[]>;
+/** A press on the first "+ Hoard" that a script on the page makes up: not the reader's. */
+const MADE_UP_PRESS = `[...document.querySelectorAll('.fichoard-mark')].map((e) => e.shadowRoot.querySelector('button')).find((b) => b).click()`;
+/** The "+ Hoard" buttons, for a real press. */
+const hoardButtons = () => site.locator('.fichoard-mark button');
+/**
+ * Makes every shadow root on the page an open one, before the app's page reader is put in: that script runs as part of the
+ * page, with no say in how it is started, and its marks are looked into here the way a page set on it could.
+ */
+const OPEN_ROOTS = `(() => { const real = Element.prototype.attachShadow; Element.prototype.attachShadow = function (init) { return real.call(this, { ...init, mode: 'open' }); }; })()`;
 const left = (): Promise<string | undefined> => site.evaluate(`window.__left`) as Promise<string | undefined>;
 
 /**
@@ -208,12 +221,12 @@ test('a listing offers "+ Hoard" on each fic not in the hoard; pressed by the re
   await says('0 of the 2 fics');
 
   // Pressed by a script on the page, not by the reader: nothing is added.
-  await site.evaluate(`document.querySelector('button.fichoard-mark').click()`);
+  await site.evaluate(MADE_UP_PRESS);
   await quiet();
   expect(await marks()).toEqual(['BUTTON:+ Hoard', 'BUTTON:+ Hoard']);
   expect((await hoard.api('GET', '/library')).entries.map((e: any) => e.work.siteWorkId)).not.toContain('111');
 
-  await site.locator('button.fichoard-mark').first().click();
+  await hoardButtons().first().click();
   await expect.poll(marks).toEqual(['SPAN:To read', 'BUTTON:+ Hoard']);
   await says('1 of the 2 fics');
   // The fic arrives with its details from the listing.
@@ -329,11 +342,58 @@ test('FanFiction.Net: a listing shows the shelf of a fic already hoarded, gives 
   await inject('https://www.fanfiction.net/u/1/someone', true);
   await expect.poll(marks).toEqual(['SPAN:To read', 'BUTTON:+ Hoard']);
   await expect.poll(async () => (await held('ffn', '555')).work.title, { message: 'the fic to gain its details from the listing' }).toBe('A Favourite');
+  // Here the title is a link. A mark stands after it, not inside it: inside, a screen reader reads the mark out as part of the
+  // title, and a button there is a thing to press inside another. The button is named for its fic.
+  const where = () => site.evaluate(`[...document.querySelectorAll('.fichoard-mark')].map((e) => [e.closest('a') === null, e.previousElementSibling?.className])`);
+  expect(await where()).toEqual([[true, 'stitle'], [true, 'stitle']]);
+  expect(await site.evaluate(`[...document.querySelectorAll('a.stitle')].map((a) => a.textContent)`)).toEqual(['A Favourite', 'Single']);
+  expect(await hoardButtons().getAttribute('aria-label')).toBe('+ Hoard: Single');
 
-  await site.locator('button.fichoard-mark').first().click();
+  await hoardButtons().first().click();
   await expect.poll(marks).toEqual(['SPAN:To read', 'SPAN:To read']);
+  expect(await where()).toEqual([[true, 'stitle'], [true, 'stitle']]);
   const added = await held('ffn', '666');
   expect([added.work.title, added.work.language, added.work.meta.language]).toEqual(['Single', undefined, 'Spanish']);
+});
+
+test('in use, what a mark says is closed to the page: a hoarded fic and one that is not look the same to the site\'s scripts, and a press still hoards', async () => {
+  // (One of the two listed is hoarded and being read; the other, hoarded by the test before this one, is not any more.)
+  await hoard.api('PUT', '/library', { work: { site: 'ffn', siteWorkId: '555' } });
+  await hoard.api('POST', '/progress', { work: { site: 'ffn', siteWorkId: '555' }, chapter: 3 });
+  await hoard.api('DELETE', '/library/ffn/666');
+  const hoarded = async () => (await hoard.api('GET', '/library')).entries.map((e: any) => `${e.work.site}/${e.work.siteWorkId}`);
+  expect(await hoarded()).not.toContain('ffn/666');
+  await open('ffn-listing.html');
+  // (Started as the script starts itself: nothing made open for a test.)
+  await inject('https://www.fanfiction.net/u/1/someone', true, '{ dwellMs: 300, retryMs: 600, stillMs: 200 }');
+  const seen = () => site.evaluate(`[...document.querySelectorAll('.fichoard-mark')].map((e) => [e.outerHTML, e.shadowRoot === null, e.textContent, e.innerText])`);
+  await expect.poll(async () => ((await seen()) as unknown[]).length, { message: 'both fics to be marked' }).toBe(2);
+  const mark = ['<span class="fichoard-mark"></span>', true, '', ''];
+  expect(await seen()).toEqual([mark, mark]);
+  // Nothing of it is written into the page beside the marks either: no shelf, no chapter, no style sheet naming them.
+  expect(await site.evaluate(`[document.body.innerText.includes('Hoard'), /Reading|To read|ch 3/.test(document.body.innerText), document.getElementById('fichoard-mark-style')]`)).toEqual([false, false, null]);
+
+  // The reader's own press, where the second mark is, hoards that fic.
+  const at = (await site.evaluate(`(() => { const r = document.querySelectorAll('.fichoard-mark')[1].getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`)) as { x: number; y: number };
+  await site.mouse.click(at.x, at.y);
+  await expect.poll(hoarded, { message: 'the second fic to be hoarded' }).toContain('ffn/666');
+  expect(await seen()).toEqual([mark, mark]);
+});
+
+test('the panel is a named part of the page that tells only its message as it changes, and it never covers most of the window', async () => {
+  await open('ao3-listing.html');
+  await inject('https://archiveofourown.org/tags/Example/works', true);
+  await says('of the 2 fics');
+  const box = await panel<Record<string, string | null>>(`const box = root.querySelector('.box'); const msg = root.querySelector('.msg');
+    return { role: box.getAttribute('role'), name: box.getAttribute('aria-label'), lang: box.lang, told: msg.getAttribute('role'), scrolls: getComputedStyle(box).overflowY };`);
+  expect(box).toEqual({ role: 'region', name: 'Fic Hoard', lang: 'en', told: 'status', scrolls: 'auto' });
+  // In a window made very short (a page magnified four times over), the panel takes two fifths of it at most, and what does not
+  // fit is scrolled to inside it.
+  const before = site.viewportSize()!;
+  await site.setViewportSize({ width: 320, height: 256 });
+  const tall = await panel<{ box: number; window: number }>(`return { box: root.querySelector('.box').getBoundingClientRect().height, window: innerHeight };`);
+  expect(tall!.box).toBeLessThanOrEqual(tall!.window * 0.4 + 1);
+  await site.setViewportSize(before);
 });
 
 // --- AO3's chapter list -------------------------------------------------------------------
@@ -400,6 +460,7 @@ test('the app\'s page reader says what fic page this is, where the screen is in 
 test('on a listing it reports every fic, and a "+ Hoard" pressed by the reader only leaves a note for the app, once', async () => {
   const at = 'https://archiveofourown.org/tags/Example/works';
   await open('ao3-listing.html');
+  await site.evaluate(OPEN_ROOTS);
   await site.evaluate(PAGE_READER);
   let shown = await ask(at);
   expect([shown.kind, shown.works.length, shown.wanted.length]).toEqual(['listing', 2, 0]);
@@ -408,10 +469,10 @@ test('on a listing it reports every fic, and a "+ Hoard" pressed by the reader o
   expect(await marks()).toEqual(['BUTTON:+ Hoard', 'BUTTON:+ Hoard']);
 
   // Pressed by a script on the page: no note.
-  await site.evaluate(`document.querySelector('button.fichoard-mark').click()`);
+  await site.evaluate(MADE_UP_PRESS);
   expect((await ask(at)).wanted).toEqual([]);
 
-  await site.locator('button.fichoard-mark').first().click();
+  await hoardButtons().first().click();
   shown = await ask(at);
   expect(shown.wanted).toEqual(['111']);
   expect((await ask(at)).wanted).toEqual([]);

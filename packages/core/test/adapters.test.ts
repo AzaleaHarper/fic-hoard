@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parseHTML } from 'linkedom';
 import { adapterFor, ao3, ffn, resolve, safeHtml, siteOf, summariseUpdate } from '../src/index.ts';
-import { parseInfoLine } from '../src/adapters/ffn.ts';
+import { parseInfoLine, parseMobileInfo } from '../src/adapters/ffn.ts';
 
 function doc(name: string): Document {
   const html = readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
@@ -290,6 +290,26 @@ test('ffn: the phone site, listing page', () => {
   assert.deepEqual(works[0]!.characters, ['Ada E.', 'Bea S.', 'Cy O.']);
   assert.deepEqual(ffn.listingAnchors(page).map((a) => [a.siteWorkId, a.anchor.textContent]), [['555', 'First Phone Story'], ['666', 'Second Phone Story']]);
   assert.equal(ffn.chapterEnd(page), null);
+});
+
+test('ffn: the phone site, a list of more than one fandom (a search, Just In)', () => {
+  // Each fic names its fandom first there; a fandom's own page (above) does not.
+  const works = ffn.parseListing(doc('ffn-m-search.html'), 'https://m.fanfiction.net/search/?keywords=phone+story&type=story');
+  assert.deepEqual(works.map((w) => [w.siteWorkId, w.title, w.fandoms, w.rating, w.language, w.tags, w.characters, w.chaptersPosted, w.words, w.complete]), [
+    ['701', 'Phone Story the First', ['Example Fandom'], 'K+', 'English', ['Friendship', 'Drama'], ['Ada E.', 'Bea S.'], 4, 2000, false],
+    // A crossover carries the mark, and names two. (A character can be named like a rating.)
+    ['702', 'Two Worlds', ['Example Fandom', 'Other Example'], 'M', 'English', ['Adventure', 'Supernatural'], ['Cy O.', 'M'], 9, 19000, false],
+    // A fandom can be named like a rating too: the rating is the one the language follows.
+    ['703', 'A Letter', ['K'], 'T', 'Spanish', ['Humor'], [], 1, 950, false],
+    // A name with a comma and an "&" in it, on a fic that is no crossover, is one fandom.
+    ['704', 'A Long Name', ['Salt, Smoke & Example'], 'K', 'English', [], [], 2, 1000, true],
+  ]);
+  assert.equal(works[0]!.summary, 'First invented search summary.');
+  assert.deepEqual([works[0]!.updatedAt, works[0]!.publishedAt, works[0]!.likes, works[0]!.follows], ['2024-03-04', '2023-01-02', 17, 13]);
+  // The line by itself.
+  assert.deepEqual(parseMobileInfo('Example Fandom, K+, English, Friendship & Drama, chapters: 4, words: 2k+'), { ...parseMobileInfo('K+, English, Friendship & Drama, chapters: 4, words: 2k+'), fandom: 'Example Fandom' });
+  assert.equal(parseMobileInfo('Rated: T, English, Adventure & Family, [A, B] C, Words: 39k+').fandom, undefined);
+  assert.equal(parseMobileInfo('T, English, chapters: 7').fandom, undefined);
 });
 
 test('reader view: chapter text comes out as formatting only', () => {

@@ -11,6 +11,8 @@ import { absUrl, clean, own, ownAll, parseCount, unixToIsoDate } from '../util.t
  */
 export interface Forum {
   site: SiteId;
+  /** The forum's own name. */
+  name: string;
   /** `https://forums.example.com`, no trailing slash. */
   origin: string;
   /** Every host name the forum answers on. */
@@ -111,7 +113,7 @@ function rowUpdated(row: Element): string | undefined {
 }
 
 export function xenforo(forum: Forum): SiteAdapter {
-  const { site, origin, hosts } = forum;
+  const { site, name, origin, hosts } = forum;
   const ref = (id: string): WorkRef => ({ site, siteWorkId: id, url: `${origin}/threads/${id}/` });
   const onForum = (url: string): URL | null => {
     try {
@@ -179,6 +181,7 @@ export function xenforo(forum: Forum): SiteAdapter {
 
   return {
     site,
+    name,
 
     ownsUrl(url) {
       return onForum(url) != null;

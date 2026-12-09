@@ -12,6 +12,7 @@ export interface Action {
 const CSS = `
 :host { all: initial; }
 .box { position: fixed; right: 14px; bottom: 14px; z-index: 2147483000; max-width: min(340px, calc(100vw - 28px));
+  max-height: min(40vh, calc(100vh - 28px)); overflow: auto; box-sizing: border-box;
   font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #ffffff; background: #2a1f45;
   border: 1px solid #ffffff40; border-radius: 12px; box-shadow: 0 6px 24px #0007; padding: 10px 12px; }
 .head { display: flex; align-items: center; gap: 8px; font-weight: 700; }
@@ -45,7 +46,11 @@ export class Panel {
     style.textContent = CSS;
     this.box = doc.createElement('div');
     this.box.className = 'box';
-    this.box.setAttribute('role', 'status');
+    // A part of the page with a name, in English whatever the site's language is. Only what it says is told as it changes
+    // (the message below): with the whole box told, every change read out its name and each of its buttons again.
+    this.box.setAttribute('role', 'region');
+    this.box.setAttribute('aria-label', 'Fic Hoard');
+    this.box.lang = 'en';
     const head = doc.createElement('div');
     head.className = 'head';
     const title = doc.createElement('span');
@@ -58,6 +63,7 @@ export class Panel {
     head.append(title, close);
     this.msg = doc.createElement('div');
     this.msg.className = 'msg';
+    this.msg.setAttribute('role', 'status');
     // (Somewhere for the keyboard to stay when there is nothing left to press.)
     this.msg.tabIndex = -1;
     this.row = doc.createElement('div');
@@ -101,11 +107,54 @@ export class Panel {
   }
 }
 
-/** Styles for the marks added next to titles on listing pages (these sit in the page itself). */
-export const MARK_CSS = `
-.fichoard-mark { display: inline-block; margin-left: 8px; padding: 3px 10px; min-height: 26px; box-sizing: border-box; border-radius: 999px; font: 600 12px/1.5 system-ui, sans-serif;
-  background: #2a1f45; color: #ffffff; border: 1px solid #2a1f45; vertical-align: middle; white-space: nowrap; text-decoration: none; }
-button.fichoard-mark { cursor: pointer; background: #ffffff; color: #2a1f45; }
-button.fichoard-mark:focus-visible { outline: 3px solid #f2b441; outline-offset: 2px; }
-.fichoard-mark.new { background: #237a52; border-color: #237a52; }
+/**
+ * A mark to put by a listed fic. What it says is in a shadow root of its own, closed to the page it sits in: the site's
+ * scripts, and those of whoever advertises there, cannot read which shelf a fic is on or how far it has been read, and cannot
+ * tell a fic that is hoarded from one that is not by anything written on the mark. What they can see is that a mark is there
+ * and how much room it takes. (`open` is for tests, as with the panel.)
+ */
+export function makeMark(doc: Document, inner: HTMLElement, open = false): HTMLElement {
+  const host = doc.createElement('span');
+  host.className = 'fichoard-mark';
+  const root = host.attachShadow({ mode: open ? 'open' : 'closed' });
+  const style = doc.createElement('style');
+  style.textContent = MARK_CSS;
+  inner.classList.add('mark');
+  // (In English, whatever the site's language is.)
+  inner.lang = 'en';
+  root.append(style, inner);
+  return host;
+}
+
+/** The mark drawn by a listed fic before, if there is one: where [putMark] put it. */
+export function markBy(anchor: Element): Element | null {
+  const link = anchor.closest('a');
+  if (!link) return anchor.querySelector('.fichoard-mark');
+  // (One drawn inside the link, by an older script still on the page, counts too.)
+  const next = link.nextElementSibling;
+  return next?.classList.contains('fichoard-mark') ? next : link.querySelector('.fichoard-mark');
+}
+
+/**
+ * Puts a mark by a listed fic, where the site's adapter says its title is. Where that is a link (FanFiction.Net's title is
+ * one), the mark goes after the link, not into it: inside, a screen reader reads it as part of the title, and a button there
+ * is a thing to press inside another, which nothing says which is meant.
+ */
+export function putMark(anchor: Element, mark: Element): void {
+  const link = anchor.closest('a');
+  if (link) link.after(mark);
+  else anchor.append(mark);
+}
+
+/** The "+ Hoard" button's name, to a screen reader going from button to button: which fic it hoards. */
+export const hoardName = (title: string | undefined): string => (title ? `+ Hoard: ${title}` : '+ Hoard');
+
+/** Styles for the marks added next to titles on listing pages: each mark's own, the site's styles and these not touching. */
+const MARK_CSS = `
+:host { all: initial; display: inline-block; margin-left: 8px; vertical-align: middle; }
+.mark { display: inline-block; margin: 0; padding: 3px 10px; min-height: 26px; box-sizing: border-box; border-radius: 999px; font: 600 12px/1.5 system-ui, sans-serif;
+  background: #2a1f45; color: #ffffff; border: 1px solid #2a1f45; white-space: nowrap; text-decoration: none; }
+button.mark { cursor: pointer; background: #ffffff; color: #2a1f45; }
+button.mark:focus-visible { outline: 3px solid #f2b441; outline-offset: 2px; }
+.mark.new { background: #237a52; border-color: #237a52; }
 `;

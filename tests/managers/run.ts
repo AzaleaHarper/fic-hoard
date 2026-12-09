@@ -238,8 +238,11 @@ try {
   // --- 3. connected: the listing is marked, and "+ Hoard" hoards ------------------------------------
   const marks = await driver.waitFor('the listing to be marked', async () => (await driver.js<number>(`return document.querySelectorAll('.fichoard-mark').length`)) >= 2, 20_000).catch(() => false);
   await shot('04-listing-connected');
-  check('once connected, every fic on the listing is marked (the manager kept the connection and made the requests)', marks, { marks: await driver.js(`return [...document.querySelectorAll('.fichoard-mark')].map((e) => e.textContent)`) });
-  await driver.click('button.fichoard-mark');
+  check('once connected, every fic on the listing is marked (the manager kept the connection and made the requests)', marks, { marks: await driver.js(`return document.querySelectorAll('.fichoard-mark').length`) });
+  // What a mark says is closed to the page, and so to this: by a fic not hoarded it is the "+ Hoard" button, and neither of
+  // these two is hoarded. The press lands on the mark, as a reader's does.
+  check('what the marks say is closed to the page', await driver.js<boolean>(`return [...document.querySelectorAll('.fichoard-mark')].every((e) => e.shadowRoot === null && e.textContent === '')`));
+  await driver.click('.fichoard-mark');
   const hoarded = await driver.waitFor('the fic to reach the hoard', async () => (await entryOf('ao3/111')).status === 'to_read', 15_000).catch(() => false);
   check('"+ Hoard" on a listing adds the fic', hoarded, await entryOf('ao3/111'));
 

@@ -41,6 +41,8 @@ interface InfoLine {
   likes?: number;
   follows?: number;
   comments?: number;
+  /** The fandom, where the line names it first: a phone page listing more than one fandom's fics. */
+  fandom?: string;
 }
 
 /** The counts of an info line, only those it gave. */
@@ -84,11 +86,15 @@ function parseWords(value: string | undefined): { words?: number; rounded: boole
   return { words: parseCount(value), rounded: false };
 }
 
+const LABELLED = /^(Rated|Chapters|Words|Reviews|Favs|Follows|Updated|Published|Status|id):\s*(.*)$/i;
+/** A rating as the phone pages' lists write it: the letters alone. */
+const BARE_RATING = /^(K\+?|T|M|MA)$/;
+
 function readFields(fields: string[]): InfoLine {
   const info: InfoLine = { genres: [], characters: [], relationships: [], complete: false };
   let unlabelled = 0;
   for (const f of fields) {
-    const labelled = /^(Rated|Chapters|Words|Reviews|Favs|Follows|Updated|Published|Status|id):\s*(.*)$/i.exec(f);
+    const labelled = LABELLED.exec(f);
     if (labelled) {
       const key = labelled[1]!.toLowerCase();
       const value = labelled[2]!;
@@ -140,6 +146,8 @@ export function parseInfoLine(line: string): InfoLine {
  * commas, leave the rating unlabelled on listings and put characters last:
  *   Rated: T, English, Adventure & Family, [A, B] C, Words: 39k+, Favs: 1, Follows: 1
  *   T, English, Adventure & Family, chapters: 7, words: 39k+, favs: 1, follows: 1, A, B
+ * A list of more than one fandom's fics (a search, Just In) names each fic's fandom first:
+ *   Example Fandom, K+, English, Friendship & Drama, chapters: 4, words: 2k+, favs: 17, A, B
  */
 export function parseMobileInfo(line: string): InfoLine {
   // Split on commas, but not inside a "[A, B]" pairing, and not inside a number ("favs: 1,234").
@@ -158,8 +166,21 @@ export function parseMobileInfo(line: string): InfoLine {
   }
   fields.push(cur);
   const tidy = fields.map(clean).filter(Boolean);
-  if (tidy[0] && /^(K\+?|T|M|MA)$/.test(tidy[0])) tidy[0] = `Rated: ${tidy[0]}`;
-  return readFields(tidy);
+  // Before the first field with a label: the fandom (on some lists), the rating, the language,
+  // the genres. The rating is the last of them that reads as one and has the language after it:
+  // a fandom can be named "K", a language cannot. (Characters, which can be named anything,
+  // come after the labelled fields on these lists.)
+  const firstLabelled = tidy.findIndex((f) => LABELLED.test(f));
+  const head = firstLabelled < 0 ? tidy.length : firstLabelled;
+  let rated = -1;
+  for (let i = 0; i < head - 1; i++) if (BARE_RATING.test(tidy[i]!)) rated = i;
+  if (rated < 0 && tidy[0] && BARE_RATING.test(tidy[0])) rated = 0;
+  if (rated < 0) return readFields(tidy);
+  // (A fandom's name can hold a comma, and was split at it with the rest.)
+  const fandom = tidy.slice(0, rated).join(', ');
+  const info = readFields([`Rated: ${tidy[rated]}`, ...tidy.slice(rated + 1)]);
+  if (fandom) info.fandom = fandom;
+  return info;
 }
 
 /** FFN marks dates as <span data-xutime="unix seconds">; the first is Updated when two are present. */
@@ -201,6 +222,8 @@ function looseText(el: Element, from?: Element | null): string {
 }
 
 const DONE_ICON = 'img[src*="script-attribute-c"]';
+/** The mark a phone page's list puts on a crossover: its fandom is then two, joined by " & ". */
+const CROSSOVER_ICON = 'img[src*="arrow-switch"]';
 
 /** A listed fic's title: the link's own words, without the mark this project draws inside it. */
 function titleOf(link: Element): string {
@@ -281,6 +304,7 @@ function mobileRows(doc: Document): { row: Element; link: Element }[] {
 
 export const ffn: SiteAdapter = {
   site: 'ffn',
+  name: 'FanFiction.Net',
 
   ownsUrl(url) {
     try {
@@ -435,7 +459,10 @@ export const ffn: SiteAdapter = {
       info.complete = !!row.querySelector(DONE_ICON);
       const title = titleOf(link);
       if (!title) continue;
-      const work = buildFrom(p.id, title, author(by, url), fandomsOf(heading), info, labelledDates(gray));
+      // A list of one fandom's fics names it once, at the top; any other names it on each fic.
+      const named = info.fandom;
+      const fandoms = !named ? fandomsOf(heading) : row.querySelector(CROSSOVER_ICON) ? named.split(' & ').map(clean).filter(Boolean) : [named];
+      const work = buildFrom(p.id, title, author(by, url), fandoms, info, labelledDates(gray));
       const summary = clean(looseText(row, by));
       if (summary) work.summary = summary;
       out.push(work);

@@ -7,16 +7,22 @@
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { adapters } from '../core/src/index.ts';
 
 const dir = new URL('.', import.meta.url);
 const { version } = JSON.parse(readFileSync(new URL('./package.json', dir), 'utf8'));
 const REPO = 'https://github.com/AzaleaHarper/fic-hoard';
 
+// Every site there is an adapter for, by name: "A, B and C". (A site added to the adapters is in
+// what the script says of itself without being written here; where it runs is the @match lines.)
+const names = adapters.map((adapter) => adapter.name);
+const sites = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names.join('');
+
 const header = `// ==UserScript==
 // @name         Fic Hoard
 // @namespace    ${REPO}
 // @version      ${version}
-// @description  Tracks your reading on Archive of Our Own and FanFiction.Net in your Fic Hoard: progress as you read, and your shelves shown on listings. Sends what describes a fic (title, tags, counts, the author's summary), never fic text.
+// @description  Tracks your reading on ${sites} in your Fic Hoard: progress as you read, and your shelves shown on listings. Sends what describes a fic (title, tags, counts, the author's summary), never fic text.
 // @homepageURL  ${REPO}
 // @supportURL   ${REPO}/issues
 // @downloadURL  ${REPO}/releases/latest/download/fic-hoard.user.js

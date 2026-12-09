@@ -12,7 +12,7 @@ import type { PageRead, SiteAdapter, WorkMeta } from '@fic-hoard/core';
 import { goTo, through } from './place.ts';
 import { parseConnectionCode } from './platform.ts';
 import type { Config, Platform } from './platform.ts';
-import { MARK_CSS, Panel } from './ui.ts';
+import { Panel, hoardName, makeMark, markBy, putMark } from './ui.ts';
 import { SHELF } from './words.ts';
 
 interface Entry {
@@ -123,7 +123,7 @@ export async function start(platform: Platform, doc: Document = document, opts: 
     };
     try {
       if (read) await storyPage(server, adapter, read, url, doc, panel, told, opts.dwellMs ?? DWELL_MS, opts.retryMs ?? RETRY_MS, opts.stillMs ?? STILL_MS);
-      else await listingPage(server, adapter, listing, doc, panel, told, adapter.nextPage?.(doc, url) ?? null, (to) => platform.leave(to));
+      else await listingPage(server, adapter, listing, doc, panel, told, adapter.nextPage?.(doc, url) ?? null, (to) => platform.leave(to), opts.open);
     } catch (e) {
       if (!mine.live) return;
       if (e instanceof Unauthorised) await withdrawn();
@@ -271,34 +271,27 @@ async function storyPage(server: Server, adapter: SiteAdapter, read: PageRead, u
   place();
 }
 
-async function listingPage(server: Server, adapter: SiteAdapter, listing: WorkMeta[], doc: Document, panel: Panel, told: Told, next: string | null, leave: (to: string) => void): Promise<void> {
+async function listingPage(server: Server, adapter: SiteAdapter, listing: WorkMeta[], doc: Document, panel: Panel, told: Told, next: string | null, leave: (to: string) => void, open = false): Promise<void> {
   for (let i = 0; i < listing.length; i += 100) await server.call('POST', '/observations', { works: listing.slice(i, i + 100) });
   const entries: Entry[] = (await server.call('POST', '/library/lookup', { works: listing.map(refOf) })).entries;
   const mine = new Map(entries.map((e) => [e.work.siteWorkId, e]));
   const byId = new Map(listing.map((w) => [w.siteWorkId, w]));
 
-  if (!doc.getElementById('fichoard-mark-style')) {
-    const style = doc.createElement('style');
-    style.id = 'fichoard-mark-style';
-    style.textContent = MARK_CSS;
-    doc.head.append(style);
-  }
-
   const mark = (anchor: Element, id: string) => {
-    anchor.querySelector('.fichoard-mark')?.remove();
+    markBy(anchor)?.remove();
     const e = mine.get(id);
     if (e) {
       const span = doc.createElement('span');
-      span.className = `fichoard-mark${e.newChapters > 0 ? ' new' : ''}`;
+      if (e.newChapters > 0) span.className = 'new';
       span.textContent = `${SHELF[e.status] ?? e.status}${e.lastChapter > 0 ? ` · ch ${e.lastChapter}/${e.work.chaptersPosted ?? '?'}` : ''}${e.newChapters > 0 ? ` · ${e.newChapters} new` : ''}`;
       span.title = 'In your Fic Hoard';
-      anchor.append(span);
+      putMark(anchor, makeMark(doc, span, open));
       return;
     }
     const button = doc.createElement('button');
     button.type = 'button';
-    button.className = 'fichoard-mark';
     button.textContent = '+ Hoard';
+    button.setAttribute('aria-label', hoardName(byId.get(id)?.title));
     button.title = 'Hoard it: it goes on your To read shelf';
     button.addEventListener('click', async (ev) => {
       ev.preventDefault();
@@ -317,7 +310,7 @@ async function listingPage(server: Server, adapter: SiteAdapter, listing: WorkMe
       }
       button.disabled = false;
     });
-    anchor.append(button);
+    putMark(anchor, makeMark(doc, button, open));
   };
   // The whole page at once: what makes a page of bookmarks, or of reading history, quick to bring in.
   const others = () => listing.filter((w) => !mine.has(w.siteWorkId));

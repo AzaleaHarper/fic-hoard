@@ -117,6 +117,8 @@ export interface ChapterRead {
  */
 export interface SiteAdapter {
   site: SiteId;
+  /** The site's own name, as it writes it: what a reader is told the site is. */
+  name: string;
   /** True for any page on this site, story or not. */
   ownsUrl(url: string): boolean;
   /** Canonical URL for a work id on this site; null when the id is not valid here. */
