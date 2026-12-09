@@ -9,6 +9,7 @@ import 'package:fic_hoard/presentation/hoard/fic_card.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:fic_hoard/presentation/shared/fold.dart';
 import 'package:fic_hoard/presentation/shared/heading.dart';
+import 'package:fic_hoard/presentation/shared/said_as_it_changes.dart';
 import 'package:fic_hoard/presentation/shared/tab_chip.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
@@ -165,8 +166,7 @@ class _HoardPageState extends State<HoardPage> {
               crossAxisAlignment: WrapCrossAlignment.center,
               alignment: WrapAlignment.spaceBetween,
               children: [
-                Semantics(
-                  liveRegion: true,
+                SaidAsItChanges(
                   child: Text(
                     words.hoardShowing(shown.length, hoard.count(shelf)),
                     style: muted,

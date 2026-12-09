@@ -19,6 +19,7 @@ import 'package:fic_hoard/presentation/reader/reader_device.dart';
 import 'package:fic_hoard/presentation/reader/text_panel.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/key_scroll.dart';
+import 'package:fic_hoard/presentation/shared/said_as_it_changes.dart';
 import 'package:fic_hoard/presentation/shared/system_bars.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
@@ -757,11 +758,13 @@ class _ReaderPageState extends State<ReaderPage>
                                       child: ColoredBox(
                                         color: ground,
                                         child: Center(
-                                          child: Text(
-                                            words.readerLoading,
-                                            style: TextStyle(
-                                              color: Color(
-                                                0xFF000000 | paper.quiet,
+                                          child: SaidAsItChanges(
+                                            child: Text(
+                                              words.readerLoading,
+                                              style: TextStyle(
+                                                color: Color(
+                                                  0xFF000000 | paper.quiet,
+                                                ),
                                               ),
                                             ),
                                           ),
@@ -815,11 +818,22 @@ class _ReaderPageState extends State<ReaderPage>
                                     ).animate(animation),
                                     child: child,
                                   ),
+                              // (One thing to a screen reader, with
+                              // its parts in the order they are drawn,
+                              // and told before the page it is over.
+                              // Left among the page's own parts, which
+                              // it covers, its parts are told in no
+                              // order: the button that closes the menu
+                              // half way down it.)
                               child: over == null
                                   ? const SizedBox(width: double.infinity)
                                   : KeyedSubtree(
                                       key: const ValueKey('menu'),
-                                      child: over,
+                                      child: Semantics(
+                                        container: true,
+                                        explicitChildNodes: true,
+                                        child: over,
+                                      ),
                                     ),
                             ),
                           ),
@@ -861,8 +875,7 @@ class _MenuHint extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 56),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Semantics(
-            liveRegion: true,
+          child: SaidAsItChanges(
             child: Text(
               // (Said as the reader last went: by touch, or by keys.)
               FocusManager.instance.highlightMode ==
@@ -1117,8 +1130,7 @@ class _Status extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: Semantics(
-                  liveRegion: true,
+                child: SaidAsItChanges(
                   child: Text(
                     text,
                     style: TextStyle(color: colors.onBrand, fontSize: 15),

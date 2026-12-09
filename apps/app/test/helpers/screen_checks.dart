@@ -37,7 +37,10 @@ import 'package:material_ui/material_ui.dart';
 ///     heading told with what stands beside it folded into it (a heading
 ///     a whole part of the screen long), one with things inside it that
 ///     are not its own words, and words told before the heading they are
-///     under.
+///     under; words told before something they are drawn under (words that
+///     are no thing of their own are the name of what holds them, told
+///     before all that is in it: the titles of a form's parts, in one
+///     breath, and then every box and button with no title).
 ///
 /// Empty when nothing is.
 List<String> wrongOnScreen(WidgetTester tester) {
@@ -306,6 +309,71 @@ List<String> _wrongAsTold(WidgetTester tester) {
       data.tooltip,
     ].where((part) => part.isNotEmpty).join(' ').replaceAll('\n', ' ');
     return '"${_start(name)}"';
+  }
+
+  // Words that are not a thing of their own are told as the name of what
+  // holds them: before everything in it, wherever in it they are drawn.
+  for (final element in find.byType(RichText).evaluate()) {
+    final words = element.renderObject;
+    if (words is! RenderParagraph || !words.hasSize) continue;
+    final said = plain(words.text.toPlainText());
+    if (said.isEmpty) continue;
+    RenderObject? around = words;
+    var kept = false;
+    while (around != null && around.debugSemantics == null) {
+      if (around is RenderExcludeSemantics && around.excluding) kept = true;
+      around = around.parent;
+    }
+    final holder = around?.debugSemantics;
+    // (Words that are a thing of their own are told in their own place,
+    // and words kept from a screen reader are not told.)
+    if (kept || around == null || around == words || holder == null) continue;
+    final data = holder.getSemanticsData();
+    if (data.flagsCollection.isHidden ||
+        isHeading(data) ||
+        holder.mergeAllDescendantsIntoThisNode ||
+        !holder.hasChildren ||
+        !plain(data.label).contains(said)) {
+      continue;
+    }
+    final at = MatrixUtils.transformRect(
+      words.getTransformTo(around),
+      Offset.zero & words.size,
+    );
+    // The nearest thing they are drawn under, of all that is told after
+    // the name. (A heading they are under is found above, as that.)
+    SemanticsData? over;
+    var nearest = double.negativeInfinity;
+    void under(SemanticsNode node, Matrix4 from) {
+      node.visitChildren((inside) {
+        final its = inside.getSemanticsData();
+        if (its.flagsCollection.isHidden) return true;
+        final transform = inside.transform;
+        final to = transform == null ? from : from.multiplied(transform);
+        final bottom = MatrixUtils.transformRect(to, inside.rect).bottom;
+        final told =
+            its.label.isNotEmpty ||
+            its.value.isNotEmpty ||
+            its.tooltip.isNotEmpty;
+        if (told && !isHeading(its) && bottom <= at.top + 0.5) {
+          if (bottom > nearest) {
+            nearest = bottom;
+            over = its;
+          }
+        }
+        if (!inside.mergeAllDescendantsIntoThisNode) under(inside, to);
+        return true;
+      });
+    }
+
+    under(holder, Matrix4.identity());
+    final found = over;
+    if (found != null) {
+      wrong.add(
+        'words told before what they are drawn under: "${_start(said)}" '
+        'under ${named(found)}',
+      );
+    }
   }
 
   void look(SemanticsNode node, SemanticsData? pressedAround) {

@@ -223,6 +223,112 @@ void main() {
     expect(wrongOnScreen(tester), isEmpty);
   });
 
+  testWidgets('words drawn under something and told before it are found: '
+      'the titles of a form’s parts, told in one breath as the name of the '
+      'form; a part named by the title over it is not, nor words beside '
+      'what they go with', (tester) async {
+    Widget chip(String name) =>
+        FilterChip(label: Text(name), onSelected: (_) {});
+    Widget part(String title, List<Widget> things) => Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: title,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ExcludeSemantics(child: Text(title)),
+          ...things,
+        ],
+      ),
+    );
+
+    // Two titles, each over its own things, and no part of its own for
+    // either: both are the form's name, and "Genres" is said before the
+    // ratings it is drawn under.
+    await show(
+      tester,
+      card([
+        const Text('Rating'),
+        chip('General'),
+        chip('Teen'),
+        const Text('Genres'),
+        chip('Romance'),
+        const Text('Words'),
+        const SizedBox(width: 200, child: TextField()),
+      ]),
+    );
+    expect(wrongOnScreen(tester), [
+      'words told before what they are drawn under: "Genres" under "Teen"',
+      'words told before what they are drawn under: "Words" under "Romance"',
+    ]);
+
+    // One title over its things is the name of what holds them.
+    await show(
+      tester,
+      card([const Text('Rating'), chip('General'), chip('Teen')]),
+    );
+    expect(wrongOnScreen(tester), isEmpty);
+
+    // Each part a thing of its own, named by its title.
+    await show(
+      tester,
+      card([
+        part('Rating', [chip('General'), chip('Teen')]),
+        part('Genres', [chip('Romance')]),
+      ], each: true),
+    );
+    expect(wrongOnScreen(tester), isEmpty);
+
+    // Words on the line of what they go with are not under it; words
+    // under it that are told in their own place are told after it.
+    await show(
+      tester,
+      card([
+        const Text('Rating'),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [chip('General'), const Text('for everyone')],
+        ),
+        Semantics(container: true, child: const Text('Chosen: none')),
+      ]),
+    );
+    expect(wrongOnScreen(tester), isEmpty);
+
+    // Words kept from a screen reader are told nowhere, whatever the
+    // name of what holds them says.
+    await show(
+      tester,
+      Semantics(
+        container: true,
+        label: 'Genres',
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            chip('General'),
+            const ExcludeSemantics(child: Text('Genres')),
+          ],
+        ),
+      ),
+    );
+    expect(wrongOnScreen(tester), isEmpty);
+
+    // Words under something, further in than what holds them directly.
+    await show(
+      tester,
+      card([
+        Semantics(
+          container: true,
+          explicitChildNodes: true,
+          child: chip('General'),
+        ),
+        const Padding(padding: EdgeInsets.all(8), child: Text('Genres')),
+      ]),
+    );
+    expect(wrongOnScreen(tester), [
+      'words told before what they are drawn under: "Genres" under "General"',
+    ]);
+  });
+
   testWidgets('a slider, a switch, a tick box or a picture that a group is '
       'taken for, with other things inside it, is found; each of its own is '
       'not', (tester) async {

@@ -413,7 +413,13 @@ class _AccountPageState extends State<AccountPage> with Visits {
                       '${mine.inviteLink(newInvite)}',
                       name: words.inviteBox,
                     ),
-                    Quiet(words.inviteCodeAlone(newInvite.code)),
+                    // (A thing of its own to a screen reader, after the
+                    // box as it is to the eye: left to itself it is read
+                    // out with the notice, code and all, before the box.)
+                    Semantics(
+                      container: true,
+                      child: Quiet(words.inviteCodeAlone(newInvite.code)),
+                    ),
                     const SizedBox(height: 8),
                     FilledButton(
                       onPressed: () => _copy(

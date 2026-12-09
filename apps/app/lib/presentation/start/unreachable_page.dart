@@ -8,6 +8,7 @@ import 'package:fic_hoard/domain/offline/kept_copy.dart';
 import 'package:fic_hoard/domain/reader/story_site.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/said_as_it_changes.dart';
 import 'package:fic_hoard/presentation/shared/sign_out.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,8 +29,7 @@ class UnreachablePage extends StatelessWidget {
       page: words.unreachablePage,
       children: [
         const SizedBox(height: 24),
-        Semantics(
-          liveRegion: true,
+        SaidAsItChanges(
           child: Text(
             words.unreachableTitle,
             style: Theme.of(context).textTheme.titleMedium,

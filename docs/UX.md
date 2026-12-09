@@ -116,6 +116,13 @@ How the voice is used:
     app's name as the one heading of the first level, a screen's name of
     the second and what is on it of the third. (A page that stands alone,
     as the privacy page does before signing in, starts at the first.)
+    What is on a screen is told in the order it is drawn. Under a line
+    that opens and closes a part of a screen, what is in the part comes
+    after that line, piece by piece. A part of a form is a thing of its
+    own, named by the title over it, with its boxes and buttons in it; a
+    title over one box is that box's name, and is not told twice. Words
+    that are said as they change (how many fics are showing, how far
+    something has got) are a thing of their own, said by themselves.
 
 ## The review
 
@@ -154,6 +161,9 @@ and answers these, screen by screen:
 - With a keyboard: do Page Down, Space, the arrows, End and Home move the
   screen as they move a page in a browser (and a chapter in the reader
   view), and is a space typed into a field still a space?
+- To a screen reader: is each thing told where it is drawn, a title before
+  what is under it, a box by its own name and nothing more? Does the
+  keyboard stop only on what can be seen?
 - With a keyboard in a box that offers a list: do the arrows show and say
   where they are, does Enter take that one, and does what is typed next
   still go into the box (in a browser too)?

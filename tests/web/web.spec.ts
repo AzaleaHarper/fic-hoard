@@ -577,6 +577,73 @@ test('a list under a filter box is told to a screen reader: how many it offers, 
   await expect(page.getByRole('group', { name: /suggestions?$/ })).toHaveCount(0);
 });
 
+test('what is in a fold is told to a screen reader under the line that opens it, in the order it is drawn: each part of the filters a thing of its own, named by its title', async ({ page, hoard }) => {
+  await seed(hoard);
+  await page.goto(`${hoard.origin}/discover/browse`);
+  await signIn(page);
+  // What is told from `first` on: every thing by its role and name; the words that are only
+  // words are among them when `words` asks. (Asked again until it is what is expected: a fold
+  // opens over a few frames, and what it has not yet uncovered is not told.)
+  const toldFrom = async (first: string, words = false) => {
+    const told = (await toldToScreenReaders(page)).filter((one) => !/^InlineTextBox: /.test(one) && (words || !/^StaticText: /.test(one)));
+    return told.includes(first) ? told.slice(told.indexOf(first)) : [];
+  };
+
+  // The filters: the line that opens them, the filter string, then part by part. A part is told
+  // by the title over it, and what can be ticked in it is inside it. (Left to themselves the
+  // titles are one name, all ten in a breath, told before the line that opens the fold.)
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  await expect
+    .poll(async () => (await toldFrom('button: Filters')).slice(0, 10))
+    .toEqual([
+      'button: Filters',
+      'textbox: Filter string',
+      'group: Rating',
+      'checkbox: General',
+      'checkbox: Teen',
+      'checkbox: Mature',
+      'checkbox: Explicit',
+      'checkbox: Not rated',
+      'group: Genres',
+      'checkbox: Romance',
+    ]);
+  await expect(page.getByRole('group', { name: 'Rating', exact: true }).getByRole('checkbox')).toHaveCount(5);
+  await expect(page.getByRole('group', { name: 'Genres', exact: true }).getByRole('button', { name: 'Show all genres', exact: true })).toBeVisible();
+  await expect(page.getByRole('group', { name: /Genres/ })).toHaveCount(1);
+  // A title is the name of its part, or of the one box under it: it is not told again as words.
+  const box = page.getByRole('textbox', { name: /^Fandom/ });
+  await expect(box).toBeVisible();
+  const withWords = await toldFrom('button: Filters', true);
+  expect(withWords.filter((one) => /^StaticText: (Rating|Genres|Fandom)$/.test(one))).toEqual([]);
+  expect(withWords.filter((one) => /^(group|textbox): Fandom/.test(one))).toEqual(['textbox: Fandom Any fandom']);
+  await page.getByRole('button', { name: /^Filters/ }).click();
+
+  // The search tips are words only: told after the line that opens them, each in its place.
+  await page.getByRole('button', { name: 'Show search tips', exact: true }).click();
+  await expect
+    .poll(async () => (await toldFrom('button: Hide search tips', true)).slice(0, 4))
+    .toEqual([
+      'button: Hide search tips',
+      'StaticText: Hide search tips',
+      'StaticText: Words are looked for in titles, tags, authors and summaries, on every site at once. A fandom, character or pairing is found however its site writes it. To aim a word:',
+      'StaticText: pairing:hermione/draco a pairing, in either order',
+    ]);
+  expect((await toldToScreenReaders(page)).filter((one) => /^group: .*Words are looked for/.test(one))).toEqual([]);
+
+  // What steers suggestions: what it says, then the box of tags by its own name, then its button.
+  await page.goto(`${hoard.origin}/discover`);
+  await page.getByRole('button', { name: /^What steers your suggestions/ }).click();
+  await expect
+    .poll(async () => (await toldFrom('button: What steers your suggestions', true)).filter((one) => !/^StaticText: (What steers your suggestions|Save tags)$/.test(one)).slice(0, 5))
+    .toEqual([
+      'button: What steers your suggestions',
+      'StaticText: Your shelves and private ratings, plus anything you say here. It only affects what you are shown, never anyone else.',
+      'textbox: Never suggest fics with these tags',
+      'StaticText: Separate tags with commas.',
+      'button: Save tags',
+    ]);
+});
+
 test("the keyboard starts at the top of the page: the app's name, then on to the screen", async ({ page, hoard }, info) => {
   await page.goto(`${hoard.origin}/hoard`);
   await signIn(page);

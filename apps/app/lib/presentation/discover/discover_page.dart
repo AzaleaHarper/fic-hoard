@@ -16,6 +16,7 @@ import 'package:fic_hoard/presentation/shared/fold.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:fic_hoard/presentation/shared/heading.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
+import 'package:fic_hoard/presentation/shared/said_as_it_changes.dart';
 import 'package:fic_hoard/presentation/shared/tab_chip.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
@@ -258,8 +259,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Semantics(
-                  liveRegion: true,
+                SaidAsItChanges(
                   child: Text(
                     words.discoverSuggestions(list.total),
                     style: muted,
@@ -365,14 +365,18 @@ class _DiscoverPageState extends State<DiscoverPage> {
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Column(
-                    key: const Key('said'),
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(said.title.isEmpty ? said.url : said.title),
-                      Text(_said(words, said), style: muted),
-                    ],
+                  // (One thing to a screen reader: the fic, and what was
+                  // said of it.)
+                  MergeSemantics(
+                    child: Column(
+                      key: const Key('said'),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(said.title.isEmpty ? said.url : said.title),
+                        Text(_said(words, said), style: muted),
+                      ],
+                    ),
                   ),
                   OutlinedButton(
                     onPressed: () => attempt(context, () async {
@@ -552,10 +556,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
           ),
           onChanged: (to) => _ask(query.copyWith(sort: to)),
         );
-        final said = Semantics(
-          liveRegion: true,
-          child: Text(count, style: muted),
-        );
+        final said = SaidAsItChanges(child: Text(count, style: muted));
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: countWide + 16 + sortWide <= room.maxWidth
@@ -860,7 +861,7 @@ class _Foot extends StatelessWidget {
             : said == null
             ? const SizedBox(height: 1)
             // (Said as it changes: "Show more", pressed, becomes this.)
-            : Semantics(liveRegion: true, child: Quiet(said, center: true)),
+            : SaidAsItChanges(child: Quiet(said, center: true)),
       );
     }
     // Only what is near the screen is built: being built is being near.
@@ -901,10 +902,7 @@ class _Foot extends StatelessWidget {
         ? const SizedBox(height: 1)
         : Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Semantics(
-              liveRegion: true,
-              child: Quiet(text, center: true),
-            ),
+            child: SaidAsItChanges(child: Quiet(text, center: true)),
           );
   }
 }

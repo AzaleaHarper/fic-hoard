@@ -101,17 +101,34 @@ class _BrowseFiltersState extends State<BrowseFilters> {
     final label = theme.textTheme.bodyMedium?.copyWith(
       fontWeight: FontWeight.w600,
     );
-    Widget titled(String title, Widget child) => Padding(
-      padding: const EdgeInsets.only(top: 14),
-      child: Column(
+    // A part of the form under its title. To a screen reader the part is
+    // one thing, named by the title, with its buttons and boxes in it: a
+    // warning ticked is told as one of the "Warnings to leave out". (The
+    // title is the part's name, and is not told again as words.) Where the
+    // part [isOneBox], the title is that box's name, as it is for the eye:
+    // the box says it, and nothing is told around the box.
+    Widget titled(String title, Widget child, {bool isOneBox = false}) {
+      final part = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: label),
+          ExcludeSemantics(child: Text(title, style: label)),
           const SizedBox(height: 6),
           child,
         ],
-      ),
-    );
+      );
+      return Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: isOneBox
+            ? part
+            : Semantics(
+                container: true,
+                explicitChildNodes: true,
+                label: title,
+                child: part,
+              ),
+      );
+    }
+
     final allGenres = folds.isOpen('genres');
     final fandom = chosen.fandom;
 
@@ -179,6 +196,7 @@ class _BrowseFiltersState extends State<BrowseFilters> {
             chosen: fandom,
             onChosen: (to) => _choose(chosen.withFandom(to)),
           ),
+          isOneBox: true,
         ),
         if (fandom != null) ...[
           titled(

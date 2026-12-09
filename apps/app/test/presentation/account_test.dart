@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import '../helpers/fake_hoard.dart';
 import '../helpers/fake_site.dart';
 import '../helpers/pump_app.dart';
+import '../helpers/told.dart';
 
 const _password = 'correct horse battery';
 const _here = 'Signed in as reader';
@@ -586,6 +587,33 @@ void main() {
           invite: code,
         );
         expect(joined.username, 'wren');
+      });
+
+      testWidgets('to a screen reader an invite made is told in the order '
+          'it is drawn: what is read out as it appears says to send the '
+          'link; the box with the link is next, then the code by itself, '
+          'which is not read out', (tester) async {
+        final handle = tester.ensureSemantics();
+        await open(tester);
+        await press(tester, 'Create invite');
+        const send = 'Send this link. It is not shown again.';
+        await expectShown(tester, send);
+        // (All of it on the screen: what is past the edge is not told.)
+        await reveal(tester, find.text('Copy link'));
+
+        final notice = tester.getSemantics(
+          find.byWidgetPredicate(
+            (widget) => widget is RichText && widget.text.toPlainText() == send,
+          ),
+        );
+        expect(notice.getSemanticsData().flagsCollection.isLiveRegion, isTrue);
+        expect(notice.getSemanticsData().label, send);
+        expect(told(tester, of: notice), [
+          'Invite link (box)',
+          startsWith('Or the code by itself: hoard-invite-'),
+          'Copy link',
+        ]);
+        handle.dispose();
       });
 
       testWidgets('the Enter key in the note makes it, as the button does', (

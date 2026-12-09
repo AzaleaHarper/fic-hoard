@@ -20,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 import '../helpers/fake_hoard.dart';
 import '../helpers/fics.dart';
 import '../helpers/pump_app.dart';
+import '../helpers/told.dart';
 
 Map<String, dynamic> _owl(
   String id,
@@ -200,6 +201,81 @@ void main() {
     await pressOn(tester, find.byTooltip('Clear the fandom'));
     expect(line(tester), '');
     expect(find.text('Characters'), findsNothing);
+  });
+
+  testWidgets('each part of the form is one thing to a screen reader, named '
+      'by the title over it, with its buttons and boxes in it: a warning '
+      'ticked is told as one of the "Warnings to leave out", and "From" as '
+      'a number of words; a title over one box is that box’s name, and is '
+      'not told twice', (tester) async {
+    final handle = tester.ensureSemantics();
+    await browse(tester);
+    await openFilters(tester);
+
+    // What is in the part called [title], thing by thing in its order.
+    // (Gone to first: a screen reader is told of what is near the part of
+    // the page that is showing.)
+    Future<List<String>> inPart(String title) async {
+      final part = find.bySemanticsLabel(title);
+      await reveal(tester, part);
+      return told(tester, of: tester.getSemantics(part));
+    }
+
+    expect(await inPart('Rating'), [
+      'General',
+      'Teen',
+      'Mature',
+      'Explicit',
+      'Not rated',
+    ]);
+    final genres = await inPart('Genres');
+    expect(genres, hasLength(9));
+    expect(genres.first, 'Romance');
+    expect(genres.last, 'Show all genres');
+    expect(await inPart('Tags to include'), [
+      'Tags to include / Type a name (box)',
+    ]);
+    expect(await inPart('Categories (Archive of Our Own)'), contains('F/F'));
+    expect(
+      await inPart('Warnings to leave out (Archive of Our Own)'),
+      contains('Major Character Death'),
+    );
+    expect(await inPart('Words'), ['From (box)', 'To (box)']);
+
+    // The fandom box is all there is under its title: the title is its
+    // name, and no part is told around it.
+    final box = find.widgetWithText(TextField, 'Any fandom');
+    await reveal(tester, box);
+    final fandom = tester
+        .getSemantics(
+          find.descendant(of: box, matching: find.byType(EditableText)),
+        )
+        .getSemanticsData();
+    expect(fandom.flagsCollection.isTextField, isTrue);
+    expect(fandom.label, 'Fandom\nAny fandom');
+    expect(find.bySemanticsLabel('Fandom'), findsNothing);
+
+    // A name chosen is in the part with the box it was typed into.
+    final tagsOut = find.descendant(
+      of: find
+          .ancestor(
+            of: find.text('Tags to leave out'),
+            matching: find.byType(Column),
+          )
+          .first,
+      matching: find.byType(TextField),
+    );
+    await reveal(tester, tagsOut);
+    await tester.enterText(tagsOut, 'Angst');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(await inPart('Tags to leave out'), [
+      'Angst',
+      'Remove Angst',
+      'Tags to leave out / Type a name (box)',
+    ]);
+    handle.dispose();
   });
 
   testWidgets('with a keyboard: the two boxes for words are the only stops '

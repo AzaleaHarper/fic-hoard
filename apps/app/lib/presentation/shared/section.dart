@@ -1,5 +1,6 @@
 import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:fic_hoard/presentation/shared/heading.dart';
+import 'package:fic_hoard/presentation/shared/said_as_it_changes.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -58,9 +59,7 @@ class Notice extends StatelessWidget {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(top: 12),
-      child: Semantics(
-        container: true,
-        liveRegion: true,
+      child: SaidAsItChanges(
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: theme.colorScheme.surface,

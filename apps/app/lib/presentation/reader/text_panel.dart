@@ -173,6 +173,8 @@ class _TextPanelState extends State<TextPanel> {
             constraints: const BoxConstraints(minWidth: 40, minHeight: 48),
             child: Center(
               widthFactor: 1,
+              // (Said as it changes, and with the setting's name: these
+              // words are the name of the row they are in, "Size, 18".)
               child: Semantics(
                 liveRegion: true,
                 child: Text(

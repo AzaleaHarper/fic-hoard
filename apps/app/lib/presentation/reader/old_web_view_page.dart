@@ -1,5 +1,6 @@
 import 'package:fic_hoard/domain/reader/web_view_part.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
+import 'package:fic_hoard/presentation/shared/said_as_it_changes.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// In place of the reader, on a phone whose own means of showing a web
@@ -40,8 +41,7 @@ class OldWebViewPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Semantics(
-                    liveRegion: true,
+                  SaidAsItChanges(
                     child: Text(
                       // Named as the phone's store names it: that is
                       // where the reader goes to update it.

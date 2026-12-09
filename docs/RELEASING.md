@@ -28,8 +28,10 @@ On every screen it fails the run if it finds:
 - words that do not fit their button, chip or tab, or a short choice cut short;
 - a picture of the app's own that is neither described nor marked as decoration;
 - in what a screen reader is told: other things folded inside a progress bar, a
-  switch or a picture (a browser then says nothing of them), or something to
-  press inside something else to press;
+  switch or a picture (a browser then says nothing of them), something to
+  press inside something else to press, or words told before something they
+  are drawn under (the titles of a form's parts as one name, ahead of the
+  form);
 - anything laid out past the edge of what holds it.
 
 On every push GitHub runs it too, and with it: the app built for a browser

@@ -8,7 +8,8 @@
 // (`helpers/screen_checks.dart`): stray words, words that do not fit their
 // button, a picture nothing describes, the bar of places off the screen,
 // and in what a screen reader is told: things inside a progress bar or the
-// like, something to press inside something else to press.
+// like, something to press inside something else to press, words told
+// before something they are drawn under.
 //
 // A screen added to the app is added to `helpers/screens.dart`.
 

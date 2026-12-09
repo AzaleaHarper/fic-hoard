@@ -2,6 +2,7 @@ import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/said_as_it_changes.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -66,7 +67,7 @@ class _ServerPageState extends State<ServerPage> {
           Problem(problem),
         ] else if (busy) ...[
           const SizedBox(height: 12),
-          Semantics(liveRegion: true, child: Quiet(words.serverChecking)),
+          SaidAsItChanges(child: Quiet(words.serverChecking)),
         ],
         const SizedBox(height: 16),
         FilledButton(

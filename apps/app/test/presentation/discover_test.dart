@@ -21,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 import '../helpers/fake_hoard.dart';
 import '../helpers/fics.dart';
 import '../helpers/pump_app.dart';
+import '../helpers/told.dart';
 
 const _barricadeWhy =
     'Shares the fandom Les Misérables - Victor Hugo and the fandom '
@@ -632,6 +633,49 @@ void main() {
       expect(await said(idOf(barricadeDays)), isNull);
       // And the fic is suggested again.
       expect(await foundTitles(tester), contains('Barricade Days'));
+    });
+
+    testWidgets('to a screen reader the part is told piece by piece under '
+        'its line: the box of tags is a box by its own name, not the whole '
+        'part with every word in it; what was said of a fic is one thing '
+        'with its title, and the button that clears it comes after', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await (await server()).steer(idOf(oldRoads), Steer.less);
+      await open(tester);
+      await press(tester, '$_steering (1 choice)');
+
+      final box = tester
+          .getSemantics(
+            find.descendant(
+              of: find.widgetWithText(
+                TextField,
+                'Never suggest fics with these tags',
+              ),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .getSemanticsData();
+      expect(box.flagsCollection.isTextField, isTrue);
+      expect(box.label, startsWith('Never suggest fics with these tags'));
+      expect(box.label, isNot(contains('Old Roads')));
+      expect(box.label, isNot(contains('Your shelves')));
+
+      const said = 'Old Roads\nLess like this';
+      final choice = tester.getSemantics(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is RichText && widget.text.toPlainText() == 'Old Roads',
+        ),
+      );
+      expect(choice.getSemanticsData().label, said);
+      final around = told(tester, of: choice.parent);
+      expect(around.sublist(around.indexOf('Old Roads / Less like this')), [
+        'Old Roads / Less like this',
+        'Clear choice: Old Roads',
+      ]);
+      handle.dispose();
     });
 
     testWidgets('the Enter key in the box of tags saves them, as the button '

@@ -8,6 +8,7 @@ import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/work/work.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/hoard/export_copy.dart';
+import 'package:fic_hoard/presentation/shared/said_as_it_changes.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:go_router/go_router.dart';
@@ -82,7 +83,7 @@ class DownloadPart extends StatelessWidget {
           const SizedBox(height: 4),
           Text(said, style: trouble != null && !going ? null : muted),
           if (nothingNew != null)
-            Semantics(liveRegion: true, child: Text(nothingNew, style: muted)),
+            SaidAsItChanges(child: Text(nothingNew, style: muted)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,

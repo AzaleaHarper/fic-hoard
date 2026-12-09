@@ -25,6 +25,8 @@ import '../../helpers/fake_site.dart';
 import '../../helpers/fics.dart';
 import '../../helpers/pump_app.dart';
 import '../../helpers/pump_reader.dart';
+import '../../helpers/reader_screens.dart';
+import '../../helpers/told.dart';
 
 final Uri _search = Uri.parse(
   'https://archiveofourown.org/works/search?q=rain',
@@ -34,6 +36,63 @@ final Uri _second = Uri.parse(
 );
 
 void main() {
+  testWidgets('to a screen reader what comes down over the page is told '
+      'first, in the order it is drawn: the line that says where the '
+      'reader is, the button beside it, what the menu offers from the top '
+      'down; and then the chapter under it', (tester) async {
+    final handle = tester.ensureSemantics();
+    const menu = [
+      'Adjust text',
+      'View site page',
+      'Open in browser',
+      'Unhoard',
+      'Close reader',
+    ];
+
+    await showReader(tester, reading: true, touched: true);
+    expect(told(tester).take(8), [
+      'Hoarded: Reading · chapter 3 of 7',
+      'Close menu',
+      ...menu,
+      'Chapter 4',
+    ]);
+
+    // A chapter read to its end: said, with the way to take it back.
+    await showReader(tester, paragraphs: 2, seconds: 6, touched: true);
+    expect(told(tester).take(9), [
+      'Chapter 4 of 7 marked read.',
+      'Undo',
+      'Close menu',
+      ...menu,
+      'The Long Way Round',
+    ]);
+    handle.dispose();
+  });
+
+  testWidgets('to a screen reader a chapter that is slow to come is said '
+      'to be loading, and then to be waited for still: each as it comes, '
+      'and neither as the name of the whole page', (tester) async {
+    final handle = tester.ensureSemantics();
+    await showReader(tester, slow: true, seconds: 9);
+
+    expect(told(tester), [
+      'Still waiting for the site’s page.',
+      'Open menu',
+      'Loading…',
+    ]);
+    for (final said in ['Still waiting for the site’s page.', 'Loading…']) {
+      final node = tester.getSemantics(
+        find.byWidgetPredicate(
+          (widget) => widget is RichText && widget.text.toPlainText() == said,
+        ),
+      );
+      expect(node.getSemanticsData().label, said);
+      expect(node.getSemanticsData().flagsCollection.isLiveRegion, isTrue);
+      expect(node.hasChildren, isFalse);
+    }
+    handle.dispose();
+  });
+
   late FakeHoard hoard;
   late MemoryStore store;
   late FakePhone phone;
