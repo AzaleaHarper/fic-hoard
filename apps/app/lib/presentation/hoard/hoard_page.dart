@@ -7,6 +7,7 @@ import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/hoard/add_dialog.dart';
 import 'package:fic_hoard/presentation/hoard/fic_card.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
+import 'package:fic_hoard/presentation/shared/fold.dart';
 import 'package:fic_hoard/presentation/shared/heading.dart';
 import 'package:fic_hoard/presentation/shared/tab_chip.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
@@ -99,16 +100,10 @@ class _HoardPageState extends State<HoardPage> {
             prefixIcon: const Icon(Icons.search),
           ),
         ),
-        ExpansionTile(
-          initiallyExpanded: folds.isOpen('hoard filters'),
-          onExpansionChanged: (open) => folds.set('hoard filters', open),
+        Fold(
+          open: folds.isOpen('hoard filters'),
+          onChanged: (open) => folds.set('hoard filters', open),
           title: Text(words.hoardFilter(view.filtersOn), style: muted),
-          tilePadding: EdgeInsets.zero,
-          childrenPadding: const EdgeInsets.only(bottom: 8),
-          shape: const Border(),
-          collapsedShape: const Border(),
-          expandedCrossAxisAlignment: CrossAxisAlignment.start,
-          expandedAlignment: Alignment.topLeft,
           children: [
             Choice<Completion>(
               label: words.filterCompletion,

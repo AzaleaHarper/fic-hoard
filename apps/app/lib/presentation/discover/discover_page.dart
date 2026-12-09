@@ -12,6 +12,7 @@ import 'package:fic_hoard/presentation/discover/browse_filters.dart';
 import 'package:fic_hoard/presentation/discover/found_card.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
+import 'package:fic_hoard/presentation/shared/fold.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:fic_hoard/presentation/shared/heading.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
@@ -327,19 +328,13 @@ class _DiscoverPageState extends State<DiscoverPage> {
       await discover.exclude(_never.text);
       return true;
     }, done: words.steeringSaved);
-    return ExpansionTile(
-      initiallyExpanded: folds.isOpen('steering'),
-      onExpansionChanged: (open) => folds.set('steering', open),
+    return Fold(
+      open: folds.isOpen('steering'),
+      onChanged: (open) => folds.set('steering', open),
       title: Text(
         words.steeringTitle(signals.length + discover.exclusions.length),
         style: muted,
       ),
-      tilePadding: EdgeInsets.zero,
-      childrenPadding: const EdgeInsets.only(bottom: 8),
-      shape: const Border(),
-      collapsedShape: const Border(),
-      expandedCrossAxisAlignment: CrossAxisAlignment.start,
-      expandedAlignment: Alignment.topLeft,
       children: [
         Quiet(words.steeringHelp),
         const SizedBox(height: 12),
@@ -468,20 +463,14 @@ class _DiscoverPageState extends State<DiscoverPage> {
       BrowseFilters(
         onChanged: (line) => _ask(discover.query.copyWith(filters: line)),
       ),
-      ExpansionTile(
-        initiallyExpanded: folds.isOpen('tips'),
+      Fold(
+        open: folds.isOpen('tips'),
         // (Drawn again: what it is called says which way it goes.)
-        onExpansionChanged: (open) => setState(() => folds.set('tips', open)),
+        onChanged: (open) => setState(() => folds.set('tips', open)),
         title: Text(
           folds.isOpen('tips') ? words.browseTipsHide : words.browseTips,
           style: muted,
         ),
-        tilePadding: EdgeInsets.zero,
-        childrenPadding: const EdgeInsets.only(bottom: 8),
-        shape: const Border(),
-        collapsedShape: const Border(),
-        expandedCrossAxisAlignment: CrossAxisAlignment.start,
-        expandedAlignment: Alignment.topLeft,
         children: [
           Quiet(words.browseTipsIntro),
           for (final (example, means) in [

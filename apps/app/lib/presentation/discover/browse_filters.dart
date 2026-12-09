@@ -9,6 +9,7 @@ import 'package:fic_hoard/domain/work/names.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:fic_hoard/presentation/shared/enter_pressed.dart';
+import 'package:fic_hoard/presentation/shared/fold.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
 import 'package:flutter/foundation.dart';
@@ -114,19 +115,14 @@ class _BrowseFiltersState extends State<BrowseFilters> {
     final allGenres = folds.isOpen('genres');
     final fandom = chosen.fandom;
 
-    return ExpansionTile(
-      initiallyExpanded: folds.isOpen('filters') || !chosen.isEmpty,
-      onExpansionChanged: (open) => folds.set('filters', open),
+    return Fold(
+      open: folds.isOpen('filters') || !chosen.isEmpty,
+      onChanged: (open) => folds.set('filters', open),
       title: Text(
         words.browseFilters(chosen.count),
         style: theme.textTheme.titleSmall,
       ),
-      tilePadding: EdgeInsets.zero,
-      childrenPadding: const EdgeInsets.only(bottom: 12),
-      shape: const Border(),
-      collapsedShape: const Border(),
-      expandedCrossAxisAlignment: CrossAxisAlignment.start,
-      expandedAlignment: Alignment.topLeft,
+      under: 12,
       children: [
         _FilterLine(
           controller: _line,

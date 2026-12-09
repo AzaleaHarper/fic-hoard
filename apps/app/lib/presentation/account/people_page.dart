@@ -6,6 +6,7 @@ import 'package:fic_hoard/domain/account/account.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/fic_parts.dart';
+import 'package:fic_hoard/presentation/shared/fold.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:fic_hoard/presentation/shared/heading.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
@@ -190,21 +191,15 @@ class _PersonCard extends StatelessWidget {
                 // Nobody acts on themselves here, or on someone else who
                 // runs the server.
                 if (!mine && !person.admin)
-                  ExpansionTile(
-                    initiallyExpanded: folds.isOpen(fold),
-                    onExpansionChanged: (open) => folds.set(fold, open),
+                  Fold(
+                    open: folds.isOpen(fold),
+                    onChanged: (open) => folds.set(fold, open),
                     title: Text(
                       words.personManage(name),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: HoardColors.of(context).muted,
                       ),
                     ),
-                    tilePadding: EdgeInsets.zero,
-                    childrenPadding: const EdgeInsets.only(bottom: 8),
-                    shape: const Border(),
-                    collapsedShape: const Border(),
-                    expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                    expandedAlignment: Alignment.topLeft,
                     children: [
                       Wrap(
                         spacing: 8,

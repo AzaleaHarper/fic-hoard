@@ -4,6 +4,7 @@ import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/fic_parts.dart';
+import 'package:fic_hoard/presentation/shared/fold.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/site_look.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
@@ -241,10 +242,10 @@ class _DetailsState extends State<_Details> {
     Widget? fact(String label, List<String> values) =>
         values.isEmpty ? null : Fact(label, values);
 
-    final fold = ExpansionTile(
+    final fold = Fold(
       key: ValueKey(_fold),
-      initiallyExpanded: _open,
-      onExpansionChanged: (open) {
+      open: _open,
+      onChanged: (open) {
         _folds.set(_fold, open);
         setState(() => _open = open);
       },
@@ -256,12 +257,6 @@ class _DetailsState extends State<_Details> {
             : words.foundShowDetails,
         style: muted,
       ),
-      tilePadding: EdgeInsets.zero,
-      childrenPadding: const EdgeInsets.only(bottom: 8),
-      shape: const Border(),
-      collapsedShape: const Border(),
-      expandedCrossAxisAlignment: CrossAxisAlignment.start,
-      expandedAlignment: Alignment.topLeft,
       children: [
         if (summary != null) Text(summary),
         // In the order, and by the names, its site gives them.
