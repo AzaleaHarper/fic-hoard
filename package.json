@@ -7,7 +7,7 @@
     "apps/*"
   ],
   "scripts": {
-    "test": "node --test \"packages/*/test/*.test.ts\" \"apps/*/test/*.test.ts\"",
+    "test": "node --test \"packages/*/test/*.test.ts\" \"apps/*/test/*.test.ts\" \"apps/*/tool/*.test.ts\"",
     "typecheck": "tsc -p packages/core --noEmit && tsc -p packages/content --noEmit && tsc -p apps/server --noEmit && tsc -p tests/managers --noEmit && tsc -p tests/web --noEmit && tsc -p tests/script --noEmit",
     "server": "node apps/server/src/main.ts",
     "build": "node packages/content/build.mjs",

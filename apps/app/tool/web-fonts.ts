@@ -9,10 +9,15 @@
  * Which fonts: exactly those the built app names (the drawing engine's own list). Each file is
  * checked against web-fonts.lock.json, so what is served is what was looked at when the lock
  * was written. Files are fetched once and kept in .cache/web-fonts at the top of the repo.
+ *
+ * This is hundreds of files from one host, and where nothing is kept (a build of the server's
+ * image) all of them at every build: a file the network let down, or that the host said "not
+ * now" to, is asked for again before the build is given up.
  */
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -41,12 +46,45 @@ function named(): string[] {
   return paths;
 }
 
+/** An answer that asking again will not change. */
+export class Refused extends Error {}
+
+/**
+ * Asks, and when that fails asks again after a pause, up to `tries` times in all: the last
+ * failure is then the answer. What was {@link Refused} is not asked for again.
+ */
+export async function patiently<T>(
+  ask: () => Promise<T>,
+  {
+    tries = 4,
+    pause = (attempt: number) => new Promise<void>((done) => setTimeout(done, attempt * 2000)),
+  }: { tries?: number; pause?: (attempt: number) => Promise<void> } = {},
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await ask();
+    } catch (failure) {
+      if (failure instanceof Refused || attempt >= tries) throw failure;
+      const why = failure instanceof Error ? ((failure.cause as { code?: string } | undefined)?.code ?? failure.message) : String(failure);
+      console.warn(`Asked ${attempt} of ${tries} times and failed (${why}): asking again.`);
+      await pause(attempt);
+    }
+  }
+}
+
+/** All of what is at `address`. A "no" from the host is {@link Refused}; "not now", or a file cut short, is not. */
+export async function asked(address: string, ask: (address: string) => Promise<Response> = fetch): Promise<Buffer> {
+  const answer = await ask(address);
+  if (answer.ok) return Buffer.from(await answer.arrayBuffer());
+  const problem = `${address}: HTTP ${answer.status}`;
+  // (Too many at once, or trouble of the host's own: it may well answer the next time.)
+  throw answer.status === 429 || answer.status >= 500 ? new Error(problem) : new Refused(problem);
+}
+
 async function fetched(from: string, path: string): Promise<Buffer> {
   const kept = join(cache, path);
   if (existsSync(kept)) return readFileSync(kept);
-  const answer = await fetch(from + path);
-  if (!answer.ok) throw new Error(`${from}${path}: HTTP ${answer.status}`);
-  const body = Buffer.from(await answer.arrayBuffer());
+  const body = await patiently(() => asked(from + path));
   mkdirSync(dirname(kept), { recursive: true });
   // Whole or not at all: a fetch cut short never looks like a kept file.
   writeFileSync(`${kept}.part`, body);
@@ -54,42 +92,51 @@ async function fetched(from: string, path: string): Promise<Buffer> {
   return body;
 }
 
-const update = process.argv.includes('--update');
-const paths = named();
-const lock: Lock = existsSync(lockFile) ? JSON.parse(readFileSync(lockFile, 'utf8')) : { from: 'https://fonts.gstatic.com/s/', files: {} };
+async function main(): Promise<void> {
+  // Node gives each address of a host a quarter of a second to answer before it tries the next,
+  // and gives up when there is no next: too little for a machine far from the host, or busy.
+  setDefaultAutoSelectFamilyAttemptTimeout(5000);
+  const update = process.argv.includes('--update');
+  const paths = named();
+  const lock: Lock = existsSync(lockFile) ? JSON.parse(readFileSync(lockFile, 'utf8')) : { from: 'https://fonts.gstatic.com/s/', files: {} };
 
-if (!update) {
-  const locked = Object.keys(lock.files).sort();
-  const added = paths.filter((path) => !(path in lock.files));
-  const gone = locked.filter((path) => !paths.includes(path));
-  if (added.length || gone.length) {
-    throw new Error(
-      `The built app names other fonts than web-fonts.lock.json (${added.length} new, ${gone.length} gone): ` +
-        'Flutter changed its list. Look at the change, then run this with --update.',
-    );
+  if (!update) {
+    const locked = Object.keys(lock.files).sort();
+    const added = paths.filter((path) => !(path in lock.files));
+    const gone = locked.filter((path) => !paths.includes(path));
+    if (added.length || gone.length) {
+      throw new Error(
+        `The built app names other fonts than web-fonts.lock.json (${added.length} new, ${gone.length} gone): ` +
+          'Flutter changed its list. Look at the change, then run this with --update.',
+      );
+    }
   }
-}
 
-const files: Record<string, string> = {};
-let bytes = 0;
-// One after another over one kept connection: this is hundreds of files from one host.
-for (const path of paths) {
-  let body = await fetched(lock.from, path);
-  if (!update && sha256(body) !== lock.files[path]) {
-    // What was kept may be damaged: once more, from the source.
-    rmSync(join(cache, path));
-    body = await fetched(lock.from, path);
-    if (sha256(body) !== lock.files[path]) throw new Error(`${path} is not the file web-fonts.lock.json was written for.`);
+  const files: Record<string, string> = {};
+  let bytes = 0;
+  // One after another over one kept connection: this is hundreds of files from one host.
+  for (const path of paths) {
+    let body = await fetched(lock.from, path);
+    if (!update && sha256(body) !== lock.files[path]) {
+      // What was kept may be damaged: once more, from the source.
+      rmSync(join(cache, path));
+      body = await fetched(lock.from, path);
+      if (sha256(body) !== lock.files[path]) throw new Error(`${path} is not the file web-fonts.lock.json was written for.`);
+    }
+    files[path] = sha256(body);
+    bytes += body.length;
   }
-  files[path] = sha256(body);
-  bytes += body.length;
-}
-if (update) writeFileSync(lockFile, `${JSON.stringify({ from: lock.from, files }, null, 1)}\n`);
+  if (update) writeFileSync(lockFile, `${JSON.stringify({ from: lock.from, files }, null, 1)}\n`);
 
-rmSync(served, { recursive: true, force: true });
-for (const path of paths) {
-  mkdirSync(dirname(join(served, path)), { recursive: true });
-  cpSync(join(cache, path), join(served, path));
+  rmSync(served, { recursive: true, force: true });
+  for (const path of paths) {
+    mkdirSync(dirname(join(served, path)), { recursive: true });
+    cpSync(join(cache, path), join(served, path));
+  }
+  cpSync(join(here, 'web-fonts-licence.txt'), join(served, 'LICENCE.txt'));
+  console.log(`${paths.length} font files (${(bytes / 1e6).toFixed(1)} MB) in ${served}${update ? '; lock rewritten' : ''}`);
 }
-cpSync(join(here, 'web-fonts-licence.txt'), join(served, 'LICENCE.txt'));
-console.log(`${paths.length} font files (${(bytes / 1e6).toFixed(1)} MB) in ${served}${update ? '; lock rewritten' : ''}`);
+
+// (Run as a script: not when its parts are used from elsewhere, as its tests do. Told by the
+// file itself, whatever links lead to it.)
+if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) await main();
