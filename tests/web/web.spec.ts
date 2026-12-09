@@ -385,6 +385,9 @@ test('a screen reader is given the page in parts: the places, the screen itself,
   await signIn(page);
 
   await expect(page.getByRole('heading', { level: 2, name: 'Your hoard', exact: true })).toBeVisible();
+  // Over it, the app's name: the one heading of the first level, and still the link Home.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 1 }).getByRole('link', { name: /Fic Hoard/ })).toBeAttached();
   await expect(page.getByRole('navigation', { name: 'Main', exact: true })).toBeAttached();
   await expect(page.getByRole('main')).toHaveCount(1);
   // A fic is a heading under the screen's own, and inside the main part of the page.
@@ -415,6 +418,36 @@ test('"Read the licences" shows what the app is made with and the licence of eac
   expect(seen.complaints).toEqual([]);
 });
 
+test('a part of a screen is a heading that is its name and nothing more, and a page read before signing in has its own first heading', async ({ page, hoard }) => {
+  // The way in has no places yet: all of it is the page's main part, under the app's name.
+  await page.goto(hoard.origin);
+  await expect(button(page, 'Sign in')).toBeVisible();
+  await expect(page.getByRole('main')).toHaveCount(1);
+  await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Fic Hoard', exact: true })).toBeVisible();
+
+  // The privacy page stands alone there: its name is the first heading, its parts the second.
+  await page.goto(`${hoard.origin}/privacy`);
+  await expect(page.getByRole('main').getByRole('heading', { level: 1, name: 'Privacy', exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('heading', { level: 2, name: 'What is kept', exact: true })).toBeVisible();
+
+  // Signed in, a part of Account is told by its name: what it says and what can be pressed in it
+  // come after the heading, and are not inside it.
+  await page.goto(`${hoard.origin}/account`);
+  await signIn(page);
+  await showWhole(page);
+  const part = page.getByRole('heading', { level: 3, name: 'Change password', exact: true });
+  await expect(part).toBeVisible();
+  await expect(part.getByRole('button')).toHaveCount(0);
+  await expect(part.getByRole('textbox')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('button', { name: 'Change password', exact: true })).toBeVisible();
+
+  // Inside the app the privacy page is a screen like any other, under the app's name.
+  await page.goto(`${hoard.origin}/account/privacy`);
+  await expect(page.getByRole('heading', { level: 2, name: 'Privacy', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 3, name: 'What is kept', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+});
+
 test("the keyboard starts at the top of the page: the app's name, then on to the screen", async ({ page, hoard }, info) => {
   await page.goto(`${hoard.origin}/hoard`);
   await signIn(page);
@@ -429,6 +462,14 @@ test("the keyboard starts at the top of the page: the app's name, then on to the
 
   await page.keyboard.press('Tab');
   await expect.poll(on).toContain('Fic Hoard');
+  // On the link itself, which Enter follows: not on the heading that is around it.
+  const tag = () =>
+    page.evaluate(() => {
+      let el: Element | null = document.activeElement;
+      while (el && (el as HTMLElement).shadowRoot?.activeElement) el = (el as HTMLElement).shadowRoot!.activeElement;
+      return el?.tagName;
+    });
+  await expect.poll(tag).toBe('A');
 
   if (info.project.name === 'wide') {
     // The places are along the top there: they come next, in their order.

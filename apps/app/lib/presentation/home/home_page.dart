@@ -8,6 +8,7 @@ import 'package:fic_hoard/presentation/hoard/fic_card.dart';
 import 'package:fic_hoard/presentation/shared/about_app.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/heading.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
@@ -135,9 +136,8 @@ class _Empty extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
-        Semantics(
-          header: true,
-          headingLevel: 2,
+        ScreenHeading(
+          2,
           child: Text(
             words.homeEmptyTitle,
             textAlign: TextAlign.center,

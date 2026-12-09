@@ -1,4 +1,5 @@
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/heading.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,26 +20,27 @@ class Section extends StatelessWidget {
     child: Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Semantics(
-              header: true,
-              headingLevel: 3,
-              child: Text(
-                title,
-                style: Theme.of(context).textTheme.titleMedium,
+        child: InPieces(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ScreenHeading(
+                3,
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
-            ),
-            const SizedBox(height: 6),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: readableWidth),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: children,
+              const SizedBox(height: 6),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: readableWidth),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: children,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),

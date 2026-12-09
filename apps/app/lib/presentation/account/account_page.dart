@@ -11,6 +11,7 @@ import 'package:fic_hoard/presentation/account/delete_dialog.dart';
 import 'package:fic_hoard/presentation/shared/about_app.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/heading.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/section.dart';
 import 'package:fic_hoard/presentation/shared/sign_out.dart';
@@ -171,9 +172,8 @@ class _AccountPageState extends State<AccountPage> with Visits {
       if (made) _inviteNote.clear();
       return made;
     });
-    final heading = Semantics(
-      header: true,
-      headingLevel: 2,
+    final heading = ScreenHeading(
+      2,
       child: Text(words.tabAccount, style: theme.textTheme.headlineSmall),
     );
 

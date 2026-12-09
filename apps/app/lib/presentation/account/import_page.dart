@@ -11,6 +11,7 @@ import 'package:fic_hoard/presentation/shared/about_app.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/heading.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/section.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
@@ -200,9 +201,8 @@ class _ImportPageState extends State<ImportPage> {
             label: Text(words.importBack),
           ),
         ),
-        Semantics(
-          header: true,
-          headingLevel: 2,
+        ScreenHeading(
+          2,
           child: Text(words.importTitle, style: theme.textTheme.headlineSmall),
         ),
         const SizedBox(height: 8),

@@ -165,6 +165,64 @@ void main() {
     expect(wrongOnScreen(tester), isEmpty);
   });
 
+  testWidgets('a heading told with what stands beside it folded into it is '
+      'found, as is one with other things inside it, and words told before '
+      'the heading they are under; a heading of its own is not', (
+    tester,
+  ) async {
+    Widget heading(String text, {bool own = false}) => Semantics(
+      container: own,
+      header: true,
+      headingLevel: 3,
+      child: Text(text),
+    );
+    const said = Text('Everything this server holds about you.');
+    final pressed = FilledButton(onPressed: () {}, child: const Text('Send'));
+
+    // What the part says is told as its heading: a heading a part long.
+    await show(tester, card([heading('Your data'), said]));
+    const folded =
+        'a heading told with more than its own words: "Your data" as "Your '
+        'data Everything this server holds a…"';
+    expect(wrongOnScreen(tester), [folded]);
+
+    // The heading is the group, and the button is in the heading.
+    await show(tester, card([heading('Your data'), pressed]));
+    const holding = 'a heading with other things inside it: "Your data"';
+    expect(wrongOnScreen(tester), [holding]);
+
+    // The heading is its own, and what is said under it is the group's
+    // name: told before the heading.
+    await show(tester, card([heading('Your data', own: true), said]));
+    const before =
+        'words told before the heading they are under: "Everything this '
+        'server holds about you." over "Your data"';
+    expect(wrongOnScreen(tester), [before]);
+
+    await show(
+      tester,
+      card([heading('Your data', own: true), said, pressed], each: true),
+    );
+    expect(wrongOnScreen(tester), isEmpty);
+
+    // A heading around the one thing that is its words (a name that is
+    // also a link) is a heading of its own; so is one with a link in it.
+    await show(
+      tester,
+      Semantics(
+        container: true,
+        explicitChildNodes: true,
+        headingLevel: 1,
+        child: Semantics(
+          container: true,
+          link: true,
+          child: InkWell(onTap: () {}, child: const Text('Fic Hoard')),
+        ),
+      ),
+    );
+    expect(wrongOnScreen(tester), isEmpty);
+  });
+
   testWidgets('a slider, a switch, a tick box or a picture that a group is '
       'taken for, with other things inside it, is found; each of its own is '
       'not', (tester) async {

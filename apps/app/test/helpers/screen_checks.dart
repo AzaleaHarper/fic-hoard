@@ -33,7 +33,11 @@ import 'package:material_ui/material_ui.dart';
 ///     picture, a switch or a tick box with other things inside it (a
 ///     browser tells a screen reader of nothing inside one), and something
 ///     to press inside something else to press (pressing the one is
-///     pressing the other; no screen reader says which is meant).
+///     pressing the other; no screen reader says which is meant); a
+///     heading told with what stands beside it folded into it (a heading
+///     a whole part of the screen long), one with things inside it that
+///     are not its own words, and words told before the heading they are
+///     under.
 ///
 /// Empty when nothing is.
 List<String> wrongOnScreen(WidgetTester tester) {
@@ -226,6 +230,75 @@ List<String> _wrongAsTold(WidgetTester tester) {
       wrong.add('a box named only by its hint: "${_start(hint)}"');
     }
   }
+  bool isHeading(SemanticsData data) =>
+      data.flagsCollection.isHeader || data.headingLevel > 0;
+  String bare(String said) => said.replaceAll(RegExp(r'\s+'), '');
+  String plain(String said) => said.replaceAll(RegExp(r'\s+'), ' ').trim();
+  for (final element
+      in find
+          .byWidgetPredicate(
+            (widget) =>
+                widget is Semantics &&
+                ((widget.properties.header ?? false) ||
+                    widget.properties.headingLevel != null),
+          )
+          .evaluate()) {
+    final heading = find.byElementPredicate((each) => each == element);
+    final box = element.renderObject;
+    // (What comes up over a heading, as words do for a pointer resting on
+    // it, is under it as widgets go and is not drawn in it.)
+    bool drawnIn(RenderObject? it) {
+      for (var up = it; up != null; up = up.parent) {
+        if (up == box) return true;
+      }
+      return false;
+    }
+
+    final own = plain(
+      [
+        for (final words
+            in find
+                .descendant(of: heading, matching: find.byType(RichText))
+                .evaluate())
+          if (drawnIn(words.renderObject))
+            (words.widget as RichText).text.toPlainText(),
+      ].join(' '),
+    );
+    if (own.isEmpty) continue;
+    final node = tester.getSemantics(heading);
+    final data = node.getSemanticsData();
+    if (data.flagsCollection.isHidden) continue;
+    final inside = <SemanticsNode>[];
+    node.visitChildren((each) {
+      inside.add(each);
+      return true;
+    });
+    // (Words with a link among them, or a name that is a link, are told
+    // in pieces: the pieces are the heading's words.)
+    final told = data.label.isEmpty
+        ? [for (final each in inside) each.getSemanticsData().label].join(' ')
+        : data.label;
+    bool ofItsOwn(SemanticsNode piece) => find
+        .descendant(
+          of: heading,
+          matching: find.byElementPredicate(
+            (each) =>
+                each is RenderObjectElement &&
+                each.renderObject.debugSemantics == piece,
+          ),
+        )
+        .evaluate()
+        .isNotEmpty;
+    if (bare(told) != bare(own)) {
+      wrong.add(
+        'a heading told with more than its own words: "${_start(own)}" as '
+        '"${_start(plain(told))}"',
+      );
+    } else if (!inside.every(ofItsOwn)) {
+      wrong.add('a heading with other things inside it: "${_start(own)}"');
+    }
+  }
+
   String named(SemanticsData data) {
     final name = [
       data.label,
@@ -243,6 +316,22 @@ List<String> _wrongAsTold(WidgetTester tester) {
     final holds = !node.mergeAllDescendantsIntoThisNode && node.hasChildren;
     if (alone != null && holds) {
       wrong.add('$alone with other things inside it: ${named(data)}');
+    }
+    if (!isHeading(data) &&
+        data.role == SemanticsRole.none &&
+        data.label.trim().isNotEmpty &&
+        holds) {
+      node.visitChildren((inside) {
+        final under = inside.getSemanticsData();
+        if (isHeading(under) && !under.flagsCollection.isHidden) {
+          wrong.add(
+            'words told before the heading they are under: '
+            '"${_start(plain(data.label))}" over '
+            '"${_start(plain(under.label))}"',
+          );
+        }
+        return true;
+      });
     }
     final pressed =
         data.hasAction(SemanticsAction.tap) &&

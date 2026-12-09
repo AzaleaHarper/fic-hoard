@@ -13,6 +13,7 @@ import 'package:fic_hoard/presentation/discover/found_card.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/heading.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/tab_chip.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
@@ -175,9 +176,8 @@ class _DiscoverPageState extends State<DiscoverPage> {
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Semantics(
-              header: true,
-              headingLevel: 2,
+            ScreenHeading(
+              2,
               child: Text(
                 words.tabDiscover,
                 style: theme.textTheme.headlineSmall,
@@ -832,9 +832,8 @@ class _Heading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 4, bottom: 8),
-    child: Semantics(
-      header: true,
-      headingLevel: 3,
+    child: ScreenHeading(
+      3,
       child: Text(text, style: Theme.of(context).textTheme.titleMedium),
     ),
   );

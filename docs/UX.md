@@ -103,7 +103,11 @@ How the voice is used:
     it with Tab or an arrow (Escape takes it away). Larger print makes
     everything larger with it, the squares at the head of a fic too; from
     one and a half times the usual print they go over the title, which
-    then has the card's width.
+    then has the card's width. A screen reader is given a page in parts:
+    the places as a navigation, the screen as the page's main part, the
+    app's name as the one heading of the first level, a screen's name of
+    the second and what is on it of the third. (A page that stands alone,
+    as the privacy page does before signing in, starts at the first.)
 
 ## The review
 

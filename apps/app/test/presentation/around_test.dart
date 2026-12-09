@@ -762,6 +762,106 @@ void main() {
       );
     });
 
+    /// The level of the heading [text] is (in), as a browser is told it.
+    int levelOf(WidgetTester tester, String text) => tester
+        .widget<Semantics>(
+          find
+              .ancestor(
+                of: find.text(text),
+                matching: find.byWidgetPredicate(
+                  (widget) =>
+                      widget is Semantics &&
+                      widget.properties.headingLevel != null,
+                ),
+              )
+              .first,
+        )
+        .properties
+        .headingLevel!;
+
+    for (final device in devices.keys) {
+      testWidgets('over every screen’s name is the app’s, in the bar at the '
+          'top: the one heading of the first level, and still the way '
+          'Home ($device)', (tester) async {
+        useDevice(device);
+        await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+
+        expect(levelOf(tester, 'Fic Hoard'), 1);
+        expect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics && widget.properties.headingLevel == 1,
+          ),
+          findsOneWidget,
+        );
+        // (Not in the screen's own part of the page: over it.)
+        expect(
+          find.descendant(
+            of: landmark(SemanticsRole.main),
+            matching: find.text('Fic Hoard'),
+          ),
+          findsNothing,
+        );
+        await pressOn(tester, find.byTooltip('Go to Home'));
+        expectOpenPlace(tester, 'Home');
+      });
+    }
+
+    testWidgets('the way in, which has no places yet, is a main part of '
+        'its page too, under the app’s name as its first heading', (
+      tester,
+    ) async {
+      useDevice('phone');
+      await pumpApp(tester, hoard: hoard, store: phoneWithServer());
+
+      expect(landmark(SemanticsRole.main), findsOneWidget);
+      expect(
+        find.descendant(
+          of: landmark(SemanticsRole.main),
+          matching: find.widgetWithText(TextField, 'Username'),
+        ),
+        findsOneWidget,
+      );
+      expect(levelOf(tester, 'Fic Hoard'), 1);
+    });
+
+    testWidgets('the privacy page read before signing in stands alone: its '
+        'name is the first heading and its parts the second; inside the '
+        'app they are the second and the third', (tester) async {
+      useDevice('phone');
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phoneWithServer(),
+        location: '/privacy',
+      );
+
+      expect(landmark(SemanticsRole.main), findsOneWidget);
+      expect(levelOf(tester, 'Privacy'), 1);
+      expect(levelOf(tester, 'What is kept'), 2);
+      expect(
+        find.descendant(
+          of: landmark(SemanticsRole.main),
+          matching: find.text('What is kept'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the privacy page inside the app is under the app’s name '
+        'like any screen', (tester) async {
+      useDevice('phone');
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phone,
+        location: '/account/privacy',
+      );
+
+      expect(levelOf(tester, 'Privacy'), 2);
+      expect(levelOf(tester, 'What is kept'), 3);
+    });
+
     testWidgets('a screen’s name is a heading of the second level, and '
         'what is on it of the third', (tester) async {
       useDevice('phone');

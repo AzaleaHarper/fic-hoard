@@ -1,6 +1,7 @@
 import 'package:fic_hoard/domain/reader/text_look.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/reader/reader_fonts.dart';
+import 'package:fic_hoard/presentation/shared/heading.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -57,8 +58,8 @@ class _TextPanelState extends State<TextPanel> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Semantics(
-                        header: true,
+                      child: ScreenHeading(
+                        2,
                         child: Text(
                           _faces ? words.readerLookFace : words.readerLookTitle,
                           style: theme.textTheme.titleMedium?.copyWith(
@@ -410,8 +411,8 @@ class _Faces extends StatelessWidget {
             for (final kind in FontKind.values) ...[
               Padding(
                 padding: const EdgeInsets.only(top: 12, bottom: 6),
-                child: Semantics(
-                  header: true,
+                child: ScreenHeading(
+                  3,
                   child: Text(
                     switch (kind) {
                       FontKind.serif => words.readerKindSerif,

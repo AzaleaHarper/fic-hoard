@@ -307,8 +307,12 @@ class _ChapterViewState extends State<ChapterView> {
                       SliverToBoxAdapter(
                         child: column([
                           SizedBox(height: _Head.above * set.em),
+                          // The page's headings in their order: the
+                          // fic's name, under it the chapter's, under
+                          // that the writer's own.
                           Semantics(
                             header: true,
+                            headingLevel: 1,
                             child: Text(
                               chapter.title,
                               style: set.body.copyWith(
@@ -595,6 +599,7 @@ class _Part extends StatelessWidget {
       if (title != null)
         Semantics(
           header: true,
+          headingLevel: 2,
           child: Text(
             title,
             style: set.body.copyWith(
@@ -707,16 +712,18 @@ class _Blocks extends StatelessWidget {
   Widget _block(Block block) => switch (block) {
     Paragraph(:final text, :final sits, :final rightToLeft, :final loose) =>
       _Lines(text, set, sits: sits, rightToLeft: rightToLeft, loose: loose),
-    Heading(:final text, :final sits, :final rightToLeft) => Semantics(
-      header: true,
-      child: _Lines(
-        text,
-        set,
-        sits: sits,
-        rightToLeft: rightToLeft,
-        heading: true,
+    Heading(:final level, :final text, :final sits, :final rightToLeft) =>
+      Semantics(
+        header: true,
+        headingLevel: level.clamp(3, 6),
+        child: _Lines(
+          text,
+          set,
+          sits: sits,
+          rightToLeft: rightToLeft,
+          heading: true,
+        ),
       ),
-    ),
     Quote(:final text) => DecoratedBox(
       decoration: BoxDecoration(
         border: BorderDirectional(start: BorderSide(color: set.rule, width: 3)),

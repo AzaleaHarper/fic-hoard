@@ -463,6 +463,39 @@ void main() {
       expect(lineOf(tester, 'centred').textAlign, TextAlign.center);
     });
 
+    testWidgets('the page’s headings are in their order: the fic’s name is '
+        'the first, the chapter’s is under it, and the writer’s own are '
+        'under that, however the writer numbered them', (tester) async {
+      await _show(
+        tester,
+        _chapter(
+          text:
+              '<h1>Part One</h1><p>It rained.</p>'
+              '<h4>Later</h4><p>It still rained.</p>',
+        ),
+      );
+
+      int levelOf(String heading) => tester
+          .widget<Semantics>(
+            find
+                .ancestor(
+                  of: find.text(heading, findRichText: true),
+                  matching: find.byWidgetPredicate(
+                    (widget) =>
+                        widget is Semantics &&
+                        (widget.properties.header ?? false),
+                  ),
+                )
+                .first,
+          )
+          .properties
+          .headingLevel!;
+      expect(levelOf('A Study in Rain'), 1);
+      expect(levelOf('Chapter 3: Rain'), 2);
+      expect(levelOf('Part One'), 3);
+      expect(levelOf('Later'), 4);
+    });
+
     testWidgets('a picture is shown, and says what it is of', (tester) async {
       await _show(
         tester,

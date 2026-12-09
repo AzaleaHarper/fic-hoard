@@ -7,6 +7,7 @@ import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/fic_parts.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/heading.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shared/visits.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
@@ -54,9 +55,8 @@ class _PeoplePageState extends State<PeoplePage> with Visits {
               label: Text(words.importBack),
             ),
           ),
-          Semantics(
-            header: true,
-            headingLevel: 2,
+          ScreenHeading(
+            2,
             child: Text(
               words.peopleTitle,
               style: theme.textTheme.headlineSmall,
@@ -138,7 +138,12 @@ class _PersonCard extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: Semantics(
         container: true,
+        // Each thing on it by itself and in its order, the name first.
+        // (The card is this one group, and not a second one inside it
+        // that takes what is said on it for its own name.)
+        explicitChildNodes: true,
         child: Card(
+          semanticContainer: false,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -149,9 +154,8 @@ class _PersonCard extends StatelessWidget {
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Semantics(
-                      header: true,
-                      headingLevel: 3,
+                    ScreenHeading(
+                      3,
                       child: Text(
                         name,
                         style: theme.textTheme.titleMedium?.copyWith(

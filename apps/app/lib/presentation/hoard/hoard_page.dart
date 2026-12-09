@@ -7,6 +7,7 @@ import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/hoard/add_dialog.dart';
 import 'package:fic_hoard/presentation/hoard/fic_card.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
+import 'package:fic_hoard/presentation/shared/heading.dart';
 import 'package:fic_hoard/presentation/shared/tab_chip.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
@@ -65,9 +66,8 @@ class _HoardPageState extends State<HoardPage> {
     return PlaceBody(
       cards: true,
       children: [
-        Semantics(
-          header: true,
-          headingLevel: 2,
+        ScreenHeading(
+          2,
           child: Text(words.hoardTitle, style: theme.textTheme.headlineSmall),
         ),
         const SizedBox(height: 10),

@@ -18,8 +18,10 @@ import 'package:fic_hoard/presentation/reader/reader_device.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/focus_ring.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/heading.dart';
 import 'package:fic_hoard/presentation/shared/key_scroll.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
+import 'package:fic_hoard/presentation/shared/main_part.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -363,10 +365,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                           toTop: _toTop,
                           // The screen itself, as a screen reader's "main":
                           // the one landmark to jump to past the places.
-                          child: Semantics(
-                            role: SemanticsRole.main,
-                            container: true,
-                            explicitChildNodes: true,
+                          child: MainPart(
                             child: SelectionArea(
                               focusNode: _selecting,
                               child: widget.place,
@@ -532,35 +531,44 @@ class _TopBar extends StatelessWidget {
         fontWeight: FontWeight.w700,
       ),
     );
-    final home = PlaceLink(
-      '/',
-      // One thing to a screen reader, of its own: left to itself, its
-      // name and its press are taken for the whole screen's.
-      child: Semantics(
-        container: true,
-        child: Tooltip(
-          message: words.goHome,
-          child: InkWell(
-            focusNode: first,
-            onTap: onHome,
-            borderRadius: BorderRadius.circular(8),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.asset(
-                      'assets/icon.png',
-                      width: 34,
-                      height: 34,
-                      excludeFromSemantics: true,
+    // The app's name is the heading over every screen's own: the one of
+    // the first level. The heading is a thing of its own around the link,
+    // which stays one: told as both at once, a browser makes of it a
+    // heading that leads nowhere.
+    final home = Semantics(
+      container: true,
+      explicitChildNodes: true,
+      headingLevel: 1,
+      child: PlaceLink(
+        '/',
+        // One thing to a screen reader, of its own: left to itself, its
+        // name and its press are taken for the whole screen's.
+        child: Semantics(
+          container: true,
+          child: Tooltip(
+            message: words.goHome,
+            child: InkWell(
+              focusNode: first,
+              onTap: onHome,
+              borderRadius: BorderRadius.circular(8),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.asset(
+                        'assets/icon.png',
+                        width: 34,
+                        height: 34,
+                        excludeFromSemantics: true,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Flexible(child: name),
-                ],
+                    const SizedBox(width: 10),
+                    Flexible(child: name),
+                  ],
+                ),
               ),
             ),
           ),
@@ -930,9 +938,8 @@ class SectionHeading extends StatelessWidget {
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Semantics(
-          header: true,
-          headingLevel: 2,
+        ScreenHeading(
+          2,
           child: Text(text, style: Theme.of(context).textTheme.titleLarge),
         ),
         ?action,
