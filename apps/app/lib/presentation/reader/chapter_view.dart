@@ -736,9 +736,9 @@ class _Blocks extends StatelessWidget {
       child: _inside(text),
     ),
     Verbatim(:final text) => _Lines(text, set, verbatim: true),
-    Picture(:final address, :final says, :final link) => Align(
+    Picture(:final address, :final says, :final ornament, :final link) => Align(
       alignment: AlignmentDirectional.centerStart,
-      child: _PictureBox(address, says, set, link: link),
+      child: _PictureBox(address, says, set, ornament: ornament, link: link),
     ),
     Elsewhere(:final address) => OutlinedButton(
       style: OutlinedButton.styleFrom(
@@ -967,12 +967,23 @@ class _LinesState extends State<_Lines> {
     switch (piece) {
       case LineEnd():
         return const TextSpan(text: '\n');
-      case InlinePicture(:final address, :final says, :final link):
+      case InlinePicture(
+        :final address,
+        :final says,
+        :final ornament,
+        :final link,
+      ):
         // Standing on the line, as a letter does.
         return WidgetSpan(
           alignment: PlaceholderAlignment.aboveBaseline,
           baseline: TextBaseline.alphabetic,
-          child: _PictureBox(address, says, set, link: link),
+          child: _PictureBox(
+            address,
+            says,
+            set,
+            ornament: ornament,
+            link: link,
+          ),
         );
       case Glossed(:final text, :final above):
         // The small words over the word: a line of their own above it,
@@ -1124,11 +1135,20 @@ class _LinesState extends State<_Lines> {
 /// pictures does not ask for them all as it opens. Pressed, it leads where
 /// the link it is in leads.
 class _PictureBox extends StatefulWidget {
-  const new(this.address, this.says, this.set, {this.link});
+  const new(
+    this.address,
+    this.says,
+    this.set, {
+    required this.ornament,
+    this.link,
+  });
 
   final Uri address;
   final String says;
   final _Setting set;
+
+  /// As [Picture.ornament].
+  final bool ornament;
   final Uri? link;
 
   @override
@@ -1209,20 +1229,33 @@ class _PictureBoxState extends State<_PictureBox> {
   Widget build(BuildContext context) {
     final set = widget.set;
     final says = widget.says;
+    final link = widget.link;
+    // What someone listening is told it is: what the page said it is of;
+    // where the page said nothing, that it is a picture nobody described,
+    // so that they know something is there. Nothing where its writer
+    // marked it as an ornament, unless it is a link: that needs a name to
+    // be pressed by.
+    final told = says.isNotEmpty
+        ? says
+        : widget.ornament && link == null
+        ? null
+        : set.words.readerPictureUndescribed;
     if (!_wanted) {
-      return Semantics(
-        label: says.isEmpty ? null : says,
-        image: true,
-        child: const SizedBox.square(dimension: 1),
-      );
+      const room = SizedBox.square(dimension: 1);
+      if (told == null) return room;
+      return Semantics(label: told, image: true, child: room);
     }
-    // A picture that will not come is what it was of, in words.
+    // A picture that will not come is what it was of, in words. (They
+    // are what is told of it then; of an ornament nothing is.)
     Widget missing(BuildContext context, Object error, StackTrace? stack) =>
-        Text(
-          says.isEmpty ? set.words.readerPictureMissing : says,
-          style: set.body.copyWith(
-            color: set.quiet,
-            fontStyle: FontStyle.italic,
+        ExcludeSemantics(
+          excluding: told == null,
+          child: Text(
+            says.isEmpty ? set.words.readerPictureMissing : says,
+            style: set.body.copyWith(
+              color: set.quiet,
+              fontStyle: FontStyle.italic,
+            ),
           ),
         );
     final picture = ClipRRect(
@@ -1231,20 +1264,25 @@ class _PictureBoxState extends State<_PictureBox> {
           // Drawn as a browser draws it, as the app before this one did.
           ? SvgPicture(
               set.drawingOf(widget.address),
-              semanticsLabel: says.isEmpty ? null : says,
+              semanticsLabel: told,
+              excludeFromSemantics: told == null,
               errorBuilder: missing,
             )
           : Image(
               image: set.pictureOf(widget.address),
-              semanticLabel: says.isEmpty ? null : says,
+              semanticLabel: told,
+              excludeFromSemantics: told == null,
               errorBuilder: missing,
             ),
     );
-    final link = widget.link;
     if (link == null) return picture;
-    return Semantics(
-      link: true,
-      child: GestureDetector(onTap: () => set.onLink(link), child: picture),
+    // One thing to a screen reader: a picture, by its name, that leads
+    // somewhere when pressed.
+    return MergeSemantics(
+      child: Semantics(
+        link: true,
+        child: GestureDetector(onTap: () => set.onLink(link), child: picture),
+      ),
     );
   }
 }

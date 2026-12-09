@@ -347,6 +347,24 @@ p: {w700 u x1.5: big underlined} {= a translation: mot} {u: u} {s: s}''');
       );
     });
 
+    test('a picture with an empty description is an ornament; one with '
+        'none at all is a picture nobody described', () {
+      expect(
+        _read(
+          '<p><img src="https://example.org/line.png" alt=""></p>'
+          '<p>a <img src="https://example.org/leaf.png" alt="  "> b</p>'
+          '<p><img src="https://example.org/art.png"></p>'
+          '<div><a href="https://example.org/x"><img '
+          'src="https://example.org/arrow.png" alt=""></a></div>',
+        ),
+        'picture(ornament) https://example.org/line.png ""\n'
+        'p: a [picture(ornament) https://example.org/leaf.png ""] b\n'
+        'picture https://example.org/art.png ""\n'
+        'picture(loose)(ornament) https://example.org/arrow.png "" -> '
+        'https://example.org/x',
+      );
+    });
+
     test('a picture inside a link leads where the link leads', () {
       expect(
         _read(

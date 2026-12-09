@@ -188,12 +188,21 @@ class _Flow {
       return;
     }
     blocks.add(switch (line) {
-      [InlinePicture(:final address, :final says, :final link)] => Picture(
-        address,
-        says: says,
-        link: link,
-        loose: !written,
-      ),
+      [
+        InlinePicture(
+          :final address,
+          :final says,
+          :final ornament,
+          :final link,
+        ),
+      ] =>
+        Picture(
+          address,
+          says: says,
+          ornament: ornament,
+          link: link,
+          loose: !written,
+        ),
       _ => Paragraph(
         line,
         sits: sits,
@@ -363,9 +372,19 @@ class _MarkupReader {
         flow.add(const LineEnd());
       case 'img':
         final address = _picture(node);
-        final says = _line(node.attributes['alt'], most: 500) ?? '';
+        final described = node.attributes['alt'];
+        final says = _line(described, most: 500) ?? '';
         if (address != null) {
-          flow.add(InlinePicture(address, says: says, link: how.link));
+          flow.add(
+            InlinePicture(
+              address,
+              says: says,
+              // A description with nothing in it is the writer's "this is
+              // only an ornament"; none at all says nothing of the kind.
+              ornament: described != null && says.isEmpty,
+              link: how.link,
+            ),
+          );
         } else if (says.isNotEmpty) {
           flow.say(says, how);
         }

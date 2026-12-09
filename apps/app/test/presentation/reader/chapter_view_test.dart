@@ -12,6 +12,7 @@ import 'package:fic_hoard/domain/reader/readable.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
 import 'package:fic_hoard/infrastructure/reader/chapter_reader.dart';
 import 'package:fic_hoard/presentation/reader/chapter_view.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -107,6 +108,53 @@ Future<_Shown> _show(
     ),
   );
   return to;
+}
+
+/// Waits until the pictures on the page have really come. Until it has,
+/// a picture has no size, and a screen reader is told of nothing that has
+/// none.
+Future<void> _picturesCome(WidgetTester tester) async {
+  await tester.runAsync(() async {
+    for (final element in find.byType(Image).evaluate()) {
+      await precacheImage((element.widget as Image).image, element);
+    }
+  });
+  await tester.pumpAndSettle();
+}
+
+/// What a screen reader is told is a picture, down the page.
+List<SemanticsNode> _pictures(WidgetTester tester) => [
+  for (final node in _nodes(tester))
+    if (node.getSemanticsData().flagsCollection.isImage) node,
+];
+
+/// The names of what a screen reader is told is a picture, down the page.
+List<String> _toldAsPictures(WidgetTester tester) => [
+  for (final node in _pictures(tester)) node.getSemanticsData().label,
+];
+
+/// The name of every thing a screen reader is told of, down the page.
+List<String> _everythingTold(WidgetTester tester) => [
+  for (final node in _nodes(tester))
+    if (node.getSemanticsData().label.isNotEmpty) node.getSemanticsData().label,
+];
+
+List<SemanticsNode> _nodes(WidgetTester tester) {
+  final nodes = <SemanticsNode>[];
+  void look(SemanticsNode node) {
+    // (What is folded into the thing it is in is told as that thing.)
+    if (node.isMergedIntoParent) return;
+    nodes.add(node);
+    node.visitChildren((child) {
+      look(child);
+      return true;
+    });
+  }
+
+  look(
+    tester.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!,
+  );
+  return nodes;
 }
 
 void main() {
@@ -425,6 +473,117 @@ void main() {
 
       expect(find.bySemanticsLabel('A map'), findsOneWidget);
       expect(find.byType(Image), findsOneWidget);
+    });
+
+    testWidgets('a picture nobody described says that it is one: someone '
+        'listening knows there is something they are not told', (tester) async {
+      await _show(
+        tester,
+        _chapter(
+          text:
+              '<p>Before.</p><p><img src="https://example.org/art.png"></p>'
+              '<p><img src="https://example.org/crest.svg"></p>',
+        ),
+      );
+      await _picturesCome(tester);
+
+      expect(find.byType(Image), findsOneWidget);
+      expect(find.byType(SvgPicture), findsOneWidget);
+      expect(_toldAsPictures(tester), [
+        'Picture without a description',
+        'Picture without a description',
+      ]);
+    });
+
+    testWidgets('a picture its writer gave an empty description is an '
+        'ornament: it is shown, and someone listening is not told of it', (
+      tester,
+    ) async {
+      await _show(
+        tester,
+        _chapter(
+          text:
+              '<p>Before.</p>'
+              '<p><img src="https://example.org/line.png" alt=""></p>'
+              '<p>see <img src="https://example.org/leaf.png" alt=" "> it</p>'
+              '<p><img src="https://example.org/crest.svg" alt=""></p>',
+        ),
+      );
+      await _picturesCome(tester);
+
+      expect(find.byType(Image), findsNWidgets(2));
+      expect(find.byType(SvgPicture), findsOneWidget);
+      expect(_toldAsPictures(tester), isEmpty);
+    });
+
+    testWidgets('a picture that is a link is one thing to someone listening: '
+        'what it is of, that it is a picture, and that it leads somewhere. '
+        'One nobody described has a name to press it by, an ornament too', (
+      tester,
+    ) async {
+      final shown = await _show(
+        tester,
+        _chapter(
+          text:
+              '<p><a href="https://example.org/full.png"><img '
+              'src="https://example.org/small.png" alt="A map"></a></p>'
+              '<p><a href="https://example.org/art"><img '
+              'src="https://example.org/art.png"></a></p>'
+              '<p><a href="https://example.org/next"><img '
+              'src="https://example.org/arrow.png" alt=""></a></p>',
+        ),
+      );
+      await _picturesCome(tester);
+
+      expect(_toldAsPictures(tester), [
+        'A map',
+        'Picture without a description',
+        'Picture without a description',
+      ]);
+      final told = _pictures(tester);
+      for (final picture in told) {
+        expect(
+          picture,
+          isSemantics(isLink: true, isImage: true, hasTapAction: true),
+          reason: picture.label,
+        );
+      }
+      for (final picture in told) {
+        tester.semantics.tap(find.semantics.byPredicate((it) => it == picture));
+      }
+      await tester.pumpAndSettle();
+
+      expect(shown.links, [
+        Uri.parse('https://example.org/full.png'),
+        Uri.parse('https://example.org/art'),
+        Uri.parse('https://example.org/next'),
+      ]);
+    });
+
+    testWidgets('a picture that does not come is told by the words shown '
+        'for it, once; an ornament that does not come is shown so, and not '
+        'told', (tester) async {
+      await _show(
+        tester,
+        _chapter(
+          text:
+              '<p><img src="https://example.org/map.png" alt="A map"></p>'
+              '<p><img src="https://example.org/line.png" alt=""></p>',
+        ),
+        pictureOf: (address) => MemoryImage(utf8.encode('not a picture')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('A map'), findsOneWidget);
+      expect(find.text('A picture that could not be shown'), findsOneWidget);
+      expect(
+        _everythingTold(tester).where((told) => told.contains('icture')),
+        isEmpty,
+      );
+      expect(_everythingTold(tester).where((told) => told.contains('A map')), [
+        'A map',
+      ]);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a picture drawn from lines and shapes (an SVG) is drawn, '

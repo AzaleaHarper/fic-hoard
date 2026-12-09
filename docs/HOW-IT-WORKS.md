@@ -130,8 +130,11 @@ underlined and struck-through text, coloured and larger or smaller text,
 centred and right-aligned lines, quotes, lists, tables, rules and pictures.
 A chapter's summary and the author's notes sit folded beside the text they
 belong to. Something embedded, such as a video, becomes a link to it. A
-site's own decoration of a fic (an AO3 work skin) is not carried over;
-"View site page" shows the chapter as the site draws it.
+picture is told to a screen reader by what its writer said it is of; one
+nobody described is told as a picture without a description, and one whose
+writer gave it an empty description (an ornament) is not told at all,
+unless it is a link. A site's own decoration of a fic (an AO3 work skin) is
+not carried over; "View site page" shows the chapter as the site draws it.
 
 At the foot of a chapter is the way to the next one. Nothing else is on the
 screen while reading, not even the phone's own bars (a swipe in from the

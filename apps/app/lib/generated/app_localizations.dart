@@ -3736,6 +3736,12 @@ abstract class AppLocalizations {
   /// **'A picture that could not be shown'**
   String get readerPictureMissing;
 
+  /// No description provided for @readerPictureUndescribed.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture without a description'**
+  String get readerPictureUndescribed;
+
   /// No description provided for @readerLookTitle.
   ///
   /// In en, this message translates to:

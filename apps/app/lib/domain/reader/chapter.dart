@@ -149,13 +149,25 @@ class Verbatim extends Block {
 }
 
 class Picture extends Block {
-  const new(this.address, {this.says = '', this.link, this.loose = false});
+  const new(
+    this.address, {
+    this.says = '',
+    this.ornament = false,
+    this.link,
+    this.loose = false,
+  });
 
   /// Always `https`.
   final Uri address;
 
   /// What the picture is of, in words, where the page said.
   final String says;
+
+  /// True where the page gave it a description with nothing in it: its
+  /// writer's way of saying it is only an ornament, and that someone
+  /// listening misses nothing by it. (No description at all is not that:
+  /// it is a picture nobody described.)
+  final bool ornament;
 
   /// Where pressing the picture leads. Always `http` or `https`.
   final Uri? link;
@@ -240,10 +252,13 @@ class LineEnd extends Inline {
 
 /// A picture in a line of words.
 class InlinePicture extends Inline {
-  const new(this.address, {this.says = '', this.link});
+  const new(this.address, {this.says = '', this.ornament = false, this.link});
 
   final Uri address;
   final String says;
+
+  /// As [Picture.ornament].
+  final bool ornament;
 
   /// Where pressing the picture leads. Always `http` or `https`.
   final Uri? link;
@@ -435,8 +450,14 @@ String outline(List<Block> blocks, [String indent = '']) {
     switch (piece) {
       case LineEnd():
         return '⏎';
-      case InlinePicture(:final address, :final says, :final link):
-        return '[picture $address "$says"${link == null ? '' : ' -> $link'}]';
+      case InlinePicture(
+        :final address,
+        :final says,
+        :final ornament,
+        :final link,
+      ):
+        return '[picture${ornament ? '(ornament)' : ''} $address "$says"'
+            '${link == null ? '' : ' -> $link'}]';
       case Glossed(:final text, :final above):
         return '[${said(text)} ^ ${said(above)}]';
       case Words(:final text, :final how):
@@ -516,9 +537,16 @@ String outline(List<Block> blocks, [String indent = '']) {
           ..write(outline(text, '$indent  '));
       case Verbatim(:final text):
         lines.writeln('${indent}verbatim: ${said(text)}');
-      case Picture(:final address, :final says, :final link, :final loose):
+      case Picture(
+        :final address,
+        :final says,
+        :final ornament,
+        :final link,
+        :final loose,
+      ):
         lines.writeln(
-          '${indent}picture${loose ? '(loose)' : ''} $address "$says"'
+          '${indent}picture${loose ? '(loose)' : ''}'
+          '${ornament ? '(ornament)' : ''} $address "$says"'
           '${link == null ? '' : ' -> $link'}',
         );
       case Elsewhere(:final address):

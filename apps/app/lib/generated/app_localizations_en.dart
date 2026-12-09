@@ -2787,6 +2787,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readerPictureMissing => 'A picture that could not be shown';
 
   @override
+  String get readerPictureUndescribed => 'Picture without a description';
+
+  @override
   String get readerLookTitle => 'How the text looks';
 
   @override

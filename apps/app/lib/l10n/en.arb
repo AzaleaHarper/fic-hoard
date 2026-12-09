@@ -1768,6 +1768,7 @@
   "readerNoteNotes": "Author's notes",
   "readerFold": "Details",
   "readerPictureMissing": "A picture that could not be shown",
+  "readerPictureUndescribed": "Picture without a description",
   "readerLookTitle": "How the text looks",
   "readerLookClose": "Close",
   "readerLookColours": "Colours",
