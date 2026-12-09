@@ -40,7 +40,11 @@ import 'package:material_ui/material_ui.dart';
 ///     under; words told before something they are drawn under (words that
 ///     are no thing of their own are the name of what holds them, told
 ///     before all that is in it: the titles of a form's parts, in one
-///     breath, and then every box and button with no title).
+///     breath, and then every box and button with no title); something
+///     told as a button or a link with no way to press it (its name put in
+///     place of all it says, its press with the rest); and somewhere the
+///     keyboard stops that a screen reader is not told it can be, or that
+///     has no name (Tab moves on and nothing is said).
 ///
 /// Empty when nothing is.
 List<String> wrongOnScreen(WidgetTester tester) {
@@ -404,6 +408,14 @@ List<String> _wrongAsTold(WidgetTester tester) {
     final pressed =
         data.hasAction(SemanticsAction.tap) &&
         !data.flagsCollection.isTextField;
+    // (One that cannot be pressed now says so: that is not this.)
+    if ((data.flagsCollection.isButton || data.flagsCollection.isLink) &&
+        data.flagsCollection.isEnabled != Tristate.isFalse &&
+        !pressed) {
+      wrong.add(
+        'told as something to press, with no way to press it: ${named(data)}',
+      );
+    }
     if (pressed && pressedAround != null) {
       wrong.add(
         'something to press inside something else to press: ${named(data)} '
@@ -420,6 +432,79 @@ List<String> _wrongAsTold(WidgetTester tester) {
   for (final view in tester.binding.renderViews) {
     final root = view.owner?.semanticsOwner?.rootSemanticsNode;
     if (root != null) look(root, null);
+  }
+
+  // Where the keyboard stops, in what is in front (a dialog, or the screen
+  // with none over it): each stop is told to a screen reader as somewhere
+  // the keyboard can be, and by a name. Where it is not, Tab moves on and
+  // nothing is said; in a browser the keyboard is, to the browser, still
+  // where it was.
+  final keyboard = tester.binding.focusManager;
+  final front = keyboard.primaryFocus?.nearestScope ?? keyboard.rootScope;
+  final screen =
+      Offset.zero & tester.view.physicalSize / tester.view.devicePixelRatio;
+  for (final stop in front.traversalDescendants) {
+    final context = stop.context;
+    if (stop is FocusScopeNode || context == null) continue;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+    if (!stop.rect.overlaps(screen)) continue;
+    // (Words that can be selected take the keyboard themselves, to be gone
+    // through with its arrows, and the framework gives that no place in
+    // what a screen reader is told. A chapter is the one place where they
+    // are a stop.)
+    final selected = context.findAncestorWidgetOfExactType<SelectableRegion>();
+    if (selected?.focusNode == stop) continue;
+    // What it is told as. A stop tells of itself (and what it says is told
+    // where it is, or as part of what holds it), unless what is made a
+    // stop says for itself where the keyboard is, as a slider does: that
+    // is then the first thing told inside it.
+    SemanticsNode? told;
+    final watched = context.widget;
+    if (watched is Focus && !watched.includeSemantics) {
+      void inside(RenderObject each) {
+        if (told != null) return;
+        told = each.debugSemantics;
+        if (told == null) each.visitChildren(inside);
+      }
+
+      inside(box);
+    }
+    var kept = false;
+    for (RenderObject? at = box; told == null && at != null; at = at.parent) {
+      if (at is RenderExcludeSemantics && at.excluding) kept = true;
+      told = at.debugSemantics;
+    }
+    final data = told?.getSemanticsData();
+    if (data != null && data.flagsCollection.isHidden) continue;
+    if (data == null || data.flagsCollection.isFocused == Tristate.none) {
+      // By the name it is told by, where it is told at all; by the words
+      // drawn on it, where it is kept from a screen reader altogether.
+      String? drawn;
+      void words(RenderObject inside) {
+        if (drawn != null) return;
+        if (inside is RenderParagraph) {
+          drawn = '"${_start(plain(inside.text.toPlainText()))}"';
+        } else {
+          inside.visitChildren(words);
+        }
+      }
+
+      if (kept || data == null) words(box);
+      wrong.add(
+        'the keyboard can be where a screen reader is not told it can be: '
+        '${drawn ?? (data == null ? 'something with no words' : named(data))}',
+      );
+    } else if (data.label.isEmpty &&
+        data.value.isEmpty &&
+        data.tooltip.isEmpty &&
+        data.hint.isEmpty &&
+        !data.flagsCollection.isTextField) {
+      wrong.add(
+        'the keyboard can be on something with no name '
+        '(${stop.rect.width.round()} by ${stop.rect.height.round()})',
+      );
+    }
   }
   return wrong;
 }

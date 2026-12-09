@@ -1163,6 +1163,36 @@ void main() {
       expect(find.text('Your fandoms:'), findsNothing);
     });
 
+    testWidgets('to a screen reader one of the reader’s fandoms is a button '
+        'it can press, called by what pressing it does', (tester) async {
+      final handle = tester.ensureSemantics();
+      await browse(tester);
+      await expectShown(tester, 'Your fandoms:');
+      // (They are on one line, sideways for more: gone to first.)
+      await tester.ensureVisible(
+        find.widgetWithText(ActionChip, 'Les Misérables - Victor Hugo'),
+      );
+      await tester.pumpAndSettle();
+
+      final chip = tester.getSemantics(
+        find.bySemanticsLabel('Browse Les Misérables - Victor Hugo'),
+      );
+      expect(
+        chip,
+        isSemantics(
+          label: 'Browse Les Misérables - Victor Hugo',
+          isButton: true,
+          hasTapAction: true,
+          isFocusable: true,
+        ),
+      );
+
+      await pressAsTold(tester, chip);
+
+      await expectShown(tester, 'Filters (1 chosen)');
+      handle.dispose();
+    });
+
     testWidgets('nothing matching says so, without claiming there is '
         'nothing at all', (tester) async {
       await browse(tester);

@@ -197,21 +197,22 @@ class _FicCardState extends State<FicCard> {
                     Tooltip(
                       message: described,
                       excludeFromSemantics: true,
-                      child: Semantics(
-                        button: true,
-                        expanded: _open,
-                        label: described,
-                        excludeSemantics: true,
-                        child: TextButton.icon(
-                          style: TextButton.styleFrom(
-                            foregroundColor: colors.muted,
-                          ),
-                          onPressed: _toggle,
-                          iconAlignment: IconAlignment.end,
-                          icon: Icon(
-                            _open ? Icons.expand_less : Icons.expand_more,
-                          ),
-                          label: Text(shown),
+                      child: TextButton.icon(
+                        style: TextButton.styleFrom(
+                          foregroundColor: colors.muted,
+                        ),
+                        onPressed: _toggle,
+                        iconAlignment: IconAlignment.end,
+                        icon: Icon(
+                          _open ? Icons.expand_less : Icons.expand_more,
+                        ),
+                        // (Said as the button's own words, with whether it
+                        // is open. Said around the button, in place of all
+                        // the button says, it took the button's press from
+                        // a screen reader, and its place for the keyboard.)
+                        label: Semantics(
+                          expanded: _open,
+                          child: Text(shown, semanticsLabel: described),
                         ),
                       ),
                     ),

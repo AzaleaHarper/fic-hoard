@@ -348,10 +348,10 @@ class _Pick extends StatelessWidget {
     enabled: onTap != null,
     inMutuallyExclusiveGroup: choice ? true : null,
     checked: choice ? chosen : null,
-    label: says,
-    excludeSemantics: says != null,
     child: Tooltip(
       message: says ?? '',
+      // (Said by the words on it, below: its name once, with its press.)
+      excludeFromSemantics: true,
       child: Material(
         color: chosen ? _on : _off,
         borderRadius: BorderRadius.circular(10),
@@ -366,6 +366,7 @@ class _Pick extends StatelessWidget {
                 widthFactor: 1,
                 child: Text(
                   label,
+                  semanticsLabel: says,
                   style: TextStyle(
                     color: Colors.white.withValues(
                       alpha: onTap == null ? 0.45 : 1,
@@ -475,61 +476,68 @@ class _Face extends StatelessWidget {
         inMutuallyExclusiveGroup: true,
         checked: chosen,
         label: '$name. $about',
-        excludeSemantics: true,
         child: Material(
           color: chosen ? _Pick._on : _Pick._off,
           borderRadius: BorderRadius.circular(10),
           child: InkWell(
             borderRadius: BorderRadius.circular(10),
             onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(
-                children: [
-                  Icon(
-                    chosen
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked,
-                    color: Colors.white,
-                    size: 22,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          name,
-                          style: TextStyle(
-                            fontFamily: font.family,
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            height: 1.3,
-                          ),
-                        ),
-                        Text(
-                          words.readerFaceSample,
-                          style: TextStyle(
-                            fontFamily: font.family,
-                            color: Colors.white,
-                            fontSize: 16,
-                            height: 1.4,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          about,
-                          style: const TextStyle(
-                            color: Color(0xFFD9D2EE),
-                            fontSize: 13,
-                            height: 1.3,
-                          ),
-                        ),
-                      ],
+            // (Its name is said above, without the line of reading; what
+            // is drawn is kept from a screen reader, and only that: its
+            // press and its place for the keyboard are told.)
+            child: ExcludeSemantics(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      chosen
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked,
+                      color: Colors.white,
+                      size: 22,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name,
+                            style: TextStyle(
+                              fontFamily: font.family,
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              height: 1.3,
+                            ),
+                          ),
+                          Text(
+                            words.readerFaceSample,
+                            style: TextStyle(
+                              fontFamily: font.family,
+                              color: Colors.white,
+                              fontSize: 16,
+                              height: 1.4,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            about,
+                            style: const TextStyle(
+                              color: Color(0xFFD9D2EE),
+                              fontSize: 13,
+                              height: 1.3,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

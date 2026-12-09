@@ -471,6 +471,151 @@ void main() {
     told.dispose();
   });
 
+  testWidgets('something to press that tells a screen reader its name and '
+      'nothing else is found: it is told as a button with no way to press '
+      'it, and the keyboard can be on it without a screen reader being '
+      'told; one named by words inside it is not, nor one that cannot be '
+      'pressed now', (tester) async {
+    final told = tester.ensureSemantics();
+    const cannot = 'told as something to press, with no way to press it: ';
+    const unsaid =
+        'the keyboard can be where a screen reader is not told it can be: ';
+
+    // Its name in place of everything it says: its press, and that the
+    // keyboard can be on it, are gone with what is drawn on it.
+    await show(
+      tester,
+      Semantics(
+        button: true,
+        label: 'More: mark read, shelf, note',
+        excludeSemantics: true,
+        child: TextButton(onPressed: () {}, child: const Text('More')),
+      ),
+    );
+    expect(wrongOnScreen(tester), [
+      '$cannot"More: mark read, shelf, note"',
+      '$unsaid"More: mark read, shelf, note"',
+    ]);
+
+    // The same of something made to be pressed by hand.
+    await show(
+      tester,
+      Semantics(
+        button: true,
+        checked: true,
+        inMutuallyExclusiveGroup: true,
+        label: 'Inter. Plain and even.',
+        excludeSemantics: true,
+        child: InkWell(onTap: () {}, child: const Text('Inter')),
+      ),
+    );
+    expect(wrongOnScreen(tester), [
+      '$cannot"Inter. Plain and even."',
+      '$unsaid"Inter. Plain and even."',
+    ]);
+
+    // Named by the words on it, which say more to a screen reader than
+    // they show: all of the button is told.
+    await show(
+      tester,
+      TextButton(
+        onPressed: () {},
+        child: const Text('More', semanticsLabel: 'More: mark read, shelf'),
+      ),
+    );
+    expect(wrongOnScreen(tester), isEmpty);
+
+    // Named from outside, with only the words drawn on it kept back.
+    await show(
+      tester,
+      Semantics(
+        button: true,
+        label: 'Inter. Plain and even.',
+        child: InkWell(
+          onTap: () {},
+          child: const ExcludeSemantics(child: Text('Inter')),
+        ),
+      ),
+    );
+    expect(wrongOnScreen(tester), isEmpty);
+
+    // Not to be pressed now: said so, and no stop for the keyboard.
+    await show(
+      tester,
+      const FilledButton(onPressed: null, child: Text('Hoard it')),
+    );
+    expect(wrongOnScreen(tester), isEmpty);
+    await show(
+      tester,
+      Semantics(
+        button: true,
+        enabled: false,
+        label: 'Make text larger',
+        excludeSemantics: true,
+        child: const InkWell(child: Text('A+')),
+      ),
+    );
+    expect(wrongOnScreen(tester), isEmpty);
+    told.dispose();
+  });
+
+  testWidgets('somewhere the keyboard stops that has no name is found, and '
+      'somewhere it stops that a screen reader is told nothing of; what '
+      'only watches the keyboard is not, nor a box to type into', (
+    tester,
+  ) async {
+    final told = tester.ensureSemantics();
+    await show(
+      tester,
+      Column(
+        children: [
+          FilledButton(onPressed: () {}, child: const Text('Hoard it')),
+          const Focus(child: SizedBox(width: 80, height: 48)),
+        ],
+      ),
+    );
+    expect(wrongOnScreen(tester), [
+      'the keyboard can be on something with no name (80 by 48)',
+    ]);
+
+    await show(
+      tester,
+      Column(
+        children: [
+          const Text('Your hoard'),
+          ExcludeSemantics(
+            child: FilledButton(onPressed: () {}, child: const Text('Add')),
+          ),
+        ],
+      ),
+    );
+    expect(
+      wrongOnScreen(tester).single,
+      'the keyboard can be where a screen reader is not told it can be: '
+      '"Add"',
+    );
+
+    await show(
+      tester,
+      Column(
+        children: [
+          FilledButton(onPressed: () {}, child: const Text('Hoard it')),
+          const Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            includeSemantics: false,
+            child: TextField(decoration: InputDecoration(labelText: 'From')),
+          ),
+          // (Where the keyboard is from the start, in a dialog: never come
+          // to with Tab.)
+          const Focus(skipTraversal: true, child: Text('Remove this token?')),
+        ],
+      ),
+    );
+    expect(wrongOnScreen(tester), isEmpty);
+    told.dispose();
+  });
+
   testWidgets('a badge whose count is too faint on it is found', (
     tester,
   ) async {

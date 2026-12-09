@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/pump_app.dart';
 import '../../helpers/pump_reader.dart';
+import '../../helpers/told.dart';
 
 class _Panel {
   TextLook look = const TextLook();
@@ -181,6 +182,41 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('to a screen reader the two that change the size are '
+        'buttons it can press, called by what they do, and it is told when '
+        'the keyboard is on one', (tester) async {
+      final handle = tester.ensureSemantics();
+      final panel = await _show(tester, look: const TextLook(size: 20));
+      final larger = find.bySemanticsLabel('Make text larger');
+      await reveal(tester, larger);
+
+      expect(
+        tester.getSemantics(larger),
+        isSemantics(
+          label: 'Make text larger',
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          hasTapAction: true,
+          isFocusable: true,
+          isFocused: false,
+        ),
+      );
+
+      await pressAsTold(tester, tester.getSemantics(larger));
+      expect(panel.look.size, 21);
+      await pressAsTold(
+        tester,
+        tester.getSemantics(find.bySemanticsLabel('Make text smaller')),
+      );
+      expect(panel.look.size, 20);
+
+      Focus.of(tester.element(find.text('+'))).requestFocus();
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(larger), isSemantics(isFocused: true));
+      handle.dispose();
+    });
+
     testWidgets('the smallest size cannot be made smaller', (tester) async {
       final handle = tester.ensureSemantics();
       final panel = await _show(tester, look: const TextLook(size: 13));
@@ -283,6 +319,41 @@ void main() {
           reason: name,
         );
       }
+    });
+
+    testWidgets('to a screen reader each is a choice it can make: called by '
+        'its name and what it is for, said to be the one chosen or not, and '
+        'pressed', (tester) async {
+      final handle = tester.ensureSemantics();
+      final panel = await _show(tester);
+      await _pick(tester, 'Choose typeface');
+      const inter = 'Inter. Plain and even; made for screens.';
+      await reveal(tester, find.bySemanticsLabel(inter));
+
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(inter)),
+        isSemantics(
+          label: inter,
+          isButton: true,
+          isInMutuallyExclusiveGroup: true,
+          hasCheckedState: true,
+          isChecked: false,
+          hasTapAction: true,
+          isFocusable: true,
+        ),
+      );
+
+      await pressAsTold(
+        tester,
+        tester.getSemantics(find.bySemanticsLabel(inter)),
+      );
+
+      expect(panel.look.font, ReaderFont.inter);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel(inter)),
+        isSemantics(label: inter, isChecked: true),
+      );
+      handle.dispose();
     });
 
     testWidgets('lays them out by kind, in the order of the kinds', (

@@ -33,3 +33,17 @@ List<String> told(WidgetTester tester, {SemanticsNode? of}) {
   }
   return all;
 }
+
+/// Presses [thing] as a screen reader does for whoever uses one: by what it
+/// is told can be done with the thing, not by where the thing is drawn.
+/// (Something a screen reader is given no way to press cannot be.)
+Future<void> pressAsTold(WidgetTester tester, SemanticsNode thing) async {
+  final data = thing.getSemanticsData();
+  expect(
+    data.hasAction(SemanticsAction.tap),
+    isTrue,
+    reason: 'a screen reader is given no way to press "${data.label}"',
+  );
+  thing.owner!.performAction(thing.id, SemanticsAction.tap);
+  await tester.pumpAndSettle();
+}

@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import '../helpers/fake_hoard.dart';
 import '../helpers/fics.dart';
 import '../helpers/pump_app.dart';
+import '../helpers/told.dart';
 
 const _unopened = 'https://archiveofourown.org/works/999';
 
@@ -354,6 +355,47 @@ void main() {
 
       expect(onCard('Paper Boats', 'Mark chapter 3 read'), findsOneWidget);
       expect(onCard('Paper Boats', 'Less'), findsOneWidget);
+    });
+
+    testWidgets('to a screen reader "More" is a button it can press, called '
+        'by all it leads to: it says whether it is open, and that the '
+        'keyboard is on it when it is', (tester) async {
+      final handle = tester.ensureSemantics();
+      await open(tester);
+      await reveal(tester, onCard('Paper Boats', 'More'));
+
+      final more = tester.getSemantics(onCard('Paper Boats', 'More'));
+      expect(
+        more,
+        isSemantics(
+          label: 'More: mark read, shelf, chapter, rating, note, unhoard',
+          isButton: true,
+          hasTapAction: true,
+          isFocusable: true,
+          isFocused: false,
+          hasExpandedState: true,
+          isExpanded: false,
+        ),
+      );
+
+      await pressAsTold(tester, more);
+
+      expect(onCard('Paper Boats', 'Mark chapter 3 read'), findsOneWidget);
+      final less = onCard('Paper Boats', 'Less');
+      expect(
+        tester.getSemantics(less),
+        isSemantics(
+          label: 'Less: mark read, shelf, chapter, rating, note, unhoard',
+          isButton: true,
+          hasTapAction: true,
+          isExpanded: true,
+        ),
+      );
+
+      Focus.of(tester.element(less)).requestFocus();
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(less), isSemantics(isFocused: true));
+      handle.dispose();
     });
 
     testWidgets('says its shelf where every shelf is listed, and only there', (

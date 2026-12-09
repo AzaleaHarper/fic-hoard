@@ -29,9 +29,13 @@ On every screen it fails the run if it finds:
 - a picture of the app's own that is neither described nor marked as decoration;
 - in what a screen reader is told: other things folded inside a progress bar, a
   switch or a picture (a browser then says nothing of them), something to
-  press inside something else to press, or words told before something they
+  press inside something else to press, words told before something they
   are drawn under (the titles of a form's parts as one name, ahead of the
-  form);
+  form), or a button or a link it is given no way to press (a fuller name
+  put in place of all the button says takes its press with the rest);
+- somewhere the keyboard stops that a screen reader is not told it can be,
+  or that has no name: Tab moves on and nothing is said, and in a browser
+  the keyboard is, to the browser, still where it was;
 - anything laid out past the edge of what holds it.
 
 On every push GitHub runs it too, and with it: the app built for a browser

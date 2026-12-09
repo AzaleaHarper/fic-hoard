@@ -612,16 +612,15 @@ class _YourFandoms extends StatelessWidget {
                 children: [
                   for (final (index, fandom) in fandoms.indexed) ...[
                     if (index > 0) const SizedBox(width: 6),
-                    Semantics(
-                      label: said.browseFandom(fandom),
-                      button: true,
-                      excludeSemantics: true,
-                      child: ActionChip(
-                        label: Text(fandom),
-                        visualDensity: VisualDensity.compact,
-                        materialTapTargetSize: MaterialTapTargetSize.padded,
-                        onPressed: () => onChosen(fandom),
+                    ActionChip(
+                      // (Says to a screen reader what pressing it does.)
+                      label: Text(
+                        fandom,
+                        semanticsLabel: said.browseFandom(fandom),
                       ),
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
+                      onPressed: () => onChosen(fandom),
                     ),
                   ],
                 ],
