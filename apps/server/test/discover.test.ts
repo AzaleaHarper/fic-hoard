@@ -251,6 +251,22 @@ test('the filters: a language is the same on both sites, however each writes it'
   assert.deepEqual(await found('language:español'), ['En Archivo'], 'a site\'s own word for it is that site\'s');
 });
 
+test('the filters: Chinese is every kind of it that Archive of Our Own names, and the other site\'s one', async () => {
+  const s = setup();
+  const t = await s.signUp('reader');
+  // (Each as the site's list of languages names it, 2026-12-10.)
+  const kinds = ['中文-普通话 國語', '中文-广东话 粵語', '中文-客家话', '中文-吴语', '中文-闽南话 臺語'];
+  await s.call('POST', '/v1/observations', {
+    works: [
+      ...kinds.map((language, at) => ({ ...fic(`Kind ${at + 1}`), language })),
+      { ...fic('On the Net', { site: 'ffn' }), language: 'Chinese' },
+      { ...fic('In Japanese'), language: '日本語' },
+    ],
+  }, t);
+  const found = async (q: string) => (await s.call('GET', `/v1/discover/search?sort=title&q=${encodeURIComponent(q)}`, undefined, t)).body.works.map((w: { title: string }) => w.title);
+  assert.deepEqual(await found('language:chinese'), ['Kind 1', 'Kind 2', 'Kind 3', 'Kind 4', 'Kind 5', 'On the Net']);
+});
+
 test('names for the filter boxes: of one kind, most fics first, within a fandom, matching what is typed', async () => {
   const s = setup();
   const t = await s.signUp('reader');

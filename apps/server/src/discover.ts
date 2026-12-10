@@ -168,7 +168,7 @@ export const LANGUAGES: Record<string, string[]> = {
   portuguese: ['Português brasileiro', 'Português europeu', 'Portuguese'],
   italian: ['Italiano', 'Italian'],
   russian: ['Русский', 'Russian'],
-  chinese: ['中文-普通话 國語', '中文-广东话 粵語', 'Chinese'],
+  chinese: ['中文-普通话 國語', '中文-广东话 粵語', '中文-客家话', '中文-吴语', '中文-闽南话 臺語', 'Chinese'],
   japanese: ['日本語', 'Japanese'],
   polish: ['Polski', 'Polish'],
   indonesian: ['Bahasa Indonesia', 'Indonesian'],

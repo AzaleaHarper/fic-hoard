@@ -131,6 +131,25 @@ void main() {
     ]) {
       expect(Filters.parse(line).accepts(fic), lets, reason: line);
     }
+    // Chinese is every kind of it that Archive of Our Own names.
+    for (final kind in [
+      '中文-普通话 國語',
+      '中文-广东话 粵語',
+      '中文-客家话',
+      '中文-吴语',
+      '中文-闽南话 臺語',
+      'Chinese',
+    ]) {
+      expect(
+        Filters.parse('language:chinese').accepts(_fic(language: kind)),
+        isTrue,
+        reason: kind,
+      );
+    }
+    expect(
+      Filters.parse('language:chinese').accepts(_fic(language: '日本語')),
+      isFalse,
+    );
     expect(
       Filters.parse('complete:yes').accepts(_fic()),
       isFalse,
