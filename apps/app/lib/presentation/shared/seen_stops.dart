@@ -11,6 +11,10 @@ import 'package:flutter/widgets.dart';
 ///
 /// Here Tab and Shift+Tab pass it over. A right click still goes to it,
 /// which is what it is for, and Tab goes on from there.
+///
+/// Around a part of a screen (a card of a list), it is also what keeps
+/// that part's stops together: Tab goes through them all, in this same
+/// order, before it goes on to what is beside the part or under it.
 class SeenStops extends StatelessWidget {
   const new({required this.child, super.key});
 

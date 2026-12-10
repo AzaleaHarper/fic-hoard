@@ -58,28 +58,35 @@ class FrontPrivacyPage extends StatelessWidget {
         child: MainPart(
           child: LayoutBuilder(
             builder: (context, box) => KeyScrolled(
-              builder: (context, scroll) => ListView(
+              // All of it built, however far it is from the screen (not a
+              // list, which builds what is near): there are two things to
+              // stop on here, one at each end, and Tab at the one has to
+              // find the other still there.
+              builder: (context, scroll) => SingleChildScrollView(
                 controller: scroll,
                 padding: EdgeInsets.symmetric(
                   horizontal: math.max(16, (box.maxWidth - placeColumn) / 2),
                   vertical: 18,
                 ),
-                children: [
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton.icon(
-                      // Opened by its own address, there is no sign-in screen
-                      // under it to go back to: the app goes to one.
-                      onPressed: () =>
-                          context.canPop() ? context.pop() : context.go('/'),
-                      icon: const Icon(Icons.arrow_back),
-                      label: Text(words.privacyBackToSignIn),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        // Opened by its own address, there is no sign-in screen
+                        // under it to go back to: the app goes to one.
+                        onPressed: () =>
+                            context.canPop() ? context.pop() : context.go('/'),
+                        icon: const Icon(Icons.arrow_back),
+                        label: Text(words.privacyBackToSignIn),
+                      ),
                     ),
-                  ),
-                  // It stands alone here: its name is the page's first
-                  // heading, not one under the app's name.
-                  const HeadingsFrom(level: 1, child: PrivacyText()),
-                ],
+                    // It stands alone here: its name is the page's first
+                    // heading, not one under the app's name.
+                    const HeadingsFrom(level: 1, child: PrivacyText()),
+                  ],
+                ),
               ),
             ),
           ),

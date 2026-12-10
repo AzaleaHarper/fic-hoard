@@ -22,6 +22,7 @@ import 'package:fic_hoard/presentation/shared/heading.dart';
 import 'package:fic_hoard/presentation/shared/key_scroll.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/main_part.dart';
+import 'package:fic_hoard/presentation/shared/seen_stops.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -48,13 +49,18 @@ const _twoColumns = 1240.0;
 /// One card of a list: in a wide window, two that follow one another are
 /// shown side by side (the first on the left), and everything else in the
 /// place keeps the width of one column.
+///
+/// Tab goes through all that is in one card before it goes on to the next.
+/// (Left to the framework it goes by where things are drawn, line by line:
+/// with two cards side by side that is a title, the title beside it, a
+/// button of the second card, a button of the first.)
 class PlaceCard extends StatelessWidget {
   const new({required this.child, super.key});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => child;
+  Widget build(BuildContext context) => SeenStops(child: child);
 }
 
 /// What is around every screen of a reader who is signed in: the app's name,

@@ -46,6 +46,12 @@ On every screen it fails the run if it finds:
   ticked (a button drawn as a chip says what it is itself);
 - anything laid out past the edge of what holds it.
 
+And in a wide window, where cards lie two side by side, Tab is pressed all
+the way round every screen. It fails the run if Tab does not come round to
+where it started, does not move on from somewhere (a list builds only what
+is near the screen: what Tab would go to next may no longer be there), or
+leaves a card and comes back to it.
+
 On every push GitHub runs it too, and with it: the app built for a browser
 and used in one (`npm run test:web`; a test fails if the page throws or logs
 an error, and one reads a fic's card as the browser itself hands it to a
