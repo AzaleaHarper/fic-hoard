@@ -69,7 +69,8 @@ void main() {
       for (final rating in Rating.values) rating.name: rating.onSites,
     }, _theServers('RATINGS'));
     expect(languageNames, _theServers('LANGUAGES'));
-  });
+    // (Where there are files to read: not where these run in a browser.)
+  }, testOn: 'vm');
 
   test('what is chosen is written in one order, whatever order it was '
       'typed in; what the form has no place for is kept', () {
