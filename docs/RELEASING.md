@@ -100,12 +100,13 @@ before a release, are listed in [TESTING.md](TESTING.md).
 ## Release steps
 
 1. `npm test` and `npm run typecheck` pass.
-2. The UI and UX check above passes, and the review has been done.
-3. `docs/` and the README match what was built.
-4. Set the version in the four `package.json` files (the root, `apps/server`, `packages/core`, `packages/content`) and in `apps/app/pubspec.yaml` as `X.Y.Z+B`, where the build number B is X×10000 + Y×100 + Z (0.17.0+1700): phones compare it, so it must always grow. Add a `## X.Y.Z` section to `CHANGELOG.md`.
-5. Do the by-hand checks in [TESTING.md](TESTING.md#by-hand-before-a-release).
-6. Push to main and let CI pass (both the App and the Managers runs).
-7. Tag that commit `vX.Y.Z`. The release workflow publishes the release with that changelog section as its notes, and attaches the browser script and the signed Android app.
+2. `node apps/server/tool/base-images.ts` says that each image the server's image is built on is as its tag is today. If one has moved on, the same with `--write` puts what it is now into the `Dockerfile`: commit that first, so that everything below is done on it.
+3. The UI and UX check above passes, and the review has been done.
+4. `docs/` and the README match what was built.
+5. Set the version in the four `package.json` files (the root, `apps/server`, `packages/core`, `packages/content`) and in `apps/app/pubspec.yaml` as `X.Y.Z+B`, where the build number B is X×10000 + Y×100 + Z (0.17.0+1700): phones compare it, so it must always grow. Add a `## X.Y.Z` section to `CHANGELOG.md`.
+6. Do the by-hand checks in [TESTING.md](TESTING.md#by-hand-before-a-release).
+7. Push to main and let CI pass (both the App and the Managers runs).
+8. Tag that commit `vX.Y.Z`. The release workflow publishes the release with that changelog section as its notes, and attaches the browser script and the signed Android app.
 
 The release workflow has five jobs. `gate` comes first and stops the
 release unless this commit's App and Managers runs ended in success (it
@@ -116,7 +117,11 @@ from npm, and `app` builds the Android app; neither has a secret in reach.
 `android` holds the signing key, builds nothing, and refuses an app whose
 signing certificate is not the project's own (by its SHA-256 fingerprint).
 `publish` is the only job that may write to the repository. Every action is
-named by the commit it was read at. The app is built with no Gradle cache,
-so nothing left behind by other runs is built into it. On this repository a
-missing signing key fails the release (a fork, with none, releases only the
-browser script).
+named by the commit it was read at. What a build fetches is held to what it
+was when it was written down: packages to the lock files (`npm ci`,
+`flutter pub get --enforce-lockfile`), Gradle to its checksum, and in the
+server's image the images it is built on to their digests and Flutter to
+the commit its version is (a version's tag that has been moved is
+refused). The app is built with no Gradle cache, so nothing left behind by
+other runs is built into it. On this repository a missing signing key fails
+the release (a fork, with none, releases only the browser script).

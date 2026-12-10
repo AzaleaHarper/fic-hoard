@@ -56,7 +56,7 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-      - run: flutter pub get
+      - run: flutter pub get --enforce-lockfile
       - name: The generated code is what the sources generate
         run: |
           bash tool/generate.sh
@@ -108,7 +108,7 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-      - run: flutter pub get
+      - run: flutter pub get --enforce-lockfile
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
@@ -186,6 +186,14 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: The Dockerfile builds the Flutter the repository names
         run: test "$(sed -n 's/^ARG FLUTTER_VERSION=//p' Dockerfile)" = "$FLUTTER_VERSION"
+      # The Dockerfile names the commit that version of Flutter is, as well as the version: a
+      # tag can be moved. Seen to refuse here, with another commit named. (Told from what the
+      # step itself said, with the commit it found: the build's account of a step quotes the
+      # step, with what it was given filled in, and so has its other words whatever went wrong.)
+      - name: A Flutter that is not the commit the Dockerfile names is refused
+        run: |
+          if docker build --progress=plain --target flutter --build-arg FLUTTER_COMMIT=0000000000000000000000000000000000000000 . > "$RUNNER_TEMP/refused.log" 2>&1; then echo "built with a Flutter it was told to refuse"; exit 1; fi
+          grep -E "is [0-9a-f]{40}: not the commit named here" "$RUNNER_TEMP/refused.log" || { cat "$RUNNER_TEMP/refused.log"; exit 1; }
       - run: docker build -t fic-hoard .
       - name: It answers, and serves the app with its fonts
         run: |
@@ -234,7 +242,7 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-      - run: flutter pub get
+      - run: flutter pub get --enforce-lockfile
         working-directory: apps/app
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:

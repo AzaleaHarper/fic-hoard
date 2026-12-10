@@ -165,6 +165,28 @@ void main() {
     expect(build, contains('versionName = flutter.versionName'));
   });
 
+  test('the Gradle it is built with is fetched against its checksum: what '
+      'comes from that address is that Gradle, or the build stops', () {
+    final wrapper = File('android/gradle/wrapper/gradle-wrapper.properties')
+        .readAsStringSync();
+    String? named(String key) =>
+        RegExp('^$key=(.*)\$', multiLine: true).firstMatch(wrapper)?.group(1);
+
+    expect(
+      named('distributionUrl'),
+      matches(
+        RegExp(
+          r'^https\\://services\.gradle\.org/distributions/gradle-[\d.]+-all\.zip$',
+        ),
+      ),
+    );
+    expect(
+      named('distributionSha256Sum'),
+      matches(RegExp(r'^[0-9a-f]{64}$')),
+      reason: 'the SHA-256 of that file, as Gradle publishes it beside it',
+    );
+  });
+
   test('its icon is its own, on its own colour', () {
     const res = 'android/app/src/main/res';
     expect(manifest, contains('android:icon="@mipmap/ic_launcher"'));
