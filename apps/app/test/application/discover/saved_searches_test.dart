@@ -107,10 +107,10 @@ void main() {
 
   test('used again, Browse asks for it where it was searched: the places '
       'ticked then are ticked again, and remembered', () async {
-    await discover.searchOnly({'ao3'});
+    await discover.searchOnly({'ao3', 'ffn'});
     await discover.ask(_lanterns);
     final saved = await discover.save('Lanterns');
-    await discover.searchOnly({'server', 'ffn'});
+    await discover.searchOnly({'server'});
     await discover.ask(const BrowseQuery(q: 'something else'));
     expect(discover.savedNow, isNull);
     sites.asked.clear();
@@ -118,11 +118,68 @@ void main() {
     await discover.use(saved);
 
     expect(discover.query, _lanterns);
-    expect(discover.searchIn, {'ao3'});
-    expect(await store.read(StoreKey.searchIn), 'ao3');
-    expect(discover.list(_browse).runs.keys, ['ao3']);
+    expect(discover.searchIn, {'ao3', 'ffn'});
+    expect((await store.read(StoreKey.searchIn))?.split(',').toSet(), {
+      'ao3',
+      'ffn',
+    });
+    expect(discover.list(_browse).runs.keys, unorderedEquals(['ao3', 'ffn']));
     expect(sites.asked, isNotEmpty, reason: 'searched anew, there');
     expect(discover.savedNow, saved);
+  });
+
+  test('used again where Browse searches already, only its words, filters '
+      'and order are asked for', () async {
+    await discover.searchOnly({'ao3'});
+    await discover.ask(_lanterns);
+    final saved = await discover.save('Lanterns');
+    await discover.ask(const BrowseQuery(q: 'moth'));
+
+    await discover.use(saved);
+
+    expect(discover.query, _lanterns);
+    expect(discover.searchIn, {'ao3'});
+    expect(discover.savedNow, saved);
+  });
+
+  test('used again when it is what Browse shows already, nothing is asked '
+      'again', () async {
+    await discover.searchOnly({'ao3'});
+    await discover.ask(_lanterns);
+    final saved = await discover.save('Lanterns');
+    sites.asked.clear();
+
+    await discover.use(saved);
+
+    expect(sites.asked, isEmpty);
+    expect(discover.query, _lanterns);
+    expect(discover.searchIn, {'ao3'});
+  });
+
+  test('used where the device searches no sites, one saved with its sites '
+      'asks for its words where Browse searches already', () async {
+    await discover.searchOnly({'ao3', 'ffn'});
+    await discover.ask(_lanterns);
+    await discover.save('Lanterns');
+    await discover.searchOnly({'server'});
+
+    final browser = make(lister: false);
+    await browser.visit(_browse);
+    await browser.ask(const BrowseQuery(q: 'moth'));
+    expect(browser.searchIn, {'server'});
+
+    await browser.use(browser.saved.single);
+
+    expect(browser.query, _lanterns);
+    expect(browser.searchIn, {'server'});
+    expect(await store.read(StoreKey.searchIn), 'server');
+  });
+
+  test('the one saved under a name is found whatever its capitals', () async {
+    await discover.ask(_lanterns);
+    final saved = await discover.save('Lanterns');
+    expect(discover.savedNamed('LANTERNS'), saved);
+    expect(discover.savedNamed('Moths'), isNull);
   });
 
   test('it is no longer what Browse shows once anything of it changes: the '
@@ -216,6 +273,42 @@ void main() {
     await discover.refreshSaved();
 
     expect(names(discover.saved), ['Moths']);
+  });
+
+  test('those listening are told when the saved searches change, here or '
+      'on another device', () async {
+    var told = 0;
+    discover.addListener(() => told++);
+    final phone = server.client(token: await store.read(StoreKey.token));
+    await phone.keepSearch(
+      const SavedSearch(
+        name: 'Moths',
+        query: BrowseQuery(q: 'moth'),
+      ),
+    );
+
+    await discover.refreshSaved();
+
+    expect(names(discover.saved), ['Moths']);
+    expect(told, greaterThan(0));
+  });
+
+  test('until Browse is first come to, its saved searches are not asked '
+      'for', () async {
+    final phone = server.client(token: await store.read(StoreKey.token));
+    await phone.keepSearch(
+      const SavedSearch(
+        name: 'Moths',
+        query: BrowseQuery(q: 'moth'),
+      ),
+    );
+    final fresh = make();
+
+    await fresh.refreshSaved();
+    expect(fresh.saved, isEmpty);
+
+    await fresh.visit(_browse);
+    expect(names(fresh.saved), ['Moths']);
   });
 
   test('saving where the server cannot be reached, or refuses, changes '

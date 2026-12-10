@@ -504,7 +504,7 @@ class Discover extends ChangeNotifier {
     };
     final movesPlaces =
         searchesSites && places.isNotEmpty && !setEquals(places, _searchIn);
-    final asked = search.query.copyWith(q: search.query.q.trim());
+    final asked = search.query;
     if (!movesPlaces && asked == _query) return;
     if (movesPlaces) {
       _searchIn = places;
