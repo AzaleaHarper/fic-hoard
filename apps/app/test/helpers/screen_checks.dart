@@ -52,7 +52,11 @@ import 'package:material_ui/material_ui.dart';
 ///     told as a button or a link with no way to press it (its name put in
 ///     place of all it says, its press with the rest); and somewhere the
 ///     keyboard stops that a screen reader is not told it can be, or that
-///     has no name (Tab moves on and nothing is said).
+///     has no name (Tab moves on and nothing is said); and something on a
+///     card told before the card's title (the framework tells a card by
+///     where things lie on it, column by column: a fic's squares, what is
+///     new on it and a button at its edge came before the title that says
+///     which fic they are of).
 ///
 /// Empty when nothing is.
 List<String> wrongOnScreen(WidgetTester tester) {
@@ -486,6 +490,59 @@ List<String> _wrongAsTold(WidgetTester tester) {
   for (final view in tester.binding.renderViews) {
     final root = view.owner?.semanticsOwner?.rootSemanticsNode;
     if (root != null) look(root, null);
+  }
+
+  // A card with a title is told from its title on. Left to itself the
+  // framework tells what lies on a card by where each thing lies, column
+  // by column: of a fic's card its squares, what is new on it and a
+  // button at its far edge, before the title that says which fic all of
+  // it is about. Someone going from title to title hears them with the
+  // fic before, and its "Mark as seen" with them.
+  for (final card in find.byType(Card).evaluate()) {
+    final holder = tester.getSemantics(
+      find.byElementPredicate((each) => each == card),
+    );
+    // (What is told of this card, not of what may lie beside it under
+    // the same holder.)
+    final own = <SemanticsNode>{};
+    void gather(Element inside) {
+      if (inside is RenderObjectElement) {
+        final node = inside.renderObject.debugSemantics;
+        if (node != null) own.add(node);
+      }
+      inside.visitChildren(gather);
+    }
+
+    card.visitChildren(gather);
+    String? before;
+    String? title;
+    void first(SemanticsNode node) {
+      if (title != null) return;
+      final data = node.getSemanticsData();
+      if (data.flagsCollection.isHidden) return;
+      if (own.contains(node) && node != holder) {
+        if (isHeading(data)) {
+          title = plain(data.label);
+          return;
+        }
+        final said = plain(
+          [data.label, data.tooltip].where((it) => it.isNotEmpty).join(' '),
+        );
+        if (said.isNotEmpty) before ??= said;
+      }
+      if (node.mergeAllDescendantsIntoThisNode) return;
+      node
+          .debugListChildrenInOrder(DebugSemanticsDumpOrder.traversalOrder)
+          .forEach(first);
+    }
+
+    first(holder);
+    if (title != null && before != null) {
+      wrong.add(
+        'told before the title of its card: "${_start(before!)}" before '
+        '"${_start(title!)}"',
+      );
+    }
   }
 
   // Where the keyboard stops, in what is in front (a dialog, or the screen

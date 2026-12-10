@@ -398,6 +398,42 @@ void main() {
       handle.dispose();
     });
 
+    // (What is new on a fic is drawn over its title, and its squares to
+    // the left of it: all of that was told first, and then the title.)
+    testWidgets('is told to a screen reader from its title on: who wrote it '
+        'and its fandoms, what its squares show, and then what is new on '
+        'it', (tester) async {
+      final handle = tester.ensureSemantics();
+      await open(tester);
+      // (All of the card on the screen: what is off it is not told.)
+      await reveal(
+        tester,
+        onCard('The Long Way Round', 'Continue at chapter 4'),
+      );
+      expect(
+        onCard('The Long Way Round', 'Mark as seen').hitTestable(),
+        findsOne,
+      );
+
+      final card = tester.getSemantics(
+        find.descendant(
+          of: cardOf('The Long Way Round'),
+          matching: find.byType(Card),
+        ),
+      );
+      expect(told(tester, of: card).take(8), [
+        'The Long Way Round',
+        'by quillfeather',
+        'Sherlock Holmes - Arthur Conan Doyle',
+        'Work in progress',
+        '2 new chapters · 14,650 words',
+        'Stop showing this as new. The fic stays in your hoard.',
+        'Mark as seen',
+        'Shelf: Reading',
+      ]);
+      handle.dispose();
+    });
+
     testWidgets('says its shelf where every shelf is listed, and only there', (
       tester,
     ) async {

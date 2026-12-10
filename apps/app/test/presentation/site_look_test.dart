@@ -8,6 +8,8 @@ import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../helpers/told.dart';
+
 final AppLocalizations _words = lookupAppLocalizations(const Locale('en'));
 
 const _title = 'The Long Way Round';
@@ -238,6 +240,171 @@ void main() {
       // (Its whole width, not what the squares left of it.)
       final by = tester.getRect(find.text('by quillfeather'));
       expect(by.left, squares.left);
+    });
+  });
+
+  group('what a screen reader is told of a fic’s head', () {
+    const squaresSaid =
+        'Rating: Teen And Up Audiences; Category: F/M; '
+        'Archive Warnings: Major Character Death; Complete work';
+
+    Widget headOf(String title, {bool category = true, Widget? beside}) =>
+        SiteHead(
+          work: _fic(
+            complete: true,
+            meta: {
+              'rating': 'Teen And Up Audiences',
+              if (category) 'categories': ['F/M'],
+              'warnings': ['Major Character Death'],
+              'authors': [
+                {'name': 'quillfeather'},
+              ],
+              'fandoms': ['Sherlock Holmes - Arthur Conan Doyle'],
+            },
+          ),
+          title: Text(title),
+          beside: beside,
+        );
+
+    Future<List<String>> toldOf(
+      WidgetTester tester,
+      Widget heads, {
+      double print = 1,
+      double width = 412,
+    }) async {
+      final handle = tester.ensureSemantics();
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = Size(width, 914);
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = print;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(30),
+              child: heads,
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final all = told(tester);
+      handle.dispose();
+      return all;
+    }
+
+    // Left to where each thing lies, the squares were told first (down
+    // the left of them, then down the right: "Rating", "Archive Warnings",
+    // "Category", "Complete work"), and only then the title that says
+    // which fic they are of. Someone who goes from title to title heard
+    // each fic's squares with the fic before.
+    testWidgets('its title first, who wrote it and its fandoms, then what '
+        'the squares show: as one thing, in the order they are drawn', (
+      tester,
+    ) async {
+      expect(await toldOf(tester, headOf(_title)), [
+        _title,
+        'by quillfeather',
+        'Sherlock Holmes - Arthur Conan Doyle',
+        squaresSaid,
+      ]);
+    });
+
+    testWidgets('with three squares, one of them alone on its row', (
+      tester,
+    ) async {
+      expect(await toldOf(tester, headOf(_title, category: false)), [
+        _title,
+        'by quillfeather',
+        'Sherlock Holmes - Arthur Conan Doyle',
+        squaresSaid.replaceFirst('Category: F/M; ', ''),
+      ]);
+    });
+
+    testWidgets('in large print, where the squares are drawn over the '
+        'title: the title first all the same', (tester) async {
+      expect(await toldOf(tester, headOf(_title), print: 1.5), [
+        _title,
+        'by quillfeather',
+        'Sherlock Holmes - Arthur Conan Doyle',
+        squaresSaid,
+      ]);
+    });
+
+    // (With squares beside the title, the button at its far edge was told
+    // before the title: "Hoard it" of a fic not yet named.)
+    testWidgets('what is at the far edge of the title is told straight '
+        'after it', (tester) async {
+      expect(
+        await toldOf(
+          tester,
+          headOf(
+            _title,
+            beside: FilledButton(onPressed: () {}, child: const Text('Keep')),
+          ),
+        ),
+        [
+          _title,
+          'Keep',
+          'by quillfeather',
+          'Sherlock Holmes - Arthur Conan Doyle',
+          squaresSaid,
+        ],
+      );
+    });
+
+    testWidgets('of two fics side by side, all of one before the other', (
+      tester,
+    ) async {
+      expect(
+        await toldOf(
+          tester,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: headOf('Rain')),
+              const SizedBox(width: 20),
+              Expanded(child: headOf('Whitby')),
+            ],
+          ),
+          width: 900,
+        ),
+        [
+          'Rain',
+          'by quillfeather',
+          'Sherlock Holmes - Arthur Conan Doyle',
+          squaresSaid,
+          'Whitby',
+          'by quillfeather',
+          'Sherlock Holmes - Arthur Conan Doyle',
+          squaresSaid,
+        ],
+      );
+    });
+
+    testWidgets('a fic with no squares (a story forum’s, unfinished) has '
+        'nothing told in their place', (tester) async {
+      expect(
+        await toldOf(
+          tester,
+          SiteHead(
+            work: _fic(
+              site: 'sb',
+              meta: {
+                'authors': [
+                  {'name': 'quillfeather'},
+                ],
+              },
+            ),
+            title: const Text(_title),
+          ),
+        ),
+        [_title, 'by quillfeather'],
+      );
     });
   });
 

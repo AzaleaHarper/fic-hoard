@@ -782,6 +782,31 @@ test('a question that opens is, to a screen reader, an alert dialog called by wh
   await expectKeyboardIn(page, 'Link to the fic');
 });
 
+test('a fic’s card is told to a screen reader from its title on: what its squares show comes after the title, as one thing in the order they are drawn, and before the next fic', async ({ page, hoard }) => {
+  await seed(hoard);
+  await page.goto(`${hoard.origin}/hoard`);
+  await signIn(page);
+  await expect(page).toHaveTitle('Your hoard · Fic Hoard');
+  // (Left to where each thing lies, a browser was given the squares first, one by one and down
+  // their columns, and then the title: someone going from heading to heading heard each fic's
+  // squares with the fic before.)
+  // What the squares say, wherever among what is told: before the first fic's title, and from
+  // there to the next one's. (By name: what kind of thing a browser makes of words is its own.)
+  const ofSquares = /(Rated|Rating): |Work in progress|Complete work/;
+  const told = async () => {
+    const all = (await toldToScreenReaders(page)).filter((one) => !/^InlineTextBox: /.test(one));
+    const first = all.indexOf('heading: Письма из ниоткуда');
+    const next = all.indexOf('heading: رسائل لم تُرسل');
+    const named = (some: string[]) => [...new Set(some.filter((one) => ofSquares.test(one)).map((one) => one.replace(/^\w+: /, '')))];
+    return {
+      bothTitles: first > -1 && next > first,
+      beforeTheFirstTitle: named(all.slice(0, Math.max(first, 0))),
+      ofTheFirstFic: named(all.slice(Math.max(first, 0), Math.max(next, 0))),
+    };
+  };
+  await expect.poll(told).toEqual({ bothTitles: true, beforeTheFirstTitle: [], ofTheFirstFic: ['Rated: General Audiences; Work in progress'] });
+});
+
 test('a box that was typed in leaves nothing behind in the page: no form of the framework\'s, with a "Submit" and a copy of the box for a screen reader to find', async ({ page, hoard }) => {
   // (Someone who does not run the server: an account that can be deleted.)
   await hoard.as('nell');

@@ -14,6 +14,7 @@ import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/not_filled_in.dart';
 import 'package:fic_hoard/presentation/shared/site_look.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
+import 'package:fic_hoard/presentation/shared/told_in_turn.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
 import 'package:material_ui/material_ui.dart';
@@ -99,7 +100,11 @@ class _FicCardState extends State<FicCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (Hoard.hasNews(e)) _News(e),
+                // What is new is drawn over the fic's name, and told to
+                // a screen reader after its head: someone going from
+                // title to title would hear it, and "Mark as seen", with
+                // the fic before.
+                if (Hoard.hasNews(e)) ToldInTurn(1, child: _News(e)),
                 // As its site lists it: the squares, the title, who wrote
                 // it and its fandoms.
                 SiteHead(

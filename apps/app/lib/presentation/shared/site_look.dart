@@ -2,6 +2,7 @@ import 'package:fic_hoard/domain/discover/catalogue.dart';
 import 'package:fic_hoard/domain/work/work.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
+import 'package:fic_hoard/presentation/shared/told_in_turn.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -109,46 +110,59 @@ class SiteSquares extends StatelessWidget {
     final squares = siteSquares(words, work);
     final larger = SiteSquares.larger(context);
     final side = size * larger;
-    Widget square(SiteSquare it) => Semantics(
-      label: it.said,
-      excludeSemantics: true,
-      child: Tooltip(
-        message: it.said,
-        child: Container(
-          width: side,
-          height: side,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: it.fill,
-            borderRadius: BorderRadius.circular(4),
-            // (A pale square is drawn round, to be seen on a pale card.)
-            border: it.fill == _grey
-                ? Border.all(color: HoardColors.of(context).edge)
-                : null,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(2),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: it.icon != null
-                  ? Icon(it.icon, size: 18 * larger, color: it.ink)
-                  : Text(
-                      it.sign,
-                      // (With the square, by as much: not by the print's
-                      // own measure a second time.)
-                      textScaler: TextScaler.linear(larger),
-                      style: TextStyle(
-                        color: it.ink,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        height: 1,
-                      ),
+    Widget square(SiteSquare it) => Tooltip(
+      message: it.said,
+      child: Container(
+        width: side,
+        height: side,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: it.fill,
+          borderRadius: BorderRadius.circular(4),
+          // (A pale square is drawn round, to be seen on a pale card.)
+          border: it.fill == _grey
+              ? Border.all(color: HoardColors.of(context).edge)
+              : null,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(2),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: it.icon != null
+                ? Icon(it.icon, size: 18 * larger, color: it.ink)
+                : Text(
+                    it.sign,
+                    // (With the square, by as much: not by the print's
+                    // own measure a second time.)
+                    textScaler: TextScaler.linear(larger),
+                    style: TextStyle(
+                      color: it.ink,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      height: 1,
                     ),
-            ),
+                  ),
           ),
         ),
       ),
     );
+    final drawn = _drawn(squares, square);
+    if (squares.isEmpty) return drawn;
+    // To a screen reader the squares are one thing: what each shows, in
+    // words, in the order they are drawn in. (Each a thing of its own,
+    // they were told down the left of them and then down the right, the
+    // one that is alone on its row between the two above it.) Told after
+    // the fic's name ([SiteHead]).
+    return Semantics(
+      container: true,
+      label: [for (final it in squares) it.said].join('; '),
+      excludeSemantics: true,
+      sortKey: ToldInTurn.at(1),
+      child: drawn,
+    );
+  }
+
+  Widget _drawn(List<SiteSquare> squares, Widget Function(SiteSquare) square) {
     if (inOneRow) {
       return Wrap(
         spacing: SiteSquares.gap,
@@ -444,31 +458,39 @@ class SiteHead extends StatelessWidget {
     final details = work.details;
     final authors = details.authors;
     final fandoms = details.fandoms;
-    final named = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 4,
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [title, ?beside],
+    // To a screen reader the fic's name comes first, and what is said
+    // with it: then the squares, which are drawn before it.
+    final named = ToldInTurn(
+      0,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [title, ?beside],
+            ),
           ),
-        ),
-        if (work.known) ...[
-          Text(
-            authors.isEmpty
-                ? words.cardAnonymous
-                : words.cardBy(_some(words, authors, 3)),
-            style: muted,
-          ),
-          if (fandoms.isNotEmpty) Text(_some(words, fandoms, 2), style: muted),
+          if (work.known) ...[
+            Text(
+              authors.isEmpty
+                  ? words.cardAnonymous
+                  : words.cardBy(_some(words, authors, 3)),
+              style: muted,
+            ),
+            if (fandoms.isNotEmpty)
+              Text(_some(words, fandoms, 2), style: muted),
+          ],
         ],
-      ],
+      ),
     );
-    if (!work.known) return named;
+    // (The head is one part of its card, the first told of it: see where
+    // a card has something over its head.)
+    if (!work.known) return ToldInTurn(0, child: named);
     // In large print the squares, grown with it, would leave the title a
     // word to a line on a phone. From [overFrom] times the usual print
     // they go over it, in one row, and the title has the card's width.
@@ -478,25 +500,31 @@ class SiteHead extends StatelessWidget {
     // while it works out what a screen reader is told, when the card is
     // drawn again as a list on it closes.)
     if (SiteSquares.larger(context) >= overFrom) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SiteSquares(work, inOneRow: true),
-          const SizedBox(height: 8),
-          named,
-        ],
+      return ToldInTurn(
+        0,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SiteSquares(work, inOneRow: true),
+            const SizedBox(height: 8),
+            named,
+          ],
+        ),
       );
     }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: SiteSquares(work),
-        ),
-        const SizedBox(width: 12),
-        Expanded(child: named),
-      ],
+    return ToldInTurn(
+      0,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: SiteSquares(work),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: named),
+        ],
+      ),
     );
   }
 

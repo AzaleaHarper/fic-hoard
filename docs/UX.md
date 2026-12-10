@@ -122,7 +122,12 @@ How the voice is used:
     app's name as the one heading of the first level, a screen's name of
     the second and what is on it of the third. (A page that stands alone,
     as the privacy page does before signing in, starts at the first.)
-    What is on a screen is told in the order it is drawn. Under a line
+    What is on a screen is told in the order it is drawn, but for a
+    fic's card, which is told from the fic's title on: who wrote it and
+    its fandoms, what its squares show (in words, as one thing), and then
+    what is new on it, though the squares are drawn before the title and
+    what is new over it. Someone who goes from title to title hears each
+    fic's own. Under a line
     that opens and closes a part of a screen, what is in the part comes
     after that line, piece by piece. A part of a form is a thing of its
     own, named by the title over it, with its boxes and buttons in it; a

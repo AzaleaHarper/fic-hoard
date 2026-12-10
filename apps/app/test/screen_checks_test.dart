@@ -560,6 +560,42 @@ void main() {
     }
   });
 
+  testWidgets('something on a card told before the card’s title is found: '
+      'what lies to the left of the title, and what is drawn over it. A '
+      'card told from its title on is not, nor a card with no title', (
+    tester,
+  ) async {
+    final told = tester.ensureSemantics();
+    final title = Semantics(header: true, child: const Text('Whitby'));
+    Widget card(Widget inside) =>
+        Card(child: Semantics(explicitChildNodes: true, child: inside));
+    Widget down(List<Widget> parts) =>
+        Column(mainAxisSize: MainAxisSize.min, children: parts);
+
+    for (final (shown, found) in <(Widget, List<String>)>[
+      (
+        card(
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [const Text('Mature'), const SizedBox(width: 12), title],
+          ),
+        ),
+        ['told before the title of its card: "Mature" before "Whitby"'],
+      ),
+      (
+        card(down([const Text('2 new chapters'), title])),
+        ['told before the title of its card: "2 new chapters" before "Whitby"'],
+      ),
+      (card(down([title, const Text('by quillfeather')])), []),
+      (card(down([const Text('Nothing new.'), const Text('Come back.')])), []),
+    ]) {
+      await show(tester, shown);
+
+      expect(wrongOnScreen(tester), found);
+    }
+    told.dispose();
+  });
+
   testWidgets('something to press that tells a screen reader its name and '
       'nothing else is found: it is told as a button with no way to press '
       'it, and the keyboard can be on it without a screen reader being '

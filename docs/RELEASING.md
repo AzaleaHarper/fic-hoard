@@ -44,6 +44,10 @@ On every screen it fails the run if it finds:
 - a chip that is only ever pressed, told as the framework tells a chip: to
   a browser every chip is a tick box, ticked or not, and this one is never
   ticked (a button drawn as a chip says what it is itself);
+- something on a card told to a screen reader before the card's title: the
+  framework tells a card by where things lie on it, column by column, and
+  a fic's squares, what is new on it and a button at its far edge came
+  before the title that says which fic they are of;
 - anything laid out past the edge of what holds it.
 
 And in a wide window, where cards lie two side by side, Tab is pressed all
