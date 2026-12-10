@@ -11,6 +11,7 @@ import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/discover/browse_filters.dart';
 import 'package:fic_hoard/presentation/discover/found_card.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
+import 'package:fic_hoard/presentation/shared/chip_button.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:fic_hoard/presentation/shared/fold.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
@@ -615,14 +616,10 @@ class _YourFandoms extends StatelessWidget {
                 children: [
                   for (final (index, fandom) in fandoms.indexed) ...[
                     if (index > 0) const SizedBox(width: 6),
-                    ActionChip(
+                    ChipButton(
+                      label: fandom,
                       // (Says to a screen reader what pressing it does.)
-                      label: Text(
-                        fandom,
-                        semanticsLabel: said.browseFandom(fandom),
-                      ),
-                      visualDensity: VisualDensity.compact,
-                      materialTapTargetSize: MaterialTapTargetSize.padded,
+                      says: said.browseFandom(fandom),
                       onPressed: () => onChosen(fandom),
                     ),
                   ],

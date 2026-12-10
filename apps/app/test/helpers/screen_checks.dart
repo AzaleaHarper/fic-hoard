@@ -1,5 +1,6 @@
 import 'dart:ui' show CheckedState, Tristate;
 
+import 'package:fic_hoard/presentation/shared/chip_button.dart';
 import 'package:fic_hoard/presentation/shared/contrast.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,6 +31,9 @@ import 'package:material_ui/material_ui.dart';
 ///     whatever fills in forms (the phone's password manager, a browser),
 ///     and one that is for a name or a password outside a form that is
 ///     done with once it has been used;
+///   - a chip that is only ever pressed, told as the framework tells a
+///     chip (to a browser every chip is a tick box, ticked or not: this
+///     one is never ticked);
 ///   - in what a screen reader is told: a box to type into named only by
 ///     its hint ("Type a name"), which is gone once something is typed,
 ///     and which says nothing of what the box is for; a progress bar, a
@@ -207,6 +211,25 @@ List<String> wrongOnScreen(WidgetTester tester) {
         'with: "$name"',
       );
     }
+  }
+
+  // The framework tells every chip to a browser as a tick box, ticked or
+  // not: what it tells a phone as "selected" it tells a browser as
+  // "checked". For a chip that is chosen or not, that is what it is. One
+  // that is only ever pressed is a tick box that is never ticked, which
+  // goes somewhere when it is pressed: a button drawn as a chip
+  // (`ChipButton`) tells it by its own word. (None of this is in what a
+  // test here is told, which is what a phone is told: the check is of how
+  // the chip is built.)
+  for (final element in find.byType(RawChip).evaluate()) {
+    final chip = element.widget as RawChip;
+    if (chip.onPressed == null) continue;
+    if (element.findAncestorWidgetOfExactType<ChipButton>() != null) continue;
+    final label = chip.label;
+    wrong.add(
+      'a chip that is only pressed is a tick box to a screen reader in a '
+      'browser: "${label is Text ? label.data : ''}"',
+    );
   }
 
   for (final bar in find.byKey(const Key('places')).evaluate()) {

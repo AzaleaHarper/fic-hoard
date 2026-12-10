@@ -1,6 +1,7 @@
 // The checks every screen is put through (`helpers/screen_checks.dart`)
 // find what they are there to find: a check that cannot fail checks nothing.
 
+import 'package:fic_hoard/presentation/shared/chip_button.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -525,6 +526,38 @@ void main() {
 
     await show(tester, const AutofillGroup(child: password));
     expect(wrongOnScreen(tester), isEmpty);
+  });
+
+  testWidgets('a chip that is only ever pressed is found, as the framework '
+      'tells it: to a browser it is a tick box, and never ticked. One that '
+      'is chosen or not is not found, nor a button drawn as a chip', (
+    tester,
+  ) async {
+    const finding =
+        'a chip that is only pressed is a tick box to a screen reader in a '
+        'browser: "Harry Potter"';
+    for (final (chip, found) in <(Widget, bool)>[
+      (ActionChip(label: const Text('Harry Potter'), onPressed: () {}), true),
+      (FilterChip(label: const Text('Romance'), onSelected: (_) {}), false),
+      (
+        ChoiceChip(
+          label: const Text('Reading'),
+          selected: true,
+          onSelected: (_) {},
+        ),
+        false,
+      ),
+      (InputChip(label: const Text('Letters'), onDeleted: () {}), false),
+      (ChipButton(label: 'Harry Potter', onPressed: () {}), false),
+    ]) {
+      await show(tester, chip);
+
+      expect(
+        wrongOnScreen(tester),
+        found ? [finding] : isEmpty,
+        reason: '${chip.runtimeType}',
+      );
+    }
   });
 
   testWidgets('something to press that tells a screen reader its name and '

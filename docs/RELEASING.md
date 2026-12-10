@@ -41,6 +41,9 @@ On every screen it fails the run if it finds:
   or a note, and a browser is left a form of the framework's in the page,
   with a "Submit" and a copy of the box), or a box for a name or a password
   outside a form that is done with once it has been used;
+- a chip that is only ever pressed, told as the framework tells a chip: to
+  a browser every chip is a tick box, ticked or not, and this one is never
+  ticked (a button drawn as a chip says what it is itself);
 - anything laid out past the edge of what holds it.
 
 On every push GitHub runs it too, and with it: the app built for a browser

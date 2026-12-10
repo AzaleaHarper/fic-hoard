@@ -741,6 +741,24 @@ for (const [at, title] of [
   });
 }
 
+test('one of the reader\'s fandoms on Browse is a button to a screen reader, called by what pressing it does, and no tick box; pressed as a screen reader presses it, Browse is narrowed to that fandom', async ({ page, hoard }) => {
+  await seed(hoard);
+  await page.goto(`${hoard.origin}/discover/browse`);
+  await signIn(page);
+  await expect(said(page, 'Your fandoms:')).toBeVisible();
+  // (To the framework a chip is something chosen or not, and in a browser it tells every chip
+  // as a tick box: one that is only ever pressed was a tick box that is never ticked.)
+  const fandoms = async () => {
+    // (Every thing called "Browse …" but the page itself; the words of a name, told once more as words, are no thing.)
+    const told = (await toldToScreenReaders(page)).filter((one) => /^(?!RootWebArea|StaticText|InlineTextBox)\w+: Browse /.test(one));
+    return { harryPotter: told.filter((one) => one.endsWith(': Browse Harry Potter')), notButtons: told.filter((one) => !one.startsWith('button: ')) };
+  };
+  await expect.poll(fandoms).toEqual({ harryPotter: ['button: Browse Harry Potter'], notButtons: [] });
+
+  await page.getByRole('button', { name: 'Browse Harry Potter' }).dispatchEvent('click');
+  await expect(page.getByRole('button', { name: 'Filters (1 chosen)' })).toBeVisible();
+});
+
 test('a box that was typed in leaves nothing behind in the page: no form of the framework\'s, with a "Submit" and a copy of the box for a screen reader to find', async ({ page, hoard }) => {
   // (Someone who does not run the server: an account that can be deleted.)
   await hoard.as('nell');
