@@ -6,11 +6,13 @@ import 'package:fic_hoard/application/hoard/hoard.dart';
 import 'package:fic_hoard/domain/discover/catalogue.dart';
 import 'package:fic_hoard/domain/discover/filters.dart';
 import 'package:fic_hoard/domain/discover/on_the_sites.dart';
+import 'package:fic_hoard/domain/discover/saved_search.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/discover/browse_address.dart';
 import 'package:fic_hoard/presentation/discover/browse_filters.dart';
 import 'package:fic_hoard/presentation/discover/found_card.dart';
+import 'package:fic_hoard/presentation/discover/save_search_dialog.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/chip_button.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
@@ -185,6 +187,14 @@ class _DiscoverPageState extends State<DiscoverPage> {
   void _ask(BrowseQuery query) {
     _pause?.cancel();
     unawaited(_discover.ask(query.copyWith(q: _search.text)));
+  }
+
+  // A saved search, used: all of it is asked for, the words in the box
+  // too (whatever was typed there and not yet asked for is not).
+  void _use(SavedSearch search) {
+    _pause?.cancel();
+    _search.text = search.query.q;
+    unawaited(_discover.use(search));
   }
 
   @override
@@ -516,6 +526,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
           prefixIcon: const Icon(Icons.search),
         ),
       ),
+      _Saved(onUse: _use),
       if (discover.searchesSites) const _SearchIn(),
       BrowseFilters(
         onChanged: (line) => _ask(discover.query.copyWith(filters: line)),
@@ -677,6 +688,90 @@ class _YourFandoms extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The searches the reader saved, to come back to: one pressed is what
+/// Browse asks for, where it was asked; the one it shows is chosen. Beside
+/// their title, saving the search Browse shows (narrowed by anything, and
+/// not one of them), or forgetting it (one of them). With none saved, only
+/// the button to save one; with nothing to save either, nothing.
+class _Saved extends StatelessWidget {
+  const new({required this.onUse});
+
+  final ValueChanged<SavedSearch> onUse;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = AppLocalizations.of(context);
+    final discover = context.watch<Discover>();
+    final saved = discover.saved;
+    final now = discover.savedNow;
+    final Widget? act = now != null
+        ? TextButton.icon(
+            icon: const Icon(Icons.bookmark_remove_outlined),
+            label: Text(words.browseForgetSearch),
+            onPressed: () => forgetSavedSearch(context, now),
+          )
+        : discover.query.narrowed
+        ? TextButton.icon(
+            icon: const Icon(Icons.bookmark_add_outlined),
+            label: Text(words.browseSaveSearch),
+            onPressed: () => showSaveSearchDialog(context),
+          )
+        : null;
+    if (saved.isEmpty) {
+      return act == null
+          ? const SizedBox.shrink()
+          : Align(alignment: AlignmentDirectional.centerStart, child: act);
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        label: words.browseSavedTitle,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              children: [
+                ExcludeSemantics(
+                  child: Text(
+                    words.browseSavedTitle,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
+                ?act,
+              ],
+            ),
+            const SizedBox(height: 4),
+            // One line, sideways for more: the list under it starts where
+            // it would with a few.
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final (index, search) in saved.indexed) ...[
+                    if (index > 0) const SizedBox(width: 6),
+                    TabChip(
+                      name: search.name,
+                      chosen: identical(search, now),
+                      onChosen: () {
+                        if (!identical(search, now)) onUse(search);
+                      },
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

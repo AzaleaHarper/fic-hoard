@@ -1924,6 +1924,78 @@ abstract class AppLocalizations {
   /// **'See them in your hoard'**
   String get browseSeeHoard;
 
+  /// No description provided for @browseSavedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved searches'**
+  String get browseSavedTitle;
+
+  /// No description provided for @browseSaveSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Save this search'**
+  String get browseSaveSearch;
+
+  /// No description provided for @browseForgetSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Forget this saved search'**
+  String get browseForgetSearch;
+
+  /// No description provided for @browseSaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save this search'**
+  String get browseSaveTitle;
+
+  /// No description provided for @browseSaveName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get browseSaveName;
+
+  /// No description provided for @browseSaveKept.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept on this device until you sign out.'**
+  String get browseSaveKept;
+
+  /// No description provided for @browseSaveReplaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Takes the place of the saved search of that name.'**
+  String get browseSaveReplaces;
+
+  /// No description provided for @browseSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get browseSave;
+
+  /// No description provided for @browseSavedAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved as “{name}”.'**
+  String browseSavedAs(String name);
+
+  /// No description provided for @browseForgetAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Forget the saved search “{name}”? What it searches for stays as it is.'**
+  String browseForgetAsk(String name);
+
+  /// No description provided for @browseForget.
+  ///
+  /// In en, this message translates to:
+  /// **'Forget'**
+  String get browseForget;
+
+  /// No description provided for @browseForgotten.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” is forgotten.'**
+  String browseForgotten(String name);
+
   /// No description provided for @browseYourFandoms.
   ///
   /// In en, this message translates to:

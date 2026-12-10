@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/hoard_api.dart';
 import 'package:fic_hoard/domain/account/account.dart';
@@ -254,6 +256,22 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
       showSitesSearched(tester, words: 'lantern', tooOften: true),
   'Browse, a story forum searched too': (tester) =>
       showSitesSearched(tester, words: 'lantern', forum: true),
+  'Browse, searches saved, the one shown chosen': (tester) =>
+      showSitesSearched(tester, words: 'lantern', saved: _savedTwo),
+  'Browse, saving a search': (tester) async {
+    await showSitesSearched(tester, words: 'lantern');
+    await pressOn(tester, find.text('Save this search'));
+  },
+  'Browse, saving a search under a name kept already': (tester) async {
+    await showSitesSearched(tester, words: 'lanterns', saved: _savedTwo);
+    await pressOn(tester, find.text('Save this search'));
+    await tester.enterText(find.byType(TextField).last, 'Lanterns');
+    await tester.pumpAndSettle();
+  },
+  'Browse, forgetting a saved search': (tester) async {
+    await showSitesSearched(tester, words: 'lantern', saved: _savedTwo);
+    await pressOn(tester, find.text('Forget this saved search'));
+  },
   "Browse, a story forum's fic in the list": (tester) async {
     await showSitesSearched(tester, words: 'lantern', forum: true);
     await tester.scrollUntilVisible(
@@ -921,6 +939,13 @@ final screenSays = <String, String>{
       'FanFiction.Net says it is being asked too often. Try again in a few '
       'minutes.',
   'Browse, a story forum searched too': 'SpaceBattles: 1 fic, all it has',
+  'Browse, searches saved, the one shown chosen': 'Forget this saved search',
+  'Browse, saving a search': 'Kept on this device until you sign out.',
+  'Browse, saving a search under a name kept already':
+      'Takes the place of the saved search of that name.',
+  'Browse, forgetting a saved search':
+      'Forget the saved search “Lanterns”? What it searches for stays as it '
+      'is.',
   "Browse, a story forum's fic in the list":
       'Ba Sing Se, after. Zuko learns to make tea again.',
   'the hoard, a fic shaped like a real one opened under More':
@@ -1129,6 +1154,26 @@ Future<void> _people(WidgetTester tester) async {
   );
 }
 
+/// Two searches saved on a phone, as the app keeps them: the first is
+/// Browse's search for "lantern", everywhere Browse searches first.
+final String _savedTwo = jsonEncode([
+  {
+    'name': 'Lanterns',
+    'q': 'lantern',
+    'filters': '',
+    'sort': 'updated',
+    'places': ['server', 'ao3', 'ffn'],
+  },
+  {
+    'name': 'Avatar, teen hurt/comfort',
+    'q': '',
+    'filters':
+        'fandom:"Avatar: The Last Airbender" rating:teen genre:hurt/comfort',
+    'sort': 'liked',
+    'places': ['ao3'],
+  },
+]);
+
 /// Browse on a phone that reads the sites' searches, [words] searched in
 /// every place (none: Browse as it is come to, each place's newest):
 /// Archive of Our Own and FanFiction.Net list fics shaped like real ones;
@@ -1139,6 +1184,9 @@ Future<void> _people(WidgetTester tester) async {
 ///
 /// With [liked], the list is sorted most liked first: Archive of Our Own's
 /// search is asked for it, and FanFiction.Net's cannot be.
+///
+/// With [saved], the phone keeps those searches saved (as the app writes
+/// them).
 Future<void> showSitesSearched(
   WidgetTester tester, {
   required String words,
@@ -1146,6 +1194,7 @@ Future<void> showSitesSearched(
   bool forum = false,
   bool liked = false,
   bool tooOften = false,
+  String? saved,
 }) async {
   final hoard = FakeHoard();
   final phone = FakePhone()..lister = FakeLister();
@@ -1248,6 +1297,7 @@ Future<void> showSitesSearched(
   }
   final store = await realShapedPhone(hoard);
   if (forum) await store.write(StoreKey.searchIn, 'server,ao3,ffn,sb');
+  if (saved != null) await store.write(StoreKey.savedSearches, saved);
   await pumpApp(
     tester,
     hoard: hoard,

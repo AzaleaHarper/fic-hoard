@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/discover/ffn_fandoms.dart';
 import 'package:fic_hoard/application/discover/site_lister.dart';
@@ -6,6 +8,7 @@ import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/domain/discover/catalogue.dart';
 import 'package:fic_hoard/domain/discover/catalogue_repository.dart';
 import 'package:fic_hoard/domain/discover/on_the_sites.dart';
+import 'package:fic_hoard/domain/discover/saved_search.dart';
 import 'package:fic_hoard/domain/discover/steering_repository.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/hoard/hoard_repository.dart';
@@ -203,6 +206,29 @@ class Discover extends ChangeNotifier {
   Set<String> _searchIn = {...searchFirst};
   bool _searchInLoaded = false;
 
+  /// The searches the reader saved, in the order they saved them.
+  List<SavedSearch> get saved => _saved.all;
+  SavedSearches _saved = const SavedSearches();
+  bool _savedLoaded = false;
+
+  /// The one saved under [name] (case aside), if any.
+  SavedSearch? savedNamed(String name) => _saved.named(name);
+
+  /// The saved search that is what Browse asks for now, where it asks it
+  /// too (where the device searches the sites); null when none is.
+  SavedSearch? get savedNow {
+    for (final search in _saved.all) {
+      if (!search.asks(_query)) continue;
+      if (searchesSites &&
+          search.places.isNotEmpty &&
+          !setEquals(search.places, _searchIn)) {
+        continue;
+      }
+      return search;
+    }
+    return null;
+  }
+
   /// True when Browse is a search of the sites with the catalogue: one
   /// list, newest update first. Words or none: with none, it is what each
   /// place ticked has had updated last.
@@ -295,6 +321,7 @@ class Discover extends ChangeNotifier {
       final list = this.list(view);
       if (view == DiscoverView.browse) {
         if (!_searchInLoaded) await _loadSearchIn();
+        if (!_savedLoaded) await _loadSaved();
         // (Asked at each visit: what reads the pages may have been
         // updated since.)
         final readable = await _lister?.usable() ?? false;
@@ -431,6 +458,74 @@ class Discover extends ChangeNotifier {
     };
     if (places.isNotEmpty) _searchIn = places;
   }
+
+  // --- searches kept to come back to ---------------------------------------
+
+  /// Keeps what Browse asks for now, and where, as [name]: in the place of
+  /// a search saved under that name, or after the others. With no name, it
+  /// is named by what it asks for.
+  Future<SavedSearch> save(String name) async {
+    if (!_savedLoaded) await _loadSaved();
+    final named = name.trim();
+    final search = SavedSearch(
+      name: named.isEmpty ? SavedSearch.nameFor(_query) : named,
+      query: _query,
+      places: searchesSites ? {..._searchIn} : const {},
+    );
+    _saved = _saved.keep(search);
+    _changed();
+    await _keepSaved();
+    return search;
+  }
+
+  /// Keeps [search] no longer.
+  Future<void> forget(SavedSearch search) async {
+    _saved = _saved.without(search);
+    _changed();
+    await _keepSaved();
+  }
+
+  /// Asks Browse for [search], where it was searched when it was saved
+  /// (where this device searches the sites, and one of them at least is
+  /// still known).
+  Future<void> use(SavedSearch search) async {
+    final places = {
+      for (final place in searchPlaces)
+        if (search.places.contains(place)) place,
+    };
+    final movesPlaces =
+        searchesSites && places.isNotEmpty && !setEquals(places, _searchIn);
+    final asked = search.query.copyWith(q: search.query.q.trim());
+    if (!movesPlaces && asked == _query) return;
+    if (movesPlaces) {
+      _searchIn = places;
+      _searchInLoaded = true;
+      await _store?.write(StoreKey.searchIn, places.join(','));
+    }
+    _query = asked;
+    await reload(DiscoverView.browse);
+  }
+
+  Future<void> _loadSaved() async {
+    _savedLoaded = true;
+    final kept = await _store?.read(StoreKey.savedSearches);
+    if (kept == null) return;
+    try {
+      _saved = SavedSearches.fromJson(jsonDecode(kept));
+    } on FormatException {
+      // (Not what this app writes: none, rather than a Browse that cannot
+      // open. Saving one writes the list anew.)
+      _saved = const SavedSearches();
+    }
+    _changed();
+  }
+
+  Future<void> _keepSaved() =>
+      _store?.write(
+        StoreKey.savedSearches,
+        _saved.isEmpty ? null : jsonEncode(_saved.toJson()),
+      ) ??
+      Future<void>.value();
 
   /// Searches every place ticked, from the start: the catalogue at once,
   /// the sites once the search has stayed as it is for [siteWait].

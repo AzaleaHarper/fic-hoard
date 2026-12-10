@@ -789,6 +789,39 @@
   "statsCount": "{name}:\u00a0{count}",
   "@statsCount": {"placeholders": {"name": {"type": "String"}, "count": {"type": "int", "format": "decimalPattern"}}},
   "browseSeeHoard": "See them in your hoard",
+  "browseSavedTitle": "Saved searches",
+  "browseSaveSearch": "Save this search",
+  "browseForgetSearch": "Forget this saved search",
+  "browseSaveTitle": "Save this search",
+  "browseSaveName": "Name",
+  "browseSaveKept": "Kept on this device until you sign out.",
+  "browseSaveReplaces": "Takes the place of the saved search of that name.",
+  "browseSave": "Save",
+  "browseSavedAs": "Saved as “{name}”.",
+  "@browseSavedAs": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "browseForgetAsk": "Forget the saved search “{name}”? What it searches for stays as it is.",
+  "@browseForgetAsk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "browseForget": "Forget",
+  "browseForgotten": "“{name}” is forgotten.",
+  "@browseForgotten": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "browseYourFandoms": "Your fandoms:",
   "browseFandom": "Browse {fandom}",
   "@browseFandom": {

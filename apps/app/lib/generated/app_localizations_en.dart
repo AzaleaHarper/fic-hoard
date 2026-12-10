@@ -1418,6 +1418,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseSeeHoard => 'See them in your hoard';
 
   @override
+  String get browseSavedTitle => 'Saved searches';
+
+  @override
+  String get browseSaveSearch => 'Save this search';
+
+  @override
+  String get browseForgetSearch => 'Forget this saved search';
+
+  @override
+  String get browseSaveTitle => 'Save this search';
+
+  @override
+  String get browseSaveName => 'Name';
+
+  @override
+  String get browseSaveKept => 'Kept on this device until you sign out.';
+
+  @override
+  String get browseSaveReplaces =>
+      'Takes the place of the saved search of that name.';
+
+  @override
+  String get browseSave => 'Save';
+
+  @override
+  String browseSavedAs(String name) {
+    return 'Saved as “$name”.';
+  }
+
+  @override
+  String browseForgetAsk(String name) {
+    return 'Forget the saved search “$name”? What it searches for stays as it is.';
+  }
+
+  @override
+  String get browseForget => 'Forget';
+
+  @override
+  String browseForgotten(String name) {
+    return '“$name” is forgotten.';
+  }
+
+  @override
   String get browseYourFandoms => 'Your fandoms:';
 
   @override
