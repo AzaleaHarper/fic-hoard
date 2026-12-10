@@ -35,6 +35,15 @@ const ao3Listing = (url: URL): string =>
     ? '<!doctype html><html><head><meta charset="utf-8"><title>Works | Archive of Our Own</title></head><body><div id="main" class="works-index"><h3 class="heading">No results found. You may want to edit your search to make it less specific.</h3></div></body></html>'
     : fixture('ao3-listing.html');
 
+/**
+ * The words Archive of Our Own's stand-in refuses a search for, as the site answers what it is asked too often: by its
+ * published code (otwarchive, `config/initializers/rack_attack.rb`) "429 Too Many Requests", with how many seconds to wait
+ * and the words "Retry later". How the app tells that answer from a page is a matter between it and the phone's web view.
+ */
+export const refusedWords = 'asked too often';
+const refuses = (name: string, url: URL): boolean =>
+  name === 'archiveofourown.org' && [...url.searchParams.values()].some((value) => value.toLowerCase() === refusedWords);
+
 /** What a stand-in gives a browser that has signed in there, to know it by on its next visits. */
 export const signInCookie = 'stand_in_reader';
 /** Where on a stand-in someone is signed in (by opening it: there is no one to check). */
@@ -132,6 +141,10 @@ export async function startSites({ host = '127.0.0.1', port = 0 }: SitesOptions 
           answer
             .writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'set-cookie': `${signInCookie}=someone; Max-Age=31536000; Path=/; HttpOnly` })
             .end('<!doctype html><title>Signed in</title><p>Signed in, as far as an invented page goes.</p>');
+          return;
+        }
+        if (refuses(name, url)) {
+          answer.writeHead(429, { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '300', 'cache-control': 'no-store' }).end('Retry later\n');
           return;
         }
         const page = path === widePath ? () => widePage : routes.find(([pattern]) => pattern.test(path))?.[1];

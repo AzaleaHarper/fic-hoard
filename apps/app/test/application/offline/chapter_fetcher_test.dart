@@ -48,6 +48,23 @@ void main() {
     expect(((got! as NoChapter).page as OtherPage).ofFic, isTrue);
   });
 
+  test('a page the site would not give, saying it is asked too often, is '
+      'no chapter and no trouble of the fic’s: the site is left alone for '
+      'five minutes, and until when is said', () async {
+    final at = ao3Chapter(longWay, 2);
+    site.put(at, const TooOften());
+    const fiveMinutes = Duration(minutes: 5);
+
+    final from = DateTime.now();
+    final got = await fetcher.fetch(at);
+    final to = DateTime.now();
+
+    expect(got, isA<LeftAlone>());
+    final until = (got! as LeftAlone).until;
+    expect(until.isBefore(from.add(fiveMinutes)), isFalse);
+    expect(until.isAfter(to.add(fiveMinutes)), isFalse);
+  });
+
   test('a site that never finishes the page has no answer', () async {
     site.slow = true;
     final at = ao3Chapter(longWay, 2);
@@ -77,30 +94,34 @@ void main() {
     expect(site.asked, [on(11)], reason: 'the site is asked once');
   });
 
-  test("a forum's next chapter on the same page, where the page there is "
-      'one that asked something first: it is not read again as it stands '
-      '(only the "#" changing asks the site for nothing), but asked '
-      'for', () async {
-    final thread = fic(site: 'sb', id: '4242', chapters: 14, planned: null);
-    Uri on(int n) => Uri.parse(
-      'https://forums.spacebattles.com/threads/4242/reader/page-2#chapter-$n',
-    );
-    site
-      ..put(on(11), const OtherPage(ofFic: true))
-      // (What the site answers when it is asked again.)
-      ..put(
-        on(12),
-        storyPage(thread, here: 12),
-        chapter: chapterOf(thread, 12, at: on),
+  for (final (what, there) in <(String, SitePage)>[
+    ('the site would not give, saying it is asked too often', const TooOften()),
+    ('asked something first', const OtherPage(ofFic: true)),
+  ]) {
+    test("a forum's next chapter on the same page, where the page there is "
+        'one that $what: it is not read again as it stands (only the "#" '
+        'changing asks the site for nothing), but asked for', () async {
+      final thread = fic(site: 'sb', id: '4242', chapters: 14, planned: null);
+      Uri on(int n) => Uri.parse(
+        'https://forums.spacebattles.com/threads/4242/reader/page-2#chapter-$n',
       );
-    expect(await fetcher.fetch(on(11)), isA<NoChapter>());
+      site
+        ..put(on(11), there)
+        // (What the site answers when it is asked again.)
+        ..put(
+          on(12),
+          storyPage(thread, here: 12),
+          chapter: chapterOf(thread, 12, at: on),
+        );
+      expect(await fetcher.fetch(on(11)), isNot(isA<FetchedChapter>()));
 
-    final next = await fetcher.fetch(on(12));
+      final next = await fetcher.fetch(on(12));
 
-    expect(next, isA<FetchedChapter>());
-    expect((next! as FetchedChapter).chapter.here, 12);
-    expect(site.asked, [on(11), on(12)]);
-  });
+      expect(next, isA<FetchedChapter>());
+      expect((next! as FetchedChapter).chapter.here, 12);
+      expect(site.asked, [on(11), on(12)]);
+    });
+  }
 
   for (final (what, again) in [('another page', false), ('the same', true)]) {
     test('a page asked for after one that was read ($what) is not read '

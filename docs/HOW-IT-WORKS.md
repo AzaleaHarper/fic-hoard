@@ -199,7 +199,15 @@ out of sight, as Browse reads the sites, with a pause between pages. The
 pages asked of one site out of sight are kept apart whoever asks for
 them, Browse or a download: a second at least since the last page before
 a list is asked for, three before a chapter, and three between one fic
-and the next. It
+and the next. A site that answers that it is being asked too often
+("429 Too Many Requests", which is how Archive of Our Own says it) is
+left alone for five minutes, the time that site's published settings
+count over: nothing is asked of it out of sight meanwhile, by Browse or
+by a download. Browse says so on that site's line, with the button to ask
+again; a download says so and waits, with the fics of that site behind
+it, and goes on by itself, while fics of other sites are downloaded. The
+answer is known by its number, as the phone's web view tells it, not by
+what the page shows. A download
 keeps each chapter as the page script told it: the same stripped text
 the reader view draws, never the site's page itself. Only this fic's
 chapters, in order, are kept; anything else stops the download (a

@@ -107,4 +107,75 @@ void main() {
 
     expect(paused, [long]);
   });
+
+  group('a site that said it is being asked too often', () {
+    const fiveMinutes = Duration(minutes: 5);
+
+    test('is left alone for five minutes: no page of it gets a turn, '
+        'whoever asks, and none waits for one; then it is asked as '
+        'before', () async {
+      await pacer.turn('ao3', long);
+      expect(pacer.leftAloneUntil('ao3'), isNull);
+
+      final until = pacer.tooOften('ao3');
+
+      expect(until, clock.add(fiveMinutes));
+      expect(pacer.leftAloneUntil('ao3'), until);
+      expect(await pacer.turn('ao3', short), isFalse);
+      expect(await pacer.turn('ao3', long), isFalse);
+      expect(paused, isEmpty, reason: 'said at once: not waited for');
+
+      clock = until.subtract(const Duration(seconds: 1));
+      expect(pacer.leftAloneUntil('ao3'), until);
+      expect(await pacer.turn('ao3', short), isFalse);
+
+      clock = until;
+      expect(pacer.leftAloneUntil('ao3'), isNull);
+      expect(await pacer.turn('ao3', short), isTrue);
+      expect(paused, isEmpty);
+    });
+
+    test('said while a page waits its turn: that page is not asked for '
+        'either', () async {
+      late final SitePacer told;
+      told = SitePacer(
+        now: () => clock,
+        pause: (gap) async {
+          clock = clock.add(gap);
+          // (Another asker's page came back meanwhile.)
+          told.tooOften('ao3');
+        },
+      );
+      await told.turn('ao3', long);
+
+      expect(await told.turn('ao3', long), isFalse);
+    });
+
+    test('each site is by itself', () async {
+      pacer.tooOften('ao3');
+
+      expect(pacer.leftAloneUntil('ffn'), isNull);
+      expect(await pacer.turn('ffn', long), isTrue);
+    });
+
+    test('said again, it is left alone five minutes from then', () async {
+      pacer.tooOften('ao3');
+      clock = clock.add(const Duration(minutes: 2));
+
+      final until = pacer.tooOften('ao3');
+
+      expect(until, clock.add(fiveMinutes));
+      expect(pacer.leftAloneUntil('ao3'), until);
+    });
+
+    test('a clock set back does not make it longer than five '
+        'minutes', () async {
+      pacer.tooOften('ao3');
+      clock = clock.subtract(const Duration(hours: 2));
+
+      expect(pacer.leftAloneUntil('ao3'), clock.add(fiveMinutes));
+      clock = clock.add(fiveMinutes);
+      expect(await pacer.turn('ao3', long), isTrue);
+    });
+  });
 }

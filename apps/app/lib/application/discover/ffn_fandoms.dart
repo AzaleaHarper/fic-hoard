@@ -8,8 +8,9 @@ import 'package:fic_hoard/domain/work/names.dart';
 
 /// What was found of a fandom's page on FanFiction.Net: its address
 /// (`page`), or that it has none (`answered`, and no `page`); or nothing
-/// found out, the site not answering.
-typedef FfnFandomPage = ({Uri? page, bool answered});
+/// found out, the site not answering (`tooOften`: it would not, saying it
+/// is asked too often).
+typedef FfnFandomPage = ({Uri? page, bool answered, bool tooOften});
 
 /// Where FanFiction.Net lists a fandom's fics (`/cartoon/Owl-House/`):
 /// found in its own lists of fandoms, a section at a time (`/cartoon/`),
@@ -37,25 +38,29 @@ class FfnFandoms {
       return (
         page: address.isEmpty ? null : Uri.tryParse(address),
         answered: true,
+        tooOften: false,
       );
     }
     for (final section in ffnSections(fandom)) {
-      final listed = _sections[section] ?? await _read(section);
-      if (listed == null) return (page: null, answered: false);
-      _sections[section] = listed;
+      var listed = _sections[section];
+      if (listed == null) {
+        final page = await _lister.read(ffnSection(section));
+        if (page is! FandomsPage) {
+          return (page: null, answered: false, tooOften: page is TooOften);
+        }
+        listed = _sections[section] = _fandoms(page);
+      }
       if (listed[key] case final page?) {
         await _remember(key, '$page');
-        return (page: page, answered: true);
+        return (page: page, answered: true, tooOften: false);
       }
     }
     await _remember(key, '');
-    return (page: null, answered: true);
+    return (page: null, answered: true, tooOften: false);
   }
 
-  /// One section's fandoms, by their one names. Null: it did not answer.
-  Future<Map<String, Uri>?> _read(String section) async {
-    final page = await _lister.read(ffnSection(section));
-    if (page is! FandomsPage) return null;
+  /// The fandoms [page] lists, by their one names.
+  Map<String, Uri> _fandoms(FandomsPage page) {
     final found = <String, Uri>{};
     for (final (:name, :address) in page.fandoms) {
       found.putIfAbsent(fandomKey(name), () => address);

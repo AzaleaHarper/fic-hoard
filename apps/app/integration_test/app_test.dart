@@ -262,6 +262,36 @@ void main() {
     expect(find.byType(WebViewWidget), findsNothing);
   }, skip: !readsFics);
 
+  testWidgets('a site that answers "429 Too Many Requests", as Archive of '
+      'Our Own does when it is asked too often, is told from a page of '
+      'its own by the phone’s web view: Browse says so of that site, and '
+      'shows what the other lists all the same', (tester) async {
+    await app.main();
+    await goTo(tester, 'Discover');
+    await press(tester, find.text('Browse'));
+    final box = find.widgetWithText(
+      TextField,
+      'Search your server and the sites',
+    );
+    await shows(tester, box);
+
+    // (The invented Archive of Our Own refuses a search for these words
+    // as the site itself would; the invented FanFiction.Net lists two
+    // fics for any words.)
+    await tester.enterText(box, 'asked too often');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+
+    await shows(
+      tester,
+      find.text(
+        'Archive of Our Own says it is being asked too often. Try again in '
+        'a few minutes.',
+      ),
+    );
+    await shows(tester, find.text('FanFiction.Net: 2 fics, all it has'));
+    expect(find.byType(WebViewWidget), findsNothing);
+  }, skip: !readsFics);
+
   testWidgets('on a phone whose web view is too old to read a fic site’s '
       'page with, a fic opened says what to update, and no page is left '
       'loading; Back leaves it', (tester) async {

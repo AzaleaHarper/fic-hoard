@@ -3,6 +3,7 @@ import 'package:fic_hoard/application/hoard_api.dart';
 import 'package:fic_hoard/domain/account/account.dart';
 import 'package:fic_hoard/domain/discover/catalogue.dart';
 import 'package:fic_hoard/domain/discover/on_the_sites.dart';
+import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:flutter/services.dart';
@@ -202,6 +203,8 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
       showSitesSearched(tester, words: ''),
   'Browse, a site that lists nothing and one that does not answer': (tester) =>
       showSitesSearched(tester, words: 'treatise', balk: true),
+  'Browse, a site that says it is being asked too often': (tester) =>
+      showSitesSearched(tester, words: 'lantern', tooOften: true),
   'Browse, a story forum searched too': (tester) =>
       showSitesSearched(tester, words: 'lantern', forum: true),
   "Browse, a story forum's fic in the list": (tester) async {
@@ -314,6 +317,8 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
   },
   'a fic being read, downloaded to the phone, under More': showDownloaded,
   'a fic downloading': (tester) => showDownloaded(tester, stallAt: 3),
+  'a download waiting for a site that says it is asked too often': (tester) =>
+      showDownloaded(tester, tooOften: true),
   'a download checked for new chapters, nothing new': (tester) async {
     final keeping = await showDownloaded(tester);
     await pressOn(tester, find.text('Check for new chapters'));
@@ -850,6 +855,9 @@ final screenSays = <String, String>{
       'Your fandoms:',
   'Browse, a site that lists nothing and one that does not answer':
       'Open Archive of Our Own’s search',
+  'Browse, a site that says it is being asked too often':
+      'FanFiction.Net says it is being asked too often. Try again in a few '
+      'minutes.',
   'Browse, a story forum searched too': 'SpaceBattles: 1 fic, all it has',
   "Browse, a story forum's fic in the list":
       'Ba Sing Se, after. Zuko learns to make tea again.',
@@ -870,6 +878,9 @@ final screenSays = <String, String>{
   'a fic being read, downloaded to the phone, under More':
       'Downloaded: 7 chapters, Jun 15, 2026',
   'a fic downloading': 'Downloading: 2 of 7 chapters',
+  'a download waiting for a site that says it is asked too often':
+      'The site says it is being asked too often. The download goes on by '
+      'itself in a few minutes.',
   'a download checked for new chapters, nothing new': _checkedAtNoon,
   'a downloaded fic read with no connection': 'The kept text of chapter 4.',
   'the server not answering, fics downloaded to the phone':
@@ -1072,6 +1083,7 @@ Future<void> showSitesSearched(
   bool balk = false,
   bool forum = false,
   bool liked = false,
+  bool tooOften = false,
 }) async {
   final hoard = FakeHoard();
   final phone = FakePhone()..lister = FakeLister();
@@ -1162,6 +1174,9 @@ Future<void> showSitesSearched(
         ]),
       );
   }
+  if (tooOften) {
+    phone.lister!.put(siteListing('ffn', words), const TooOften());
+  }
   if (liked) {
     // (The same fics, as the site lists them most liked first.)
     phone.lister!.put(
@@ -1195,14 +1210,20 @@ Future<void> showSitesSearched(
 
 /// The hoard on a phone that keeps downloads, the fic being read opened
 /// under More after it was downloaded: all seven chapters, or (with
-/// [stallAt]) as far as the one before that, still going.
-Future<FakeKeeping> showDownloaded(WidgetTester tester, {int? stallAt}) async {
+/// [stallAt]) as far as the one before that, still going; or ([tooOften])
+/// not begun, its site saying it is asked too often.
+Future<FakeKeeping> showDownloaded(
+  WidgetTester tester, {
+  int? stallAt,
+  bool tooOften = false,
+}) async {
   final hoard = FakeHoard();
   final store = await stockedPhone(hoard);
   await store.write(StoreKey.menuHint, 'shown');
   final keeping = FakeKeeping()
     ..post(longWay, 7)
     ..stallAt = stallAt
+    ..tooOften = tooOften
     ..hoard = hoard
     ..store = store;
   final phone = FakePhone()..keeping = keeping;
@@ -1220,13 +1241,19 @@ Future<FakeKeeping> showDownloaded(WidgetTester tester, {int? stallAt}) async {
   final fic = idOf(longWay);
   await pumpUntil(
     tester,
-    () => stallAt == null
+    () => tooOften
+        ? keeping.downloads.leftAlone(fic)
+        : stallAt == null
         ? keeping.ended(fic)
         : keeping.downloads.running(fic)?.got == stallAt - 1,
-    stallAt == null ? 'the download' : 'the download, up to chapter $stallAt',
+    tooOften
+        ? 'the download put off'
+        : stallAt == null
+        ? 'the download'
+        : 'the download, up to chapter $stallAt',
   );
   await reveal(tester, find.text('On this phone'));
-  if (stallAt == null) {
+  if (stallAt == null && !tooOften) {
     // (On the server's clock: the same in every picture, whatever the day.)
     expect(find.text('Downloaded: 7 chapters, Jun 15, 2026'), findsOneWidget);
   }

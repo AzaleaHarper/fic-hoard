@@ -1036,6 +1036,14 @@
       }
     }
   },
+  "placeTooOften": "{place} says it is being asked too often. Try again in a few minutes.",
+  "@placeTooOften": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
   "placeNoAnswer": "{place} did not answer.",
   "@placeNoAnswer": {
     "placeholders": {
@@ -1740,6 +1748,7 @@
   "downloadRunning": "Downloading: {got} of {of} chapters",
   "@downloadRunning": {"placeholders": {"got": {"type": "int"}, "of": {"type": "int"}}},
   "downloadWaiting": "Waiting to download, after the fics before it",
+  "downloadLeftAlone": "The site says it is being asked too often. The download goes on by itself in a few minutes.",
   "downloadKept": "{count, plural, =1{Downloaded: 1 chapter, {day}} other{Downloaded: {count} chapters, {day}}}",
   "@downloadKept": {"placeholders": {"count": {"type": "int"}, "day": {"type": "String"}}},
   "downloadSiteAsks": "The site asked something first (to sign in, or to say you are old enough). Open the fic once in the reader and answer it, then try again.",

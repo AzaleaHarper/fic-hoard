@@ -5,6 +5,7 @@
 
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/domain/discover/on_the_sites.dart';
+import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -169,6 +170,27 @@ void main() {
     // The site's own search opens in the reader, to see what it says.
     await press(tester, 'Open Archive of Our Own’s search');
     expect(phone.site.history.last, _ao3);
+  });
+
+  testWidgets('a site that says it is being asked too often is said to, '
+      'with when to try again; it is asked again when the reader says', (
+    tester,
+  ) async {
+    phone.lister!.put(_ffn, const TooOften());
+    await browse(tester);
+    await search(tester, 'lantern');
+
+    await expectShown(
+      tester,
+      'FanFiction.Net says it is being asked too often. Try again in a few '
+      'minutes.',
+    );
+
+    phone.lister!.put(_ffn, listingOf([_lantern('ffn', '921', '2026-05-20')]));
+    await press(tester, 'Ask FanFiction.Net again');
+
+    await expectShown(tester, 'FanFiction.Net: 1 fic, all it has');
+    expect(await foundTitles(tester), contains('Lantern 921'));
   });
 
   testWidgets('"Show more" asks for what can come next', (tester) async {

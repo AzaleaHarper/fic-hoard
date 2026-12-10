@@ -1745,6 +1745,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String placeTooOften(String place) {
+    return '$place says it is being asked too often. Try again in a few minutes.';
+  }
+
+  @override
   String placeNoAnswer(String place) {
     return '$place did not answer.';
   }
@@ -2683,6 +2688,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get downloadWaiting => 'Waiting to download, after the fics before it';
+
+  @override
+  String get downloadLeftAlone =>
+      'The site says it is being asked too often. The download goes on by itself in a few minutes.';
 
   @override
   String downloadKept(int count, String day) {

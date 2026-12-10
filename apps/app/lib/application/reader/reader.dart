@@ -381,6 +381,9 @@ class Reader extends ChangeNotifier implements SiteEvents {
       // other.)
       case FandomsPage():
         await _other(const OtherPage(), address, page);
+      // (The site saying it is asked too often: its own page says so.)
+      case TooOften():
+        _notAChapter(ofFic: false);
     }
   }
 

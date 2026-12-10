@@ -63,6 +63,24 @@ class FakeKeeping {
   /// and never comes. Null: every page comes.
   int? stallAt;
 
+  /// True: the site says it is being asked too often. No page is asked
+  /// of it: it is left alone, until [aloneOver].
+  bool tooOften = false;
+
+  // (Made when it is first waited on, inside the test: one made with this
+  // keeping, before the test's own clock runs, would be heard of too late
+  // by what waits on it there.)
+  Completer<void>? _alone;
+
+  /// The time the site was to be left alone has passed.
+  void aloneOver() {
+    final over = _alone;
+    _alone = null;
+    over?.complete();
+  }
+
+  DateTime _now() => hoard?.now ?? DateTime.utc(2026, 6, 15, 12);
+
   bool online = true;
 
   /// (For a picture made in steps: the server, the phone's store and the
@@ -86,10 +104,14 @@ class FakeKeeping {
     copies,
     _Fetcher(this),
     gap: Duration.zero,
-    pause: (_) async {},
+    // (A pause between pages is over at once; a wait for a site left
+    // alone goes on until the test says it is over.)
+    pause: (gap) => gap < const Duration(minutes: 1)
+        ? Future.value()
+        : (_alone ??= Completer<void>()).future,
     // (The server's clock, or the one it starts at: never the day the test
     // runs, which a picture of "Downloaded: …, 15 June" would show.)
-    now: () => hoard?.now ?? DateTime.utc(2026, 6, 15, 12),
+    now: _now,
   );
 
   late final OfflineDevice device = OfflineDevice(
@@ -145,6 +167,9 @@ class _Fetcher implements ChapterFetcher {
 
   @override
   Future<Fetched?> fetch(Uri address) async {
+    if (_phone.tooOften) {
+      return LeftAlone(_phone._now().add(const Duration(minutes: 5)));
+    }
     _phone.asked.add(address);
     final answer = _phone._pages[address];
     final fic = ficAt(address);

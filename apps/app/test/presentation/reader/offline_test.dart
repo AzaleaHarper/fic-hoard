@@ -87,6 +87,65 @@ void main() {
     expect(phone.windows, 0, reason: 'no reader was opened for it');
   });
 
+  testWidgets('a download whose site says it is being asked too often '
+      'says so, and that it goes on by itself: which it does, once the '
+      'site has been left alone a while', (tester) async {
+    await hoardScreen(tester);
+    await manage(tester);
+    keeping.tooOften = true;
+
+    await pressOn(tester, onCard(_title, 'Download for offline reading'));
+    await tester.pumpAndSettle();
+
+    expect(
+      onCard(
+        _title,
+        'The site says it is being asked too often. The download goes on '
+        'by itself in a few minutes.',
+      ),
+      findsOneWidget,
+    );
+    expect(onCard(_title, 'Stop the download'), findsOneWidget);
+    expect(keeping.asked, isEmpty);
+
+    keeping
+      ..tooOften = false
+      ..aloneOver();
+    await pumpUntil(tester, () => keeping.ended(idOf(longWay)), 'the download');
+    await tester.pumpAndSettle();
+
+    expect(keeping.asked, hasLength(7));
+    expect(
+      find.descendant(
+        of: cardOf(_title),
+        matching: find.textContaining('Downloaded: 7 chapters'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a download waiting for a site left alone is stopped at once '
+      'when the reader says', (tester) async {
+    await hoardScreen(tester);
+    await manage(tester);
+    keeping.tooOften = true;
+    await pressOn(tester, onCard(_title, 'Download for offline reading'));
+    await tester.pumpAndSettle();
+
+    await pressOn(tester, onCard(_title, 'Stop the download'));
+    await tester.pumpAndSettle();
+
+    expect(
+      onCard(
+        _title,
+        'Not downloaded. Download it to read it where there is no '
+        'connection.',
+      ),
+      findsOneWidget,
+    );
+    expect(onCard(_title, 'Download for offline reading'), findsOneWidget);
+  });
+
   testWidgets('"Check for new chapters" says what it found: none, with when '
       'it looked; a new one is downloaded, and then nothing more is said', (
     tester,

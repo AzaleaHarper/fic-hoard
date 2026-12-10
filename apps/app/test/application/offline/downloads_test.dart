@@ -9,6 +9,7 @@ import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/offline/kept_copy.dart';
 import 'package:fic_hoard/domain/reader/chapter.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
+import 'package:fic_hoard/domain/reader/story_site.dart';
 import 'package:fic_hoard/domain/work/work.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -518,6 +519,289 @@ void main() {
     await settled();
 
     expect(site.asked, [start, first(), at(2)]);
+  });
+
+  group('a site that says it is being asked too often', () {
+    const fiveMinutes = Duration(minutes: 5);
+    const other = WorkId(site: 'ao3', siteWorkId: '5050');
+    const elsewhere = WorkId(site: 'ffn', siteWorkId: '77');
+
+    /// The long waits asked for, and the one going on.
+    late List<Duration> waited;
+    late Completer<void> wait;
+    late Downloads patient;
+
+    setUp(() async {
+      waited = [];
+      var pauses = 0;
+      // (A pause between pages is over at once; a wait for a site goes
+      // on until the test says it is over.)
+      patient = Downloads(
+        kept,
+        site,
+        now: () => now,
+        pause: (gap) {
+          if (gap < minutes) {
+            // (Downloads that go round and round, asking a site left
+            // alone again and again, fail the test: they do not hang it.)
+            if (++pauses > 500) throw StateError('the downloads never rest');
+            return Future.value();
+          }
+          waited.add(gap);
+          return (wait = Completer<void>()).future;
+        },
+      );
+      await patient.load();
+      site.pages[ficAddress(other)] = chapter(1, of: other);
+      site.pages[ficAddress(elsewhere)] = chapter(1, of: elsewhere);
+    });
+
+    /// The wait going on is over, and the clock has moved on by it.
+    Future<void> waitOver() async {
+      now = now.add(waited.last);
+      wait.complete();
+      await settled();
+    }
+
+    test('a download waits where it is, and says why; when its site has '
+        'been left alone five minutes it goes on by itself', () async {
+      postAll(3);
+      site.pages[at(2)] = LeftAlone(now.add(fiveMinutes));
+
+      patient.download(id);
+      await settled();
+
+      expect(site.asked, [first(), at(2)]);
+      expect(patient.copyOf(id)!.count, 1);
+      expect(patient.trouble(id), isNull, reason: 'no trouble of the fic’s');
+      expect(patient.running(id), isNull);
+      expect(patient.waiting(id), isTrue);
+      expect(patient.leftAlone(id), isTrue);
+      expect(waited, [fiveMinutes]);
+
+      site.asked.clear();
+      site.pages[at(2)] = chapter(2, next: at(3));
+      await waitOver();
+
+      // (From its last kept chapter, which says what comes after it.)
+      expect(site.asked, [first(), at(2), at(3)]);
+      expect(patient.copyOf(id)!.count, 3);
+      expect(patient.waiting(id), isFalse);
+      expect(patient.leftAlone(id), isFalse);
+      expect(waited, [fiveMinutes]);
+    });
+
+    test('a fic of the same site behind it waits with it, unasked; one of '
+        'another site is downloaded meanwhile', () async {
+      postAll(1);
+      site.pages[first()] = LeftAlone(now.add(fiveMinutes));
+
+      patient
+        ..download(id)
+        ..download(other)
+        ..download(elsewhere);
+      await settled();
+
+      expect(site.asked, [first(), ficAddress(elsewhere)]);
+      expect(patient.copyOf(elsewhere)!.count, 1);
+      expect(patient.leftAlone(id), isTrue);
+      expect(patient.leftAlone(other), isTrue);
+      expect(patient.leftAlone(elsewhere), isFalse);
+
+      // Then they go on in the order they were asked for.
+      site.asked.clear();
+      postAll(1);
+      await waitOver();
+
+      expect(site.asked, [first(), ficAddress(other)]);
+      expect(patient.copyOf(id)!.count, 1);
+      expect(patient.copyOf(other)!.count, 1);
+    });
+
+    test('one asked for while its site is left alone waits too, and one '
+        'of another site does not wait for them', () async {
+      site.pages[first()] = LeftAlone(now.add(fiveMinutes));
+      patient.download(id);
+      await settled();
+      site.asked.clear();
+
+      patient
+        ..download(other)
+        ..download(elsewhere);
+      await settled();
+
+      expect(site.asked, [ficAddress(elsewhere)]);
+      expect(patient.leftAlone(other), isTrue);
+      expect(patient.copyOf(elsewhere)!.count, 1);
+    });
+
+    test('said again when it is asked after the wait: it is left alone '
+        'again', () async {
+      site.pages[first()] = LeftAlone(now.add(fiveMinutes));
+      patient.download(id);
+      await settled();
+
+      site.pages[first()] = LeftAlone(now.add(fiveMinutes * 2));
+      await waitOver();
+
+      expect(patient.leftAlone(id), isTrue);
+      expect(waited, [fiveMinutes, fiveMinutes]);
+
+      postAll(1);
+      await waitOver();
+      expect(patient.copyOf(id)!.count, 1);
+    });
+
+    test('stopped while it waits: out of line at once, and not asked for '
+        'when the wait is over; the one behind it is', () async {
+      site.pages[first()] = LeftAlone(now.add(fiveMinutes));
+      patient
+        ..download(id)
+        ..download(other);
+      await settled();
+
+      patient.stop(id);
+
+      expect(patient.waiting(id), isFalse);
+      expect(patient.leftAlone(id), isFalse);
+      expect(patient.leftAlone(other), isTrue);
+
+      site.asked.clear();
+      postAll(1);
+      await waitOver();
+
+      expect(site.asked, [ficAddress(other)]);
+      expect(patient.copyOf(id), isNull);
+    });
+
+    test('a wait that is over sooner than the clock says is over all the '
+        'same: the site is asked, not waited for again', () async {
+      site.pages[first()] = LeftAlone(now.add(fiveMinutes));
+      patient.download(id);
+      await settled();
+      site.asked.clear();
+      postAll(1);
+
+      // (The wait is over; the clock has not moved.)
+      wait.complete();
+      await settled();
+
+      expect(site.asked, [first()]);
+      expect(waited, [fiveMinutes]);
+    });
+
+    test('the wait is the one begun when the site said so, whatever the '
+        'phone’s clock is set to meanwhile: a fic asked for then begins no '
+        'other', () async {
+      site.pages[first()] = LeftAlone(now.add(fiveMinutes));
+      patient.download(id);
+      await settled();
+
+      // (The phone's clock is put back a day.)
+      now = now.subtract(const Duration(days: 1));
+      patient.download(other);
+      await settled();
+
+      expect(patient.leftAlone(other), isTrue);
+      expect(waited, [fiveMinutes]);
+
+      site.asked.clear();
+      postAll(1);
+      wait.complete();
+      await settled();
+      expect(site.asked, [first(), ficAddress(other)]);
+    });
+
+    test('a wait from before the reader signed out does not end one begun '
+        'since', () async {
+      site.pages[first()] = LeftAlone(now.add(fiveMinutes));
+      patient.download(id);
+      await settled();
+      final before = wait;
+      await patient.forgetAll();
+
+      patient.download(id);
+      await settled();
+      expect(patient.leftAlone(id), isTrue);
+      site.asked.clear();
+      postAll(1);
+
+      before.complete();
+      await settled();
+
+      expect(site.asked, isEmpty);
+      expect(patient.leftAlone(id), isTrue);
+
+      wait.complete();
+      await settled();
+      expect(site.asked, [first()]);
+    });
+
+    test('the reader signing out does not wait for it, and nothing is '
+        'asked afterwards', () async {
+      site.pages[first()] = LeftAlone(now.add(fiveMinutes));
+      patient.download(id);
+      await settled();
+      site.asked.clear();
+
+      await patient.forgetAll();
+
+      expect(patient.waiting(id), isFalse);
+      postAll(1);
+      // (The wait it was in comes to its end: nobody is waiting on it.)
+      wait.complete();
+      await settled();
+      expect(site.asked, isEmpty);
+
+      // (What this knew of the site went with everything else: whoever
+      // reads its pages says so again, if it still holds.)
+      patient.download(id);
+      await settled();
+      expect(site.asked, [first()]);
+    });
+
+    test('kept up to date for the shelf: a look that was put off is not '
+        'one that went to its end; the one it becomes is', () async {
+      // (The server says 3 are posted; the site shows 2.)
+      postAll(2);
+      patient.keepUpToDate([reading()]);
+      await settled();
+      expect(patient.copyOf(id)!.count, 2);
+
+      // An hour on, the shelf's next look: the site says it is asked
+      // too often.
+      now = now.add(hours);
+      site.asked.clear();
+      site.pages[at(2)] = LeftAlone(now.add(fiveMinutes));
+      patient.keepUpToDate([reading()]);
+      await settled();
+      expect(site.asked, [at(2)]);
+      expect(patient.checked(id), isNull);
+      expect(patient.leftAlone(id), isTrue);
+
+      // (The shelf looked at again meanwhile: it is in line already.)
+      patient.keepUpToDate([reading()]);
+      await settled();
+      expect(site.asked, [at(2)]);
+
+      // It goes on by itself, to its end: the second look for that
+      // number, so the next is six hours after it.
+      site.asked.clear();
+      postAll(2);
+      await waitOver();
+      expect(site.asked, [at(2)]);
+      expect(patient.checked(id), isNotNull);
+
+      site.asked.clear();
+      now = now.add(hours * 6 - minutes);
+      patient.keepUpToDate([reading()]);
+      await settled();
+      expect(site.asked, isEmpty);
+      now = now.add(minutes);
+      patient.keepUpToDate([reading()]);
+      await settled();
+      expect(site.asked, [at(2)]);
+    });
   });
 
   test('what was kept is there again when the app starts', () async {

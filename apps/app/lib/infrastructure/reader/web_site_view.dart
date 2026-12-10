@@ -45,6 +45,21 @@ class WebSiteView implements SiteView {
   SiteGuard? _guard;
   late final Future<void> _setUp;
 
+  /// What the site answered "429 Too Many Requests" for since the last
+  /// page finished: the page loading may be among them. (The phone says
+  /// so of everything a page loads, and of the page itself sometimes
+  /// before it says the page has started.)
+  final _refused = <Uri>{};
+
+  /// The page showing, where the site answered it so. (Known from one
+  /// "finished" to the next: a page that only goes to another place in
+  /// itself is told as finished again, and is then read as any page.)
+  Uri? _tooOften;
+
+  /// What a page is known by, whichever way the phone tells of it
+  /// ([told]): its address on its site, without a place in the page.
+  Uri _page(Uri told) => (_standIns?.real(told) ?? told).removeFragment();
+
   @override
   SiteEvents? events;
 
@@ -61,7 +76,19 @@ class WebSiteView implements SiteView {
       NavigationDelegate(
         onNavigationRequest: _decide,
         onPageStarted: (_) => events?.pageStarted(),
-        onPageFinished: (_) => unawaited(_loaded()),
+        onPageFinished: (address) {
+          final told = Uri.tryParse(address);
+          final page = told == null ? null : _page(told);
+          _tooOften = _refused.contains(page) ? page : null;
+          _refused.clear();
+          unawaited(_loaded());
+        },
+        onHttpError: (refusal) {
+          final asked = refusal.request?.uri;
+          if (asked != null && refusal.response?.statusCode == 429) {
+            _refused.add(_page(asked));
+          }
+        },
       ),
     );
     await _web.setOnJavaScriptAlertDialog(
@@ -139,6 +166,9 @@ class WebSiteView implements SiteView {
   Future<SitePage?> look() async {
     final at = await _storyAddress();
     if (at == null) return null;
+    // What the site answered the page with comes before anything the
+    // page says of itself.
+    if (at.removeFragment() == _tooOften) return const TooOften();
     final answer = await _ask(
       "typeof FicHoardPage==='undefined'?'':FicHoardPage.read(${_as(at)})",
     );

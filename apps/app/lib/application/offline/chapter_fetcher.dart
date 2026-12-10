@@ -29,11 +29,20 @@ final class NoChapter extends Fetched {
   final SitePage page;
 }
 
+/// The page was not read: the site says it is being asked too often, and
+/// is left alone (asked for nothing out of sight) until [until].
+final class LeftAlone extends Fetched {
+  const new(this.until);
+
+  final DateTime until;
+}
+
 /// Reads a chapter's page on its site out of the reader's sight: on the
 /// reader's own phone, signed in as they are there. The server never asks
 /// a site for anything.
 abstract interface class ChapterFetcher {
   /// The chapter at [address]. Null: the site did not answer in time.
+  /// (A site that is left alone is not asked: that is the answer.)
   Future<Fetched?> fetch(Uri address);
 }
 
@@ -72,7 +81,10 @@ class HiddenChapterFetcher implements ChapterFetcher {
   Future<Fetched?> fetch(Uri address) async {
     if (!isStorySite(address)) return null;
     final site = siteOf(address);
-    await _pacer?.turn(site, rest);
+    if (_pacer case final pacer? when !await pacer.turn(site, rest)) {
+      // (No turn: its site said it is asked too often, and is left alone.)
+      return LeftAlone(pacer.leftAloneUntil(site) ?? DateTime.now());
+    }
     // (A window the device ended is made again.)
     final window = switch (_windows[site]) {
       final kept? when !kept.died => kept,
@@ -108,10 +120,10 @@ class HiddenChapterFetcher implements ChapterFetcher {
         await window.ask<SitePage?>((view) => view.look(), left()),
       );
       if (there != null) return there;
-      // What is there is not the chapter (a page that asked something
-      // first, or that the site was in no state to give), and the site
-      // was asked nothing for it. It is asked now: opened at the address
-      // it is at, a page loads again.
+      // What is there is not the chapter (a page the site had refused, or
+      // one that asked something first), and the site was asked nothing
+      // for it. It is asked now: opened at the address it is at, a page
+      // loads again.
       started = window.starts;
       finished = window.finishes;
       await window.ask((view) => view.open(address), left());
@@ -129,6 +141,13 @@ class HiddenChapterFetcher implements ChapterFetcher {
       final loaded = window.finishes;
       seen = await window.ask<SitePage?>((view) => view.look(), left());
       if (window.died) return null;
+      // The site would not give the page, saying it is asked too often:
+      // it is left alone a while, by whoever asks it out of sight.
+      if (seen is TooOften) {
+        return LeftAlone(
+          _pacer?.tooOften(site) ?? DateTime.now().add(SitePacer.leftAloneFor),
+        );
+      }
       final chapter = await chapterOn(seen);
       if (chapter != null) return chapter;
       // Not a chapter (yet): given a moment to go on to another page, or

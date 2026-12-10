@@ -333,6 +333,18 @@ void main() {
       expect(await standing.address(), _chapter);
     });
 
+    test('a page it answered with "429 Too Many Requests" is the site '
+        'saying it is asked too often', () async {
+      web().slow = true;
+      await standing.open(_chapter);
+      web()
+        ..refuse('$pages${_chapter.path}', 429)
+        ..finish();
+      await pumpEventQueue();
+
+      expect(await standing.look(), isA<TooOften>());
+    });
+
     test('the page script reads the page as the site’s, and what it '
         'answers names the site', () async {
       await standing.open(_chapter);
@@ -485,6 +497,111 @@ void main() {
       expect(await view.chapter(), isNull);
       expect(await view.address(), isNull);
       expect(web().ran, isEmpty);
+    });
+
+    test('is the site saying it is asked too often, where the site '
+        'answered the page itself with "429 Too Many Requests": whatever '
+        'the page says, which is not asked', () async {
+      web()
+        ..slow = true
+        ..answers = (_) => _story;
+      await view.open(_chapter);
+      web()
+        ..refuse('$_chapter', 429)
+        ..finish();
+      await pumpEventQueue();
+      final ran = web().ran.length;
+
+      expect(await view.look(), isA<TooOften>());
+      expect(web().ran, hasLength(ran));
+    });
+
+    test('is what the page says, where the site refused something else: '
+        'a picture of the page so, or the page itself for another '
+        'reason', () async {
+      web()
+        ..slow = true
+        ..answers = (_) => _story;
+      await view.open(_chapter);
+      web()
+        ..refuse('https://archiveofourown.org/images/one.png', 429)
+        ..refuse('$_chapter', 404)
+        ..refuse('$_chapter', 503)
+        ..finish();
+      await pumpEventQueue();
+
+      expect(await view.look(), isA<StoryPage>());
+    });
+
+    test('is the page’s own again at the next page, one at the same '
+        'address too', () async {
+      web()
+        ..slow = true
+        ..answers = (_) => _story;
+      await view.open(_chapter);
+      web()
+        ..refuse('$_chapter', 429)
+        ..finish();
+      await pumpEventQueue();
+      expect(await view.look(), isA<TooOften>());
+
+      // (Asked again, and given.)
+      await view.open(_chapter);
+      web().finish();
+      await pumpEventQueue();
+
+      expect(await view.look(), isA<StoryPage>());
+    });
+
+    test('is not the refusal of the page before, once another is on its '
+        'way', () async {
+      web()
+        ..slow = true
+        ..answers = (_) => _story;
+      await view.open(_chapter);
+      web()
+        ..refuse('$_chapter', 429)
+        ..finish();
+      await pumpEventQueue();
+
+      // (Gone on to another page, which has not finished loading.)
+      expect(await web().go('$_search'), isTrue);
+
+      expect(await view.look(), isNot(isA<TooOften>()));
+    });
+
+    test(
+      'a refusal told of an address with a place in the page in it (as '
+      'the phone has what it asked for) is that page’s all the same',
+      () async {
+        web()
+          ..slow = true
+          ..answers = (_) => _story;
+        await view.open(Uri.parse('$_chapter#workskin'));
+        web()
+          ..refuse('$_chapter#workskin', 429)
+          ..finish();
+        await pumpEventQueue();
+
+        expect(await view.look(), isA<TooOften>());
+      },
+    );
+
+    test('a refusal the phone tells of before it says the page has '
+        'started is that page’s all the same; so is one for a page '
+        'opened at a place in it', () async {
+      await view.open(_search);
+      web()
+        ..slow = true
+        ..answers = (_) => _story;
+      // (A page gone to by a link or a script of the page before: the
+      // phone says it has started only once its answer has come.)
+      web().refuse('$_chapter', 429);
+      expect(await web().go('$_chapter#workskin'), isTrue);
+      web().finish();
+      await pumpEventQueue();
+
+      expect(await view.look(), isA<TooOften>());
     });
   });
 

@@ -56,6 +56,13 @@ void main() {
     expect(seen, isA<OtherPage>());
   });
 
+  test('a page the site would not give, saying it is asked too often, is '
+      'the answer', () async {
+    _pages[_search] = const TooOften();
+
+    expect(await lister.read(_search), isA<TooOften>());
+  });
+
   test('a page that goes on by itself to the list is read there', () async {
     _pages[_checked] = listingOf([longWay]);
     _goesOn[_search] = _checked;
@@ -224,6 +231,88 @@ void main() {
       paused.clear();
       await paced.read(_checked);
       expect(paused, [const Duration(seconds: 1)]);
+    });
+
+    group('a site that says it is being asked too often', () {
+      const fiveMinutes = Duration(minutes: 5);
+      final at = ao3Chapter(longWay, 2);
+      late FakeSite site;
+      late HiddenChapterFetcher fetcher;
+
+      setUp(() {
+        site = FakeSite();
+        fetcher = HiddenChapterFetcher(
+          () => site,
+          pacer: pacer,
+          within: const Duration(milliseconds: 300),
+          settle: const Duration(milliseconds: 50),
+        );
+      });
+
+      test('to a download: it is left alone for five minutes by Browse '
+          'too, each saying why and neither asking it; then both ask '
+          'again', () async {
+        site.put(at, const TooOften());
+
+        final told = await fetcher.fetch(at);
+
+        final until = clock.add(fiveMinutes);
+        expect((told! as LeftAlone).until, until);
+
+        // Neither asks it meanwhile, nor waits to.
+        site.history.clear();
+        clock = until.subtract(const Duration(seconds: 1));
+        expect(await paced.read(_search), isA<TooOften>());
+        expect(windows, isEmpty, reason: 'Browse opened no page');
+        expect(((await fetcher.fetch(at))! as LeftAlone).until, until);
+        expect(site.history, isEmpty);
+        expect(paused, isEmpty);
+        expect(pacer.leftAloneUntil('ao3'), until, reason: 'not said again');
+
+        clock = until;
+        site.put(
+          at,
+          storyPage(longWay, here: 2),
+          chapter: chapterOf(longWay, 2),
+        );
+        expect(await fetcher.fetch(at), isA<FetchedChapter>());
+        expect(await paced.read(_search), isA<ListingPage>());
+      });
+
+      test('a read overtaken while it waited its turn is no answer all the '
+          'same, whatever its site said meanwhile', () async {
+        await paced.read(_search);
+
+        final first = paced.read(_search);
+        // (The one that overtakes it has its turn by now, and is asked.)
+        final second = paced.read(_checked);
+        // (Said to another asker while the first still waits.)
+        pacer.tooOften('ao3');
+
+        expect(await first, isNull);
+        expect(await second, isA<ListingPage>());
+      });
+
+      test('to Browse: it is left alone by a download too; another site '
+          'is asked as ever', () async {
+        _pages[_search] = const TooOften();
+        site.put(
+          at,
+          storyPage(longWay, here: 2),
+          chapter: chapterOf(longWay, 2),
+        );
+
+        expect(await paced.read(_search), isA<TooOften>());
+
+        final until = clock.add(fiveMinutes);
+        expect(pacer.leftAloneUntil('ao3'), until);
+        expect(((await fetcher.fetch(at))! as LeftAlone).until, until);
+        expect(site.history, isEmpty);
+
+        final ffn = siteListing('ffn', 'lantern');
+        _pages[ffn] = listingOf([studyInRain]);
+        expect(await paced.read(ffn), isA<ListingPage>());
+      });
     });
   });
 }

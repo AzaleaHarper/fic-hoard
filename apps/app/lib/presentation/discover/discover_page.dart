@@ -824,6 +824,9 @@ class _Places extends StatelessWidget {
           retry,
         ]);
       }
+      if (run.tooOften) {
+        return trouble(words.placeTooOften(name), [retry]);
+      }
       if (run.noAnswer) {
         return trouble(words.placeNoAnswer(name), [retry, ?open]);
       }

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { asked, startHand } from './device.ts';
 import { startHoard } from './hoard.ts';
 import { catalogue, hoarded, sampleFic, seed, seedSample } from './seed.ts';
-import { paragraphs, signInCookie, signInPath, startSites, widePath } from './sites.ts';
+import { paragraphs, refusedWords, signInCookie, signInPath, startSites, widePath } from './sites.ts';
 
 test('an environment starts with one account and nothing else, and is gone when closed', async () => {
   const hoard = await startHoard();
@@ -70,6 +70,17 @@ test("the invented fic pages: each site's stand-in gives that site's pages by th
     assert.equal((await page('archiveofourown.org', '/users/someone')).status, 404);
     assert.equal((await page('www.fanfiction.net', '/works/1234567/chapters/333')).status, 404);
     assert.deepEqual(sites.asked.slice(0, 2), ['archiveofourown.org /works/1234567/chapters/333', 'archiveofourown.org /works/1234567/navigate']);
+
+    // A search for the words that are refused: answered as Archive of Our Own answers what it is asked too often (its own
+    // answer, by its published code: "429 Too Many Requests", how long to wait, and two words), by that stand-in alone.
+    const search = `/works/search?work_search%5Bquery%5D=${refusedWords.replaceAll(' ', '+')}`;
+    const refused = await fetch(`${sites.origins['archiveofourown.org']}${search}`);
+    assert.equal(refused.status, 429);
+    assert.equal(refused.headers.get('retry-after'), '300');
+    assert.match(refused.headers.get('content-type') ?? '', /^text\/plain/);
+    assert.equal(await refused.text(), 'Retry later\n');
+    assert.equal((await page('archiveofourown.org', '/works/search?work_search%5Bquery%5D=listed')).status, 200);
+    assert.equal((await page('www.fanfiction.net', `/search/?keywords=${refusedWords.replaceAll(' ', '+')}`)).status, 200);
 
     // A page made for a wide screen says nothing of how wide a phone should lay it out.
     const wide = await (await fetch(`${sites.origins['www.fanfiction.net']}${widePath}`)).text();

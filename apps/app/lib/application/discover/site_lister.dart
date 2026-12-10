@@ -12,8 +12,10 @@ import 'package:fic_hoard/domain/reader/web_view_part.dart';
 abstract interface class SiteLister {
   /// What the page at [address] is: a [ListingPage] of the fics it lists,
   /// or another page (one that lists nothing; one that asks the reader
-  /// something first). Null: it did not answer in time, or the same site
-  /// was asked for another page meanwhile.
+  /// something first; [TooOften], where the site says it is asked too
+  /// often, or said so a short while ago and was not asked). Null: it did
+  /// not answer in time, or the same site was asked for another page
+  /// meanwhile.
   Future<SitePage?> read(Uri address);
 
   /// True when the device can read a site's page now. (On Android, what
@@ -72,10 +74,14 @@ class HiddenSiteLister implements SiteLister {
     final site = siteOf(address);
     final turn = _turns[site] = (_turns[site] ?? 0) + 1;
     bool overtaken() => _turns[site] != turn;
-    // (One overtaken while it waited its turn is not asked for at all.)
+    // (One overtaken while it waited its turn is not asked for at all;
+    // nor is one of a site that said it is asked too often, and is left
+    // alone: that is said in its place.)
     if (_pacer case final pacer?
         when !await pacer.turn(site, rest, still: () => !overtaken())) {
-      return null;
+      return overtaken() || pacer.leftAloneUntil(site) == null
+          ? null
+          : const TooOften();
     }
     // (A window the device ended is made again.)
     final window = switch (_windows[site]) {
@@ -103,6 +109,12 @@ class HiddenSiteLister implements SiteLister {
       seen = await window.ask<SitePage?>((view) => view.look(), left());
       if (overtaken()) return null;
       if (seen is ListingPage) return seen;
+      // The site would not give the page, saying it is asked too often:
+      // it is left alone a while, by whoever asks it out of sight.
+      if (seen is TooOften) {
+        _pacer?.tooOften(site);
+        return seen;
+      }
       // Not a list (yet): given a moment to go on to another page.
       final wait = left() < settle ? left() : settle;
       if (!await window.until(() => window.starts > moved, wait)) break;

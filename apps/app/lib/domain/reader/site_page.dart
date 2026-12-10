@@ -96,6 +96,13 @@ class OtherPage extends SitePage {
   final Uri? forward;
 }
 
+/// No page of the site's at all: the site would not give it, and says it
+/// is being asked too often (it answered "429 Too Many Requests"). What
+/// such an answer shows is not read.
+class TooOften extends SitePage {
+  const new();
+}
+
 /// What is drawn beside a fic on a list for one that is hoarded.
 class ListingMark {
   const new({

@@ -2320,6 +2320,12 @@ abstract class AppLocalizations {
   /// **'{place} listed nothing for this, or wants something first.'**
   String placeListedNothing(String place);
 
+  /// No description provided for @placeTooOften.
+  ///
+  /// In en, this message translates to:
+  /// **'{place} says it is being asked too often. Try again in a few minutes.'**
+  String placeTooOften(String place);
+
   /// No description provided for @placeNoAnswer.
   ///
   /// In en, this message translates to:
@@ -3579,6 +3585,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Waiting to download, after the fics before it'**
   String get downloadWaiting;
+
+  /// No description provided for @downloadLeftAlone.
+  ///
+  /// In en, this message translates to:
+  /// **'The site says it is being asked too often. The download goes on by itself in a few minutes.'**
+  String get downloadLeftAlone;
 
   /// No description provided for @downloadKept.
   ///

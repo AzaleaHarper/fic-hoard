@@ -233,6 +233,64 @@ void main() {
     expect(titles(), contains('Lantern 921'));
   });
 
+  test('a site that says it is being asked too often says so, and is '
+      'asked again when the reader says', () async {
+    sites.put(_ffn, const TooOften());
+
+    await search('lantern');
+
+    expect(run('ffn').tooOften, isTrue);
+    expect(run('ffn').noAnswer, isFalse);
+    expect(run('ffn').listedNothing, isFalse);
+    expect(run('ffn').answered, isFalse);
+    expect(run('ffn').stopped, isTrue);
+    expect(run('ffn').goesOn, isFalse);
+    // What the others found is shown all the same.
+    expect(run('server').answered, isTrue);
+
+    sites.put(_ffn, listingOf([_lantern('ffn', '921', '2026-04-01')]));
+    await discover.retryPlace('ffn');
+
+    expect(run('ffn').tooOften, isFalse);
+    expect(run('ffn').answered, isTrue);
+    expect(titles(), contains('Lantern 921'));
+  });
+
+  test('said for a later page of its list, that is not the end of the '
+      'list: it stopped short, and goes on from that page when asked '
+      'again', () async {
+    discover = make(pageSize: 2);
+    await discover.searchOnly({'ao3'});
+    sites
+      ..put(
+        _ao3,
+        listingOf([
+          _lantern('ao3', '811', '2026-06-10'),
+          _lantern('ao3', '812', '2026-06-09'),
+        ], next: _ao3Next),
+      )
+      ..put(_ao3Next, const TooOften());
+    await search('lantern');
+    expect(titles(), ['Lantern 811', 'Lantern 812']);
+
+    await discover.showMore();
+
+    expect(sites.asked, [_ao3, _ao3Next]);
+    expect(run('ao3').tooOften, isTrue);
+    expect(run('ao3').done, isFalse);
+    expect(run('ao3').stopped, isTrue);
+    expect(discover.list(_browse).done, isFalse);
+    expect(titles(), ['Lantern 811', 'Lantern 812']);
+
+    sites.put(_ao3Next, listingOf([_lantern('ao3', '813', '2026-06-08')]));
+    await discover.retryPlace('ao3');
+
+    expect(sites.asked, [_ao3, _ao3Next, _ao3Next]);
+    expect(run('ao3').tooOften, isFalse);
+    expect(run('ao3').done, isTrue);
+    expect(titles(), ['Lantern 811', 'Lantern 812', 'Lantern 813']);
+  });
+
   test('FanFiction.Net, which cannot be asked for them, is kept to the '
       'fandom chosen and to complete fics; Archive of Our Own is asked '
       'for what its search takes', () async {
@@ -484,6 +542,49 @@ void main() {
     sites.asked.clear();
     await discover.ask(query);
     expect(sites.asked, [house.replace(query: '&srt=4&r=10')]);
+  });
+
+  test('FanFiction.Net saying it is asked too often while a fandom’s own '
+      'page is looked for: said so, not as no answer, and nothing is '
+      'remembered of the fandom', () async {
+    final house = Uri.parse(
+      'https://www.fanfiction.net/cartoon/Lantern-House/',
+    );
+    sites.put(ffnSection('cartoon'), const TooOften());
+    await discover.searchOnly({'ffn'});
+    await discover.visit(_browse);
+    sites.asked.clear();
+    const query = BrowseQuery(
+      filters: 'fandom:"The Lantern House (Cartoon)"',
+      sort: BrowseOrder.liked,
+    );
+
+    await discover.ask(query);
+
+    expect(sites.asked, [ffnSection('cartoon')]);
+    expect(run('ffn').tooOften, isTrue);
+    expect(run('ffn').noAnswer, isFalse);
+    expect(run('ffn').stopped, isTrue);
+
+    // Asked again when the reader says: its list of fandoms is read now.
+    sites
+      ..put(
+        ffnSection('cartoon'),
+        FandomsPage(
+          site: 'ffn',
+          fandoms: [(name: 'Lantern House', address: house)],
+        ),
+      )
+      ..put(
+        house.replace(query: '&srt=4&r=10'),
+        listingOf([
+          _lantern('ffn', '931', '2026-01-01', fandoms: ['Lantern House']),
+        ]),
+      );
+    await discover.retryPlace('ffn');
+
+    expect(run('ffn').tooOften, isFalse);
+    expect(titles(), ['Lantern 931']);
   });
 
   test('a fandom FanFiction.Net has no list for: sorted by its counts, it '

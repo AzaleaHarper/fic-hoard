@@ -759,6 +759,28 @@ void main() {
       expect(reader.line, isA<HoardedLine>());
     });
 
+    test('a fic’s address the site would not give, saying it is asked '
+        'too often: the site’s own page is shown, which says so, with '
+        'nothing said over it (the site is not asking the reader for '
+        'anything)', () async {
+      final at = ao3Chapter(longWay, 4);
+      site.put(at, const TooOften());
+      await reader.open(at);
+
+      await wait(2);
+
+      expect(reader.showsChapter, isFalse);
+      expect(reader.line, isNull);
+
+      // Later, the same address is the chapter.
+      site.put(at, storyPage(longWay, here: 4), chapter: chapterOf(longWay, 4));
+      await reader.open(at);
+      await wait(1);
+
+      expect(reader.showsChapter, isTrue);
+      expect(reader.line, isA<HoardedLine>());
+    });
+
     test('a page that cannot be looked at yet changes nothing', () async {
       site.blank = true;
       await reader.open(ao3Chapter(longWay, 4));

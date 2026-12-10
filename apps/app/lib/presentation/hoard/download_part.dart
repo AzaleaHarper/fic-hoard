@@ -51,7 +51,10 @@ class DownloadPart extends StatelessWidget {
         got,
         of ?? posted ?? got,
       ),
-      (_, true, _) => words.downloadWaiting,
+      (_, true, _) =>
+        downloads.leftAlone(fic)
+            ? words.downloadLeftAlone
+            : words.downloadWaiting,
       (_, _, final trouble?) => switch (trouble) {
         DownloadTrouble.siteAsks => words.downloadSiteAsks,
         DownloadTrouble.noAnswer => words.downloadNoAnswer,

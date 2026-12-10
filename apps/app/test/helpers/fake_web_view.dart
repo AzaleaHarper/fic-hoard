@@ -41,6 +41,7 @@ class FakeNavigation extends PlatformNavigationDelegate {
   NavigationRequestCallback? request;
   PageEventCallback? started;
   PageEventCallback? finished;
+  HttpResponseErrorCallback? refused;
 
   @override
   Future<void> setOnNavigationRequest(NavigationRequestCallback on) async =>
@@ -51,6 +52,10 @@ class FakeNavigation extends PlatformNavigationDelegate {
 
   @override
   Future<void> setOnPageFinished(PageEventCallback on) async => finished = on;
+
+  @override
+  Future<void> setOnHttpError(HttpResponseErrorCallback on) async =>
+      refused = on;
 }
 
 class FakeWeb extends PlatformWebViewController {
@@ -96,6 +101,16 @@ class FakeWeb extends PlatformWebViewController {
 
   /// The page showing finishes loading.
   void finish() => navigation?.finished?.call(history.last);
+
+  /// The site answers what was asked of it at [url] (a page, or something
+  /// a page loads) with [status], a refusal: said as Android's web view
+  /// says it, with the address asked and the number, and nothing more.
+  void refuse(String url, int status) => navigation?.refused?.call(
+    HttpResponseError(
+      request: WebResourceRequest(uri: Uri.parse(url)),
+      response: WebResourceResponse(uri: null, statusCode: status),
+    ),
+  );
 
   void _show(String url) {
     history.add(url);

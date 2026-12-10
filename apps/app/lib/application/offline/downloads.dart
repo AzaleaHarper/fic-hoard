@@ -59,6 +59,11 @@ typedef DownloadCheck = ({DateTime at, int added});
 /// on, which says how many chapters are said to be posted (`wanted`).
 typedef _Asked = ({WorkId fic, int? wanted});
 
+/// How a download came to stop: at its end (neither of these), on a
+/// trouble, or put off: its site says it is asked too often, and is left
+/// alone until then.
+typedef _Stopped = ({DownloadTrouble? trouble, DateTime? putOffUntil});
+
 /// A fic read to its end on its site for the shelf it is kept up to date
 /// on: how many chapters were said to be posted ([of]), when it was last
 /// read so, and how many times running for that number.
@@ -105,6 +110,9 @@ class Downloads extends ChangeNotifier {
   final _troubles = <WorkId, DownloadTrouble>{};
   final _checks = <WorkId, DownloadCheck>{};
   final _looked = <WorkId, _Looked>{};
+  // The sites that said they are asked too often, each left alone until
+  // a wait is over: what that wait is known by.
+  final _alone = <String, Object>{};
   final _stopping = <WorkId>{};
   WorkId? _current;
   DownloadRun? _run;
@@ -122,8 +130,13 @@ class Downloads extends ChangeNotifier {
   /// [fic]'s download, while it is going on.
   DownloadRun? running(WorkId fic) => _current == fic ? _run : null;
 
-  /// True while [fic] waits for the downloads before it.
+  /// True while [fic] waits: for the downloads before it, or ([leftAlone])
+  /// for its site.
   bool waiting(WorkId fic) => _queue.any((asked) => asked.fic == fic);
+
+  /// True while [fic] waits because its site says it is being asked too
+  /// often, and is left alone a while: it goes on by itself after.
+  bool leftAlone(WorkId fic) => waiting(fic) && _alone.containsKey(fic.site);
 
   /// Why [fic]'s last download stopped before the end. Null: it did not.
   DownloadTrouble? trouble(WorkId fic) => _troubles[fic];
@@ -151,6 +164,7 @@ class Downloads extends ChangeNotifier {
     _troubles.remove(asked.fic);
     _queue.add(asked);
     _changed();
+    _wake();
     unawaited(_work());
   }
 
@@ -209,6 +223,7 @@ class Downloads extends ChangeNotifier {
   /// after.
   Future<void> forgetAll() async {
     _queue.clear();
+    _wake();
     final current = _current;
     if (current != null) _stopping.add(current);
     await _idle?.future;
@@ -216,6 +231,7 @@ class Downloads extends ChangeNotifier {
     _troubles.clear();
     _checks.clear();
     _looked.clear();
+    _alone.clear();
     _stopping.clear();
     _loaded = true;
     _changed();
@@ -225,6 +241,43 @@ class Downloads extends ChangeNotifier {
   /// Completes when the download going on has stopped.
   Completer<void>? _idle;
 
+  /// While every fic in line is of a site left alone: what the work
+  /// waits on.
+  Completer<void>? _woken;
+
+  /// A site can be asked again, a fic was asked for, or all were taken
+  /// away: the line is looked at again.
+  void _wake() {
+    final woken = _woken;
+    _woken = null;
+    if (woken != null && !woken.isCompleted) woken.complete();
+  }
+
+  /// The first in line whose site can be asked now.
+  _Asked? _next() {
+    for (final asked in _queue) {
+      if (!_alone.containsKey(asked.fic.site)) return asked;
+    }
+    return null;
+  }
+
+  /// [site] is asked for nothing for [wait] from now. (By the wait
+  /// itself, not by the clock: a phone's clock may be put back or
+  /// forward meanwhile.)
+  void _leaveAlone(String site, Duration wait) {
+    final said = Object();
+    _alone[site] = said;
+    unawaited(
+      _pause(wait).then((_) {
+        // (Not this wait's to end: all was taken away since, and the
+        // site said so again.)
+        if (!identical(_alone[site], said)) return;
+        _alone.remove(site);
+        _wake();
+      }),
+    );
+  }
+
   Future<void> _work() async {
     if (_working) return;
     _working = true;
@@ -232,25 +285,43 @@ class Downloads extends ChangeNotifier {
     try {
       var first = true;
       while (_queue.isNotEmpty && !_disposed) {
+        // Every fic in line is of a site that says it is asked too often:
+        // nothing is asked until the first of those sites can be again.
+        if (_next() == null) {
+          await (_woken = Completer<void>()).future;
+          continue;
+        }
         // The pause between pages is kept between one fic and the next
         // too: a shelf of fics is not a run of pages asked for at once.
         if (!first) {
           await _pause(gap);
-          if (_queue.isEmpty || _disposed) break;
+          if (_disposed) break;
         }
+        // (The first that can be asked now: one may have been stopped,
+        // or asked for, in the pause.)
+        final next = _next();
+        if (next == null) continue;
         first = false;
-        final (:fic, :wanted) = _queue.removeFirst();
+        _queue.remove(next);
+        final (:fic, :wanted) = next;
         final before = _copies[fic]?.count ?? 0;
         _current = fic;
         _run = (got: before, of: null);
         _checks.remove(fic);
         _changed();
-        final trouble = await _download(fic);
+        final (:trouble, :putOffUntil) = await _download(fic);
         final stopped = _stopping.remove(fic);
         final copy = _copies[fic];
         if (trouble != null) {
           _troubles[fic] = trouble;
-        } else if (!stopped && copy != null) {
+        } else if (stopped) {
+          // (Nothing is said of a download the reader stopped.)
+        } else if (putOffUntil != null) {
+          // Its site says it is asked too often: back at the head of the
+          // line, to go on by itself once the site can be asked again.
+          _leaveAlone(fic.site, putOffUntil.difference(_now()));
+          _queue.addFirst((fic: fic, wanted: wanted));
+        } else if (copy != null) {
           // A copy looked at again, to its end: what that found is kept
           // to be said, for it may have found nothing.
           if (before > 0) {
@@ -280,7 +351,11 @@ class Downloads extends ChangeNotifier {
     }
   }
 
-  Future<DownloadTrouble?> _download(WorkId fic) async {
+  Future<_Stopped> _download(WorkId fic) async {
+    const atItsEnd = (trouble: null, putOffUntil: null);
+    _Stopped on(DownloadTrouble trouble) =>
+        (trouble: trouble, putOffUntil: null);
+
     var copy = _copies[fic];
     // From the first chapter; or from the last kept, which says what
     // comes after it.
@@ -290,27 +365,31 @@ class Downloads extends ChangeNotifier {
     var expect = copy == null || copy.count == 0 ? 1 : copy.count;
     var first = true;
     while (address != null) {
-      if (_disposed || _stopping.contains(fic)) return null;
+      if (_disposed || _stopping.contains(fic)) return atItsEnd;
       if (!first) await _pause(gap);
       first = false;
-      if (_disposed || _stopping.contains(fic)) return null;
+      if (_disposed || _stopping.contains(fic)) return atItsEnd;
       final fetched = await _fetcher.fetch(address);
       // (Stopped, or taken off the phone, while the page was read.)
-      if (_disposed || _stopping.contains(fic)) return null;
+      if (_disposed || _stopping.contains(fic)) return atItsEnd;
       switch (fetched) {
         case null:
-          return DownloadTrouble.noAnswer;
+          return on(DownloadTrouble.noAnswer);
+        case LeftAlone(:final until):
+          return (trouble: null, putOffUntil: until);
         case NoChapter(:final page):
-          return page is OtherPage && page.ofFic
-              ? DownloadTrouble.siteAsks
-              : DownloadTrouble.notTheChapter;
+          return on(
+            page is OtherPage && page.ofFic
+                ? DownloadTrouble.siteAsks
+                : DownloadTrouble.notTheChapter,
+          );
         case FetchedChapter(:final chapter, :final page, :final answer):
           // Only this fic, a chapter at a time, in order.
           if (page.fic != fic ||
               ficAt(address) != fic ||
               chapter.whole ||
               chapter.here != expect) {
-            return DownloadTrouble.notTheChapter;
+            return on(DownloadTrouble.notTheChapter);
           }
           final now = _now();
           final title = chapter.parts.isEmpty
@@ -344,7 +423,7 @@ class Downloads extends ChangeNotifier {
             await _store.keepChapter(fic, chapter.here, answer);
             await _store.keep(next);
           } on Object {
-            return DownloadTrouble.notKept;
+            return on(DownloadTrouble.notKept);
           }
           copy = next;
           _copies[fic] = next;
@@ -354,7 +433,7 @@ class Downloads extends ChangeNotifier {
           expect = chapter.here + 1;
       }
     }
-    return null;
+    return atItsEnd;
   }
 
   void _changed() {

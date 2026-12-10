@@ -136,6 +136,10 @@ class PlaceRun {
   /// True when the site did not answer in time.
   bool noAnswer = false;
 
+  /// True when the site would not give its page, saying it is asked too
+  /// often (or said so a short while ago, and was not asked).
+  bool tooOften = false;
+
   /// Why the server could not be asked.
   ApiFailure? failed;
 
@@ -143,7 +147,7 @@ class PlaceRun {
   int _fetched = 0;
 
   /// True when it stopped short of its end: it waits to be asked again.
-  bool get stopped => noAnswer || failed != null;
+  bool get stopped => noAnswer || tooOften || failed != null;
 
   /// True when there is more of it to ask for.
   bool get goesOn =>
@@ -517,7 +521,8 @@ class Discover extends ChangeNotifier {
     run
       ..loading = true
       ..failed = null
-      ..noAnswer = false;
+      ..noAnswer = false
+      ..tooOften = false;
     _settle(list);
     _changed();
     try {
@@ -528,7 +533,11 @@ class Discover extends ChangeNotifier {
         final found = await _ffnFandoms!.pageOf(fandom);
         if (turn != list._turn) return;
         if (!found.answered) {
-          run.noAnswer = true;
+          if (found.tooOften) {
+            run.tooOften = true;
+          } else {
+            run.noAnswer = true;
+          }
           return;
         }
         final ask = listingIn(
@@ -572,6 +581,10 @@ class Discover extends ChangeNotifier {
           case null:
             got = const [];
             run.noAnswer = true;
+          // (Not the end of its list, wherever in it that is said.)
+          case TooOften():
+            got = const [];
+            run.tooOften = true;
           case _:
             got = const [];
             // A page after the first that lists nothing: the end.
@@ -584,7 +597,7 @@ class Discover extends ChangeNotifier {
       }
       run
         ..held = [...run.held, ...got]
-        ..answered = run.answered || !run.noAnswer;
+        ..answered = run.answered || !(run.noAnswer || run.tooOften);
     } on ApiFailure catch (failure) {
       if (turn != list._turn) return;
       if (failure is ApiError && failure.signedOut) _onSignedOut?.call();
