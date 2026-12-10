@@ -1,3 +1,4 @@
+import 'package:fic_hoard/presentation/shared/seen_stops.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -73,6 +74,9 @@ class _FocusKeptState extends State<FocusKept> {
     var bestBy = double.infinity;
     for (final node in scope.traversalDescendants) {
       if (node is FocusScopeNode || !node.canRequestFocus) continue;
+      // (Not what lies under the words of a screen in a browser: it is as
+      // large as the screen's main part, and so near to everything.)
+      if (SeenStops.isUnseen(node)) continue;
       final box = node.context?.findRenderObject();
       if (box is! RenderBox || !box.attached || !box.hasSize) continue;
       final by = (node.rect.topLeft - at.topLeft).distance;

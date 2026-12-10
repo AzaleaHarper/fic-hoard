@@ -680,3 +680,56 @@ test("the keyboard starts at the top of the page: the app's name, then on to the
   await page.keyboard.press('Enter');
   await expect(said(page, 'Link to the fic')).toBeVisible();
 });
+
+// One test for each screen, and three times the usual time for it: a round with Tab and one with
+// Shift+Tab are some hundred presses, each waited for.
+for (const [at, title] of [
+  ['/', 'Home · Fic Hoard'],
+  ['/discover', 'Discover · Fic Hoard'],
+  ['/discover/browse', 'Browse · Discover · Fic Hoard'],
+  ['/hoard', 'Your hoard · Fic Hoard'],
+  ['/account', 'Account · Fic Hoard'],
+] as const) {
+  test(`at ${at}, Tab goes round the screen through things with a name, and through nothing else: no stop on what cannot be seen`, async ({ page, hoard }) => {
+    test.slow();
+    await seed(hoard);
+    await page.goto(hoard.origin);
+    await signIn(page);
+    await expect(page).toHaveTitle('Home · Fic Hoard');
+    await page.goto(`${hoard.origin}${at}`);
+    await expect(page).toHaveTitle(title);
+    // What the browser says the keyboard is on: its name ('' for something with none), whether
+    // that is somewhere else than when last asked, and whether it is where the round started.
+    const on = (first: boolean) =>
+      page.evaluate((first) => {
+        const marked = window as unknown as { startedOn?: Element | null; lastOn?: Element | null };
+        const el = document.activeElement;
+        if (first) marked.startedOn = el;
+        const moved = first || el !== marked.lastOn;
+        marked.lastOn = el;
+        const name = el === null || el === document.body ? '' : (el.getAttribute('aria-label') ?? el.textContent ?? '').trim();
+        return { name, moved, round: !first && el === marked.startedOn };
+      }, first);
+
+    // The round starts on the app's name, which is on every screen and stays.
+    await page.keyboard.press('Tab');
+    await expect.poll(async () => (await on(true)).name, 'the first stop').toContain('Fic Hoard');
+    for (const key of ['Tab', 'Shift+Tab']) {
+      const stops: string[] = [];
+      for (;;) {
+        await page.keyboard.press(key);
+        // (The browser is told where the keyboard went a moment after the key.)
+        let now = await on(false);
+        await expect.poll(async () => (now = now.moved ? now : await on(false)).moved, `${key} moves on from "${stops.at(-1) ?? 'Fic Hoard'}"`).toBe(true);
+        if (now.round) break;
+        stops.push(now.name);
+        expect(stops.length, `${key} comes round again`).toBeLessThan(200);
+      }
+      expect(stops.length, "there is more than the app's name to stop on").toBeGreaterThan(3);
+      expect(
+        stops.map((name, place) => (name === '' ? `stop ${place + 1}, after "${stops[place - 1] ?? 'Fic Hoard'}"` : null)).filter(Boolean),
+        `stops of ${key} that have no name`,
+      ).toEqual([]);
+    }
+  });
+}

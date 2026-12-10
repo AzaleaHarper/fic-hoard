@@ -30,6 +30,7 @@ import 'package:fic_hoard/presentation/shared/focus_ring.dart';
 import 'package:fic_hoard/presentation/shared/focus_tip.dart';
 import 'package:fic_hoard/presentation/shared/key_scroll.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
+import 'package:fic_hoard/presentation/shared/seen_stops.dart';
 import 'package:fic_hoard/presentation/shared/system_bars.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
@@ -587,8 +588,10 @@ class _FicHoardAppState extends State<FicHoardApp> {
               child: FocusRing(
                 child: FocusTip(
                   child: FocusKept(
-                    child: KeyScroll(
-                      child: starting ? const StartPage() : child!,
+                    child: SeenStops(
+                      child: KeyScroll(
+                        child: starting ? const StartPage() : child!,
+                      ),
                     ),
                   ),
                 ),

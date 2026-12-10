@@ -105,7 +105,8 @@ How the voice is used:
     own, as a fic's title has, they are told after the name. A button
     that says more to a screen reader than is drawn on it says it as its
     own words: it is still pressed from a screen reader, and the keyboard
-    on it is still told. Larger print
+    on it is still told. Tab goes round a screen through what can be seen
+    and has a name, and stops on nothing else. Larger print
     makes everything larger with it, the squares at the head of a fic
     too; from one and a half times the usual print they go over the
     title, which then has the card's width. A list that a box offers as
