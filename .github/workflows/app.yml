@@ -12,7 +12,11 @@ on:
     paths:
       - apps/app/**
       - apps/server/**
+      # (The app before this one: the device job builds it, to see this one installed over it.)
+      - apps/android/**
       - packages/**
+      # (The icons: the server serves them, and its image is built with them.)
+      - assets/**
       - tests/web/**
       - tests/script/**
       - tests/env/**
@@ -43,7 +47,10 @@ jobs:
       run:
         working-directory: apps/app
     steps:
+      # (The token the checkout was fetched with is not left in it, for what runs next to find.)
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       # The tests start the real server (apps/server), which runs on Node.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -80,7 +87,9 @@ jobs:
         with:
           name: screens
           path: apps/app/build/screens
-          if-no-files-found: error
+          # (No pictures is a failure of its own only when all else passed: a run that stopped
+          # before it drew any has said why already.)
+          if-no-files-found: ${{ job.status == 'success' && 'error' || 'warn' }}
           retention-days: 14
 
   build:
@@ -92,6 +101,8 @@ jobs:
         working-directory: apps/app
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
@@ -184,6 +195,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: The Dockerfile builds the Flutter the repository names
         run: test "$(sed -n 's/^ARG FLUTTER_VERSION=//p' Dockerfile)" = "$FLUTTER_VERSION"
       # The Dockerfile names the commit that version of Flutter is, as well as the version: a
@@ -224,6 +237,8 @@ jobs:
         api-level: [35, 26]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin

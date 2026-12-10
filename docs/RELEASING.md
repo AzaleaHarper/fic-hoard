@@ -113,7 +113,8 @@ release unless this commit's App and Managers runs ended in success (it
 waits for runs still going; a run cancelled by a later push is not a pass),
 and unless the version is the same in the tag, the app (build number
 included), the four `package.json` files and `CHANGELOG.md`. `build` runs everything that comes
-from npm, and `app` builds the Android app; neither has a secret in reach.
+from npm, and `app` builds the Android app; neither has a secret in reach
+(no job's checkout keeps the token it was fetched with).
 `android` holds the signing key, builds nothing, and refuses an app whose
 signing certificate is not the project's own (by its SHA-256 fingerprint).
 `publish` is the only job that may write to the repository. Every action is
