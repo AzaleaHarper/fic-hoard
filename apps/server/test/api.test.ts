@@ -567,6 +567,33 @@ test('web app: a file is sent once, then only when it has changed; a browser tha
   assert.equal((await get('/app.js', { 'accept-encoding': 'gzip;q=0.8, BR;q=1.0' })).headers.get('content-encoding'), 'br');
 });
 
+test('web app: its pages share nothing with another site’s window, and nothing in them can ask a browser for what the app never uses', async (t) => {
+  const web = plainWeb(t);
+  const app = createApp({ db: openDb(':memory:'), signup: 'open', web });
+  const get = (path: string, headers?: Record<string, string>) => app.handle(new Request(`http://test${path}`, { headers }));
+  const has = (await get('/')).headers.get('etag') ?? '';
+  const answers = {
+    'a screen': await get('/hoard'),
+    'a file': await get('/app.js'),
+    'a file that is not there': await get('/missing.js'),
+    'a page the browser has already': await get('/', { 'if-none-match': has }),
+  };
+  assert.equal(answers['a page the browser has already'].status, 304);
+  for (const [which, res] of Object.entries(answers)) {
+    // A window another site opened this one in, or one this page opens on another site, is no
+    // hold on this one.
+    assert.equal(res.headers.get('cross-origin-opener-policy'), 'same-origin', which);
+    const off = (res.headers.get('permissions-policy') ?? '').split(', ');
+    for (const feature of ['accelerometer', 'camera', 'display-capture', 'geolocation', 'gyroscope', 'magnetometer', 'microphone', 'midi', 'payment', 'usb']) {
+      assert.ok(off.includes(`${feature}=()`), `${which}: ${feature} is not turned off (${off.join(', ')})`);
+    }
+    // What the app does use (copying a link, a file chosen or saved) is not named: it stays as
+    // the browser has it.
+    assert.deepEqual(off.filter((each) => !each.endsWith('=()')), [], which);
+    assert.deepEqual(off.filter((each) => /clipboard|share|fullscreen|storage/.test(each)), [], which);
+  }
+});
+
 test('web app: a file that is not there is not found, never answered with a page', async (t) => {
   const web = plainWeb(t);
   const app = createApp({ db: openDb(':memory:'), signup: 'open', web });

@@ -22,6 +22,45 @@ test('the page comes from this server alone, and its content policy refuses noth
   expect(seen.complaints).toEqual([]);
 });
 
+test('a window another site opened the app in is no hold on it, and nothing in the app’s page can ask the browser for what the app never uses', async ({ page, hoard }) => {
+  // Another site's page (here an empty one) opens the app in a window, and keeps what it opened.
+  const [app] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.evaluate((address) => {
+      (window as any).opened = window.open(address);
+    }, hoard.origin),
+  ]);
+  await expect(button(app, 'Sign in')).toBeVisible();
+
+  // What it kept is, to it, a window that has closed: it cannot send the app's window anywhere
+  // else, nor tell anything of it. The app's window is there, and knows of no opener.
+  await expect.poll(() => page.evaluate(() => (window as any).opened.closed)).toBe(true);
+  expect(app.isClosed()).toBe(false);
+  expect(await app.evaluate(() => window.opener)).toBeNull();
+
+  // What the browser itself says the page may use (asked of this browser's own list).
+  const may = await app.evaluate(() => {
+    const told = (document as any).featurePolicy;
+    return Object.fromEntries(
+      ['accelerometer', 'camera', 'display-capture', 'geolocation', 'gyroscope', 'magnetometer', 'microphone', 'midi', 'payment', 'usb', 'clipboard-write'].map((feature) => [feature, told.allowsFeature(feature)]),
+    );
+  });
+  expect(may).toEqual({
+    accelerometer: false,
+    camera: false,
+    'display-capture': false,
+    geolocation: false,
+    gyroscope: false,
+    magnetometer: false,
+    microphone: false,
+    midi: false,
+    payment: false,
+    usb: false,
+    // (What the app does use: a link copied.)
+    'clipboard-write': true,
+  });
+});
+
 test('the engine is sent compressed, and not again to a browser that has it', async ({ page, hoard }) => {
   const sent = page.waitForResponse((answer) => answer.url().endsWith('/main.dart.js'));
   await page.goto(hoard.origin);

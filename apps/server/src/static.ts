@@ -70,9 +70,18 @@ export function loadWeb(webDir: string, iconDir: string): WebFiles {
   return files;
 }
 
+/** What the app never asks a browser for: nothing in its pages can ask for it either. */
+const NEVER_ASKED = ['accelerometer', 'camera', 'display-capture', 'geolocation', 'gyroscope', 'magnetometer', 'microphone', 'midi', 'payment', 'usb'];
+
 const COMMON = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
+  // A window another site opened this one in, or one this page opens on another site, shares
+  // nothing with this one: neither is a hold on the other. (A browser heeds this over HTTPS and
+  // on the machine itself; over plain HTTP elsewhere it says in its console that it does not.)
+  'cross-origin-opener-policy': 'same-origin',
+  // (What the app does use, copying a link say, is not named, and stays as the browser has it.)
+  'permissions-policy': NEVER_ASKED.map((feature) => `${feature}=()`).join(', '),
 };
 
 /**
