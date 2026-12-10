@@ -469,19 +469,31 @@ void main() {
 
     // (A screen reader reads words out in the voice of the language it is
     // told they are in.)
-    testWidgets('the summary of a fic in another language than the app’s is '
-        'told to a screen reader in that language, folded and among its '
-        'details; what the app says on the card is not', (tester) async {
+    testWidgets('the title and the summary of a fic in another language than '
+        'the app’s are told to a screen reader in that language, the summary '
+        'folded and among its details; what the app says on the card is '
+        'not, nor a summary that has none of the letters of its fic’s '
+        'language (one in English, of a fic in Russian)', (tester) async {
       final handle = tester.ensureSemantics();
-      hoard.observe({
-        ...fic(
-          id: '5901',
-          title: 'Письма из ниоткуда',
-          fandoms: ['Les Misérables - Victor Hugo'],
-          summary: 'Она писала ему каждый день.',
-        ),
-        'language': 'Русский',
-      });
+      hoard
+        ..observe({
+          ...fic(
+            id: '5901',
+            title: 'Письма из ниоткуда',
+            fandoms: ['Les Misérables - Victor Hugo'],
+            summary: 'Она писала ему каждый день.',
+          ),
+          'language': 'Русский',
+        })
+        ..observe({
+          ...fic(
+            id: '5902',
+            title: 'Бумажные письма',
+            fandoms: ['Les Misérables - Victor Hugo'],
+            summary: 'She wrote to him every day.',
+          ),
+          'language': 'Русский',
+        });
       await open(tester);
       await reveal(tester, foundCardOf('Письма из ниоткуда'));
 
@@ -491,6 +503,20 @@ void main() {
           .locale;
       expect(toldIn('Она писала ему каждый день.'), const Locale('ru'));
       expect(toldIn('by quillfeather'), isNull);
+      // The title: one thing as before, a heading and a link by its name.
+      expect(toldIn('Письма из ниоткуда'), const Locale('ru'));
+      expect(
+        tester.getSemantics(
+          onFound('Письма из ниоткуда', 'Письма из ниоткуда'),
+        ),
+        isSemantics(
+          label: 'Письма из ниоткуда',
+          hint: 'Open the fic on its site',
+          isHeader: true,
+          isLink: true,
+          hasTapAction: true,
+        ),
+      );
 
       await pressOn(
         tester,
@@ -506,6 +532,29 @@ void main() {
 
       expect(toldIn('Она писала ему каждый день.'), const Locale('ru'));
       expect(toldIn('Open the fic on Archive of Our Own'), isNull);
+
+      // The fic in Russian that is summed up in English: its summary is
+      // told as the app's own words are, folded and among its details.
+      await reveal(tester, foundCardOf('Бумажные письма'));
+      Locale? ofTheOther() => tester
+          .getSemantics(
+            onFound('Бумажные письма', 'She wrote to him every day.'),
+          )
+          .getSemanticsData()
+          .locale;
+      expect(ofTheOther(), isNull);
+      await pressOn(
+        tester,
+        find.descendant(
+          of: foundCardOf('Бумажные письма'),
+          matching: find.textContaining('Show details'),
+        ),
+      );
+      await reveal(
+        tester,
+        onFound('Бумажные письма', 'She wrote to him every day.'),
+      );
+      expect(ofTheOther(), isNull);
 
       // On the card of a fic in the app's own language (its site says
       // so), nothing is told of any language.

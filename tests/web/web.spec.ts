@@ -853,7 +853,7 @@ test('a fic’s card is told to a screen reader from its title on: what its squa
   });
 });
 
-test('the summary of a fic in another language is marked as written in that language, for a screen reader to read it out in that language’s voice; what the app says on the card is not, nor the summary of a fic in the app’s own language', async ({ page, hoard }) => {
+test('the title and the summary of a fic in another language are marked as written in that language, for a screen reader to read them out in that language’s voice; what the app says on the card is not, nor the summary of a fic in the app’s own language, nor one that has none of the letters of its fic’s language', async ({ page, hoard }) => {
   await seed(hoard);
   await page.goto(`${hoard.origin}/hoard`);
   await signIn(page);
@@ -867,9 +867,35 @@ test('the summary of a fic in another language is marked as written in that lang
       return named && `${named === document.documentElement ? 'the page' : 'a part of it'}: ${named.getAttribute('lang')}`;
     });
   await expect.poll(() => languageOf('図書館に住む竜と、毎日本を借りに来る公子の話。')).toBe('a part of it: ja');
+  // Its title: the heading and the link in it as they were, called by the fic's name, and the
+  // language told from outside the heading. (So what pressing the link does lies in what is
+  // marked: a browser has one language for all that is said of one thing.)
+  const title = page.getByRole('heading', { level: 3, name: '転生したら図書館の竜だった件', exact: true });
+  await expect(title).toHaveCount(1);
+  await expect(title.getByRole('link', { name: '転生したら図書館の竜だった件', exact: true })).toHaveAccessibleDescription('Open the fic on its site');
+  expect(await title.evaluate((heading) => [heading.getAttribute('lang'), heading.parentElement?.getAttribute('lang')])).toEqual([null, 'ja']);
   // (The same card: what the app says on it.)
   expect(await languageOf('More for 転生したら図書館の竜だった件')).toBe('the page: en');
   expect(await languageOf('Izuku comes to the house with one bag')).toBe('the page: en');
+
+  // A fic in Russian whose summary is in English: its title is marked, its summary is not.
+  const onCardOf = (name: string, summary: string) =>
+    page.evaluate(
+      ({ name, summary }) => {
+        const language = (thing: Element | null | undefined) => {
+          const named = thing?.closest('[lang]');
+          return named ? `${named === document.documentElement ? 'the page' : 'a part of it'}: ${named.getAttribute('lang')}` : 'not there';
+        };
+        const heading = [...document.querySelectorAll('h3')].find((one) => one.textContent === name);
+        // (Its card: the nearest thing around the title that holds the summary too.)
+        let card = heading?.parentElement;
+        while (card && !(card.textContent ?? '').includes(summary)) card = card.parentElement;
+        const words = [...(card?.querySelectorAll('flt-semantics') ?? [])].filter((one) => (one.textContent ?? '').startsWith(summary)).pop();
+        return { title: language(heading), summary: language(words) };
+      },
+      { name, summary },
+    );
+  expect(await onCardOf('Письма из ниоткуда', 'A summary of ordinary length')).toEqual({ title: 'a part of it: ru', summary: 'the page: en' });
 });
 
 test('a box that was typed in leaves nothing behind in the page: no form of the framework\'s, with a "Submit" and a copy of the box for a screen reader to find', async ({ page, hoard }) => {

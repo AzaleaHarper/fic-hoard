@@ -937,14 +937,24 @@ void main() {
   group('in a browser, a link is a link like any other', () {
     final made = <(String, {bool outside})>[];
     final followed = <String>[];
+    // (To a screen reader as the package that makes links in a browser
+    // makes one: all that is in a link is one thing, whatever it is made
+    // of.)
     Widget real(
       Uri address, {
       required bool outside,
       required Widget Function(BuildContext, VoidCallback?) builder,
     }) {
       made.add(('$address', outside: outside));
-      return Builder(
-        builder: (context) => builder(context, () => followed.add('$address')),
+      return MergeSemantics(
+        child: Semantics(
+          link: true,
+          linkUrl: address,
+          child: Builder(
+            builder: (context) =>
+                builder(context, () => followed.add('$address')),
+          ),
+        ),
       );
     }
 
@@ -1032,6 +1042,59 @@ void main() {
       expect(heading.getSemanticsData().headingLevel, 3);
       expect(heading.getSemanticsData().label, isEmpty);
       expect(heading.childrenCount, 1);
+    });
+
+    testWidgets('the name of a fic in another language than the app’s is '
+        'told in that language there: the heading and, in it, the link, '
+        'called by the fic’s name and pressed as before. The language is '
+        'told of the whole of it, from outside the heading: a link is one '
+        'thing to a browser, and what is in it cannot say a language of its '
+        'own', (tester) async {
+      useDevice('phone');
+      final letters = {
+        ...fic(id: '9001', title: 'Письма из ниоткуда'),
+        'language': 'Русский',
+      };
+      hoard.now = hoard.now.add(const Duration(minutes: 1));
+      final server = hoard.client(token: await phone.read(StoreKey.token));
+      await server.hoard(idOf(letters), meta: letters);
+      server.close();
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phone,
+        location: '/hoard',
+        realLinks: real,
+      );
+
+      final link = tester.getSemantics(find.text('Письма из ниоткуда'));
+      expect(
+        link,
+        isSemantics(
+          label: 'Письма из ниоткуда',
+          hint: 'Open the fic on its site',
+          isLink: true,
+          hasTapAction: true,
+        ),
+      );
+      expect(link.getSemanticsData().locale, const Locale('ru'));
+      expect(link.getSemanticsData().flagsCollection.isHeader, isFalse);
+      final heading = link.parent!;
+      expect(heading.getSemanticsData().headingLevel, 3);
+      expect(heading.getSemanticsData().label, isEmpty);
+      expect(heading.childrenCount, 1);
+      // (A browser is given a language where it changes: once, around the
+      // heading.)
+      final around = heading.parent!;
+      expect(around.getSemanticsData().locale, const Locale('ru'));
+      expect(around.getSemanticsData().label, isEmpty);
+      expect(around.childrenCount, 1);
+      expect(around.parent!.getSemanticsData().locale, isNull);
+
+      // Pressed, it is still left to the browser.
+      await pressOn(tester, find.text('Письма из ниоткуда'));
+      expect(followed, ['https://archiveofourown.org/works/9001']);
+      expect(opened, isEmpty);
     });
 
     testWidgets('a fic is one, to its site: pressing it is left to the '

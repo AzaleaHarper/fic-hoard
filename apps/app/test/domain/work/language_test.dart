@@ -85,6 +85,48 @@ void main() {
     expect(languageTag('Engl'), isNull);
   });
 
+  test('words with none of the letters a language is written in are not '
+      'in it: a title in English over a fic in Russian. A language written '
+      'in letters it shares with others could always be', () {
+    const own = {
+      'ru': 'Письма из ниоткуда',
+      'uk': 'Листи нізвідки',
+      'be': 'Лісты',
+      'bg': 'Писма',
+      'mk': 'Писма',
+      'el': 'Γράμματα',
+      'ar': 'رسائل لم تُرسل',
+      'fa': 'نامه‌ها',
+      'he': 'מכתבים',
+      'hi': 'पत्र',
+      'bn': 'চিঠি',
+      'th': 'จดหมาย',
+      'ko': '편지',
+      'ja': 'てがみ',
+      'zh': '信件',
+      'yue': '信件',
+    };
+    for (final MapEntry(key: tag, value: words) in own.entries) {
+      expect(languageTags, contains(tag));
+      expect(couldBeIn(tag, words), isTrue, reason: '$tag: $words');
+      expect(couldBeIn(tag, 'Letters from Nowhere'), isFalse, reason: tag);
+      // (Some of its letters are enough.)
+      expect(couldBeIn(tag, 'Letters ($words)'), isTrue, reason: tag);
+      expect(couldBeIn(tag, '1984'), isFalse, reason: tag);
+    }
+    // Japanese is written in three kinds of letters.
+    expect(couldBeIn('ja', 'レモン'), isTrue);
+    expect(couldBeIn('ja', '檸檬'), isTrue);
+
+    for (final tag in ['fr', 'es', 'pt-BR', 'vi', 'en']) {
+      expect(couldBeIn(tag, 'Letters from Nowhere'), isTrue, reason: tag);
+    }
+    // (Written in either of two: nothing can be said from its letters.)
+    expect(couldBeIn('sr', 'Pisma'), isTrue);
+    expect(couldBeIn('sr', 'Писма'), isTrue);
+    expect(couldBeIn('pa', 'Letters'), isTrue);
+  });
+
   test('every tag is one a browser or a phone can take: a language, and '
       'where it matters the country it is written in', () {
     for (final tag in languageTags) {

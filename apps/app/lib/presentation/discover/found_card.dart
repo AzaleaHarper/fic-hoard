@@ -60,7 +60,11 @@ class FoundCard extends StatelessWidget {
                 // when it does not.
                 SiteHead(
                   work: work.listed,
-                  title: FicTitle(title: work.title, url: work.url),
+                  title: FicTitle(
+                    title: work.title,
+                    url: work.url,
+                    language: work.details.language,
+                  ),
                   beside: shelf != null
                       ? Pill(words.foundHoarded(shelfName(words, shelf)))
                       : FilledButton.icon(
@@ -263,7 +267,11 @@ class _DetailsState extends State<_Details> {
       ),
       children: [
         if (summary != null)
-          InItsLanguage(language: language, child: Text(summary)),
+          InItsLanguage(
+            language: language,
+            words: summary,
+            child: Text(summary),
+          ),
         // In the order, and by the names, its site gives them.
         ?fact(work.site == 'ao3' ? words.factRating : words.factRated, [
           ?rating,
@@ -335,6 +343,7 @@ class _DetailsState extends State<_Details> {
             padding: const EdgeInsets.only(top: 8),
             child: InItsLanguage(
               language: language,
+              words: summary,
               child: Text(
                 summary,
                 maxLines: 2,

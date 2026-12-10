@@ -1,5 +1,6 @@
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
+import 'package:fic_hoard/presentation/shared/in_its_language.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
@@ -11,7 +12,7 @@ import 'package:provider/provider.dart';
 
 /// A fic's title: the heading of its card, and the way to its site.
 class FicTitle extends StatelessWidget {
-  const new({required this.title, required this.url, super.key});
+  const new({required this.title, required this.url, this.language, super.key});
 
   /// What to call the fic: its title, or its address while that is all
   /// that is known of it.
@@ -19,6 +20,11 @@ class FicTitle extends StatelessWidget {
 
   /// Where it is opened.
   final String url;
+
+  /// The language the fic is written in, as its site names it ("Русский",
+  /// "Russian"): what a screen reader is told the title is in. Null: its
+  /// site does not say.
+  final String? language;
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +34,12 @@ class FicTitle extends StatelessWidget {
     // a thing of its own around the link. Anywhere else it is one thing,
     // as a phone's screen reader tells it: "heading, link".
     final apart = context.read<RealLink?>() != null;
+    // The title is told in the fic's language from outside all of it (in a
+    // browser a link is one thing, and what is in it can say no language
+    // of its own). What pressing it does is then said to be in the app's:
+    // a phone's screen reader takes that; a browser has one language for
+    // all that is said of one thing.
+    final theirs = languageToTell(context, language, of: title) != null;
     final link = OutsideLink(
       Uri.parse(url),
       builder: (context, open) => Semantics(
@@ -37,7 +49,10 @@ class FicTitle extends StatelessWidget {
         link: true,
         // What comes up over it is what pressing it does: told after its
         // name, and not as the first words of the name.
-        hint: words.cardOpenOnSite,
+        hint: theirs ? null : words.cardOpenOnSite,
+        attributedHint: theirs
+            ? saidByTheApp(context, words.cardOpenOnSite)
+            : null,
         child: Tooltip(
           message: words.cardOpenOnSite,
           excludeFromSemantics: true,
@@ -60,12 +75,17 @@ class FicTitle extends StatelessWidget {
         ),
       ),
     );
-    if (!apart) return link;
-    return Semantics(
-      container: true,
-      explicitChildNodes: true,
-      headingLevel: 3,
-      child: link,
+    return InItsLanguage(
+      language: language,
+      words: title,
+      child: apart
+          ? Semantics(
+              container: true,
+              explicitChildNodes: true,
+              headingLevel: 3,
+              child: link,
+            )
+          : link,
     );
   }
 }

@@ -121,11 +121,13 @@ How the voice is used:
     is, for a keyboard; a finger presses the one it wants, and nothing is
     lit for it. A fic written in another language than the app's is told
     to a screen reader as written in it, where its site says which: its
-    summary on a card, and in the reader view its name, its text and what
-    its writer says beside it, are read out in that language's voice and
-    not in the app's. What the app says among them (the name of something
-    folded away, a picture nobody described) is told as the app's. A
-    screen reader is given a
+    title and its summary on a card, and in the reader view its name, its
+    text and what its writer says beside it, are read out in that
+    language's voice and not in the app's. What the app says among them
+    (the name of something folded away, a picture nobody described) is
+    told as the app's, and so is a title or a summary that has none of
+    the letters of the fic's language: a title in English over a fic in
+    Russian. A screen reader is given a
     page in parts:
     the places as a navigation, the screen as the page's main part, the
     app's name as the one heading of the first level, a screen's name of
@@ -185,8 +187,8 @@ and answers these, screen by screen:
   what is under it, a box by its own name and nothing more? Does the
   keyboard stop only on what can be seen?
 - To a screen reader: are the words of a fic in another language told as
-  written in that language (its summary, its chapter), and the app's own
-  words among them as the app's?
+  written in that language (its title, its summary, its chapter), and the
+  app's own words among them as the app's?
 - With a keyboard in a box that offers a list: do the arrows show and say
   where they are, does Enter take that one, and does what is typed next
   still go into the box (in a browser too)?

@@ -7,6 +7,7 @@ import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:fic_hoard/presentation/hoard/fic_card.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -37,6 +38,15 @@ void main() {
   /// The server, asked as the reader of the phone.
   Future<HoardApi> api() async =>
       hoard.client(token: await phone.read(StoreKey.token));
+
+  /// What a screen reader is told of the card of the fic called [title],
+  /// thing by thing in the order it goes through them.
+  List<String> toldOfCard(WidgetTester tester, String title) => told(
+    tester,
+    of: tester.getSemantics(
+      find.descendant(of: cardOf(title), matching: find.byType(Card)),
+    ),
+  );
 
   group('finding a fic', () {
     testWidgets('every shelf says how many fics are on it', (tester) async {
@@ -484,7 +494,9 @@ void main() {
     testWidgets('the summary of a fic in another language than the app’s is '
         'told to a screen reader in that language, folded and under More; '
         'what the app says on the card is not, and on the card of a fic in '
-        'the app’s language no language is told', (tester) async {
+        'the app’s language no language is told. A summary that has none of '
+        'the letters of its fic’s language (one in English, of a fic in '
+        'Russian) is not told in it', (tester) async {
       final handle = tester.ensureSemantics();
       final letters = {
         ...fic(
@@ -502,10 +514,20 @@ void main() {
         ),
         'language': 'English',
       };
+      final summedUpInEnglish = {
+        ...fic(
+          id: '9003',
+          title: 'Бумажные письма',
+          summary: 'She wrote to him every day.',
+        ),
+        'language': 'Русский',
+      };
       // (The newest of the hoard, so the first of it.)
       hoard.now = hoard.now.add(const Duration(minutes: 1));
       final server = await api();
       await server.hoard(idOf(inEnglish), meta: inEnglish);
+      hoard.now = hoard.now.add(const Duration(minutes: 1));
+      await server.hoard(idOf(summedUpInEnglish), meta: summedUpInEnglish);
       hoard.now = hoard.now.add(const Duration(minutes: 1));
       await server.hoard(idOf(letters), meta: letters);
       server.close();
@@ -529,6 +551,19 @@ void main() {
       expect(toldIn('Она писала ему каждый день.'), const Locale('ru'));
       expect(toldIn('Unhoard'), isNull);
 
+      // The fic in Russian that is summed up in English: its summary is
+      // told as the app's own words are, folded and under More.
+      await reveal(tester, cardOf('Бумажные письма'));
+      Locale? ofTheOther() => tester
+          .getSemantics(
+            onCard('Бумажные письма', 'She wrote to him every day.'),
+          )
+          .getSemanticsData()
+          .locale;
+      expect(ofTheOther(), isNull);
+      await openMore(tester, 'Бумажные письма');
+      expect(ofTheOther(), isNull);
+
       // On the card of a fic in the app's own language (its site says
       // so), nothing is told of any language.
       await reveal(tester, cardOf('Letters from Nowhere'));
@@ -543,6 +578,135 @@ void main() {
         ),
         {null},
       );
+      handle.dispose();
+    });
+
+    testWidgets('a title that has none of the letters of its fic’s language '
+        '(one in English over a fic in Russian) is told as every title was, '
+        'in the app’s own; the fic’s summary, in Russian, is told in '
+        'Russian', (tester) async {
+      final handle = tester.ensureSemantics();
+      final letters = {
+        ...fic(
+          id: '9003',
+          title: 'Paper Letters',
+          summary: 'Она писала ему каждый день.',
+        ),
+        'language': 'Русский',
+      };
+      hoard.now = hoard.now.add(const Duration(minutes: 1));
+      final server = await api();
+      await server.hoard(idOf(letters), meta: letters);
+      server.close();
+      await open(tester);
+
+      final title = tester.getSemantics(find.text('Paper Letters'));
+      expect(
+        title,
+        isSemantics(
+          label: 'Paper Letters',
+          hint: 'Open the fic on its site',
+          isHeader: true,
+          isLink: true,
+          hasTapAction: true,
+        ),
+      );
+      expect(title.getSemanticsData().locale, isNull);
+      expect(title.getSemanticsData().attributedHint.attributes, isEmpty);
+      expect(
+        tester
+            .getSemantics(
+              onCard('Paper Letters', 'Она писала ему каждый день.'),
+            )
+            .getSemanticsData()
+            .locale,
+        const Locale('ru'),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('the title of a fic in another language than the app’s is '
+        'told to a screen reader in that language, and is one thing as '
+        'before: a heading and a link called by the fic’s name, pressed to '
+        'open it. What pressing it does is marked as said in the app’s own '
+        'language. Nothing else of the card is told differently, or in '
+        'another order', (tester) async {
+      final handle = tester.ensureSemantics();
+      // Two fics alike in all but their name, and in that only the first
+      // one's site says what it is written in.
+      final letters = {
+        ...fic(id: '9001', title: 'Письма из ниоткуда'),
+        'language': 'Русский',
+      };
+      final unsaid = fic(id: '9002', title: 'Письма издалека');
+      hoard.now = hoard.now.add(const Duration(minutes: 1));
+      final server = await api();
+      await server.hoard(idOf(unsaid), meta: unsaid);
+      hoard.now = hoard.now.add(const Duration(minutes: 1));
+      await server.hoard(idOf(letters), meta: letters);
+      server.close();
+      await open(tester);
+
+      final title = tester.getSemantics(find.text('Письма из ниоткуда'));
+      expect(
+        title,
+        isSemantics(
+          label: 'Письма из ниоткуда',
+          hint: 'Open the fic on its site',
+          isHeader: true,
+          isLink: true,
+          hasTapAction: true,
+        ),
+      );
+      final said = title.getSemanticsData();
+      expect(said.headingLevel, 3);
+      expect(title.childrenCount, 0);
+      expect(said.locale, const Locale('ru'));
+      // (A phone's screen reader is handed a thing's language for all that
+      // is said of it, unless some of it says its own.)
+      const does = 'Open the fic on its site';
+      expect(said.attributedHint.attributes, [
+        isA<LocaleStringAttribute>()
+            .having((it) => it.locale, 'language', const Locale('en'))
+            .having(
+              (it) => it.range,
+              'of',
+              const TextRange(start: 0, end: does.length),
+            ),
+      ]);
+      await pressAsTold(tester, title);
+      expect(opened, ['https://archiveofourown.org/works/9001']);
+
+      // The other one: as every title was.
+      await reveal(tester, find.text('Письма издалека'));
+      final other = tester.getSemantics(find.text('Письма издалека'));
+      expect(
+        other,
+        isSemantics(
+          label: 'Письма издалека',
+          hint: does,
+          isHeader: true,
+          isLink: true,
+          hasTapAction: true,
+        ),
+      );
+      expect(other.getSemanticsData().locale, isNull);
+      expect(other.getSemanticsData().attributedHint.attributes, isEmpty);
+
+      // What is told of the two cards, thing by thing in its order, differs
+      // by their names alone.
+      Future<List<String>> of(String name) async {
+        await reveal(tester, cardOf(name));
+        return [
+          for (final thing in toldOfCard(tester, name))
+            thing.replaceAll(name, '(its name)'),
+        ];
+      }
+
+      final second = await of('Письма издалека');
+      expect(await of('Письма из ниоткуда'), second);
+      expect(second.first, '(its name)');
+      expect(second.length, greaterThan(5));
       handle.dispose();
     });
   });

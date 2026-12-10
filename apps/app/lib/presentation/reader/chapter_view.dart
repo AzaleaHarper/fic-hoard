@@ -321,6 +321,7 @@ class _ChapterViewState extends State<ChapterView> {
                           // that the writer's own.
                           InItsLanguage(
                             language: set.language,
+                            words: chapter.title,
                             child: Semantics(
                               header: true,
                               headingLevel: 1,

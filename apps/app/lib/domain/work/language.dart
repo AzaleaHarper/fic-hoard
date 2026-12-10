@@ -13,6 +13,35 @@ String? languageTag(String? written) =>
 /// Every tag a fic can be told in.
 Iterable<String> get languageTags => _named.keys;
 
+/// Whether [words] can be in the language [tag]. They cannot where the
+/// language is written in letters of its own (Russian, Japanese, Arabic)
+/// and [words] have none of them: a title in English over a fic in
+/// Russian. In a language written in letters it shares with others
+/// (French), or in either of two kinds (Serbian), they always could be.
+bool couldBeIn(String tag, String words) =>
+    _letters[tag.split('-').first]?.hasMatch(words) ?? true;
+
+// The letters of each language that is written in letters of its own: one
+// of them among some words, and the words could be in it. (Not here:
+// Serbian, written in two kinds of letters, and Punjabi likewise.)
+final Map<String, RegExp> _letters = {
+  for (final tag in ['ru', 'uk', 'be', 'bg', 'mk'])
+    tag: RegExp('[\u0400-\u052F]'),
+  'el': RegExp('[\u0370-\u03FF\u1F00-\u1FFF]'),
+  for (final tag in ['ar', 'fa'])
+    tag: RegExp('[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFC]'),
+  'he': RegExp('[\u0590-\u05FF]'),
+  'hi': RegExp('[\u0900-\u097F]'),
+  'bn': RegExp('[\u0980-\u09FF]'),
+  'th': RegExp('[\u0E00-\u0E7F]'),
+  'ko': RegExp('[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]'),
+  // (Japanese in its own two, and in the characters it shares with
+  // Chinese.)
+  'ja': RegExp('[\u3040-\u30FF$_han]'),
+  for (final tag in ['zh', 'yue']) tag: RegExp('[$_han]'),
+};
+const _han = '\u3400-\u4DBF\u4E00-\u9FFF';
+
 final Map<String, String> _tags = {
   for (final MapEntry(key: tag, value: names) in _named.entries)
     for (final name in names) fold(name): tag,

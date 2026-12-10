@@ -103,6 +103,33 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('words that have none of the letters of the fic’s language '
+      'are not told in it: a title in English over a fic in Russian is told '
+      'as the app’s own words are. With letters the language shares with '
+      'others, its site is taken at its word', (tester) async {
+    final handle = tester.ensureSemantics();
+    Future<void> show(String language, String words) => pumpInApp(
+      tester,
+      among(
+        InItsLanguage(language: language, words: words, child: Text(words)),
+      ),
+    );
+
+    await pumpInApp(tester, among(const Text('Letters from Nowhere')));
+    final plain = things(tester);
+
+    await show('Русский', 'Letters from Nowhere');
+    expect(toldIn(tester, 'Letters from Nowhere'), isNull);
+    expect(things(tester), plain);
+
+    await show('Русский', 'Письма из ниоткуда');
+    expect(toldIn(tester, 'Письма из ниоткуда'), const Locale('ru'));
+
+    await show('Français', 'Letters from Nowhere');
+    expect(toldIn(tester, 'Letters from Nowhere'), const Locale('fr'));
+    handle.dispose();
+  });
+
   testWidgets('something to press among them keeps its name and its press: '
       'the language is told of it too', (tester) async {
     final handle = tester.ensureSemantics();

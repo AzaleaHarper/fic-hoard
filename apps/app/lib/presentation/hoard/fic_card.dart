@@ -121,7 +121,11 @@ class _FicCardState extends State<FicCard> {
                 // it and its fandoms.
                 SiteHead(
                   work: work.listed,
-                  title: FicTitle(title: title, url: work.url),
+                  title: FicTitle(
+                    title: title,
+                    url: work.url,
+                    language: work.details.language,
+                  ),
                 ),
                 if (!known) Text(words.cardUnknown, style: muted),
                 if (known || widget.showShelf)
@@ -167,6 +171,7 @@ class _FicCardState extends State<FicCard> {
                     padding: const EdgeInsets.only(top: 6),
                     child: InItsLanguage(
                       language: work.details.language,
+                      words: summary,
                       child: Text(
                         summary,
                         maxLines: 2,
@@ -615,6 +620,7 @@ class _More extends StatelessWidget {
             const SizedBox(height: 12),
             InItsLanguage(
               language: work.details.language,
+              words: summary,
               child: Text(summary),
             ),
           ],

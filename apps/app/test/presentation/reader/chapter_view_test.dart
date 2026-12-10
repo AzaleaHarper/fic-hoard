@@ -1719,6 +1719,31 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('a name that has none of the letters of the fic’s language '
+        '(a fic in Russian called by an English name) is told as the app’s '
+        'own words are; its text is told in Russian', (tester) async {
+      final handle = tester.ensureSemantics();
+      final chapter = letters();
+      await _show(
+        tester,
+        Chapter(
+          site: chapter.site,
+          title: 'Letters from Nowhere',
+          authors: chapter.authors,
+          here: chapter.here,
+          of: chapter.of,
+          parts: chapter.parts,
+          previous: chapter.previous,
+          next: chapter.next,
+        ),
+        language: 'Русский',
+      );
+
+      expect(toldIn(tester, 'Letters from Nowhere'), isNull);
+      expect(toldIn(tester, 'Шёл дождь.'), const Locale('ru'));
+      handle.dispose();
+    });
+
     testWidgets('what the app says itself is told in the app’s language, '
         'around the chapter and inside it: the names of what is folded '
         'away, a picture nobody described, the way to something from '
