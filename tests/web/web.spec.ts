@@ -759,6 +759,29 @@ test('one of the reader\'s fandoms on Browse is a button to a screen reader, cal
   await expect(page.getByRole('button', { name: 'Filters (1 chosen)' })).toBeVisible();
 });
 
+test('a question that opens is, to a screen reader, an alert dialog called by what it asks, with the keyboard on it; a dialog with a title is called by its title', async ({ page, hoard }) => {
+  await seed(hoard);
+  await page.goto(`${hoard.origin}/hoard`);
+  await signIn(page);
+  await expect(page).toHaveTitle('Your hoard · Fic Hoard');
+  // (All of a card that is opened is on the screen: its last button is the one that asks.)
+  await showWhole(page);
+  // (Left to the framework the dialog has no name: the name it gives one, "Alert", is on
+  // something inside the dialog, and the keyboard is on a dialog that is called nothing.)
+  await page.getByRole('button', { name: /^More/ }).first().click();
+  await page.getByRole('button', { name: /^Unhoard/ }).first().click();
+  const question = page.getByRole('alertdialog', { name: 'Unhoard this fic? It leaves your hoard, and its reading log goes with it.' });
+  await expect(question).toBeFocused();
+  await button(page, 'Cancel').click();
+  await expect(question).toHaveCount(0);
+
+  // (One with a box in it too: the keyboard is on the dialog, and Tab goes to the box.)
+  await button(page, 'Hoard a fic').click();
+  await expect(page.getByRole('alertdialog', { name: 'Hoard a fic' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expectKeyboardIn(page, 'Link to the fic');
+});
+
 test('a box that was typed in leaves nothing behind in the page: no form of the framework\'s, with a "Submit" and a copy of the box for a screen reader to find', async ({ page, hoard }) => {
   // (Someone who does not run the server: an account that can be deleted.)
   await hoard.as('nell');

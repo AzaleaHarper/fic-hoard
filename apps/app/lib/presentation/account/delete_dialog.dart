@@ -13,6 +13,7 @@ Future<void> showDeleteDialog(BuildContext context) {
   final messenger = ScaffoldMessenger.of(context);
   return showAsked<void>(
     context,
+    name: AppLocalizations.of(context).deleteAsk,
     builder: (_) => _DeleteDialog(mine: mine, messenger: messenger),
   );
 }

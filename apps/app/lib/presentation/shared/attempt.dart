@@ -1,5 +1,6 @@
 import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -95,8 +96,15 @@ Future<void> attempt(
 /// Shows a dialog that asks the reader something. Only its own buttons
 /// close it (and Esc, and a phone's Back): a press that lands beside it
 /// does not lose what was typed into it.
+///
+/// [name] is what the dialog is called where a screen reader is told that
+/// it is a dialog, which is in a browser: its title, or what it asks. (The
+/// framework says there that it is a dialog and gives that no name: the
+/// name it has for one, "Alert", it puts on something inside. A question
+/// opened with the keyboard on a dialog that was called nothing.)
 Future<T?> showAsked<T>(
   BuildContext context, {
+  required String name,
   required WidgetBuilder builder,
 }) => showDialog<T>(
   context: context,
@@ -107,7 +115,13 @@ Future<T?> showAsked<T>(
           Navigator.of(context).maybePop(),
     },
     // (Somewhere inside it for the keyboard to be, from the start.)
-    child: Focus(autofocus: true, skipTraversal: true, child: builder(context)),
+    child: Focus(
+      autofocus: true,
+      skipTraversal: true,
+      child: kIsWeb
+          ? Semantics(namesRoute: true, label: name, child: builder(context))
+          : builder(context),
+    ),
   ),
 );
 
@@ -125,6 +139,7 @@ Future<bool> confirm(
   final words = AppLocalizations.of(context);
   final answer = await showAsked<bool>(
     context,
+    name: question,
     builder: (context) => AlertDialog(
       content: Text(question),
       actions: [

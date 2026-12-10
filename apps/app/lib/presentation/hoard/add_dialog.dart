@@ -22,6 +22,7 @@ Future<void> showAddDialog(BuildContext context) {
   final router = GoRouter.of(context);
   return showAsked<void>(
     context,
+    name: AppLocalizations.of(context).hoardAFic,
     builder: (_) => _AddDialog(
       hoard: hoard,
       messenger: messenger,
