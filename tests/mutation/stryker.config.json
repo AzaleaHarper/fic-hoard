@@ -1,0 +1,46 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "tap",
+  "plugins": [
+    "@stryker-mutator/tap-runner"
+  ],
+  "mutate": [
+    "apps/server/src/**/*.ts",
+    "apps/server/tool/base-images.ts",
+    "packages/core/src/**/*.ts"
+  ],
+  "tap": {
+    "testFiles": [
+      "apps/server/test/*.test.ts",
+      "apps/server/tool/base-images.test.ts",
+      "packages/core/test/*.test.ts"
+    ]
+  },
+  "coverageAnalysis": "perTest",
+  "ignoreStatic": true,
+  "ignorePatterns": [
+    "/apps/app",
+    "/apps/android",
+    "/tests",
+    "/.cache",
+    "/packages/content/dist",
+    "/.github"
+  ],
+  "tempDirName": "tests/mutation/.stryker-tmp",
+  "concurrency": 4,
+  "reporters": [
+    "progress",
+    "html",
+    "json"
+  ],
+  "htmlReporter": {
+    "fileName": "tests/mutation/reports/server.html"
+  },
+  "jsonReporter": {
+    "fileName": "tests/mutation/reports/server.json"
+  },
+  "incremental": true,
+  "incrementalFile": "tests/mutation/reports/server-incremental.json",
+  "cleanTempDir": "always",
+  "disableTypeChecks": false
+}

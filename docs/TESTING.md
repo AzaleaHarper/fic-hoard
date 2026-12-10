@@ -130,6 +130,48 @@ waits by the clock show that something does *not* happen (a chapter is not
 marked read before its end is reached), and are marked as such where they
 stand.
 
+## Would the tests notice?
+
+A test that passes says little until it is known to fail when the code is
+wrong. Mutation testing makes the code wrong on purpose, one small change at
+a time (a *mutant*: a `<` made `<=`, a condition made `true`, a call left
+out, a text emptied), runs on each the tests that run that code, and lists
+every change no test failed on: a decision of the code that nothing checks.
+`npm run mutate` does it for the lines changed since `origin/main`
+(`npm run mutate -- --base <commit>` since another commit,
+`npm run mutate -- <file>…` for whole files, `<file>:<first>-<last>` for
+lines of one, `-- --jobs 2` for two at a time). It is run before a change
+is pushed, not on every push: it runs the tests hundreds of times (a few
+minutes for a change to the server, half an hour for a large file of the
+app).
+
+- **The server and the shared code** are mutated by
+  [StrykerJS](https://stryker-mutator.io), only on the lines asked about.
+  A mutant is tried with the test files that run its line: told apart by
+  file, not by test, so a slow test file makes every mutant it runs slow.
+- **The app** is mutated by [dart_mutant](https://pub.dev/packages/dart_mutant),
+  a whole file at a time; only the mutants of the lines asked about count.
+  It works in copies of the app, one for each mutant tried at a time (a few
+  hundred megabytes each once their tests are built), except for a file
+  whose tests do not pass in a copy, because they read something outside
+  the app (the contract tests start the real server): that file is changed
+  where it is, a mutant at a time, and put back after each, so leave the
+  app alone while it runs. A file's mutants are tried with its nearest
+  test files: those that import it, or, where none does, those that import
+  a file that imports it, and so on. What only the app's own start reaches
+  (`main.dart`, and what it chooses for each platform) is out of its reach:
+  the phone and browser tests run that.
+- **Each is installed on its own**, so that no other install fetches it:
+  `npm ci --prefix tests/mutation`, and
+  `dart pub global activate dart_mutant 0.2.2` (the version
+  `tests/mutation/mutate.ts` asks for).
+- **A mutant no test failed on is a test to write.** Unless no test could
+  ever tell it from the code, because the two are the same program (a
+  counter that starts at 1 instead of 0, and is only ever compared with
+  itself): then it goes in `tests/mutation/equivalent.json`, with why, and
+  is set apart. The reports, `tests/mutation/reports/server.html` and
+  `app.html`, show every mutant where it stands.
+
 ## Not automatic
 
 - **The real sites.** Archive of Our Own and FanFiction.Net change their

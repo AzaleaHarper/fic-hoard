@@ -1,0 +1,4 @@
+# Stryker's working copies and its reports (the incremental results are kept here too, for the
+# next run on the same machine).
+.stryker-tmp/
+reports/

@@ -20,6 +20,8 @@ on:
       - tests/web/**
       - tests/script/**
       - tests/env/**
+      # (What `npm run mutate` is made of: its tests run with the server's.)
+      - tests/mutation/**
       - examples/**
       - package.json
       - package-lock.json

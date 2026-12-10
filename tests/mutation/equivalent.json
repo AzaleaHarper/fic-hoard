@@ -1,0 +1,37 @@
+[
+  {
+    "file": "apps/app/lib/application/discover/discover.dart",
+    "line": "int _turn = 0;",
+    "mutator": "NumberLiteral",
+    "replacement": "1",
+    "why": "A turn is only ever asked whether it is still the last one taken, never what number it is: counting from 1 is the same."
+  },
+  {
+    "file": "apps/app/lib/application/discover/discover.dart",
+    "line": "final turn = ++list._turn;",
+    "mutator": "UpdateOperator",
+    "replacement": "--",
+    "why": "Counting the turns down tells each from the last as well as counting them up."
+  },
+  {
+    "file": "apps/app/lib/application/discover/discover.dart",
+    "line": "int _savedTurn = 0;",
+    "mutator": "NumberLiteral",
+    "replacement": "1",
+    "why": "As for _turn: a turn is only compared with the last one taken."
+  },
+  {
+    "file": "apps/app/lib/application/discover/discover.dart",
+    "line": "final turn = ++_savedTurn;",
+    "mutator": "UpdateOperator",
+    "replacement": "--",
+    "why": "As for list._turn: down tells the turns apart as well as up."
+  },
+  {
+    "file": "apps/app/lib/application/discover/discover.dart",
+    "line": "_searchInLoaded = true;",
+    "mutator": "BooleanLiteral",
+    "replacement": "false",
+    "why": "Where Browse searches is written to the device each time it is changed, before anything reads it: reading it again at the next visit finds what is there already. (Each of the three lines written so.)"
+  }
+]

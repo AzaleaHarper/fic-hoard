@@ -1,0 +1,11 @@
+{
+  "name": "fic-hoard-mutation",
+  "private": true,
+  "description": "Mutation testing of the server and the shared code: installed on its own (npm ci here), so that no other install fetches it.",
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "devDependencies": {
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/tap-runner": "10.1.1"
+  }
+}

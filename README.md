@@ -121,6 +121,7 @@ Needs Node 22.18 or newer and, for the app, Flutter (the version in
     node tests/managers/run.ts firefox <Violentmonkey.xpi>   # the script inside a real userscript manager; see docs/TESTING.md
     npm run server        # the API, and the app once it is built for a browser, on http://127.0.0.1:8787; data in ./fic-hoard.db
     npm run env           # a server with an invented hoard, to look at the app by hand; see docs/TESTING.md
+    npm run mutate        # would the tests notice a mistake in the lines changed? see docs/TESTING.md
 
 The server uses Node's built-in SQLite, which prints an "experimental"
 warning on Node 22.
