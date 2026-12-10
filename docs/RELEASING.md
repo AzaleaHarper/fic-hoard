@@ -118,7 +118,8 @@ from npm, and `app` builds the Android app; neither has a secret in reach
 `android` holds the signing key, builds nothing, and refuses an app whose
 signing certificate is not the project's own (by its SHA-256 fingerprint).
 `publish` is the only job that may write to the repository. Every action is
-named by the commit it was read at. What a build fetches is held to what it
+named by the commit it was read at, with its release beside it (a test
+refuses a tag alone). What a build fetches is held to what it
 was when it was written down: packages to the lock files (`npm ci`,
 `flutter pub get --enforce-lockfile`), Gradle to its checksum, and in the
 server's image the images it is built on to their digests and Flutter to
