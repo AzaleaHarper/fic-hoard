@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { reader } from '../env/hoard.ts';
 import { seed, seedSample } from '../env/seed.ts';
-import { button, expect, expectKeyboardIn, heard, listenIn, password, place, pressInto, said, showWhole, signIn, test, toldToScreenReaders, typeKeysInto } from './served.ts';
+import { button, expect, expectKeyboardIn, heard, listenIn, password, place, pressInto, said, showWhole, signIn, takenIn, test, toldToScreenReaders, typeKeysInto } from './served.ts';
 
 const fic = 'https://archiveofourown.org/works/555';
 
@@ -433,11 +433,15 @@ test('Enter in an empty box on the way in says what is missing, and the keyboard
   await expect(secret).toHaveValue('not it');
 
   // The button, pressed with the mouse while an empty box has the keyboard: the same. (Pressed as
-  // a hand presses, down and then up. A press with no time between the two is only ever a
-  // machine's, and that one the engine does drop: it lets go of the box a moment after the press
-  // went down, by which time such a press has already had the box taken up again.)
+  // a hand presses, down and then up once the page has taken that in. A press with no time
+  // between the two is only ever a machine's, and that one the engine does drop: it lets go of
+  // the box a moment after the press went down, by which time such a press has already had the
+  // box taken up again.)
   await emptied(secret);
-  await button(page, 'Sign in').click({ delay: 120 });
+  await button(page, 'Sign in').hover();
+  await page.mouse.down();
+  await takenIn(page);
+  await page.mouse.up();
   await expect(secret).toHaveAccessibleDescription('Type your password.');
   await expectKeyboardIn(page, 'Password');
   await page.keyboard.type(password);
@@ -721,6 +725,9 @@ for (const [at, title] of [
         // (The browser is told where the keyboard went a moment after the key.)
         let now = await on(false);
         await expect.poll(async () => (now = now.moved ? now : await on(false)).moved, `${key} moves on from "${stops.at(-1) ?? 'Fic Hoard'}"`).toBe(true);
+        // (The next key is pressed once the page has taken this one in: pressed sooner, as only a
+        // machine does, it is answered and then undone, the keyboard put back in a box it had left.)
+        await takenIn(page);
         if (now.round) break;
         stops.push(now.name);
         expect(stops.length, `${key} comes round again`).toBeLessThan(200);

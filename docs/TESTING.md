@@ -114,8 +114,12 @@ not once more through that client's screen.
 
 No step waits a set time and hopes. A test of a screen waits until the app
 has nothing left to do; a test in a browser waits for what the page says
-(its accessibility tree, the same a screen reader is given), and presses
-keys in a box only once the app listens to that box; a test on a
+(its accessibility tree, the same a screen reader is given), presses
+keys in a box only once the app listens to that box, and presses the next
+key, or lets go of the mouse, only once the page has taken the last press
+in (the framework's engine puts a little of its bookkeeping of where the
+keyboard is off by a timer of no length; the page is asked to run a timer
+of its own after it, which no hand would need); a test on a
 phone waits for words on the screen or for what the server holds. The only
 waits by the clock show that something does *not* happen (a chapter is not
 marked read before its end is reached), and are marked as such where they

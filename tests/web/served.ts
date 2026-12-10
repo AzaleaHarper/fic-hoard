@@ -193,6 +193,19 @@ export async function showWhole(page: Page): Promise<void> {
   await page.setViewportSize({ width: page.viewportSize()!.width, height: 4000 });
 }
 
+/**
+ * Waits until the page has taken in what was just done to it. When the browser's own idea of where
+ * the keyboard is changes, the framework's engine puts a little of its bookkeeping off, by a timer
+ * of no length: it tells the app that the keyboard has come to a box to type into, and it takes
+ * the keyboard from a box that was left. A hand is never quicker than that. A machine is, and what
+ * it does next is then answered and undone by the late bookkeeping (the keyboard put back in the
+ * box it had left, or taken from the box it was just given). So the page is asked to run a timer
+ * of its own, which comes after the engine's: no wait by the clock, however slow the machine.
+ */
+export async function takenIn(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise<void>((done) => setTimeout(done, 0)));
+}
+
 /** One of the app's places in its navigation: a bar of tabs at the bottom of a phone, links along the top of a wide window. */
 export function place(page: Page, name: string): Locator {
   return page.getByRole('tab', { name, exact: true }).or(page.getByRole('link', { name, exact: true })).first();
