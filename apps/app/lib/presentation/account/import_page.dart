@@ -13,6 +13,7 @@ import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:fic_hoard/presentation/shared/heading.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
+import 'package:fic_hoard/presentation/shared/not_filled_in.dart';
 import 'package:fic_hoard/presentation/shared/section.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
@@ -214,6 +215,7 @@ class _ImportPageState extends State<ImportPage> {
             Quiet(words.importListHelp),
             const SizedBox(height: 12),
             TextField(
+              autofillHints: notFilledIn,
               controller: _text,
               onChanged: _edited,
               minLines: 4,
@@ -303,6 +305,7 @@ class _ImportPageState extends State<ImportPage> {
             ),
             const SizedBox(height: 12),
             TextField(
+              autofillHints: notFilledIn,
               controller: _ao3,
               onChanged: _named,
               autocorrect: false,

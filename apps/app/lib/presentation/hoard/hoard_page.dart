@@ -9,6 +9,7 @@ import 'package:fic_hoard/presentation/hoard/fic_card.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:fic_hoard/presentation/shared/fold.dart';
 import 'package:fic_hoard/presentation/shared/heading.dart';
+import 'package:fic_hoard/presentation/shared/not_filled_in.dart';
 import 'package:fic_hoard/presentation/shared/said_as_it_changes.dart';
 import 'package:fic_hoard/presentation/shared/tab_chip.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
@@ -92,6 +93,7 @@ class _HoardPageState extends State<HoardPage> {
         ),
         const SizedBox(height: 10),
         TextField(
+          autofillHints: notFilledIn,
           controller: _search,
           onChanged: hoard.search,
           textInputAction: TextInputAction.search,

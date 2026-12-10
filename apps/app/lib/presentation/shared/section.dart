@@ -1,5 +1,6 @@
 import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:fic_hoard/presentation/shared/heading.dart';
+import 'package:fic_hoard/presentation/shared/not_filled_in.dart';
 import 'package:fic_hoard/presentation/shared/said_as_it_changes.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -151,6 +152,7 @@ class _SecretState extends State<Secret> {
       container: true,
       label: widget.name,
       child: TextField(
+        autofillHints: notFilledIn,
         controller: _shown,
         // Shown, not typed into: no keyboard comes up for it.
         readOnly: true,

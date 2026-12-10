@@ -2,6 +2,7 @@ import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/not_filled_in.dart';
 import 'package:fic_hoard/presentation/shared/said_as_it_changes.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -50,6 +51,7 @@ class _ServerPageState extends State<ServerPage> {
         Text(words.serverIntro),
         const SizedBox(height: 16),
         TextField(
+          autofillHints: notFilledIn,
           key: const Key('server-address'),
           controller: _address,
           keyboardType: TextInputType.url,

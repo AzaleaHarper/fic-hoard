@@ -16,6 +16,7 @@ import 'package:fic_hoard/presentation/shared/fold.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:fic_hoard/presentation/shared/heading.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
+import 'package:fic_hoard/presentation/shared/not_filled_in.dart';
 import 'package:fic_hoard/presentation/shared/said_as_it_changes.dart';
 import 'package:fic_hoard/presentation/shared/tab_chip.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
@@ -339,6 +340,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
         Quiet(words.steeringHelp),
         const SizedBox(height: 12),
         TextField(
+          autofillHints: notFilledIn,
           controller: _never,
           autocorrect: false,
           textInputAction: TextInputAction.done,
@@ -437,6 +439,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
     );
     return [
       TextField(
+        autofillHints: notFilledIn,
         controller: _search,
         textInputAction: TextInputAction.search,
         autocorrect: false,

@@ -36,6 +36,11 @@ On every screen it fails the run if it finds:
 - somewhere the keyboard stops that a screen reader is not told it can be,
   or that has no name: Tab moves on and nothing is said, and in a browser
   the keyboard is, to the browser, still where it was;
+- a box to type into that is no name and no password, handed to whatever
+  fills in forms (a phone's password manager is then asked about a search
+  or a note, and a browser is left a form of the framework's in the page,
+  with a "Submit" and a copy of the box), or a box for a name or a password
+  outside a form that is done with once it has been used;
 - anything laid out past the edge of what holds it.
 
 On every push GitHub runs it too, and with it: the app built for a browser

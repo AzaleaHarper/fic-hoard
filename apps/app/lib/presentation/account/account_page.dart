@@ -13,6 +13,7 @@ import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:fic_hoard/presentation/shared/heading.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
+import 'package:fic_hoard/presentation/shared/not_filled_in.dart';
 import 'package:fic_hoard/presentation/shared/section.dart';
 import 'package:fic_hoard/presentation/shared/sign_out.dart';
 import 'package:fic_hoard/presentation/shared/visits.dart';
@@ -128,6 +129,10 @@ class _AccountPageState extends State<AccountPage> with Visits {
         withdrawTokens: hasTokens && _withdrawTokens,
       );
       if (done == null) return false;
+      // The form is done with: whatever filled it in (the phone's password
+      // manager, a browser) is told so while the new password is still in
+      // it, and offers to keep that one.
+      TextInput.finishAutofillContext();
       _current.clear();
       _next.clear();
       say(
@@ -336,6 +341,7 @@ class _AccountPageState extends State<AccountPage> with Visits {
               ),
             const SizedBox(height: 12),
             TextField(
+              autofillHints: notFilledIn,
               controller: _tokenName,
               maxLength: 100,
               textInputAction: TextInputAction.done,
@@ -433,6 +439,7 @@ class _AccountPageState extends State<AccountPage> with Visits {
               if (mayInvite) ...[
                 const SizedBox(height: 12),
                 TextField(
+                  autofillHints: notFilledIn,
                   controller: _inviteNote,
                   maxLength: 100,
                   textInputAction: TextInputAction.done,

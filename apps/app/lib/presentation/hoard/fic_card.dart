@@ -11,6 +11,7 @@ import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:fic_hoard/presentation/shared/fic_parts.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
+import 'package:fic_hoard/presentation/shared/not_filled_in.dart';
 import 'package:fic_hoard/presentation/shared/site_look.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
@@ -696,6 +697,7 @@ class _NoteState extends State<_Note> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         TextField(
+          autofillHints: notFilledIn,
           controller: _text,
           onChanged: (typed) => _drafts.keep(
             _about,

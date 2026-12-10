@@ -26,6 +26,10 @@ import 'package:material_ui/material_ui.dart';
 ///     guidelines' own check does not look at badges);
 ///   - a dialog that does not stand apart from the page dimmed behind it:
 ///     neither its surface (1.5:1) nor an edge (3:1) sets it apart;
+///   - a box to type into that is no name and no password, handed to
+///     whatever fills in forms (the phone's password manager, a browser),
+///     and one that is for a name or a password outside a form that is
+///     done with once it has been used;
 ///   - in what a screen reader is told: a box to type into named only by
 ///     its hint ("Type a name"), which is gone once something is typed,
 ///     and which says nothing of what the box is for; a progress bar, a
@@ -174,6 +178,33 @@ List<String> wrongOnScreen(WidgetTester tester) {
       wrong.add(
         'a dialog that does not stand apart from the page: '
         '${apart.toStringAsFixed(2)}:1, no edge that shows',
+      );
+    }
+  }
+
+  // A box to type into is handed, as the framework makes it, to whatever
+  // fills in forms. On a phone the password manager is asked about a
+  // search or a note, and given what is typed there. In a browser the
+  // framework leaves a form of its own in the page for every such box
+  // that was typed in: a "Submit" and a copy of the box, for a screen
+  // reader to find at the top of the page. Only a name and a password
+  // are to be filled in, and those in a form that is done with when they
+  // have been used (what is left of it goes from the page then).
+  for (final element in find.byType(EditableText).evaluate()) {
+    final hints = (element.widget as EditableText).autofillHints;
+    if (hints == null) continue;
+    final field = element.findAncestorWidgetOfExactType<TextField>();
+    final name =
+        field?.decoration?.labelText ?? field?.decoration?.hintText ?? '';
+    if (hints.isEmpty) {
+      wrong.add(
+        'a box that is no name and no password is given to what fills in '
+        'forms: "$name"',
+      );
+    } else if (element.findAncestorWidgetOfExactType<AutofillGroup>() == null) {
+      wrong.add(
+        'a box that is filled in for the reader is in no form that is done '
+        'with: "$name"',
       );
     }
   }

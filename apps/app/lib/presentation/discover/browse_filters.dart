@@ -10,6 +10,7 @@ import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:fic_hoard/presentation/shared/enter_pressed.dart';
 import 'package:fic_hoard/presentation/shared/fold.dart';
+import 'package:fic_hoard/presentation/shared/not_filled_in.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
 import 'package:flutter/foundation.dart';
@@ -292,6 +293,7 @@ class _BrowseFiltersState extends State<BrowseFilters> {
                   if (index > 0) const SizedBox(width: 12),
                   Expanded(
                     child: TextField(
+                      autofillHints: notFilledIn,
                       controller: box,
                       keyboardType: TextInputType.number,
                       textInputAction: TextInputAction.done,
@@ -652,6 +654,7 @@ class _FilterLineState extends State<_FilterLine> with _KeyboardWatched {
           child: Semantics(
             hint: keyboardThere ? words.filterOfferedKeys : null,
             child: TextField(
+              autofillHints: notFilledIn,
               controller: widget.controller,
               focusNode: widget.focus,
               autocorrect: false,
@@ -847,6 +850,7 @@ class _FandomBoxState extends State<_FandomBox> with _KeyboardWatched {
           label: words.filterFandom,
           hint: keyboardThere ? words.filterOfferedKeys : null,
           child: TextField(
+            autofillHints: notFilledIn,
             key: _field,
             controller: controller,
             focusNode: focus,
@@ -1026,6 +1030,7 @@ class _NamesBoxState extends State<_NamesBox> with _KeyboardWatched {
               label: widget.name,
               hint: keyboardThere ? words.filterOfferedKeys : null,
               child: TextField(
+                autofillHints: notFilledIn,
                 key: _field,
                 controller: controller,
                 focusNode: focus,

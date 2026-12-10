@@ -10,6 +10,7 @@ import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/enter_pressed.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
+import 'package:fic_hoard/presentation/shared/not_filled_in.dart';
 import 'package:fic_hoard/presentation/shared/section.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -224,6 +225,7 @@ class _SignInPageState extends State<SignInPage> {
                     return true;
                   },
                   child: TextField(
+                    autofillHints: notFilledIn,
                     key: const Key('auth-invite'),
                     controller: _invite,
                     focusNode: _inviteFocus,

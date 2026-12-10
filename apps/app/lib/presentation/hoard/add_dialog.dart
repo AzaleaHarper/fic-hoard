@@ -6,6 +6,7 @@ import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
+import 'package:fic_hoard/presentation/shared/not_filled_in.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -108,6 +109,7 @@ class _AddDialogState extends State<_AddDialog> {
             // Plain text, not an address box: a share often pastes a title
             // with the link somewhere in it.
             TextField(
+              autofillHints: notFilledIn,
               controller: _link,
               autofocus: true,
               autocorrect: false,

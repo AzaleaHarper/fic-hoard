@@ -76,16 +76,23 @@ class _DeleteDialogState extends State<_DeleteDialog> {
         children: [
           Text(words.deleteAskHelp),
           const SizedBox(height: 16),
-          TextField(
-            controller: _password,
-            autofocus: true,
-            obscureText: true,
-            autocorrect: false,
-            enableSuggestions: false,
-            autofillHints: const [AutofillHints.password],
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _delete(),
-            decoration: InputDecoration(labelText: words.deletePassword),
+          // A form of one box, for whatever fills in forms (the phone's
+          // password manager, a browser): done with when the question is
+          // put away, and nothing of it to be kept. (Left open, what a
+          // browser makes of it stays in the page.)
+          AutofillGroup(
+            onDisposeAction: AutofillContextAction.cancel,
+            child: TextField(
+              controller: _password,
+              autofocus: true,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              autofillHints: const [AutofillHints.password],
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _delete(),
+              decoration: InputDecoration(labelText: words.deletePassword),
+            ),
           ),
           if (problem != null) ...[
             const SizedBox(height: 12),

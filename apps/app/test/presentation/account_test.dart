@@ -880,6 +880,30 @@ void main() {
       expect(again.username, 'reader');
     });
 
+    testWidgets('once it is changed, whatever fills in forms (the phone’s '
+        'password manager, a browser) is told that the form is done with, '
+        'to keep the new one; not after a try that did not work', (
+      tester,
+    ) async {
+      await open(tester);
+      List<Object?> doneWith() => [
+        for (final call in tester.testTextInput.log)
+          if (call.method == 'TextInput.finishAutofillContext') call.arguments,
+      ];
+      tester.testTextInput.log.clear();
+
+      await typeInto(tester, 'Current password', 'not the password');
+      await typeInto(tester, 'New password', 'a much newer password');
+      await pressOn(tester, changePassword);
+      expect(find.text('That did not work: Wrong password.'), findsOneWidget);
+      expect(doneWith(), isEmpty);
+
+      await typeInto(tester, 'Current password', _password);
+      await pressOn(tester, changePassword);
+      expect(find.text('Password changed.'), findsOneWidget);
+      expect(doneWith(), [true]);
+    });
+
     testWidgets('with nobody else signed in says only that it changed', (
       tester,
     ) async {
@@ -1221,6 +1245,28 @@ void main() {
             .widget<TextField>(find.widgetWithText(TextField, 'Your password'))
             .obscureText,
         isTrue,
+      );
+    });
+
+    testWidgets('once the question is put away, whatever fills in forms is '
+        'told that the form is done with, and to keep nothing of it', (
+      tester,
+    ) async {
+      await open(tester);
+      await press(tester, 'Delete my account');
+      await typeInto(tester, 'Your password', 'not the password');
+      tester.testTextInput.log.clear();
+
+      await press(tester, 'Cancel');
+
+      expect(find.text('Delete your account?'), findsNothing);
+      expect(
+        [
+          for (final call in tester.testTextInput.log)
+            if (call.method == 'TextInput.finishAutofillContext')
+              call.arguments,
+        ],
+        [false],
       );
     });
 

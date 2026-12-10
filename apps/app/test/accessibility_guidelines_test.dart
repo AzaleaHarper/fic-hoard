@@ -10,7 +10,8 @@
 // and in what a screen reader is told: things inside a progress bar or the
 // like, something to press inside something else to press, words told
 // before something they are drawn under, a button with no way to press it,
-// somewhere the keyboard stops that is not told or has no name.
+// somewhere the keyboard stops that is not told or has no name; and a box
+// that is no name or password handed to whatever fills in forms.
 //
 // A screen added to the app is added to `helpers/screens.dart`.
 

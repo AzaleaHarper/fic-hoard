@@ -25,6 +25,7 @@ void main() {
               children: [
                 const Text('It only affects what you are shown.'),
                 const TextField(
+                  autofillHints: null,
                   decoration: InputDecoration(labelText: 'Never suggest'),
                 ),
                 OutlinedButton(onPressed: () {}, child: const Text('Save')),

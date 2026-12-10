@@ -254,7 +254,7 @@ void main() {
         const Text('Genres'),
         chip('Romance'),
         const Text('Words'),
-        const SizedBox(width: 200, child: TextField()),
+        const SizedBox(width: 200, child: TextField(autofillHints: null)),
       ]),
     );
     expect(wrongOnScreen(tester), [
@@ -441,12 +441,16 @@ void main() {
     final told = tester.ensureSemantics();
     for (final (box, unnamed) in [
       (
-        const TextField(decoration: InputDecoration(hintText: 'Type a name')),
+        const TextField(
+          autofillHints: null,
+          decoration: InputDecoration(hintText: 'Type a name'),
+        ),
         true,
       ),
-      (const TextField(), true),
+      (const TextField(autofillHints: null), true),
       (
         const TextField(
+          autofillHints: null,
           decoration: InputDecoration(
             labelText: 'Characters',
             hintText: 'Type a name',
@@ -458,6 +462,7 @@ void main() {
         Semantics(
           label: 'Characters',
           child: const TextField(
+            autofillHints: null,
             decoration: InputDecoration(hintText: 'Type a name'),
           ),
         ),
@@ -469,6 +474,57 @@ void main() {
       expect(wrongOnScreen(tester), unnamed ? hasLength(1) : isEmpty);
     }
     told.dispose();
+  });
+
+  testWidgets('a box that is no name and no password, handed to whatever '
+      'fills in forms, is found; one kept from it is not', (tester) async {
+    const given =
+        'a box that is no name and no password is given to what fills in '
+        'forms: ';
+
+    // Left as the framework makes it: handed over, with nothing said of
+    // what it is for.
+    await show(
+      tester,
+      const TextField(decoration: InputDecoration(labelText: 'Your note')),
+    );
+    expect(wrongOnScreen(tester), ['$given"Your note"']);
+    // (Called by its hint where it has no name: that is found as well.)
+    await show(
+      tester,
+      const TextField(
+        decoration: InputDecoration(hintText: 'Search your hoard'),
+      ),
+    );
+    expect(wrongOnScreen(tester), contains('$given"Search your hoard"'));
+
+    await show(
+      tester,
+      const TextField(
+        autofillHints: null,
+        decoration: InputDecoration(labelText: 'Your note'),
+      ),
+    );
+    expect(wrongOnScreen(tester), isEmpty);
+  });
+
+  testWidgets('a box for a name or a password that is not one of a form to '
+      'be done with is found; in a form, it is not', (tester) async {
+    const password = TextField(
+      obscureText: true,
+      autofillHints: [AutofillHints.password],
+      decoration: InputDecoration(labelText: 'Your password'),
+    );
+
+    await show(tester, password);
+    expect(
+      wrongOnScreen(tester).single,
+      'a box that is filled in for the reader is in no form that is done '
+      'with: "Your password"',
+    );
+
+    await show(tester, const AutofillGroup(child: password));
+    expect(wrongOnScreen(tester), isEmpty);
   });
 
   testWidgets('something to press that tells a screen reader its name and '
@@ -604,7 +660,10 @@ void main() {
             canRequestFocus: false,
             skipTraversal: true,
             includeSemantics: false,
-            child: TextField(decoration: InputDecoration(labelText: 'From')),
+            child: TextField(
+              autofillHints: null,
+              decoration: InputDecoration(labelText: 'From'),
+            ),
           ),
           // (Where the keyboard is from the start, in a dialog: never come
           // to with Tab.)

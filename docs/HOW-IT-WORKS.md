@@ -341,6 +341,11 @@ hashed with scrypt at an OWASP-recommended cost, off the thread that answers
 requests; a hash made at an older cost is redone when its password is next
 given.
 
+The app offers a username and a password to whatever fills in forms on the
+device (a phone's password manager, a browser), and nothing else: a search,
+a note, a link or an invite code is not handed to it. Once a password has
+been changed it is told so, and can offer to keep the new one.
+
 Settings are listed in the [README](../README.md). What is tested, and how,
 is in [TESTING.md](TESTING.md).
 

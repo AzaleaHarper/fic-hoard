@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { reader } from '../env/hoard.ts';
 import { seed, seedSample } from '../env/seed.ts';
-import { button, expect, expectKeyboardIn, heard, listenIn, password, place, pressInto, said, showWhole, signIn, takenIn, test, toldToScreenReaders, typeKeysInto } from './served.ts';
+import { button, expect, expectKeyboardIn, heard, listenIn, password, place, pressInto, said, showWhole, signIn, takenIn, test, toldToScreenReaders, typeInto, typeKeysInto } from './served.ts';
 
 const fic = 'https://archiveofourown.org/works/555';
 
@@ -740,3 +740,43 @@ for (const [at, title] of [
     }
   });
 }
+
+test('a box that was typed in leaves nothing behind in the page: no form of the framework\'s, with a "Submit" and a copy of the box for a screen reader to find', async ({ page, hoard }) => {
+  // (Someone who does not run the server: an account that can be deleted.)
+  await hoard.as('nell');
+  await page.goto(hoard.origin);
+  await showWhole(page);
+  await typeInto(page, 'Username', 'nell');
+  await typeInto(page, 'Password', password);
+  await button(page, 'Sign in').click();
+  await expect(page).toHaveTitle('Home · Fic Hoard');
+  // What is in the page that the app did not put there: the forms the framework makes for
+  // whatever fills in forms (a browser, a password manager), and what a screen reader is told of them.
+  const left = async () => ({
+    forms: await page.locator('form').count(),
+    told: (await toldToScreenReaders(page)).filter((told) => told === 'button: Submit'),
+  });
+  const nothingLeft = (when: string) => expect.poll(left, `what is left in the page ${when}`).toEqual({ forms: 0, told: [] });
+  // A name and a password are for the browser to fill in and to keep: done with once signed in.
+  await nothingLeft('after signing in');
+
+  // A box that is no name and no password is nothing to fill in: no form at all.
+  await place(page, 'Account').click();
+  await typeInto(page, 'Name for a new token', 'my reader');
+  await page.keyboard.press('Tab');
+  await nothingLeft('after typing a name for a token');
+
+  // The password asked for before an account is deleted: done with when the question is put away.
+  await button(page, 'Delete my account').click();
+  await typeInto(page, 'Your password', 'not it');
+  await button(page, 'Cancel').click();
+  await expect(said(page, 'Delete your account?')).toBeHidden();
+  await nothingLeft('after not deleting the account');
+
+  // A new password: the browser is offered it to keep once it is changed, and that is the end of it.
+  await typeInto(page, 'Current password', password);
+  await typeInto(page, 'New password', 'a longer password than that');
+  await button(page, 'Change password').click();
+  await expect(said(page, 'Password changed.')).toBeVisible();
+  await nothingLeft('after changing the password');
+});
