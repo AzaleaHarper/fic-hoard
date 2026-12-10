@@ -80,6 +80,14 @@ class Outside {
   Future<Map<String, dynamic>?> held(String fic) =>
       _signedIn((ask) => _held(ask, fic));
 
+  /// The shelf the server holds each of [fics] on, in their order (null:
+  /// not in the hoard): asked with one sign-in for all of them.
+  Future<List<String?>> shelves(List<String> fics) => _signedIn(
+    (ask) async => [
+      for (final fic in fics) (await _held(ask, fic))?['status'] as String?,
+    ],
+  );
+
   /// Waits until the server holds [chapter] as the last one read of [fic]:
   /// asked again after each [wait].
   Future<void> holds(

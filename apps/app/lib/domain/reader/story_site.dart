@@ -108,6 +108,40 @@ Uri ficAddress(WorkId fic) {
   return Uri.https(site.host, site.first(fic.siteWorkId));
 }
 
+/// A list a reader keeps on Archive of Our Own: what they have read there
+/// (History, and what they marked for later, under `readings`) and what
+/// they bookmarked, also under one of their names.
+final _readersList = RegExp(
+  r'^/users/[^/]+/(?:readings|bookmarks|pseuds/[^/]+/bookmarks)/?$',
+);
+
+/// True when [address] is a list a reader keeps on its site: the only
+/// lists the app goes through by itself, a page after a page, once their
+/// reader has asked for that. (A list of everything in a fandom has no end
+/// worth reaching.) Told from the address alone, and only on Archive of
+/// Our Own so far.
+///
+/// The page script keeps this rule too, for the browser (`readersList` of
+/// a site's adapter): both are checked against
+/// packages/core/test/fixtures/lists.json.
+bool readersList(Uri address) =>
+    isStorySite(address) &&
+    address.host == 'archiveofourown.org' &&
+    _readersList.hasMatch(address.path);
+
+/// Where the list at [address] goes on for the app to go there by itself,
+/// when its page says its next page is at [next]: that page, if it is
+/// another page of the same list. Null on a list's last page, and on every
+/// list that is not a reader's own.
+Uri? onward(Uri address, Uri? next) {
+  if (next == null || !readersList(address) || !readersList(next)) return null;
+  final there = next.removeFragment();
+  // (A page that led to itself would never end.)
+  return there.path == address.path && there.query != address.query
+      ? there
+      : null;
+}
+
 /// True when [target] is a chapter of [fic] on Archive of Our Own: the only
 /// place a chapter list there may send the reader on to.
 bool leadsOn(Uri target, WorkId fic) =>

@@ -9,6 +9,13 @@ export interface Action {
   primary?: boolean;
 }
 
+/** A box to tick, shown between what the panel says and its buttons: something the buttons then also do. */
+export interface Tick {
+  label: string;
+  /** Whether it is ticked: the reader's doing, and read when one of the buttons is pressed. */
+  on: boolean;
+}
+
 const CSS = `
 :host { all: initial; }
 .box { position: fixed; right: 14px; bottom: 14px; z-index: 2147483000; max-width: min(340px, calc(100vw - 28px));
@@ -19,6 +26,10 @@ const CSS = `
 .head span { flex: 1; }
 .msg { margin-top: 4px; overflow-wrap: anywhere; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.tick { display: flex; align-items: center; gap: 8px; min-height: 36px; margin-top: 6px; cursor: pointer; }
+.tick[hidden] { display: none; }
+.tick input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: #f2b441; cursor: pointer; }
+.tick input:focus-visible { outline: 3px solid #f2b441; outline-offset: 2px; }
 button { font: inherit; min-height: 36px; padding: 6px 12px; border-radius: 9px; border: 1px solid #ffffff66; background: transparent; color: #ffffff; cursor: pointer; }
 button.primary { background: #ffffff; color: #2a1f45; border-color: #ffffff; font-weight: 600; }
 button.x { padding: 4px 10px; border-color: transparent; text-decoration: underline; }
@@ -30,6 +41,7 @@ export class Panel {
   private box: HTMLElement;
   private msg: HTMLElement;
   private row: HTMLElement;
+  private tick: HTMLLabelElement;
   private root: ShadowRoot;
 
   /**
@@ -66,9 +78,16 @@ export class Panel {
     this.msg.setAttribute('role', 'status');
     // (Somewhere for the keyboard to stay when there is nothing left to press.)
     this.msg.tabIndex = -1;
+    this.tick = doc.createElement('label');
+    this.tick.className = 'tick';
+    this.tick.hidden = true;
+    // (A press on its words ticks the box: not one a script on the page made up.)
+    this.tick.addEventListener('click', (ev) => {
+      if (!ev.isTrusted) ev.preventDefault();
+    });
     this.row = doc.createElement('div');
     this.row.className = 'row';
-    this.box.append(head, this.msg, this.row);
+    this.box.append(head, this.msg, this.tick, this.row);
     this.real = (ev) => ev.isTrusted;
     root.append(style, this.box);
     doc.documentElement.append(host);
@@ -77,13 +96,29 @@ export class Panel {
   /** A press by the reader, not one a script on the page made up. */
   private real: (ev: Event) => boolean;
 
-  /** Show a message and, optionally, the actions that go with it. */
-  show(message: string, actions: Action[] = []): void {
+  /** Show a message and, optionally, the actions that go with it, and a box to tick before choosing among them. */
+  show(message: string, actions: Action[] = [], tick?: Tick): void {
     // The keyboard on a button of the panel, which is about to go: it stays in the panel, on the first of what comes
     // instead (or on the message), not dropped back to the top of the page.
     const on = this.root.activeElement;
-    const keep = on !== null && this.row.contains(on);
+    const keep = on !== null && (this.row.contains(on) || this.tick.contains(on));
     this.msg.textContent = message;
+    this.tick.hidden = !tick;
+    this.tick.replaceChildren();
+    if (tick) {
+      const doc = this.box.ownerDocument;
+      const input = doc.createElement('input');
+      input.type = 'checkbox';
+      input.checked = tick.on;
+      // Ticked by the reader only: a press a script on the page made up changes nothing.
+      input.addEventListener('click', (ev) => {
+        if (!this.real(ev)) return ev.preventDefault();
+        tick.on = input.checked;
+      });
+      const text = doc.createElement('span');
+      text.textContent = tick.label;
+      this.tick.append(input, text);
+    }
     this.row.replaceChildren(
       ...actions.map((a) => {
         const b = this.box.ownerDocument.createElement('button');
@@ -95,15 +130,15 @@ export class Panel {
           try {
             await a.run();
           } catch (e) {
-            // Whatever went wrong is said, and the same buttons are there to press again.
-            this.show(`That did not work: ${(e as Error).message}`, actions);
+            // Whatever went wrong is said, and the same buttons are there to press again (with the box as it was ticked).
+            this.show(`That did not work: ${(e as Error).message}`, actions, tick);
           }
           b.disabled = false;
         });
         return b;
       }),
     );
-    if (keep) ((this.row.firstElementChild as HTMLElement | null) ?? this.msg).focus();
+    if (keep) ((tick ? this.tick.querySelector('input') : null) ?? (this.row.firstElementChild as HTMLElement | null) ?? this.msg).focus();
   }
 }
 

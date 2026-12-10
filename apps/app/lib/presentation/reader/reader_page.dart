@@ -229,6 +229,7 @@ class _ReaderPageState extends State<ReaderPage>
       now: now,
       onSignedOut: session.signedOutElsewhere,
       chapterOnly: _copy != null,
+      pacer: _device.pacer,
     );
     _site.view.dialogs = this;
     settings.addListener(_changed);
@@ -509,44 +510,14 @@ class _ReaderPageState extends State<ReaderPage>
   }
 
   Future<void> _hoardAll(int count) async {
-    final words = AppLocalizations.of(context);
-    final shelf = await showDialog<Shelf>(
+    final reader = _reader;
+    if (reader == null) return;
+    final chosen = await showDialog<({Shelf shelf, bool everyPage})>(
       context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(words.readerWhichShelf(count)),
-        children: [
-          for (final shelf in const [
-            Shelf.toRead,
-            Shelf.reading,
-            Shelf.waiting,
-            Shelf.finished,
-          ])
-            SimpleDialogOption(
-              onPressed: () => Navigator.of(context).pop(shelf),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 32),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    words.readerPutOn(shelfName(words, shelf, long: true)),
-                  ),
-                ),
-              ),
-            ),
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 16, top: 8),
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(words.cancel),
-              ),
-            ),
-          ),
-        ],
-      ),
+      builder: (context) => _WhichShelf(count: count, goesOn: reader.goesOn),
     );
-    if (shelf != null) await _reader?.hoardAll(shelf);
+    if (chosen == null) return;
+    await _reader?.hoardAll(chosen.shelf, everyPage: chosen.everyPage);
   }
 
   @override
@@ -625,6 +596,7 @@ class _ReaderPageState extends State<ReaderPage>
             onTryAgain: reader.tryAgain,
             onNextPage: () => unawaited(reader.nextPage()),
             onHoardAll: () => unawaited(_hoardAll(reader.unhoarded)),
+            onStop: reader.stopTurning,
           );
     final items = _Items(
       showsChapter: showsChapter,
@@ -1018,6 +990,82 @@ class _Items extends StatelessWidget {
   }
 }
 
+/// Asks which shelf the fics on a list's page go on. On a list its reader
+/// keeps on the site, and not on its last page ([goesOn]), also whether
+/// every page after this one is to be hoarded the same way, by itself.
+class _WhichShelf extends StatefulWidget {
+  const new({required this.count, required this.goesOn});
+
+  /// How many fics are asked about.
+  final int count;
+  final bool goesOn;
+
+  @override
+  State<_WhichShelf> createState() => _WhichShelfState();
+}
+
+class _WhichShelfState extends State<_WhichShelf> {
+  var _everyPage = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = AppLocalizations.of(context);
+    return SimpleDialog(
+      title: Text(words.readerWhichShelf(widget.count)),
+      children: [
+        if (widget.goesOn)
+          Padding(
+            // (Its box in line with the shelves' names under it.)
+            padding: const EdgeInsetsDirectional.only(start: 12, end: 24),
+            child: Builder(
+              builder: (context) => CheckboxListTile(
+                value: _everyPage,
+                onChanged: (on) => setState(() => _everyPage = on ?? false),
+                // (In the letters of the shelves under it.)
+                title: Text(
+                  words.readerEveryPage,
+                  style: DefaultTextStyle.of(context).style,
+                ),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
+            ),
+          ),
+        for (final shelf in const [
+          Shelf.toRead,
+          Shelf.reading,
+          Shelf.waiting,
+          Shelf.finished,
+        ])
+          SimpleDialogOption(
+            onPressed: () =>
+                Navigator.of(context)
+                    .pop((shelf: shelf, everyPage: _everyPage)),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 32),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  words.readerPutOn(shelfName(words, shelf, long: true)),
+                ),
+              ),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(end: 16, top: 8),
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(words.cancel),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// The one thing to do, on the reader's dark bar: the green the reader's
 /// settings mark what is chosen with, in either scheme.
 const _action = Color(0xFF237A52);
@@ -1038,6 +1086,7 @@ class _Status extends StatelessWidget {
     required this.onTryAgain,
     required this.onNextPage,
     required this.onHoardAll,
+    required this.onStop,
   });
 
   /// Null: nothing is known of the page yet.
@@ -1055,12 +1104,17 @@ class _Status extends StatelessWidget {
   final VoidCallback onTryAgain;
   final VoidCallback onNextPage;
   final VoidCallback onHoardAll;
+  final VoidCallback onStop;
 
   @override
   Widget build(BuildContext context) {
     final words = AppLocalizations.of(context);
     final colors = HoardColors.of(context);
     String of(int? posted) => posted?.toString() ?? words.readerUnknownCount;
+    // How far a list gone through by itself came before it stopped.
+    String stoppedAfter(Turned so) => so.pages == 0
+        ? words.readerStopped
+        : words.readerStoppedAfter(so.fics, so.pages);
     final (String text, String? label, VoidCallback? press) = switch (line) {
       null => ('', null, null),
       SignInLine() => (words.readerSignIn, words.readerBackToApp, onLeave),
@@ -1096,14 +1150,43 @@ class _Status extends StatelessWidget {
       ),
       SiteAsksLine() => (words.readerSiteAsks, null, null),
       SlowLine() => (words.readerSlow, null, null),
-      ListingLine(:final hoarded, :final fics, :final next) => (
-        words.readerListing(hoarded, fics),
+      ListingLine(:final hoarded, :final fics, :final next, :final stopped) => (
+        [
+          if (stopped != null) stoppedAfter(stopped),
+          if (fics == 0)
+            words.readerListingNone
+          else
+            words.readerListing(hoarded, fics),
+        ].join(' '),
         unhoarded == 0
             ? (next ? words.readerNextPage : null)
             : hoarded == 0
             ? words.readerHoardAll(unhoarded)
             : words.readerHoardOthers(unhoarded),
         unhoarded == 0 ? onNextPage : onHoardAll,
+      ),
+      TurningLine(:final soFar) => (
+        soFar.pages == 0
+            ? words.readerTurningFirst
+            : words.readerTurning(soFar.fics, soFar.pages),
+        words.readerStop,
+        onStop,
+      ),
+      TurnedLine(:final all) => (
+        words.readerTurned(all.fics, all.pages),
+        null,
+        null,
+      ),
+      TurnHaltedLine(:final soFar, :final tooOften) => (
+        [
+          stoppedAfter(soFar),
+          if (tooOften)
+            words.readerTurnTooOften
+          else
+            words.readerTurnDidNotCome,
+        ].join(' '),
+        null,
+        null,
       ),
       FailedLine(:final failure) => (
         // (The server's own sentence, where it gave one.)
@@ -1150,7 +1233,9 @@ class _Status extends StatelessWidget {
                     foregroundColor: colors.onBrand,
                     minimumSize: const Size(48, 48),
                   ),
-                  onPressed: busy ? null : press,
+                  // (What stops a list being gone through by itself is
+                  // never held back: least of all while it is at it.)
+                  onPressed: busy && line is! TurningLine ? null : press,
                   child: Text(label),
                 ),
               ],

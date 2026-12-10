@@ -137,6 +137,7 @@ Future<void> main() async {
                 pacer: pacer,
               ),
               offline: offline,
+              pacer: pacer,
             ),
       openedLinks: links,
       pickFile: pickListFile,

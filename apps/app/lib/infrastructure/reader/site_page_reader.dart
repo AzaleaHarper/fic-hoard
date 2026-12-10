@@ -35,7 +35,7 @@ SitePage? sitePageFrom(String answer, {required Uri address}) {
   final site = siteOf(address);
   return switch (said['kind']) {
     'story' => _story(said, site, address),
-    'listing' => _listing(said, site),
+    'listing' => _listing(said, site, address),
     'fandoms' => _fandoms(said, site, address),
     'other' => OtherPage(
       ofFic: said['fic'] == true,
@@ -73,7 +73,7 @@ StoryPage _story(Map<String, dynamic> said, String site, Uri address) {
   );
 }
 
-ListingPage _listing(Map<String, dynamic> said, String site) {
+ListingPage _listing(Map<String, dynamic> said, String site, Uri address) {
   final fics = <Listed>[];
   final seen = <String>{};
   if (said['works'] case final List<dynamic> works) {
@@ -85,7 +85,10 @@ ListingPage _listing(Map<String, dynamic> said, String site) {
       fics.add(Listed(WorkId(site: site, siteWorkId: id), work));
     }
   }
-  final next = _address(said['next']);
+  final told = _address(said['next']);
+  final next = told != null && isStorySite(told) && siteOf(told) == site
+      ? told
+      : null;
   return ListingPage(
     site: site,
     fics: fics,
@@ -94,9 +97,11 @@ ListingPage _listing(Map<String, dynamic> said, String site) {
         for (final id in wanted.take(mostListed))
           if (id is String && seen.contains(id)) id,
     ],
-    next: next != null && isStorySite(next) && siteOf(next) == site
-        ? next
-        : null,
+    next: next,
+    // (Whether the list is one the app goes through by itself is told from
+    // where the page is, never from what the page says of itself.)
+    onward: onward(address, next),
+    ended: next == null && said['end'] == true,
   );
 }
 

@@ -581,9 +581,12 @@ void main() {
           'them where you can see them. Open one of your lists below, signed '
           'in there as usual, in a browser with the Fic Hoard browser script';
       const rest =
-          'On each page, press "Hoard all" and choose a shelf, then press '
-          '"Go to next page". Fic Hoard never signs in for you and never '
-          'sees your password.';
+          'On a page, press "Hoard all" and choose a shelf. For the whole '
+          'list, tick "Every page after this one too" there: the pages '
+          'after it are then gone through by themselves, one every few '
+          'seconds, until the list ends or you press "Stop". Without it, '
+          '"Go to next page" takes you on. Fic Hoard never signs in for '
+          'you and never sees your password.';
       await open(tester);
 
       await expectShown(tester, '$start or in the Fic Hoard app. $rest');

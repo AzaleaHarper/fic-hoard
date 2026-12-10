@@ -7,12 +7,13 @@
  * It sends what describes a fic: titles, tags, counts, dates and the author's
  * summary. Never fic text.
  */
-import { siteOf } from '@fic-hoard/core';
+import { onward as goesOnTo, ofReadersList, siteOf } from '@fic-hoard/core';
 import type { PageRead, SiteAdapter, WorkMeta } from '@fic-hoard/core';
 import { goTo, through } from './place.ts';
 import { parseConnectionCode } from './platform.ts';
-import type { Config, Platform } from './platform.ts';
+import type { Config, Platform, Turning } from './platform.ts';
 import { Panel, hoardName, makeMark, markBy, putMark } from './ui.ts';
+import type { Tick } from './ui.ts';
 import { SHELF } from './words.ts';
 
 interface Entry {
@@ -65,6 +66,12 @@ const DWELL_MS = 4000;
 const RETRY_MS = 30_000;
 /** How long the page must have stood still before where it stands is worth remembering. */
 const STILL_MS = 2000;
+/** How long a page of a list that is gone through by itself stays before the next is gone to: a site is asked slowly. */
+const TURN_MS = 5000;
+/** How long the next page of such a list may take to come. One that comes later is a page like any other. */
+const TURNING_LASTS_MS = 120_000;
+/** The most pages of one list gone through in one go: a list that never ended would not be followed for ever. */
+const TURN_PAGES_MOST = 1000;
 
 interface Told {
   /** For an action behind a button: a connection that has been withdrawn is said, once, in its own words. */
@@ -72,7 +79,45 @@ interface Told {
   session: Session;
 }
 
-export async function start(platform: Platform, doc: Document = document, opts: { dwellMs?: number; retryMs?: number; stillMs?: number; open?: boolean } = {}): Promise<void> {
+/** What a list page needs to know to go through a reader's list by itself, a page after a page. */
+interface Turn {
+  /** Where this list goes on by itself (`onward` in the core): null on its last page, and on a list that is no reader's own. */
+  onward: string | null;
+  /** The list was being gone through, and was on its way to this page. */
+  going: Turning | null;
+  /** Keeps what has to outlast the way to the next page (null: nothing any more). */
+  keep(turning: Turning | null): Promise<void>;
+  /** Calls off the way to the next page, where the page has been told to go and has not gone yet. */
+  stay(): void;
+  gapMs: number;
+}
+
+const fics = (n: number) => `${n} new ${n === 1 ? 'fic' : 'fics'}`;
+const pages = (n: number) => `${n} ${n === 1 ? 'page' : 'pages'}`;
+/** How far a list was gone through when that stopped, to begin what is said next. */
+const stoppedAfter = (t: { fics: number; pages: number }) => (t.pages === 0 ? 'Stopped. ' : `Stopped after ${pages(t.pages)}: ${fics(t.fics)}. `);
+
+/**
+ * What is kept of a list being gone through, when this page is the one it was on its way to. It is kept no longer: from
+ * here the page itself knows. (On its way to another page, in another tab perhaps, it is left alone.)
+ */
+async function arriving(platform: Platform, url: string): Promise<Turning | null> {
+  const kept = await platform.getTurning();
+  if (!kept) return null;
+  const same = (a: string, b: string) => {
+    try {
+      return new URL(a).href.split('#')[0] === new URL(b).href.split('#')[0];
+    } catch {
+      return false;
+    }
+  };
+  const late = Math.abs(Date.now() - kept.at) > TURNING_LASTS_MS;
+  if (!late && !same(kept.next, url)) return null;
+  await platform.setTurning(null);
+  return late ? null : kept;
+}
+
+export async function start(platform: Platform, doc: Document = document, opts: { dwellMs?: number; retryMs?: number; stillMs?: number; turnMs?: number; open?: boolean } = {}): Promise<void> {
   const url = platform.pageUrl();
   const adapter = siteOf(url);
   if (!adapter) return;
@@ -81,7 +126,15 @@ export async function start(platform: Platform, doc: Document = document, opts: 
   if (onward) return platform.leave(onward);
   const read = adapter.parseWorkPage(doc, url);
   const listing = read ? [] : adapter.parseListing(doc, url);
-  if (!read && !listing.length) return; // nothing on this page for us
+  // A reader's list that is being gone through by itself, and was on its way here.
+  let going = await arriving(platform, url);
+  // (A page of a list its reader keeps on the site with no fic on it, bookmarks of series only, say, is one of its
+  // pages all the same.)
+  if (!read && !listing.length && !ofReadersList(adapter, doc, url)) {
+    // Here, and this is no page of the list (the site asks to wait, or to sign in again): said, and it ends.
+    if (going) new Panel(doc, opts.open).show(`${stoppedAfter(going)}The next page of the list did not come: open it again to go on from it.`);
+    return; // nothing else on this page for us
+  }
 
   const panel = new Panel(doc, opts.open);
   let session: Session | null = null;
@@ -123,7 +176,12 @@ export async function start(platform: Platform, doc: Document = document, opts: 
     };
     try {
       if (read) await storyPage(server, adapter, read, url, doc, panel, told, opts.dwellMs ?? DWELL_MS, opts.retryMs ?? RETRY_MS, opts.stillMs ?? STILL_MS);
-      else await listingPage(server, adapter, listing, doc, panel, told, adapter.nextPage?.(doc, url) ?? null, (to) => platform.leave(to), opts.open);
+      else {
+        // (Once: a page drawn again, after connecting again or trying again, goes nowhere by itself.)
+        const turn: Turn = { onward: goesOnTo(adapter, doc, url), going, keep: (turning) => platform.setTurning(turning), stay: () => platform.stay(), gapMs: opts.turnMs ?? TURN_MS };
+        going = null;
+        await listingPage(server, adapter, listing, doc, panel, told, adapter.nextPage?.(doc, url) ?? null, (to) => platform.leave(to), turn, opts.open);
+      }
     } catch (e) {
       if (!mine.live) return;
       if (e instanceof Unauthorised) await withdrawn();
@@ -271,12 +329,59 @@ async function storyPage(server: Server, adapter: SiteAdapter, read: PageRead, u
   place();
 }
 
-async function listingPage(server: Server, adapter: SiteAdapter, listing: WorkMeta[], doc: Document, panel: Panel, told: Told, next: string | null, leave: (to: string) => void, open = false): Promise<void> {
-  for (let i = 0; i < listing.length; i += 100) await server.call('POST', '/observations', { works: listing.slice(i, i + 100) });
-  const entries: Entry[] = (await server.call('POST', '/library/lookup', { works: listing.map(refOf) })).entries;
-  const mine = new Map(entries.map((e) => [e.work.siteWorkId, e]));
+async function listingPage(server: Server, adapter: SiteAdapter, listing: WorkMeta[], doc: Document, panel: Panel, told: Told, next: string | null, leave: (to: string) => void, turn: Turn, open = false): Promise<void> {
+  // A list its reader keeps on the site, gone through by itself: each page's fics go on the shelf the reader chose, and
+  // after a while the next page is gone to, where the same is done; to the last page, or until the reader says stop.
+  // `going` while that is so on this page, with how far it has come.
+  let going: { shelf: string; fics: number; pages: number } | null = turn.going && { shelf: turn.going.shelf, fics: turn.going.fics, pages: turn.going.pages };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let drawn = false;
+  /** The server is being asked to hoard this page's fics. */
+  let putting = false;
+  /** The page has been told to go to the next one. */
+  let leaving = false;
+  let before = '';
+  const mine = new Map<string, Entry>();
   const byId = new Map(listing.map((w) => [w.siteWorkId, w]));
+  const others = () => listing.filter((w) => !mine.has(w.siteWorkId));
+  const stop = async () => {
+    if (!going) return;
+    before = stoppedAfter(going);
+    going = null;
+    clearTimeout(timer);
+    // Already on its way to the next page: that is called off, and should the page come all the same, it comes as a page
+    // like any other.
+    if (leaving) turn.stay();
+    leaving = false;
+    await turn.keep(null);
+    // (Before the server has said what is on this page, or while it is asked to hoard it: the rest is said once it has.)
+    if (drawn && !putting) summarise();
+    else panel.show(before.trim());
+  };
+  const summarise = () => {
+    if (going) return panel.show(going.pages === 0 ? 'Hoarding every page…' : `Hoarding every page: ${fics(going.fics)} from ${pages(going.pages)} so far.`, [{ label: 'Stop', run: stop }]);
+    const n = others().length;
+    const said = before;
+    before = '';
+    panel.show(
+      listing.length === 0 ? `${said}There is no fic on this page.` : `${said}Hoarded: ${mine.size} of the ${listing.length === 1 ? 'fic' : `${listing.length} fics`} on this page.`,
+      [
+        ...(n === 0 ? [] : [{ label: listing.length === 1 ? 'Hoard it' : mine.size === 0 ? `Hoard all ${n}` : n === 1 ? 'Hoard the other one' : `Hoard the other ${n}`, run: chooseShelf, primary: true }]),
+        // A list that goes on (a reader's history, their bookmarks): the way to the next page, once this one is done with.
+        ...(next ? [{ label: 'Go to next page', run: async () => leave(next), primary: n === 0 }] : []),
+      ],
+    );
+  };
+  // (Stop is there from the first moment, before the server has said anything of this page.)
+  if (going) summarise();
+  told.session.onEnd(() => {
+    going = null;
+    clearTimeout(timer);
+  });
 
+  for (let i = 0; i < listing.length; i += 100) await server.call('POST', '/observations', { works: listing.slice(i, i + 100) });
+  const entries: Entry[] = listing.length ? (await server.call('POST', '/library/lookup', { works: listing.map(refOf) })).entries : [];
+  for (const e of entries) mine.set(e.work.siteWorkId, e);
   const mark = (anchor: Element, id: string) => {
     markBy(anchor)?.remove();
     const e = mine.get(id);
@@ -312,41 +417,86 @@ async function listingPage(server: Server, adapter: SiteAdapter, listing: WorkMe
     });
     putMark(anchor, makeMark(doc, button, open));
   };
-  // The whole page at once: what makes a page of bookmarks, or of reading history, quick to bring in.
-  const others = () => listing.filter((w) => !mine.has(w.siteWorkId));
-  const hoardRest = (status: string) => told.guarded(async () => {
+  // The whole page at once: what makes a page of bookmarks, or of reading history, quick to bring in. (How many of its
+  // fics that put in the hoard.)
+  const putRest = async (status: string): Promise<number> => {
     const rest = others();
+    if (!rest.length) return 0;
     // An import only adds: a fic hoarded elsewhere since this page was drawn stays as it is.
     await server.call('POST', '/library/import', { status, works: rest.map((w) => ({ work: refOf(w) })) });
     const now: Entry[] = (await server.call('POST', '/library/lookup', { works: rest.map(refOf) })).entries;
+    const had = mine.size;
     for (const e of now) mine.set(e.work.siteWorkId, e);
     for (const { siteWorkId, anchor } of adapter.listingAnchors(doc)) mark(anchor, siteWorkId);
+    return mine.size - had;
+  };
+  const hoardRest = (status: string) => told.guarded(async () => {
+    await putRest(status);
     summarise();
+  });
+  /** This page's fics go on `shelf`, and then every page after it: `so` is how far the list had come before this page. */
+  const goThrough = (shelf: string, so: { fics: number; pages: number }) => told.guarded(async () => {
+    const run = (going = { shelf, fics: so.fics, pages: so.pages });
+    summarise();
+    try {
+      putting = true;
+      let added: number;
+      try {
+        added = await putRest(shelf);
+      } finally {
+        putting = false;
+      }
+      // Stopped meanwhile: what the server was asked for is done, and is said; nothing after it.
+      if (going !== run) {
+        if (before) summarise();
+        return;
+      }
+      run.fics += added;
+      run.pages += 1;
+    } catch (e) {
+      // Said by whoever asked for this, and nothing more is done by itself.
+      if (going === run) going = null;
+      throw e;
+    }
+    const to = turn.onward;
+    if (!to) {
+      going = null;
+      return panel.show(`Every page is hoarded: ${fics(run.fics)} from ${pages(run.pages)}.`);
+    }
+    if (run.pages >= TURN_PAGES_MOST) {
+      before = stoppedAfter(run);
+      going = null;
+      return summarise();
+    }
+    summarise();
+    timer = setTimeout(() => void (async () => {
+      if (going !== run) return;
+      await turn.keep({ shelf, next: to, fics: run.fics, pages: run.pages, at: Date.now() });
+      // (Stopped in that moment: nothing is kept, and this page stays.)
+      if (going !== run) return void (await turn.keep(null));
+      leaving = true;
+      leave(to);
+    })(), turn.gapMs);
   });
   const chooseShelf = async () => {
     const n = others().length;
+    // On a list its reader keeps on the site: the pages after this one as well, if they say so.
+    const every: Tick | undefined = turn.onward ? { label: 'Every page after this one too', on: false } : undefined;
+    const put = (status: string) => async () => (every?.on ? goThrough(status, { fics: 0, pages: 0 }) : hoardRest(status))();
     panel.show(`Put ${n === 1 ? 'this fic' : `these ${n} fics`} on which shelf?`, [
-      { label: 'To read', run: hoardRest('to_read'), primary: true },
-      { label: 'Reading', run: hoardRest('reading') },
-      { label: 'Waiting', run: hoardRest('waiting') },
-      { label: 'Finished', run: hoardRest('finished') },
+      { label: 'To read', run: put('to_read'), primary: true },
+      { label: 'Reading', run: put('reading') },
+      { label: 'Waiting', run: put('waiting') },
+      { label: 'Finished', run: put('finished') },
       { label: 'Cancel', run: async () => summarise() },
-    ]);
-  };
-  const summarise = () => {
-    const n = others().length;
-    panel.show(
-      `Hoarded: ${mine.size} of the ${listing.length === 1 ? 'fic' : `${listing.length} fics`} on this page.`,
-      [
-        ...(n === 0 ? [] : [{ label: listing.length === 1 ? 'Hoard it' : mine.size === 0 ? `Hoard all ${n}` : n === 1 ? 'Hoard the other one' : `Hoard the other ${n}`, run: chooseShelf, primary: true }]),
-        // A list that goes on (a reader's history, their bookmarks): the way to the next page, once this one is done with.
-        ...(next ? [{ label: 'Go to next page', run: async () => leave(next), primary: n === 0 }] : []),
-      ],
-    );
+    ], every);
   };
   told.session.onEnd(() => {
     for (const el of doc.querySelectorAll('.fichoard-mark')) el.remove();
   });
   for (const { siteWorkId, anchor } of adapter.listingAnchors(doc)) mark(anchor, siteWorkId);
-  summarise();
+  drawn = true;
+  // On its way through the list (and not stopped while this page was asked about): on with it.
+  if (going) await goThrough(going.shelf, going)();
+  else summarise();
 }

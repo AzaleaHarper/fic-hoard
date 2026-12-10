@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fic_hoard/application/discover/site_lister.dart';
 import 'package:fic_hoard/application/reader/chapter_screen.dart';
+import 'package:fic_hoard/application/reader/site_pacer.dart';
 import 'package:fic_hoard/application/reader/site_view.dart';
 import 'package:fic_hoard/domain/reader/chapter.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
@@ -52,6 +53,12 @@ class FakePhone {
   /// (to be set before [reader] is first asked for).
   FakeKeeping? keeping;
 
+  /// What keeps the pages asked of one site apart on this phone, for a
+  /// list gone through by itself to ask through. Null: one of the
+  /// reader's own, by the device's clock (to be set before [reader] is
+  /// first asked for).
+  SitePacer? pacer;
+
   late final ReaderDevice reader = ReaderDevice(
     openSite: () {
       windows++;
@@ -71,6 +78,7 @@ class FakePhone {
     webView: webView == null ? null : () async => webView,
     lister: lister,
     offline: keeping?.device,
+    pacer: pacer,
   );
 }
 
@@ -241,6 +249,8 @@ class FakeSite implements SiteView {
       fics: page.fics,
       wanted: ids,
       next: page.next,
+      onward: page.onward,
+      ended: page.ended,
     );
   }
 
@@ -287,6 +297,8 @@ class FakeSite implements SiteView {
         site: page.site,
         fics: page.fics,
         next: page.next,
+        onward: page.onward,
+        ended: page.ended,
       );
     }
     final next = goesOn.remove(showing);
@@ -409,6 +421,48 @@ class FakeLister implements SiteLister {
     asked.add(address);
     await hold?.future;
     return _pages.containsKey(address) ? _pages[address] : const OtherPage();
+  }
+}
+
+/// A reader's History on Archive of Our Own, and the address of each of
+/// its pages.
+final Uri historyList = Uri.parse(
+  'https://archiveofourown.org/users/wren/readings',
+);
+Uri historyPage(int page) => page == 1
+    ? historyList
+    : historyList.replace(queryParameters: {'page': '$page'});
+
+/// The fic at [place] on [page] of that History: none of them is in the
+/// hoard.
+Map<String, dynamic> historyFic(int page, int place) =>
+    fic(id: '${7000 + page * 100 + place}', title: 'Read Before $page.$place');
+
+/// Puts the History on [site]: [pages] pages, on the first a fic of the
+/// hoard (being read) and two that are not hoarded, then two on each. A
+/// page in [without] is not put: the site shows something else there.
+void putHistory(FakeSite site, {int pages = 3, Set<int> without = const {}}) {
+  for (var page = 1; page <= pages; page++) {
+    if (without.contains(page)) continue;
+    final next = page < pages ? historyPage(page + 1) : null;
+    site.put(
+      historyPage(page),
+      ListingPage(
+        site: 'ao3',
+        fics: [
+          for (final fic in [
+            if (page == 1) longWay,
+            historyFic(page, 1),
+            historyFic(page, 2),
+          ])
+            Listed(idOf(fic), fic),
+        ],
+        next: next,
+        // (As the app has it of a page at that address.)
+        onward: onward(historyPage(page), next),
+        ended: next == null,
+      ),
+    );
   }
 }
 

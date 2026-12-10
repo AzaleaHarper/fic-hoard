@@ -136,6 +136,19 @@ export interface SiteAdapter {
   forward?(doc: Document, url: string): string | null;
   /** On a listing that goes on over several pages: the address of the next page, or null on the last. */
   nextPage?(doc: Document, url: string): string | null;
+  /**
+   * True on the last page of a listing that goes on over several pages: the site's own way to the
+   * next page is there, and leads no further. (A list of one page has none: it is not told from a
+   * page that is no list at all.)
+   */
+  listEnd?(doc: Document): boolean;
+  /**
+   * True for the address of a list a reader keeps on the site: what they have read there, what they
+   * set aside, what they bookmarked. Such a list, and no other, may be gone through by Fic Hoard
+   * itself, a page after a page, once its reader has asked for that: a list of everything in a
+   * fandom has no end worth reaching. (Only on a site whose reader said so.)
+   */
+  readersList?(url: string): boolean;
   /** Recognise a work URL on this site. */
   matchUrl(url: string): WorkRef | null;
   /** Read a work / chapter page. Null when the page is not a readable work. */

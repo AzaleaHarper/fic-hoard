@@ -4,6 +4,7 @@
 
 import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/application/app_store.dart';
+import 'package:fic_hoard/application/reader/site_pacer.dart';
 import 'package:fic_hoard/domain/reader/chapter.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
@@ -186,8 +187,11 @@ Future<void> showReader(
   WidgetTester tester, {
   bool hoarded = true,
   bool listing = false,
+  bool history = false,
+  Set<int> historyWithout = const {},
   bool signedIn = true,
   int seconds = 1,
+  int after = 0,
   int paragraphs = 14,
   List<String> presses = const [],
   bool reading = false,
@@ -201,7 +205,8 @@ Future<void> showReader(
   final store = signedIn ? await stockedPhone(hoard) : phoneWithServer();
   if (!firstTime) await store.write(StoreKey.menuHint, 'shown');
   stockCatalogue(hoard);
-  final phone = FakePhone();
+  // (A list gone through by itself waits by the clock the test moves.)
+  final phone = FakePhone()..pacer = SitePacer(now: () => hoard.now);
   if (webView != null) {
     phone.webView = WebViewPart(
       package: 'com.google.android.webview',
@@ -210,7 +215,11 @@ Future<void> showReader(
   }
   final fic = hoarded ? longWay : studyInRain;
   final Uri page;
-  if (listing) {
+  if (history) {
+    // A list its reader keeps on the site, three pages long.
+    page = historyList;
+    putHistory(phone.site, without: historyWithout);
+  } else if (listing) {
     page = Uri.parse('https://archiveofourown.org/works/search?q=rain');
     phone.site.put(
       page,
@@ -261,4 +270,5 @@ Future<void> showReader(
       words.evaluate().isEmpty ? find.byTooltip(label) : words,
     );
   }
+  if (after > 0) await passSeconds(tester, hoard, after);
 }

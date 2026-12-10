@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
+import { listPages, readersListPage } from './lists.ts';
 
 const fixtures = fileURLToPath(new URL('../../packages/core/test/fixtures', import.meta.url));
 const fixture = (name: string): string => readFileSync(`${fixtures}/${name}`, 'utf8');
@@ -56,6 +57,31 @@ export const signInPath = '/users/login';
 export const widePath = '/made-for-a-wide-screen';
 const widePage = '<!doctype html><html><head><meta charset="utf-8"><title>Made for a wide screen</title></head><body><div style="width:900px">An invented page, 900 wide whatever shows it.</div></body></html>';
 
+/** The reader whose list on the stand-in leads, from its second page, to a page the site refuses to show. */
+export const haltedReader = 'halted';
+
+/** Which list's fics the list of {@link haltedReader} holds (tests/env/lists.ts, `listedId`): none of anyone else's. */
+export const haltedList = 1;
+
+/**
+ * A list a reader keeps there (their History, their bookmarks): three pages (tests/env/lists.ts),
+ * and nothing after them. The list of {@link haltedReader}, of fics of its own, leads from its
+ * second page to an address the site answers "Retry later" at (see `refuses`).
+ */
+const ao3ReadersList = (url: URL): string => {
+  const page = Number(url.searchParams.get('page') ?? '1');
+  if (!Number.isInteger(page) || page < 1 || page > listPages) return ao3Listing(new URL('?page=2', url));
+  const halted = url.pathname.startsWith(`/users/${haltedReader}/`);
+  // (What else the address asks, "show=to-read" for Marked for Later, is kept from page to page, as the site keeps it.)
+  const kept = new URLSearchParams(url.searchParams);
+  kept.delete('page');
+  return readersListPage(url.pathname, page, {
+    next: halted && page === 2 ? `${url.pathname}?page=3&show=${encodeURIComponent(refusedWords)}` : undefined,
+    list: halted ? haltedList : 0,
+    kept: kept.toString(),
+  });
+};
+
 const ao3: Route[] = [
   // A chapter list opened for one chapter ("Continue at chapter 3").
   [/^\/works\/\d+\/navigate$/, () => fixture('ao3-navigate.html')],
@@ -63,6 +89,7 @@ const ao3: Route[] = [
   [/^\/tags\/[^/]+\/works$/, ao3Listing],
   // (Its search lists as a tag does.)
   [/^\/works\/search$/, ao3Listing],
+  [/^\/users\/[^/]+\/(readings|bookmarks)$/, ao3ReadersList],
 ];
 
 /** How many threadmarks the stand-in forum's one story has: a reader page of 10, and one of 4. */

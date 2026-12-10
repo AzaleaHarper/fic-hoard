@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:fic_hoard/application/reader/chapter_screen.dart';
 import 'package:fic_hoard/application/reader/reader_settings.dart';
+import 'package:fic_hoard/application/reader/site_pacer.dart';
 import 'package:fic_hoard/application/reader/site_view.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/domain/discover/catalogue_repository.dart';
@@ -83,7 +84,12 @@ class SlowLine extends ReaderLine {
 
 /// The page is a list of fics.
 class ListingLine extends ReaderLine {
-  const new({required this.hoarded, required this.fics, required this.next});
+  const new({
+    required this.hoarded,
+    required this.fics,
+    required this.next,
+    this.stopped,
+  });
 
   /// How many of the list's fics are in the hoard.
   final int hoarded;
@@ -91,6 +97,63 @@ class ListingLine extends ReaderLine {
 
   /// True when there is a page after this one.
   final bool next;
+
+  /// Going through the list by itself was stopped on this page, after
+  /// this much. Null: it was not.
+  final Turned? stopped;
+}
+
+/// How far a list has been gone through by itself: how many fics that put
+/// in the hoard, from how many pages.
+class Turned {
+  const new({required this.fics, required this.pages});
+
+  final int fics;
+  final int pages;
+}
+
+/// A list its reader keeps on the site is being gone through by itself, a
+/// page after a page. Offers to stop.
+class TurningLine extends ReaderLine {
+  const new(this.soFar);
+
+  final Turned soFar;
+}
+
+/// Every page of such a list has been gone through.
+class TurnedLine extends ReaderLine {
+  const new(this.all);
+
+  final Turned all;
+}
+
+/// Going through such a list ended where its next page did not come: the
+/// site asks for something first (to sign in again), or says it is being
+/// asked too often ([tooOften], where that is known).
+class TurnHaltedLine extends ReaderLine {
+  const new(this.soFar, {this.tooOften = false});
+
+  final Turned soFar;
+  final bool tooOften;
+}
+
+/// A list being gone through by itself.
+class _Turning {
+  new(this.shelf);
+
+  /// The shelf its fics go on.
+  final Shelf shelf;
+  int fics = 0;
+  int pages = 0;
+
+  /// The page it is on its way to. Null: it is on a page.
+  Uri? awaited;
+
+  /// When that page was asked for, and whether it has begun to come.
+  DateTime? askedAt;
+  bool started = false;
+
+  Turned get soFar => Turned(fics: fics, pages: pages);
 }
 
 /// The server could not be asked. Offers to try again.
@@ -117,7 +180,11 @@ class Reader extends ChangeNotifier implements SiteEvents {
     this._now = DateTime.now,
     this._onSignedOut,
     this.chapterOnly = false,
-  }) {
+    SitePacer? pacer,
+    Timer Function(Duration wait, void Function() then)? timer,
+    this._mostTurned = mostTurned,
+  }) : _pacer = pacer ?? SitePacer(),
+       _timer = timer ?? Timer.new {
     _site.events = this;
     _showsChapter = chapterOnly || _settings.prefersReaderView;
     _end = EndWatch(_now());
@@ -138,6 +205,22 @@ class Reader extends ChangeNotifier implements SiteEvents {
   /// slow to come.
   static const slowAfter = Duration(seconds: 8);
 
+  /// How long a page of a list that is gone through by itself stays
+  /// before the next is asked for: a site is asked slowly. (The browser
+  /// script waits as long: TURN_MS in packages/content/src/main.ts.)
+  static const turnGap = Duration(seconds: 5);
+
+  /// How long the next page of such a list is waited for.
+  static const turnWait = Duration(minutes: 2);
+
+  /// The most pages of one list gone through in one go: a list that never
+  /// ended would not be followed for ever. (The browser script's is the
+  /// same: TURN_PAGES_MOST in packages/content/src/main.ts.)
+  static const mostTurned = 1000;
+
+  /// (Fewer in a test of it.)
+  final int _mostTurned;
+
   /// The most fics of one list that are told to the catalogue and looked
   /// up, and how many go in one request of each.
   static const mostListed = 500;
@@ -155,6 +238,15 @@ class Reader extends ChangeNotifier implements SiteEvents {
   final Future<void> Function(Uri address) _openOutside;
   final DateTime Function() _now;
   final VoidCallback? _onSignedOut;
+
+  /// What keeps the pages asked of one site apart, whoever asks for them:
+  /// a list gone through by itself asks through it.
+  final SitePacer _pacer;
+
+  /// What waits before a list's next page is gone to by itself: a wait
+  /// that can be called off.
+  final Timer Function(Duration wait, void Function() then) _timer;
+  Timer? _gap;
 
   /// Which page this is, counted: an answer about an earlier page is
   /// dropped.
@@ -219,6 +311,19 @@ class Reader extends ChangeNotifier implements SiteEvents {
         _entry?.work.details.language;
   }
 
+  /// The list being gone through by itself. Null: none is.
+  _Turning? _turning;
+
+  /// Where going through a list by itself was stopped, for the line of
+  /// the list's page to say: of the page then showing (`at` null), or of
+  /// the page it was on its way to.
+  ({Turned soFar, Uri? at})? _stopped;
+
+  /// True where the list on the page goes on by itself if its reader
+  /// says so: it is one a reader keeps on the site, and this is not its
+  /// last page.
+  bool get goesOn => _turning == null && _listing?.onward != null;
+
   /// How many of the list's fics are not hoarded.
   int get unhoarded {
     final listing = _listing;
@@ -258,7 +363,21 @@ class Reader extends ChangeNotifier implements SiteEvents {
     // (A chapter list sending the reader on is still being waited for
     // on the page it sends them to.)
     _chapter = null;
-    _line = null;
+    // A list gone through by itself: a page the reader went to themselves
+    // ends that, and if it is a list too, it says where the other stopped.
+    // The page it went to itself is waited for, with the way to stop it
+    // still there.
+    if (_stopped?.at == null) _stopped = null;
+    final turning = _turning;
+    if (turning != null && turning.awaited == null) {
+      _over();
+      _stopped = (soFar: turning.soFar, at: null);
+    }
+    _turning?.started = true;
+    _line = switch (_turning) {
+      final turning? => TurningLine(turning.soFar),
+      null => null,
+    };
     _changed();
   }
 
@@ -354,7 +473,46 @@ class Reader extends ChangeNotifier implements SiteEvents {
     _slow();
     var page = _page;
     final address = await _site.address();
-    if (_gone(page) || address == null || !isStorySite(address)) return;
+    if (_gone(page)) return;
+    final turning = _turning;
+    final awaited = turning?.awaited;
+    if (turning != null && awaited != null) {
+      // A list gone through by itself is on its way to its next page.
+      // Nothing is made of what shows until that page has loaded: until
+      // then it can be the page before, or half of the next.
+      final late = _now().difference(turning.askedAt ?? _now()) > turnWait;
+      if (!turning.started || !_finished) {
+        if (late) _halt(turning, awaited: awaited);
+        return;
+      }
+      final seen = address != null && isStorySite(address)
+          ? await _site.look()
+          : const OtherPage();
+      if (_gone(page) || _turning != turning) return;
+      if (seen == null) {
+        // (What it is cannot be told yet: asked again at the next look.)
+        if (late) _halt(turning, awaited: awaited);
+        return;
+      }
+      turning.awaited = null;
+      if (seen is ListingPage && address?.removeFragment() == awaited) {
+        _lookedAt = address;
+        await _turn(seen, page);
+        return;
+      }
+      // Another page came. A fic's, or another list: where the reader
+      // went themselves meanwhile, with its own line (a list's says where
+      // this stopped). Anything else is where the site sent them instead:
+      // to sign in again, or to wait.
+      _over();
+      if (seen is TooOften) _pacer.tooOften(siteOf(awaited));
+      if (seen is! StoryPage && seen is! ListingPage) {
+        _say(TurnHaltedLine(turning.soFar, tooOften: seen is TooOften));
+        return;
+      }
+      if (seen is ListingPage) _stopped = (soFar: turning.soFar, at: null);
+    }
+    if (address == null || !isStorySite(address)) return;
     // Another chapter on the same page (a forum's reader: only the "#"
     // changes) loads nothing, so nothing says a page started: it is a new
     // page all the same, and already loaded.
@@ -630,11 +788,18 @@ class Reader extends ChangeNotifier implements SiteEvents {
     _say(const LookingLine());
   }
 
-  /// Puts every fic of the list that is not hoarded on [shelf].
-  Future<void> hoardAll(Shelf shelf) async {
+  /// Puts every fic of the list that is not hoarded on [shelf]. With
+  /// [everyPage], on a list that goes on by itself ([goesOn]), the same
+  /// is then done on every page after this one: see [_turn].
+  Future<void> hoardAll(Shelf shelf, {bool everyPage = false}) async {
     final listing = _listing;
     final fics = _fics();
-    if (listing == null || fics == null || _busy) return;
+    if (listing == null || fics == null || _busy || _turning != null) return;
+    if (everyPage && listing.onward != null) {
+      _turning = _Turning(shelf);
+      await _turn(listing, _page);
+      return;
+    }
     final wanted = [
       for (final listed in listing.fics)
         if (!_marks.containsKey(listed.fic.siteWorkId)) listed.fic,
@@ -655,6 +820,151 @@ class Reader extends ChangeNotifier implements SiteEvents {
     if (next != null) await open(next);
   }
 
+  /// A list its reader keeps on the site, gone through by itself: the
+  /// fics on its page showing, [listing], go on the shelf the reader
+  /// chose; after a while its next page is gone to, where the same is
+  /// done (see [_look]); to its last page, or until the reader stops it
+  /// ([stopTurning]) or goes somewhere themselves.
+  Future<void> _turn(ListingPage listing, int page) async {
+    final turning = _turning;
+    if (turning == null) return;
+    final fics = _fics();
+    if (fics == null) {
+      _over();
+      _say(const SignInLine());
+      return;
+    }
+    // (A page with no fic on it that neither goes on nor says the list
+    // ends there is no page of the list.)
+    if (listing.fics.isEmpty && listing.onward == null && !listing.ended) {
+      _halt(turning);
+      return;
+    }
+    _listing = listing;
+    _say(TurningLine(turning.soFar));
+    var added = 0;
+    final asked = await _asking(page, () async {
+      // What the page says of its fics, and which of them are hoarded
+      // already: on a page come to by itself nothing has been asked yet.
+      if (!_ready) {
+        _asked = true;
+        await _learn(listing, fics, page);
+      }
+      if (_gone(page) || _turning != turning) return;
+      final wanted = [
+        for (final listed in listing.fics)
+          if (!_marks.containsKey(listed.fic.siteWorkId)) listed.fic,
+      ];
+      if (wanted.isEmpty) return;
+      await fics.importWorks([
+        for (final fic in wanted) ImportWork(work: fic),
+      ], shelf: turning.shelf);
+      await _lookUp(listing, fics, page);
+      added = wanted.where((fic) => _marks.containsKey(fic.siteWorkId)).length;
+    });
+    // Stopped meanwhile, or the reader went elsewhere: nothing more.
+    if (_gone(page) || _turning != turning) return;
+    if (!asked) {
+      // (What went wrong is in the line.)
+      _over();
+      return;
+    }
+    turning
+      ..fics += added
+      ..pages += 1;
+    final onward = listing.onward;
+    if (onward == null) {
+      _over();
+      _say(TurnedLine(turning.soFar));
+      return;
+    }
+    if (turning.pages >= _mostTurned) {
+      stopTurning();
+      return;
+    }
+    _say(TurningLine(turning.soFar));
+    // After a while (and not at all, once the reader has stopped it or
+    // gone somewhere themselves): on to the list's next page.
+    _gap?.cancel();
+    _gap = _timer(
+      turnGap,
+      () => unawaited(_goOn(turning, listing.site, onward, page)),
+    );
+  }
+
+  /// On to [onward], the next page of the list: no sooner after the last
+  /// page asked of the site than [turnGap], whoever asked for that one.
+  Future<void> _goOn(
+    _Turning turning,
+    String site,
+    Uri onward,
+    int page,
+  ) async {
+    bool still() => _turning == turning && !_gone(page);
+    if (!still()) return;
+    final go = await _pacer.turn(site, turnGap, still: still);
+    if (!still()) return;
+    if (!go) {
+      // The site said it is being asked too often, whatever asked it: it
+      // is left alone.
+      _over();
+      _say(TurnHaltedLine(turning.soFar, tooOften: true));
+      return;
+    }
+    turning
+      ..awaited = onward
+      ..askedAt = _now()
+      ..started = false;
+    await _site.replace(onward);
+  }
+
+  /// Stops going through the list by itself. What was hoarded stays
+  /// hoarded; the page showing, or the one on its way, is a page like any
+  /// other from here.
+  void stopTurning() {
+    final turning = _turning;
+    if (turning == null) return;
+    _over();
+    _stopped = (soFar: turning.soFar, at: turning.awaited);
+    final listing = _listing;
+    if (turning.awaited != null || listing == null) {
+      _say(const LookingLine());
+    } else if (!_busy) {
+      // (While the server is being asked, what it answers draws the line.)
+      _say(_listLine(listing));
+    }
+  }
+
+  /// Going through a list by itself is over, however it ended.
+  void _over() {
+    _turning = null;
+    _gap?.cancel();
+    _gap = null;
+  }
+
+  /// Going through the list ends: its next page did not come. (Waited
+  /// for too long, it may come yet, at [awaited]: a page like any other
+  /// then, whose line says where the list stopped.)
+  void _halt(_Turning turning, {Uri? awaited}) {
+    _over();
+    if (awaited != null) _stopped = (soFar: turning.soFar, at: awaited);
+    _say(TurnHaltedLine(turning.soFar));
+  }
+
+  /// Tells the catalogue what the page says of its fics, and asks the
+  /// hoard which of them it has.
+  Future<void> _learn(ListingPage seen, HoardRepository fics, int page) async {
+    final catalogue = _catalogue();
+    final metas = [for (final listed in seen.fics) listed.meta];
+    for (var at = 0; at < metas.length; at += observedAtOnce) {
+      await catalogue?.observe(
+        metas.sublist(at, math.min(at + observedAtOnce, metas.length)),
+      );
+    }
+    await _lookUp(seen, fics, page);
+    if (!_gone(page)) _ready = true;
+  }
+
   Future<void> _onListing(ListingPage seen, int page) async {
     _listing = seen;
     final fics = _fics();
@@ -669,17 +979,7 @@ class Reader extends ChangeNotifier implements SiteEvents {
     if (!_asked) {
       _asked = true;
       _say(const LookingLine());
-      await _asking(page, () async {
-        final catalogue = _catalogue();
-        final metas = [for (final listed in seen.fics) listed.meta];
-        for (var at = 0; at < metas.length; at += observedAtOnce) {
-          await catalogue?.observe(
-            metas.sublist(at, math.min(at + observedAtOnce, metas.length)),
-          );
-        }
-        await _lookUp(seen, fics, page);
-        _ready = true;
-      });
+      await _asking(page, () => _learn(seen, fics, page));
       return;
     }
     if (!_ready || _busy || seen.wanted.isEmpty) return;
@@ -741,12 +1041,26 @@ class Reader extends ChangeNotifier implements SiteEvents {
         ),
     });
     if (_gone(page)) return;
-    _say(
-      ListingLine(
-        hoarded: listing.fics.length - unhoarded,
-        fics: listing.fics.length,
-        next: listing.next != null,
-      ),
+    _say(_listLine(listing));
+  }
+
+  /// What the line says of [listing], the list on the page.
+  ReaderLine _listLine(ListingPage listing) {
+    final turning = _turning;
+    if (turning != null) return TurningLine(turning.soFar);
+    // Where going through it by itself stopped, if that was here: said
+    // once.
+    final stopped = _stopped;
+    _stopped = null;
+    final here =
+        stopped == null ||
+        stopped.at == null ||
+        stopped.at == _lookedAt?.removeFragment();
+    return ListingLine(
+      hoarded: listing.fics.length - unhoarded,
+      fics: listing.fics.length,
+      next: listing.next != null,
+      stopped: here ? stopped?.soFar : null,
     );
   }
 
@@ -760,19 +1074,22 @@ class Reader extends ChangeNotifier implements SiteEvents {
 
   /// Asks the server for something, with the line's offer held back
   /// meanwhile, and what went wrong said in the line.
-  Future<void> _asking(int page, Future<void> Function() ask) async {
+  /// True: it was asked, and the page is still the one it was asked for.
+  Future<bool> _asking(int page, Future<void> Function() ask) async {
     _busy = true;
     _changed();
     try {
       await ask();
+      return !_gone(page);
     } on ApiFailure catch (failure) {
-      if (_gone(page)) return;
+      if (_gone(page)) return false;
       if (failure is ApiError && failure.signedOut) {
         _onSignedOut?.call();
         _say(const SignInLine());
       } else {
         _say(FailedLine(failure));
       }
+      return false;
     } finally {
       if (!_gone(page)) {
         _busy = false;
@@ -865,6 +1182,7 @@ class Reader extends ChangeNotifier implements SiteEvents {
   @override
   void dispose() {
     _disposed = true;
+    _over();
     if (identical(_site.events, this)) _site.events = null;
     super.dispose();
   }

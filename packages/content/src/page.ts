@@ -8,7 +8,7 @@
  * does everything else itself, outside the page. A site's own scripts share this page with
  * it, so nothing kept here could be worth taking.
  */
-import { safeHtml, siteOf } from '@fic-hoard/core';
+import { ofReadersList, safeHtml, siteOf } from '@fic-hoard/core';
 import type { FandomListed, SiteAdapter, WorkMeta } from '@fic-hoard/core';
 import { goTo, through } from './place.ts';
 import { hoardName, makeMark, markBy, putMark } from './ui.ts';
@@ -45,7 +45,8 @@ export function makePageReader(doc: Document) {
       return { kind: 'story', adapter, work: read.work, here, whole: read.entireWork };
     }
     const works = adapter.parseListing(doc, url);
-    if (works.length) return { kind: 'listing', adapter, works };
+    // (A page of a list its reader keeps on the site is a list with no fic on it too: bookmarks of series only, say.)
+    if (works.length || ofReadersList(adapter, doc, url)) return { kind: 'listing', adapter, works };
     const fandoms = adapter.parseFandomIndex?.(doc, url) ?? [];
     return fandoms.length ? { kind: 'fandoms', adapter, fandoms } : { kind: 'other' };
   };
@@ -88,7 +89,8 @@ export function makePageReader(doc: Document) {
         seenAs = url;
       }
       if (seen.kind === 'story') return JSON.stringify({ kind: 'story', site: seen.adapter.site, work: seen.work, here: seen.here, whole: seen.whole, end: endOnScreen(seen.adapter), at: through(textOf(seen, url), view) });
-      if (seen.kind === 'listing') return JSON.stringify({ kind: 'listing', site: seen.adapter.site, works: seen.works, wanted: wanted.splice(0), next: seen.adapter.nextPage?.(doc, url) ?? null });
+      // (`end`: the site's own way to the next page is there, and leads no further.)
+      if (seen.kind === 'listing') return JSON.stringify({ kind: 'listing', site: seen.adapter.site, works: seen.works, wanted: wanted.splice(0), next: seen.adapter.nextPage?.(doc, url) ?? null, end: seen.adapter.listEnd?.(doc) === true });
       // A site's list of its fandoms: each one's name, and where its fics are listed.
       if (seen.kind === 'fandoms') return JSON.stringify({ kind: 'fandoms', site: seen.adapter.site, fandoms: seen.fandoms });
       // `fic` says the address is a fic's even though no fic could be read: the site is asking something first.

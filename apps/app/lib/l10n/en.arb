@@ -591,8 +591,8 @@
   "importDoneHelp": "Titles and details appear as each fic's page is opened with the browser script or in the app, or when someone else on this server has it.",
   "importGoToHoard": "Go to your hoard",
   "importAo3Title": "From your Archive of Our Own account",
-  "importAo3Help": "Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script or in the Fic Hoard app. On each page, press \"Hoard all\" and choose a shelf, then press \"Go to next page\". Fic Hoard never signs in for you and never sees your password.",
-  "importAo3HelpHere": "Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script or here in the app. On each page, press \"Hoard all\" and choose a shelf, then press \"Go to next page\". Fic Hoard never signs in for you and never sees your password.",
+  "importAo3Help": "Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script or in the Fic Hoard app. On a page, press \"Hoard all\" and choose a shelf. For the whole list, tick \"Every page after this one too\" there: the pages after it are then gone through by themselves, one every few seconds, until the list ends or you press \"Stop\". Without it, \"Go to next page\" takes you on. Fic Hoard never signs in for you and never sees your password.",
+  "importAo3HelpHere": "Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script or here in the app. On a page, press \"Hoard all\" and choose a shelf. For the whole list, tick \"Every page after this one too\" there: the pages after it are then gone through by themselves, one every few seconds, until the list ends or you press \"Stop\". Without it, \"Go to next page\" takes you on. Fic Hoard never signs in for you and never sees your password.",
   "importAo3Name": "Your name on Archive of Our Own",
   "importAo3NameHelp": "Only used to make the links below. It is kept on this device, not on the server.",
   "importAo3NoName": "Type your name there to get the links to your lists.",
@@ -1952,6 +1952,46 @@
     }
   },
   "readerNextPage": "Go to next page",
+  "readerListingNone": "There is no fic on this page.",
+  "readerEveryPage": "Every page after this one too",
+  "readerTurningFirst": "Hoarding every page…",
+  "readerTurning": "Hoarding every page: {fics, plural, =1{1 new fic} other{{fics} new fics}} from {pages, plural, =1{1 page} other{{pages} pages}} so far.",
+  "@readerTurning": {
+    "placeholders": {
+      "fics": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "int"
+      }
+    }
+  },
+  "readerStop": "Stop",
+  "readerTurned": "Every page is hoarded: {fics, plural, =1{1 new fic} other{{fics} new fics}} from {pages, plural, =1{1 page} other{{pages} pages}}.",
+  "@readerTurned": {
+    "placeholders": {
+      "fics": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "int"
+      }
+    }
+  },
+  "readerStopped": "Stopped.",
+  "readerStoppedAfter": "Stopped after {pages, plural, =1{1 page} other{{pages} pages}}: {fics, plural, =1{1 new fic} other{{fics} new fics}}.",
+  "@readerStoppedAfter": {
+    "placeholders": {
+      "fics": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "int"
+      }
+    }
+  },
+  "readerTurnDidNotCome": "The next page of the list did not come: open it again to go on from it.",
+  "readerTurnTooOften": "The site says it is being asked too often: go on from the next page in a few minutes.",
   "readerHoardAll": "{count, plural, =1{Hoard it} other{Hoard all {count}}}",
   "@readerHoardAll": {
     "placeholders": {

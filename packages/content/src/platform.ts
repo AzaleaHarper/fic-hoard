@@ -21,6 +21,37 @@ export interface Platform {
   askCode(message: string): Promise<string | null>;
   /** Go to another address in place of this page (so that Back does not return to it). */
   leave(url: string): void;
+  /** Call off going to another address, where this page is on its way to one and has not gone yet: it stays. */
+  stay(): void;
+  /**
+   * What is kept while a reader's list is gone through by itself, a page after a page: it has to
+   * outlast each page. Kept where the site's own scripts cannot write (a page could otherwise have
+   * fics hoarded that nobody asked for). Null: no list is being gone through.
+   */
+  getTurning(): Promise<Turning | null>;
+  setTurning(turning: Turning | null): Promise<void>;
+}
+
+/** A reader's list being gone through by itself: see `Platform.getTurning`. */
+export interface Turning {
+  /** The shelf its fics go on. */
+  shelf: string;
+  /** The page that comes next, and the only one that goes on by itself. */
+  next: string;
+  /** How many fics were put on the shelf so far, from how many pages. */
+  fics: number;
+  pages: number;
+  /** When this was written (ms): a page come to much later does not go on by itself. */
+  at: number;
+}
+
+/** What was kept, if it is a `Turning` (it was written by this script, but perhaps by another version of it). */
+export function asTurning(kept: unknown): Turning | null {
+  if (typeof kept !== 'object' || kept === null) return null;
+  const { shelf, next, fics, pages, at } = kept as Record<string, unknown>;
+  return typeof shelf === 'string' && typeof next === 'string' && Number.isSafeInteger(fics) && Number.isSafeInteger(pages) && typeof at === 'number' && Number.isFinite(at)
+    ? { shelf, next, fics: fics as number, pages: pages as number, at }
+    : null;
 }
 
 const PREFIX = 'fichoard1.';

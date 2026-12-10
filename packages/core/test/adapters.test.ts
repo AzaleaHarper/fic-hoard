@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parseHTML } from 'linkedom';
-import { adapterFor, ao3, ffn, resolve, safeHtml, siteOf, summariseUpdate } from '../src/index.ts';
+import { adapterFor, adapters, ao3, ffn, ofReadersList, onward, onwardOf, resolve, safeHtml, siteOf, summariseUpdate } from '../src/index.ts';
 import { parseInfoLine, parseMobileInfo } from '../src/adapters/ffn.ts';
 
 function doc(name: string): Document {
@@ -193,6 +193,77 @@ test('nextPage: a listing that goes on says where; the last page, a page without
   assert.equal(ao3.nextPage!(page(''), 'https://archiveofourown.org/tags/x/works'), null);
   assert.equal(ao3.nextPage!(page('<blockquote class="userstuff summary"><ol class="pagination"><li class="next"><a href="/works/999">Next</a></li></ol></blockquote>'), 'https://archiveofourown.org/tags/x/works'), null);
   assert.equal(ao3.nextPage!(page('<ol class="pagination"><li class="next"><a href="https://elsewhere.example/page">Next</a></li></ol>'), 'https://archiveofourown.org/tags/x/works'), null);
+});
+
+test('readersList and onwardOf: which lists are gone through by themselves, and where each goes on: the cases the app is checked against too (fixtures/lists.json)', () => {
+  const { rows } = JSON.parse(readFileSync(new URL('./fixtures/lists.json', import.meta.url), 'utf8')) as {
+    rows: { at: string; next: string | null; list: boolean; onward: string | null }[];
+  };
+  assert.ok(rows.some((r) => r.onward) && rows.some((r) => r.list && !r.onward) && rows.some((r) => !r.list));
+  for (const row of rows) {
+    // Whichever site the address is on (or none): no adapter takes such a list for its own but the one it belongs to.
+    assert.equal(adapters.some((a) => a.readersList?.(row.at) === true), row.list, `list: ${row.at}`);
+    assert.equal(ao3.readersList!(row.at), row.list, `ao3 list: ${row.at}`);
+    for (const adapter of adapters) {
+      assert.equal(onwardOf(adapter, row.at, row.next), adapter === ao3 ? row.onward : null, `${adapter.site} onward: ${row.at} -> ${row.next}`);
+    }
+  }
+});
+
+test('onward: a reader\'s list goes on to what its own pager says is next; a fandom\'s list with the same pager does not', () => {
+  const page = (pager: string): Document => parseHTML(`<html><body><ol class="reading work index group"></ol>${pager}</body></html>`).document as unknown as Document;
+  const pager = (href: string) => `<ol class="pagination actions pagy"><li class="next"><a href="${href}">Next</a></li></ol>`;
+  assert.equal(onward(ao3, page(pager('/users/someone/readings?page=3&amp;show=to-read')), 'https://archiveofourown.org/users/someone/readings?page=2&show=to-read'), 'https://archiveofourown.org/users/someone/readings?page=3&show=to-read');
+  assert.equal(onward(ao3, page('<ol class="pagination actions pagy"><li class="next"><span class="disabled">Next</span></li></ol>'), 'https://archiveofourown.org/users/someone/readings?page=9'), null);
+  assert.equal(onward(ao3, page(''), 'https://archiveofourown.org/users/someone/readings'), null);
+  // (A pager that leads off the list, which a page's own script could have put there.)
+  assert.equal(onward(ao3, page(pager('/tags/Example/works?page=2')), 'https://archiveofourown.org/users/someone/readings'), null);
+  assert.equal(onward(ao3, doc('ao3-listing.html'), 'https://archiveofourown.org/tags/Example/works'), null);
+  assert.equal(ao3.nextPage!(doc('ao3-listing.html'), 'https://archiveofourown.org/tags/Example/works'), 'https://archiveofourown.org/tags/Example/works?page=2');
+});
+
+test('readersList: only Archive of Our Own\'s lists are gone through by themselves', () => {
+  assert.deepEqual(adapters.filter((a) => a.readersList).map((a) => a.site), ['ao3']);
+});
+
+test('onwardOf: the next page of a list is on the same site as this one, whatever a site takes for a list its reader keeps', () => {
+  // (Archive of Our Own's own rule names its site, so a way on to another site never passes it. The rule of going on holds
+  // for a site whose own rule would not.)
+  const anywhere = { ...ao3, readersList: (url: string) => /^\/users\/[^/]+\/readings$/.test(new URL(url).pathname) };
+  const here = 'https://archiveofourown.org/users/wren/readings';
+  assert.equal(onwardOf(anywhere, here, `${here}?page=2`), `${here}?page=2`);
+  assert.equal(onwardOf(anywhere, here, 'https://elsewhere.example/users/wren/readings?page=2'), null);
+  assert.equal(onwardOf(anywhere, here, 'http://archiveofourown.org/users/wren/readings?page=2'), null);
+});
+
+test('listEnd: the last page of a listing says so with the site\'s own way on, which leads no further; a page with a way on, with none drawn, or with one in a summary only does not', () => {
+  const page = (pager: string): Document => parseHTML(`<html><body><ol class="reading work index group"></ol>${pager}</body></html>`).document as unknown as Document;
+  const last = '<ol class="pagination actions pagy"><li class="next"><span class="disabled">Next</span></li></ol>';
+  assert.equal(ao3.listEnd!(page(last)), true);
+  assert.equal(ao3.listEnd!(page('<ol class="pagination actions pagy"><li class="next"><a href="/users/someone/readings?page=3">Next</a></li></ol>')), false);
+  assert.equal(ao3.listEnd!(page('')), false);
+  // (What a writer put in a summary is not the site's way on.)
+  assert.equal(ao3.listEnd!(page(`<blockquote class="userstuff summary">${last}</blockquote>`)), false);
+  assert.equal(ao3.listEnd!(doc('ao3-listing.html')), false);
+  assert.deepEqual(adapters.filter((a) => a.listEnd).map((a) => a.site), ['ao3']);
+});
+
+test('ofReadersList: a page of a list its reader keeps is where that list goes on or ends, at such a list\'s address and nowhere else', () => {
+  const page = (pager: string): Document => parseHTML(`<html><body><ol class="bookmark index group"></ol>${pager}</body></html>`).document as unknown as Document;
+  const pager = (next: string) => `<ol class="pagination actions pagy"><li class="next">${next}</li></ol>`;
+  const on = pager('<a href="/users/someone/bookmarks?page=3">Next</a>');
+  const last = pager('<span class="disabled">Next</span>');
+  const list = 'https://archiveofourown.org/users/someone/bookmarks?page=2';
+  assert.equal(ofReadersList(ao3, page(on), list), true);
+  assert.equal(ofReadersList(ao3, page(last), list), true);
+  // No way on drawn at all: what the site shows there instead of the list, when it asks to wait or to sign in.
+  assert.equal(ofReadersList(ao3, page(''), list), false);
+  // A way on that leads off the list is neither its next page nor its end.
+  assert.equal(ofReadersList(ao3, page(pager('<a href="/tags/Example/works?page=3">Next</a>')), list), false);
+  // Elsewhere on the site, a fandom's list, the same pages are none of a reader's list.
+  for (const drawn of [on, last]) assert.equal(ofReadersList(ao3, page(drawn), 'https://archiveofourown.org/tags/Example/works?page=2'), false);
+  // And no other site has such a list.
+  for (const adapter of adapters) if (adapter !== ao3) for (const drawn of [on, last]) assert.equal(ofReadersList(adapter, page(drawn), list), false, adapter.site);
 });
 
 test('nextPage on FanFiction.Net: its "Next »", read from where the page is; none on the last page, and none in a summary', () => {

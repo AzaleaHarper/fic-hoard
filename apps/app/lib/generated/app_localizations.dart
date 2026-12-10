@@ -1387,13 +1387,13 @@ abstract class AppLocalizations {
   /// No description provided for @importAo3Help.
   ///
   /// In en, this message translates to:
-  /// **'Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script or in the Fic Hoard app. On each page, press \"Hoard all\" and choose a shelf, then press \"Go to next page\". Fic Hoard never signs in for you and never sees your password.'**
+  /// **'Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script or in the Fic Hoard app. On a page, press \"Hoard all\" and choose a shelf. For the whole list, tick \"Every page after this one too\" there: the pages after it are then gone through by themselves, one every few seconds, until the list ends or you press \"Stop\". Without it, \"Go to next page\" takes you on. Fic Hoard never signs in for you and never sees your password.'**
   String get importAo3Help;
 
   /// No description provided for @importAo3HelpHere.
   ///
   /// In en, this message translates to:
-  /// **'Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script or here in the app. On each page, press \"Hoard all\" and choose a shelf, then press \"Go to next page\". Fic Hoard never signs in for you and never sees your password.'**
+  /// **'Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script or here in the app. On a page, press \"Hoard all\" and choose a shelf. For the whole list, tick \"Every page after this one too\" there: the pages after it are then gone through by themselves, one every few seconds, until the list ends or you press \"Stop\". Without it, \"Go to next page\" takes you on. Fic Hoard never signs in for you and never sees your password.'**
   String get importAo3HelpHere;
 
   /// No description provided for @importAo3Name.
@@ -4257,6 +4257,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Go to next page'**
   String get readerNextPage;
+
+  /// No description provided for @readerListingNone.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no fic on this page.'**
+  String get readerListingNone;
+
+  /// No description provided for @readerEveryPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Every page after this one too'**
+  String get readerEveryPage;
+
+  /// No description provided for @readerTurningFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Hoarding every page…'**
+  String get readerTurningFirst;
+
+  /// No description provided for @readerTurning.
+  ///
+  /// In en, this message translates to:
+  /// **'Hoarding every page: {fics, plural, =1{1 new fic} other{{fics} new fics}} from {pages, plural, =1{1 page} other{{pages} pages}} so far.'**
+  String readerTurning(int fics, int pages);
+
+  /// No description provided for @readerStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get readerStop;
+
+  /// No description provided for @readerTurned.
+  ///
+  /// In en, this message translates to:
+  /// **'Every page is hoarded: {fics, plural, =1{1 new fic} other{{fics} new fics}} from {pages, plural, =1{1 page} other{{pages} pages}}.'**
+  String readerTurned(int fics, int pages);
+
+  /// No description provided for @readerStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped.'**
+  String get readerStopped;
+
+  /// No description provided for @readerStoppedAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped after {pages, plural, =1{1 page} other{{pages} pages}}: {fics, plural, =1{1 new fic} other{{fics} new fics}}.'**
+  String readerStoppedAfter(int fics, int pages);
+
+  /// No description provided for @readerTurnDidNotCome.
+  ///
+  /// In en, this message translates to:
+  /// **'The next page of the list did not come: open it again to go on from it.'**
+  String get readerTurnDidNotCome;
+
+  /// No description provided for @readerTurnTooOften.
+  ///
+  /// In en, this message translates to:
+  /// **'The site says it is being asked too often: go on from the next page in a few minutes.'**
+  String get readerTurnTooOften;
 
   /// No description provided for @readerHoardAll.
   ///

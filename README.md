@@ -17,7 +17,7 @@ What there is today:
 - **A server and web app**: your hoard (every fic you keep, on shelves), reading progress, what is new, steerable
   suggestions, search across everything the server has seen. A list of
   links from anywhere can be imported in one go, and your lists on Archive
-  of Our Own a page at a time.
+  of Our Own a page at a time, or a whole list by itself once you say so.
 - **A browser script** for the fic sites: marks chapters read as you finish
   them, opens a chapter where you stopped in it, and shows your shelves on
   listings.

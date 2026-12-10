@@ -174,6 +174,10 @@ const _outside = Outside(
 Future<Map<String, dynamic>?> held([String fic = '1234567']) =>
     _outside.held(fic);
 
+/// The shelf the server holds each of [fics] on (as AO3 numbers them), in
+/// their order. Null: not in the hoard.
+Future<List<String?>> shelves(List<String> fics) => _outside.shelves(fics);
+
 /// Lets [time] pass with the app running. By the clock, on purpose: only
 /// for showing that something does NOT happen, which needs time for it not
 /// to happen in.
@@ -211,6 +215,18 @@ final Finder toUpdate = find.textContaining(
 /// Waits until the app is open, on Home, with the reader signed in.
 Future<void> atHome(WidgetTester tester) =>
     shows(tester, find.text('Continue reading'));
+
+/// Moves the screen down until [what] is on it: the screens build only
+/// what is near the part showing.
+Future<void> downTo(WidgetTester tester, Finder what) async {
+  final screen = find.byWidgetPredicate(
+    (widget) =>
+        widget is Scrollable && widget.axisDirection == AxisDirection.down,
+  );
+  await shows(tester, screen);
+  if (what.evaluate().isNotEmpty) return;
+  await tester.scrollUntilVisible(what, 300, scrollable: screen.first);
+}
 
 /// Goes to the place named [place] in the row of places.
 Future<void> goTo(WidgetTester tester, String place) => press(

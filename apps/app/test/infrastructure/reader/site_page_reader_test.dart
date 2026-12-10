@@ -222,6 +222,77 @@ void main() {
         expect(read(elsewhere).next, isNull, reason: '$elsewhere');
       }
     });
+
+    test('goes on by itself only where its address is that of a list a '
+        'reader keeps on the site, whatever the page says of itself', () {
+      final history = Uri.parse(
+        'https://archiveofourown.org/users/wren/readings',
+      );
+      const second = 'https://archiveofourown.org/users/wren/readings?page=2';
+      ListingPage read(Map<String, dynamic> said, Uri at) =>
+          _read(said, at: at)! as ListingPage;
+
+      expect(read(listing(next: second), history).onward, Uri.parse(second));
+      expect(read(listing(next: second), history).next, Uri.parse(second));
+      // Its last page.
+      expect(read(listing(), history).onward, isNull);
+      // A search has a next page, for its reader to go to.
+      const more = 'https://archiveofourown.org/works/search?page=2&q=rain';
+      expect(read(listing(next: more), _search).onward, isNull);
+      expect(read(listing(next: more), _search).next, Uri.parse(more));
+      // A page that says it is such a list, and is not.
+      for (final lie in [
+        {'onward': more},
+        {'onward': second},
+        {'theirs': true},
+        {'readersList': true},
+      ]) {
+        final said = {...listing(next: more), ...lie};
+        expect(read(said, _search).onward, isNull, reason: '$lie');
+      }
+      expect(read(listing(next: second), _search).onward, isNull);
+      // A reader's list whose page names a next page off the list.
+      expect(read(listing(next: more), history).onward, isNull);
+    });
+
+    test('ends here where its page says so and names no next page; one '
+        'with no fic on it is a list all the same', () {
+      final history = Uri.parse(
+        'https://archiveofourown.org/users/wren/readings?page=3',
+      );
+      ListingPage read(Map<String, dynamic> said) =>
+          _read(said, at: history)! as ListingPage;
+
+      expect(read({...listing(), 'end': true}).ended, isTrue);
+      // A page that does not say so: a list one page long, with no way on
+      // drawn at all.
+      expect(read(listing()).ended, isFalse);
+      expect(read({...listing(), 'end': false}).ended, isFalse);
+      // Nothing but a plain yes is one.
+      for (final said in <Object?>['true', 1, 'yes', <String>[], null]) {
+        expect(
+          read({...listing(), 'end': said}).ended,
+          isFalse,
+          reason: '$said',
+        );
+      }
+      // A page that names a next page has not ended, whatever else it says.
+      const fourth = 'https://archiveofourown.org/users/wren/readings?page=4';
+      final both = read({...listing(next: fourth), 'end': true});
+      expect(both.ended, isFalse);
+      expect(both.onward, Uri.parse(fourth));
+
+      // No fic on it (bookmarks of series only, say): its last page, and
+      // one before it.
+      final last = read({...listing(works: []), 'end': true});
+      expect(last.fics, isEmpty);
+      expect(last.onward, isNull);
+      expect(last.ended, isTrue);
+      final before = read({...listing(works: [], next: fourth), 'end': false});
+      expect(before.fics, isEmpty);
+      expect(before.onward, Uri.parse(fourth));
+      expect(before.ended, isFalse);
+    });
   });
 
   group('any other page', () {

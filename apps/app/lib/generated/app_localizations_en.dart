@@ -1002,11 +1002,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importAo3Help =>
-      'Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script or in the Fic Hoard app. On each page, press \"Hoard all\" and choose a shelf, then press \"Go to next page\". Fic Hoard never signs in for you and never sees your password.';
+      'Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script or in the Fic Hoard app. On a page, press \"Hoard all\" and choose a shelf. For the whole list, tick \"Every page after this one too\" there: the pages after it are then gone through by themselves, one every few seconds, until the list ends or you press \"Stop\". Without it, \"Go to next page\" takes you on. Fic Hoard never signs in for you and never sees your password.';
 
   @override
   String get importAo3HelpHere =>
-      'Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script or here in the app. On each page, press \"Hoard all\" and choose a shelf, then press \"Go to next page\". Fic Hoard never signs in for you and never sees your password.';
+      'Archive of Our Own cannot export your lists, so Fic Hoard reads them where you can see them. Open one of your lists below, signed in there as usual, in a browser with the Fic Hoard browser script or here in the app. On a page, press \"Hoard all\" and choose a shelf. For the whole list, tick \"Every page after this one too\" there: the pages after it are then gone through by themselves, one every few seconds, until the list ends or you press \"Stop\". Without it, \"Go to next page\" takes you on. Fic Hoard never signs in for you and never sees your password.';
 
   @override
   String get importAo3Name => 'Your name on Archive of Our Own';
@@ -3090,6 +3090,80 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get readerNextPage => 'Go to next page';
+
+  @override
+  String get readerListingNone => 'There is no fic on this page.';
+
+  @override
+  String get readerEveryPage => 'Every page after this one too';
+
+  @override
+  String get readerTurningFirst => 'Hoarding every page…';
+
+  @override
+  String readerTurning(int fics, int pages) {
+    String _temp0 = intl.Intl.pluralLogic(
+      fics,
+      locale: localeName,
+      other: '$fics new fics',
+      one: '1 new fic',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      pages,
+      locale: localeName,
+      other: '$pages pages',
+      one: '1 page',
+    );
+    return 'Hoarding every page: $_temp0 from $_temp1 so far.';
+  }
+
+  @override
+  String get readerStop => 'Stop';
+
+  @override
+  String readerTurned(int fics, int pages) {
+    String _temp0 = intl.Intl.pluralLogic(
+      fics,
+      locale: localeName,
+      other: '$fics new fics',
+      one: '1 new fic',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      pages,
+      locale: localeName,
+      other: '$pages pages',
+      one: '1 page',
+    );
+    return 'Every page is hoarded: $_temp0 from $_temp1.';
+  }
+
+  @override
+  String get readerStopped => 'Stopped.';
+
+  @override
+  String readerStoppedAfter(int fics, int pages) {
+    String _temp0 = intl.Intl.pluralLogic(
+      pages,
+      locale: localeName,
+      other: '$pages pages',
+      one: '1 page',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      fics,
+      locale: localeName,
+      other: '$fics new fics',
+      one: '1 new fic',
+    );
+    return 'Stopped after $_temp0: $_temp1.';
+  }
+
+  @override
+  String get readerTurnDidNotCome =>
+      'The next page of the list did not come: open it again to go on from it.';
+
+  @override
+  String get readerTurnTooOften =>
+      'The site says it is being asked too often: go on from the next page in a few minutes.';
 
   @override
   String readerHoardAll(int count) {

@@ -1,5 +1,6 @@
 import 'package:fic_hoard/application/discover/site_lister.dart';
 import 'package:fic_hoard/application/offline/offline_device.dart';
+import 'package:fic_hoard/application/reader/site_pacer.dart';
 import 'package:fic_hoard/application/reader/site_view.dart';
 import 'package:fic_hoard/domain/reader/web_view_part.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
@@ -38,6 +39,7 @@ class ReaderDevice {
     this.webView,
     this.lister,
     this.offline,
+    this.pacer,
   });
 
   /// Makes a window for a site's pages: one for each time the reader is
@@ -65,4 +67,10 @@ class ReaderDevice {
   /// Fics downloaded for reading where there is no connection. Null: the
   /// device keeps none.
   final OfflineDevice? offline;
+
+  /// What keeps the pages asked of one site apart, whoever asks for them:
+  /// the one [lister] and [offline] ask through, for a list the reader
+  /// has gone through by itself to ask through too. Null: nothing else
+  /// asks the sites here.
+  final SitePacer? pacer;
 }

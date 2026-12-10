@@ -7,9 +7,11 @@ import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/hoard_api.dart';
 import 'package:fic_hoard/application/reader/reader.dart';
 import 'package:fic_hoard/application/reader/reader_settings.dart';
+import 'package:fic_hoard/application/reader/site_pacer.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
+import 'package:fic_hoard/domain/reader/story_site.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -33,6 +35,35 @@ void main() {
   late List<Uri> outside;
   late int signedOut;
   late int changes;
+  late SitePacer pacer;
+
+  /// The waits the reader is in before it goes to a page by itself, each
+  /// with what is done after it (nothing, once it is called off).
+  late List<_Wait> gaps;
+
+  /// The waits its pacer is in for a site asked too soon after another
+  /// page of it, each with what ends it.
+  late List<(Duration, Completer<void>)> waits;
+
+  /// A reader over the site and the server of the test, with its waits
+  /// in the test's hands.
+  Reader make({int mostTurned = Reader.mostTurned}) => Reader(
+    site: site,
+    screen: screen,
+    settings: settings,
+    fics: () => api,
+    catalogue: () => api,
+    openOutside: (address) async => outside.add(address),
+    now: () => server.now,
+    onSignedOut: () => signedOut++,
+    pacer: pacer,
+    timer: (wait, then) {
+      final gap = _Wait(wait, then);
+      gaps.add(gap);
+      return gap;
+    },
+    mostTurned: mostTurned,
+  )..addListener(() => changes++);
 
   setUp(() async {
     server = FakeHoard();
@@ -45,17 +76,49 @@ void main() {
     outside = [];
     signedOut = 0;
     changes = 0;
-    reader = Reader(
-      site: site,
-      screen: screen,
-      settings: settings,
-      fics: () => api,
-      catalogue: () => api,
-      openOutside: (address) async => outside.add(address),
+    waits = [];
+    gaps = [];
+    pacer = SitePacer(
       now: () => server.now,
-      onSignedOut: () => signedOut++,
-    )..addListener(() => changes++);
+      pause: (wait) {
+        final over = Completer<void>();
+        waits.add((wait, over));
+        return over.future;
+      },
+    );
+    reader = make();
   });
+
+  /// The wait the reader is in before it goes to a page by itself is
+  /// over.
+  Future<void> waited() async {
+    final over = [...gaps];
+    gaps.clear();
+    for (final gap in over) {
+      if (!gap.isActive) continue;
+      server.now = server.now.add(gap.wait);
+      gap.over();
+    }
+    await pumpEventQueue();
+  }
+
+  /// The wait its pacer is in, for a site asked too soon after another
+  /// page of it, is over.
+  Future<void> paused() async {
+    final over = [...waits];
+    waits.clear();
+    for (final (wait, done) in over) {
+      server.now = server.now.add(wait);
+      done.complete();
+    }
+    await pumpEventQueue();
+  }
+
+  /// The waits the reader is in, not called off.
+  List<Duration> waiting() => [
+    for (final gap in gaps)
+      if (gap.isActive) gap.wait,
+  ];
 
   tearDown(() => reader.dispose());
 
@@ -1284,6 +1347,470 @@ void main() {
     });
   });
 
+  group('a list its reader keeps on the site', () {
+    final history = Uri.parse(
+      'https://archiveofourown.org/users/wren/readings',
+    );
+    Uri at(int page) => page == 1
+        ? history
+        : history.replace(queryParameters: {'page': '$page'});
+    Map<String, dynamic> read(int page, int place) =>
+        fic(id: '${7000 + page * 100 + place}', title: 'Read $page.$place');
+
+    /// Three pages: on the first a fic of the hoard (being read) and two
+    /// that are not hoarded, then two on each page.
+    final first = [longWay, read(1, 1), read(1, 2)];
+    final second = [read(2, 1), read(2, 2)];
+    final third = [read(3, 1), read(3, 2)];
+
+    /// Puts [fics] at page [page] of the list, which has [of] pages.
+    void put(int page, List<Map<String, dynamic>> fics, {int of = 3}) {
+      final next = page < of ? at(page + 1) : null;
+      site.put(
+        at(page),
+        ListingPage(
+          site: 'ao3',
+          fics: [for (final fic in fics) Listed(idOf(fic), fic)],
+          next: next,
+          // (As the app has it of a page at that address.)
+          onward: onward(at(page), next),
+          ended: next == null,
+        ),
+      );
+    }
+
+    setUp(() {
+      put(1, first);
+      put(2, second);
+      put(3, third);
+    });
+
+    Future<void> open() async {
+      await reader.open(history);
+      await wait(1);
+    }
+
+    Future<Shelf?> shelfOf(Map<String, dynamic> fic) async =>
+        (await api!.lookup([idOf(fic)])).firstOrNull?.status;
+
+    void expectTurning({required int fics, required int pages}) {
+      final line = reader.line! as TurningLine;
+      expect((line.soFar.fics, line.soFar.pages), (fics, pages));
+    }
+
+    test('goes on by itself only where its reader says so', () async {
+      await open();
+      expect(reader.goesOn, isTrue);
+
+      await reader.hoardAll(Shelf.waiting);
+
+      expect((reader.line! as ListingLine).hoarded, 3);
+      expect((reader.line! as ListingLine).stopped, isNull);
+      expect(waiting(), isEmpty);
+      await wait(Reader.turnGap.inSeconds * 2);
+      expect(site.showing, history);
+      expect(await shelfOf(second.first), isNull);
+    });
+
+    test('a list that is not one goes nowhere by itself, whatever is asked '
+        'for', () async {
+      final more = Uri.parse(
+        'https://archiveofourown.org/works/search?page=2&q=rain',
+      );
+      site.put(_search, listingOf([studyInRain, elsewhere], next: more));
+      await reader.open(_search);
+      await wait(1);
+      expect(reader.goesOn, isFalse);
+
+      await reader.hoardAll(Shelf.waiting, everyPage: true);
+
+      expect((reader.line! as ListingLine).hoarded, 2);
+      expect(waiting(), isEmpty);
+      await wait(Reader.turnGap.inSeconds * 2);
+      expect(site.showing, _search);
+    });
+
+    test('with every page after it: each page is hoarded on the shelf '
+        'chosen, the next is gone to after a while and in its place, and '
+        'the last says all are', () async {
+      await open();
+
+      await reader.hoardAll(Shelf.waiting, everyPage: true);
+
+      // This page first, and what stops it is offered; the next is not
+      // gone to at once.
+      expectTurning(fics: 2, pages: 1);
+      expect(reader.goesOn, isFalse);
+      expect(await shelfOf(first[1]), Shelf.waiting);
+      expect(await shelfOf(first[2]), Shelf.waiting);
+      expect((await kept(longWay)).status, Shelf.reading);
+      expect(site.showing, at(1));
+      expect(waiting(), [Reader.turnGap]);
+      await wait(3);
+      expect(site.showing, at(1));
+
+      await waited();
+      expect(site.showing, at(2));
+      // (In place of the page before: going back does not walk the list.)
+      expect(site.history, [at(2)]);
+      // On its way: still said, with what stops it.
+      expectTurning(fics: 2, pages: 1);
+      await wait(1);
+      expectTurning(fics: 4, pages: 2);
+      expect(await shelfOf(second[0]), Shelf.waiting);
+      expect(await shelfOf(second[1]), Shelf.waiting);
+      // (The catalogue was told what the page says of them.)
+      expect((await kept(second[0])).work.title, 'Read 2.1');
+      expect(site.marks!.keys, {
+        second[0]['siteWorkId'],
+        second[1]['siteWorkId'],
+      });
+
+      await waited();
+      expect(site.showing, at(3));
+      await wait(1);
+      final line = reader.line! as TurnedLine;
+      expect((line.all.fics, line.all.pages), (6, 3));
+      expect(await shelfOf(third[1]), Shelf.waiting);
+      expect(waiting(), isEmpty);
+      expect(reader.goesOn, isFalse);
+      await wait(Reader.turnGap.inSeconds * 2);
+      expect(site.showing, at(3));
+      expect(site.history, [at(3)]);
+    });
+
+    test('no page of it is hoarded before it has loaded', () async {
+      await open();
+      await reader.hoardAll(Shelf.waiting, everyPage: true);
+      site.slow = true;
+
+      await waited();
+      await wait(3);
+
+      expect(site.showing, at(2));
+      expectTurning(fics: 2, pages: 1);
+      expect(await shelfOf(second[0]), isNull);
+
+      site.finish();
+      await wait(1);
+
+      expectTurning(fics: 4, pages: 2);
+      expect(await shelfOf(second[0]), Shelf.waiting);
+    });
+
+    test('“Stop” on a page: the page stays, and says how far the list '
+        'came', () async {
+      await open();
+      await reader.hoardAll(Shelf.waiting, everyPage: true);
+
+      reader.stopTurning();
+
+      final line = reader.line! as ListingLine;
+      expect((line.stopped!.fics, line.stopped!.pages), (2, 1));
+      expect((line.hoarded, line.fics, line.next), (3, 3, true));
+      expect(reader.goesOn, isTrue);
+      await waited();
+      await wait(Reader.turnGap.inSeconds * 2);
+      expect(site.showing, at(1));
+      expect(await shelfOf(second[0]), isNull);
+      // (Said once: the line of the page as it is drawn the next time
+      // does not say it again.)
+      reader.touched();
+      site.want([]);
+      await reader.hoardAll(Shelf.waiting);
+      expect(reader.line, isA<ListingLine>());
+    });
+
+    test('“Stop” while the next page is on its way: that page comes as a '
+        'page like any other, and says where the list stopped', () async {
+      await open();
+      await reader.hoardAll(Shelf.waiting, everyPage: true);
+      site.slow = true;
+      await waited();
+      expect(site.showing, at(2));
+
+      reader.stopTurning();
+      expect(reader.line, isA<LookingLine>());
+      site.finish();
+      await wait(2);
+
+      final line = reader.line! as ListingLine;
+      expect((line.stopped!.fics, line.stopped!.pages), (2, 1));
+      expect((line.hoarded, line.fics), (0, 2));
+      expect(await shelfOf(second[0]), isNull);
+      expect(waiting(), isEmpty);
+    });
+
+    test('“Stop” while a page is being hoarded: what the server was asked '
+        'for is done, and nothing after it', () async {
+      await open();
+      server.holding = Completer();
+      final hoarding = reader.hoardAll(Shelf.waiting, everyPage: true);
+      await pumpEventQueue();
+      expect(reader.line, isA<TurningLine>());
+
+      reader.stopTurning();
+      server.holding!.complete();
+      server.holding = null;
+      await hoarding;
+      await pumpEventQueue();
+
+      final line = reader.line! as ListingLine;
+      expect(line.stopped, isNotNull);
+      expect(line.stopped!.pages, 0);
+      expect(waiting(), isEmpty);
+      await wait(Reader.turnGap.inSeconds * 2);
+      expect(site.showing, at(1));
+    });
+
+    test('the reader going to another list while its next page is on its '
+        'way: that list is not hoarded, and says where the other '
+        'stopped', () async {
+      await open();
+      await reader.hoardAll(Shelf.waiting, everyPage: true);
+      site.slow = true;
+      await waited();
+      site.put(_search, listingOf([studyInRain, elsewhere]));
+
+      await reader.open(_search);
+      site.finish();
+      await wait(2);
+
+      final line = reader.line! as ListingLine;
+      expect((line.stopped!.fics, line.stopped!.pages), (2, 1));
+      expect((line.hoarded, line.fics), (0, 2));
+      expect(await shelfOf(studyInRain), isNull);
+      expect(waiting(), isEmpty);
+    });
+
+    test('the reader going to another list themselves while a page of it '
+        'waits: nothing goes on after, and that list says where the other '
+        'stopped', () async {
+      await open();
+      await reader.hoardAll(Shelf.waiting, everyPage: true);
+      expectTurning(fics: 2, pages: 1);
+      // (A link in the site's own page, pressed.)
+      site
+        ..put(_search, listingOf([studyInRain, elsewhere]))
+        ..leaveFor(_search);
+      expect(waiting(), isEmpty);
+      await wait(2);
+
+      final line = reader.line! as ListingLine;
+      expect((line.stopped!.fics, line.stopped!.pages), (2, 1));
+      expect((line.hoarded, line.fics), (0, 2));
+      await waited();
+      await wait(Reader.turnGap.inSeconds * 2);
+      expect(site.showing, _search);
+      expect(await shelfOf(second[0]), isNull);
+      expect(await shelfOf(studyInRain), isNull);
+      // (Said once.)
+      reader.touched();
+      site.want([]);
+      await reader.hoardAll(Shelf.waiting);
+      expect((reader.line! as ListingLine).stopped, isNull);
+    });
+
+    test('the reader going to a fic themselves while a page of it waits: '
+        'the fic is read as any, nothing goes on after, and the list come '
+        'back to says only what is on it', () async {
+      await open();
+      await reader.hoardAll(Shelf.waiting, everyPage: true);
+      final chapter = ao3Chapter(longWay, 4);
+      // (Its title in the site's own page, pressed.)
+      site
+        ..put(
+          chapter,
+          storyPage(longWay, here: 4),
+          chapter: chapterOf(longWay, 4),
+        )
+        ..leaveFor(chapter);
+      expect(waiting(), isEmpty);
+      await wait(2);
+
+      expect(reader.line, isA<HoardedLine>());
+      expect(reader.chapter?.here, 4);
+      await waited();
+      await wait(Reader.turnGap.inSeconds * 2);
+      expect(site.showing, chapter);
+      expect(await shelfOf(second[0]), isNull);
+
+      site.leaveFor(history);
+      await wait(2);
+      final line = reader.line! as ListingLine;
+      expect((line.hoarded, line.fics), (3, 3));
+      expect(line.stopped, isNull);
+    });
+
+    test('where its next page does not come, it ends there and says '
+        'so', () async {
+      // (The site asks the reader to sign in again: a page that is no
+      // list.)
+      site.pages.remove(at(2));
+      await open();
+      await reader.hoardAll(Shelf.waiting, everyPage: true);
+
+      await waited();
+      await wait(1);
+
+      final line = reader.line! as TurnHaltedLine;
+      expect((line.soFar.fics, line.soFar.pages, line.tooOften), (2, 1, false));
+      expect(waiting(), isEmpty);
+      await wait(3);
+      expect(reader.line, same(line));
+      expect(site.showing, at(2));
+    });
+
+    test('a site saying it is asked too often ends it, and is left alone '
+        'by whatever else would ask it', () async {
+      site.put(at(2), const TooOften());
+      await open();
+      await reader.hoardAll(Shelf.waiting, everyPage: true);
+
+      await waited();
+      await wait(1);
+
+      final line = reader.line! as TurnHaltedLine;
+      expect((line.soFar.fics, line.soFar.pages, line.tooOften), (2, 1, true));
+      expect(pacer.leftAloneUntil('ao3'), isNotNull);
+    });
+
+    test('a site that is being left alone is not asked for the next '
+        'page', () async {
+      await open();
+      await reader.hoardAll(Shelf.waiting, everyPage: true);
+      pacer.tooOften('ao3');
+
+      await waited();
+      await wait(1);
+
+      final line = reader.line! as TurnHaltedLine;
+      expect((line.soFar.pages, line.tooOften), (1, true));
+      expect(site.showing, at(1));
+    });
+
+    test('its next page is asked for no sooner after a page something '
+        'else asked the site for', () async {
+      await open();
+      await reader.hoardAll(Shelf.waiting, everyPage: true);
+      // (A download reads a chapter there while the list waits.)
+      server.now = server.now.add(Reader.turnGap - const Duration(seconds: 1));
+      expect(await pacer.turn('ao3', const Duration(seconds: 3)), isTrue);
+      server.now = server.now.subtract(
+        Reader.turnGap - const Duration(seconds: 1),
+      );
+
+      await waited();
+
+      // Not yet: it waits out the rest of its own gap after that page.
+      expect(site.showing, at(1));
+      expect(waits.map((wait) => wait.$1), [
+        Reader.turnGap - const Duration(seconds: 1),
+      ]);
+      await paused();
+      expect(site.showing, at(2));
+    });
+
+    test('a page of it with no fic on it is passed over, and its last '
+        'page with none ends it', () async {
+      put(2, []);
+      put(3, []);
+      await open();
+      await reader.hoardAll(Shelf.waiting, everyPage: true);
+
+      await waited();
+      await wait(1);
+      expectTurning(fics: 2, pages: 2);
+      await waited();
+      expect(site.showing, at(3));
+      await wait(1);
+
+      final line = reader.line! as TurnedLine;
+      expect((line.all.fics, line.all.pages), (2, 3));
+    });
+
+    test('a page with no fic on it that is not the end of a list is no '
+        'page of it', () async {
+      site.put(at(2), const ListingPage(site: 'ao3', fics: []));
+      await open();
+      await reader.hoardAll(Shelf.waiting, everyPage: true);
+
+      await waited();
+      await wait(1);
+
+      final line = reader.line! as TurnHaltedLine;
+      expect((line.soFar.fics, line.soFar.pages), (2, 1));
+    });
+
+    test('the server not answering ends it, and says so', () async {
+      await open();
+      await reader.hoardAll(Shelf.waiting, everyPage: true);
+      await waited();
+      server.unreachable = true;
+
+      await wait(1);
+
+      expect(reader.line, isA<FailedLine>());
+      expect(waiting(), isEmpty);
+      server.unreachable = false;
+      reader.tryAgain();
+      await wait(2);
+      final line = reader.line! as ListingLine;
+      expect((line.hoarded, line.fics), (0, 2));
+      expect(line.stopped, isNull);
+      await wait(Reader.turnGap.inSeconds * 2);
+      expect(site.showing, at(2));
+    });
+
+    test('its next page is waited for two minutes, and no longer', () async {
+      await open();
+      await reader.hoardAll(Shelf.waiting, everyPage: true);
+      site.slow = true;
+      await waited();
+
+      await wait(Reader.turnWait.inSeconds);
+      expectTurning(fics: 2, pages: 1);
+      await wait(1);
+
+      expect(reader.line, isA<TurnHaltedLine>());
+      expect(waiting(), isEmpty);
+      // The page coming after all is a page like any other: it is not
+      // hoarded, and its line says where the list stopped.
+      site.finish();
+      await wait(2);
+      final line = reader.line! as ListingLine;
+      expect((line.stopped!.fics, line.stopped!.pages), (2, 1));
+      expect((line.hoarded, line.fics), (0, 2));
+      expect(await shelfOf(second[0]), isNull);
+    });
+
+    test('a list that never ended is not followed for ever', () async {
+      // (A thousand pages, as the browser script has it: four here.)
+      expect(Reader.mostTurned, 1000);
+      const most = 4;
+      reader.dispose();
+      reader = make(mostTurned: most);
+      for (var page = 1; page <= most + 1; page++) {
+        put(page, [read(page + 100, 1)], of: most + 5);
+      }
+      await open();
+      await reader.hoardAll(Shelf.waiting, everyPage: true);
+      for (var page = 1; page < most; page++) {
+        expectTurning(fics: page, pages: page);
+        await waited();
+        await wait(1);
+      }
+
+      final line = reader.line! as ListingLine;
+      expect((line.stopped!.fics, line.stopped!.pages), (most, most));
+      expect((line.hoarded, line.fics, line.next), (1, 1, true));
+      expect(site.showing, at(most));
+      expect(waiting(), isEmpty);
+      await wait(Reader.turnGap.inSeconds * 2);
+      expect(site.showing, at(most));
+    });
+  });
+
   test('nothing is said to a screen that has gone', () async {
     final at = ao3Chapter(longWay, 4);
     site.put(at, storyPage(longWay, here: 4), chapter: chapterOf(longWay, 4));
@@ -1393,4 +1920,29 @@ class _Refusing extends MemoryStore {
     if (full) throw Exception('no room');
     await super.write(key, value);
   }
+}
+
+/// A wait that a test ends when it chooses to, unless it was called off.
+class _Wait implements Timer {
+  new(this.wait, this._then);
+
+  final Duration wait;
+  final void Function() _then;
+  var _active = true;
+
+  /// The wait is over.
+  void over() {
+    if (!_active) return;
+    _active = false;
+    _then();
+  }
+
+  @override
+  void cancel() => _active = false;
+
+  @override
+  bool get isActive => _active;
+
+  @override
+  int get tick => 0;
 }

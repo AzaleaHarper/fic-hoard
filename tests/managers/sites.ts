@@ -18,14 +18,18 @@ import { connect, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-/** For each site name, which sample page answers which path. */
-export type Pages = Record<string, Record<string, string>>;
+/** What answers a path: a sample page (its file), or a page made for the address asked for (in its own time). */
+export type Page = string | ((asked: URL) => string | Promise<string>);
+/** For each site name, what answers which path. */
+export type Pages = Record<string, Record<string, Page>>;
 
 export interface Sites {
   /** `host:port` of the proxy to give the browser. */
   proxy: string;
-  /** Every request the stand-ins answered, as `name path`. */
+  /** Every request the stand-ins answered, as `name path` (with what the address asked after the path, if anything). */
   seen: string[];
+  /** When each of those was asked for (`Date.now()`), in the same order. */
+  seenAt: number[];
   /** Names that were asked for and refused: a test that goes elsewhere is found out here. */
   refused: string[];
   close(): void;
@@ -40,17 +44,23 @@ export async function startSites(fixtures: string, pages: Pages): Promise<Sites>
     '-addext', `subjectAltName=${names.map((n) => `DNS:${n}`).join(',')}`, '-keyout', join(dir, 'key.pem'), '-out', join(dir, 'cert.pem')], { stdio: 'ignore' });
 
   const seen: string[] = [];
+  const seenAt: number[] = [];
   const refused: string[] = [];
   const site = createHttps({ key: readFileSync(join(dir, 'key.pem')), cert: readFileSync(join(dir, 'cert.pem')) }, (req, res) => {
     const name = (req.headers.host ?? '').split(':')[0] ?? '';
-    const path = new URL(req.url ?? '/', 'https://x').pathname;
-    const file = pages[name]?.[path];
-    seen.push(`${name} ${path}`);
-    if (!file) {
+    const asked = new URL(req.url ?? '/', `https://${name || 'x'}`);
+    const path = asked.pathname;
+    const page = pages[name]?.[path];
+    seen.push(`${name} ${path}${asked.search}`);
+    seenAt.push(Date.now());
+    if (!page) {
       res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('This page is not one of the sample pages.');
       return;
     }
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(readFileSync(join(fixtures, file)));
+    const answer = (body: string | Buffer) => res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(body);
+    if (typeof page === 'string') answer(readFileSync(join(fixtures, page)));
+    // (A browser that no longer wants the page has closed the connection: nothing is written to it.)
+    else void Promise.resolve(page(asked)).then((body) => { if (!res.destroyed) answer(body); });
   });
   const sitePort = await listening(site);
 
@@ -79,6 +89,7 @@ export async function startSites(fixtures: string, pages: Pages): Promise<Sites>
   return {
     proxy: `127.0.0.1:${proxyPort}`,
     seen,
+    seenAt,
     refused,
     close() {
       site.close();

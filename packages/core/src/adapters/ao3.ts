@@ -69,6 +69,24 @@ export const ao3: SiteAdapter = {
     return to && to.startsWith(`${ORIGIN}/`) ? to : null;
   },
 
+  listEnd(doc) {
+    // The site's own pager (see nextPage) with its "Next" a <span>: nothing to follow.
+    const next = [...doc.querySelectorAll('ol.pagination li.next')].find((li) => !li.closest('.userstuff'));
+    return !!next && !next.querySelector('a[href]');
+  },
+
+  readersList(url) {
+    // /users/<name>/readings (History, and Marked for Later: ?show=to-read) and /users/<name>/bookmarks,
+    // the latter also under one of the reader's names (/users/<name>/pseuds/<pseud>/bookmarks).
+    let u: URL;
+    try {
+      u = new URL(url);
+    } catch {
+      return false;
+    }
+    return u.origin === ORIGIN && u.username === '' && u.password === '' && /^\/users\/[^/]+\/(readings|bookmarks|pseuds\/[^/]+\/bookmarks)\/?$/.test(u.pathname);
+  },
+
   forward(doc, url) {
     let u: URL;
     try {

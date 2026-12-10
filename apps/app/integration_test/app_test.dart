@@ -12,6 +12,7 @@
 // Every step waits for what the app shows next, never for a length of
 // time: `shows` gives up after a while only so that a failure is one.
 
+import 'package:fic_hoard/application/reader/reader.dart';
 import 'package:fic_hoard/domain/reader/reading.dart';
 import 'package:fic_hoard/main.dart' as app;
 import 'package:fic_hoard/presentation/reader/chapter_view.dart';
@@ -476,6 +477,102 @@ void main() {
       await touchPage(tester);
       await shows(tester, find.text('Close reader'));
       expect(find.text('View site page'), findsNothing);
+    },
+    skip: !readsFics,
+  );
+
+  testWidgets(
+    'a list its reader keeps on the site, opened from Import, is gone '
+    'through by itself in the phone’s web view: each page after a while, '
+    'its fics onto the shelf chosen, to the last page; and a list that '
+    'runs into "asked too often" stops there and says how far it came',
+    (tester) async {
+      await app.main();
+      await goTo(tester, 'Account');
+      await downTo(tester, find.text('Import fics'));
+      await press(tester, find.text('Import fics'));
+
+      /// Opens the History of the reader the invented site knows as [name].
+      Future<void> openHistory(String name) async {
+        final box = find.widgetWithText(
+          TextField,
+          'Your name on Archive of Our Own',
+        );
+        await downTo(tester, box);
+        await tester.enterText(box, name);
+        await tester.pump();
+        await downTo(tester, find.text('Open your History'));
+        await press(tester, find.text('Open your History'));
+        // The site's own page, with what the app says of it over it.
+        await shows(tester, find.byType(WebViewWidget));
+        await shows(
+          tester,
+          find.text('0 of the 3 fics on this page are hoarded.'),
+        );
+      }
+
+      Future<void> hoardEveryPage(String shelf) async {
+        await press(tester, find.text('Hoard all 3'));
+        await shows(tester, find.text('Put these 3 fics on which shelf?'));
+        await press(tester, find.text('Every page after this one too'));
+        await press(tester, find.text(shelf));
+      }
+
+      await openHistory('wren');
+      final asked = DateTime.now();
+      await hoardEveryPage('Put on To read');
+
+      // This page first, with the way to stop it; the next one only after
+      // a while, and so on to the last, which says all are hoarded.
+      await shows(
+        tester,
+        find.text('Hoarding every page: 3 new fics from 1 page so far.'),
+      );
+      expect(find.text('Stop'), findsOneWidget);
+      await shows(
+        tester,
+        find.text('Hoarding every page: 6 new fics from 2 pages so far.'),
+      );
+      expect(
+        DateTime.now().difference(asked),
+        greaterThanOrEqualTo(Reader.turnGap),
+      );
+      await shows(
+        tester,
+        find.text('Every page is hoarded: 9 new fics from 3 pages.'),
+        within: const Duration(minutes: 2),
+      );
+      expect(find.text('Stop'), findsNothing);
+
+      // Another reader's list, of other fics: from its second page the
+      // site answers "429 Too Many Requests" in place of the third.
+      await press(tester, find.byTooltip('Open menu'));
+      await press(tester, find.text('Close reader'));
+      await openHistory('halted');
+      await hoardEveryPage('Put on Reading');
+      await shows(
+        tester,
+        find.text(
+          'Stopped after 2 pages: 6 new fics. The site says it is being '
+          'asked too often: go on from the next page in a few minutes.',
+        ),
+        within: const Duration(minutes: 2),
+      );
+      expect(find.text('Stop'), findsNothing);
+      // On the server: the last fic of the first list's last page and of
+      // the second list's second page (as the invented site numbers
+      // them) are on the shelves chosen, and nothing of the page that was
+      // refused is in the hoard.
+      expect(await shelves(['3303', '4203', '4301']), [
+        'to_read',
+        'reading',
+        null,
+      ]);
+
+      // The reader is left as it was found, for whoever opens a fic next.
+      await press(tester, find.byTooltip('Open menu'));
+      await press(tester, find.text('Close reader'));
+      await shows(tester, find.text('Open your History'));
     },
     skip: !readsFics,
   );

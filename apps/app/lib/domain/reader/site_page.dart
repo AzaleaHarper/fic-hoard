@@ -54,6 +54,8 @@ class ListingPage extends SitePage {
     required this.fics,
     this.wanted = const [],
     this.next,
+    this.onward,
+    this.ended = false,
   });
 
   final String site;
@@ -65,6 +67,15 @@ class ListingPage extends SitePage {
 
   /// The next page of the list.
   final Uri? next;
+
+  /// Where the list goes on for the app to go there by itself, once its
+  /// reader has asked for that: [next], on a list a reader keeps on the
+  /// site (see `onward` in story_site.dart). Null on every other list.
+  final Uri? onward;
+
+  /// True where the page says the site's own way to the next page is
+  /// there and leads no further: the last page of a list of several.
+  final bool ended;
 }
 
 class Listed {

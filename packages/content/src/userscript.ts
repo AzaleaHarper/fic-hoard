@@ -1,5 +1,6 @@
 /** Entry point for the userscript build (Tampermonkey, Violentmonkey, and compatible managers). */
 import { start } from './main.ts';
+import { asTurning } from './platform.ts';
 import type { Config, Platform } from './platform.ts';
 
 declare const GM_getValue: (key: string, fallback?: string) => string | undefined;
@@ -12,6 +13,7 @@ declare const GM_xmlhttpRequest: (details: {
 }) => void;
 
 const KEY = 'connection';
+const TURNING = 'turning';
 
 const platform: Platform = {
   async getConfig() {
@@ -48,6 +50,19 @@ const platform: Platform = {
   // The browser's own box: it is not part of the page, and nothing in the page sees what goes into it.
   askCode: async (message) => prompt(message),
   leave: (url) => location.replace(url),
+  // (As the browser's own "stop" does.)
+  stay: () => window.stop(),
+  async getTurning() {
+    try {
+      return asTurning(JSON.parse(GM_getValue(TURNING) ?? 'null'));
+    } catch {
+      return null;
+    }
+  },
+  async setTurning(turning) {
+    if (turning) GM_setValue(TURNING, JSON.stringify(turning));
+    else GM_deleteValue(TURNING);
+  },
 };
 
 void start(platform);

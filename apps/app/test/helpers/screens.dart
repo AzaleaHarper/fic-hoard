@@ -17,6 +17,10 @@ import 'fics.dart';
 import 'pump_app.dart';
 import 'reader_screens.dart';
 
+/// What the shelf question of a list its reader keeps on the site offers
+/// besides the shelves.
+const _everyPage = 'Every page after this one too';
+
 /// Every screen, and how the app comes to show it.
 final screens = <String, Future<void> Function(WidgetTester tester)>{
   'the reader view': showReaderView,
@@ -78,6 +82,40 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
     listing: true,
     seconds: 2,
     presses: ['Hoard the other 3'],
+  ),
+  'the reader, choosing a shelf for a list its reader keeps on the site':
+      (tester) => showReader(
+        tester,
+        history: true,
+        seconds: 2,
+        presses: ['Hoard the other 2', _everyPage],
+      ),
+  'the reader, a list being gone through by itself': (tester) => showReader(
+    tester,
+    history: true,
+    seconds: 2,
+    presses: ['Hoard the other 2', _everyPage, 'Put on To read'],
+  ),
+  'the reader, going through a list stopped': (tester) => showReader(
+    tester,
+    history: true,
+    seconds: 2,
+    presses: ['Hoard the other 2', _everyPage, 'Put on To read', 'Stop'],
+  ),
+  'the reader, a list gone through to its end': (tester) => showReader(
+    tester,
+    history: true,
+    seconds: 2,
+    presses: ['Hoard the other 2', _everyPage, 'Put on To read'],
+    after: 16,
+  ),
+  'the reader, a list whose next page did not come': (tester) => showReader(
+    tester,
+    history: true,
+    historyWithout: {2},
+    seconds: 2,
+    presses: ['Hoard the other 2', _everyPage, 'Put on To read'],
+    after: 8,
   ),
   'the first screen': (tester) => pumpApp(tester, started: false),
   'choosing a server': pumpApp,
@@ -806,6 +844,18 @@ final screenSays = <String, String>{
       '2 of the 5 fics on this page are hoarded.',
   'the reader, choosing a shelf for a list of fics':
       'Put on Waiting until it is finished',
+  'the reader, choosing a shelf for a list its reader keeps on the site':
+      _everyPage,
+  'the reader, a list being gone through by itself':
+      'Hoarding every page: 2 new fics from 1 page so far.',
+  'the reader, going through a list stopped':
+      'Stopped after 1 page: 2 new fics. '
+      '3 of the 3 fics on this page are hoarded.',
+  'the reader, a list gone through to its end':
+      'Every page is hoarded: 6 new fics from 3 pages.',
+  'the reader, a list whose next page did not come':
+      'Stopped after 1 page: 2 new fics. The next page of the list did '
+      'not come: open it again to go on from it.',
   'the first screen': 'Keep track of the fics you are reading.',
   'choosing a server': 'Server address',
   'choosing a server, refused': 'Enter the address first.',

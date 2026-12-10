@@ -51,7 +51,16 @@ API, with a token made on the Account screen. A working example is in
 - **By import:** Account › Import fics takes links pasted or in a file, or a
   Fic Hoard export; and links to the reader's own lists on Archive of Our
   Own (Marked for Later, History, Bookmarks), read a page at a time with
-  "Hoard all".
+  "Hoard all". With "Every page after this one too" ticked where the
+  shelf is chosen, the pages after it are gone through by themselves:
+  each page's fics go on that shelf, and after five seconds the next page
+  is gone to, until the list ends or the reader presses "Stop". Only a
+  list a reader keeps there is gone through like this (their History,
+  Marked for Later, bookmarks), never a fandom's list or a search, and
+  only on to the next page of that same list. A page of it with no fic
+  on it (bookmarks of series only) is passed over. Where the next page
+  does not come (the site asks to wait, or to sign in again), it stops
+  and says how far it came. It stops after a thousand pages in any case.
 - **While searching from the app:** on a phone, Browse searches the sites
   with the catalogue, from the moment it is opened. Each site's own search
   page (newest update first; with nothing typed, Archive of Our Own's
@@ -114,6 +123,14 @@ advertising the site carries. So:
 - What a writer types into a fic (sites allow some HTML there) is never
   taken for part of the page: a list item dressed as "Next chapter", or a
   summary dressed as another fic's entry, is text.
+- The box "Every page after this one too" is ticked only by the reader,
+  like every press. While a list is gone through by itself, the script
+  has to know on the next page that it was on its way there: it keeps
+  the shelf chosen, that page's address and how many fics and pages so
+  far with its userscript manager, where the page's scripts cannot
+  reach, only from the moment one page is left until the next has come,
+  and for two minutes at most. A page that comes later than that, or is
+  not the one it was on its way to, is a page like any other.
 - "Disconnect from Fic Hoard" in the manager's menu stops everything the
   script was doing on the page and removes its marks.
 
@@ -188,6 +205,18 @@ taken from its address, and an answer naming another fic is dropped. A
 can neither run a script nor send a form, whatever the text handed to it
 holds. The app's place in a chapter survives the system putting the app
 away while it is out of sight.
+
+Whether a list is one the app goes through by itself ("Every page after
+this one too") is taken from the page's address as well, never from what
+the page says of itself: a list a reader keeps on Archive of Our Own,
+and on to the next page of the same list only. Five seconds pass on each
+page before the next is asked for, and no page is asked sooner after
+another page of that site than Browse or a download would ask it; a
+site that says it is being asked too often is left alone, and the line
+says so. Nothing is made of a page before it has finished loading. It
+stops when the reader presses "Stop", goes somewhere themselves or
+closes the reader, and when the next page has not come after two
+minutes.
 
 ### Offline reading
 

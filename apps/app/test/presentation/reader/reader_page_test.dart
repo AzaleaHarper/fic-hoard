@@ -4,10 +4,12 @@
 // chapter is drawn by the app's own view.)
 
 import 'dart:async';
+import 'dart:ui' show CheckedState;
 
 import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/reader/reader_settings.dart';
+import 'package:fic_hoard/application/reader/site_pacer.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
@@ -1032,6 +1034,8 @@ void main() {
 
       await press(tester, 'Hoard the other 3');
       expect(find.text('Put these 3 fics on which shelf?'), findsOneWidget);
+      // (A search is a list with no end worth reaching: only this page.)
+      expect(find.text('Every page after this one too'), findsNothing);
       await press(tester, 'Put on Waiting until it is finished');
 
       expect(
@@ -1120,6 +1124,243 @@ void main() {
         findsOneWidget,
       );
       expect((await held_(studyInRain)).status, Shelf.toRead);
+    });
+  });
+
+  group('a list its reader keeps on the site', () {
+    const everyPage = 'Every page after this one too';
+    const turning = 'Hoarding every page: 2 new fics from 1 page so far.';
+
+    setUp(() {
+      // (What waits between its pages goes by the clock the test moves.)
+      phone.pacer = SitePacer(now: () => hoard.now);
+      putHistory(phone.site);
+    });
+
+    Future<void> open(WidgetTester tester) async {
+      await read(tester, historyList);
+      await seconds(tester, 1);
+      expect(
+        find.text('1 of the 3 fics on this page is hoarded.'),
+        findsOneWidget,
+      );
+    }
+
+    /// Asks for the page to be hoarded, and every page after it.
+    Future<void> hoardEveryPage(WidgetTester tester) async {
+      await press(tester, 'Hoard the other 2');
+      await press(tester, everyPage);
+      await press(tester, 'Put on To read');
+    }
+
+    Future<Shelf?> shelfOf(int page, int place) async {
+      final found = await hoard
+          .client(token: await store.read(StoreKey.token))
+          .lookup([idOf(historyFic(page, place))]);
+      return found.firstOrNull?.status;
+    }
+
+    testWidgets('is asked, with the shelf, whether every page after this '
+        'one too: a box to tick, not ticked, told with its state', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await open(tester);
+
+      await press(tester, 'Hoard the other 2');
+
+      expect(find.text('Put these 2 fics on which shelf?'), findsOneWidget);
+      final box = find.widgetWithText(CheckboxListTile, everyPage);
+      expect(tester.widget<CheckboxListTile>(box).value, isFalse);
+      // Over the shelves, as it has to be chosen before one of them is.
+      expect(
+        tester.getBottomLeft(box).dy,
+        lessThanOrEqualTo(tester.getTopLeft(find.text('Put on To read')).dy),
+      );
+      var said = tester.getSemantics(box).getSemanticsData();
+      expect(said.label, everyPage);
+      expect(said.flagsCollection.isChecked, CheckedState.isFalse);
+
+      await press(tester, everyPage);
+
+      expect(tester.widget<CheckboxListTile>(box).value, isTrue);
+      said = tester.getSemantics(box).getSemanticsData();
+      expect(said.flagsCollection.isChecked, CheckedState.isTrue);
+      handle.dispose();
+    });
+
+    testWidgets('not ticked, only this page is hoarded', (tester) async {
+      await open(tester);
+
+      await press(tester, 'Hoard the other 2');
+      await press(tester, 'Put on To read');
+      await seconds(tester, 12);
+
+      expect(
+        find.text('3 of the 3 fics on this page are hoarded.'),
+        findsOneWidget,
+      );
+      expect(phone.site.showing, historyList);
+      expect(await shelfOf(1, 1), Shelf.toRead);
+      expect(await shelfOf(2, 1), isNull);
+    });
+
+    testWidgets('ticked, every page after it is gone to by itself and '
+        'hoarded on that shelf, with the way to stop it on the bar all '
+        'the while; the last page says all are', (tester) async {
+      await open(tester);
+
+      await hoardEveryPage(tester);
+
+      expect(find.text(turning), findsOneWidget);
+      expect(
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Stop')),
+        isA<FilledButton>().having((b) => b.onPressed, 'pressed', isNotNull),
+      );
+      expect(phone.site.showing, historyList);
+      await seconds(tester, 4);
+      expect(phone.site.showing, historyList);
+
+      await seconds(tester, 3);
+      expect(phone.site.showing, historyPage(2));
+      expect(
+        find.text('Hoarding every page: 4 new fics from 2 pages so far.'),
+        findsOneWidget,
+      );
+      expect(find.text('Stop'), findsOneWidget);
+      expect(await shelfOf(2, 2), Shelf.toRead);
+
+      await seconds(tester, 7);
+      expect(phone.site.showing, historyPage(3));
+      expect(
+        find.text('Every page is hoarded: 6 new fics from 3 pages.'),
+        findsOneWidget,
+      );
+      expect(find.text('Stop'), findsNothing);
+      expect(find.byType(FilledButton), findsNothing);
+      expect(await shelfOf(3, 2), Shelf.toRead);
+      expect((await held_(longWay)).status, Shelf.reading);
+    });
+
+    testWidgets('“Stop” stops it: the page stays, the bar says how far it '
+        'came and offers what a list page offers', (tester) async {
+      await open(tester);
+      await hoardEveryPage(tester);
+
+      await press(tester, 'Stop');
+
+      expect(
+        find.text(
+          'Stopped after 1 page: 2 new fics. 3 of the 3 fics on this page '
+          'are hoarded.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Stop'), findsNothing);
+      expect(find.text('Go to next page'), findsOneWidget);
+      await seconds(tester, 12);
+      expect(phone.site.showing, historyList);
+      expect(await shelfOf(2, 1), isNull);
+    });
+
+    testWidgets('“Stop” can be pressed while the server is being asked', (
+      tester,
+    ) async {
+      await open(tester);
+      hoard.holding = Completer();
+      await press(tester, 'Hoard the other 2');
+      await press(tester, everyPage);
+      await tester.tap(find.text('Put on To read'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Hoarding every page…'), findsOneWidget);
+      final stop = find.widgetWithText(FilledButton, 'Stop');
+      expect(tester.widget<FilledButton>(stop).onPressed, isNotNull);
+      await tester.tap(stop);
+      hoard.holding!.complete();
+      hoard.holding = null;
+      await tester.pumpAndSettle();
+
+      expect(find.text('Stop'), findsNothing);
+      expect(find.textContaining('Stopped.'), findsOneWidget);
+      await seconds(tester, 12);
+      expect(phone.site.showing, historyList);
+    });
+
+    testWidgets('where its next page does not come, the bar says so', (
+      tester,
+    ) async {
+      phone.site.pages.remove(historyPage(2));
+      await open(tester);
+      await hoardEveryPage(tester);
+
+      await seconds(tester, 7);
+
+      expect(
+        find.text(
+          'Stopped after 1 page: 2 new fics. The next page of the list '
+          'did not come: open it again to go on from it.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(FilledButton), findsNothing);
+    });
+
+    testWidgets('where the site says it is asked too often, the bar says '
+        'that', (tester) async {
+      phone.site.put(historyPage(2), const TooOften());
+      await open(tester);
+      await hoardEveryPage(tester);
+
+      await seconds(tester, 7);
+
+      expect(
+        find.text(
+          'Stopped after 1 page: 2 new fics. The site says it is being '
+          'asked too often: go on from the next page in a few minutes.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('leaving the reader while it is at it leaves nothing '
+        'waiting', (tester) async {
+      await open(tester);
+      await hoardEveryPage(tester);
+
+      await pressOn(tester, find.byTooltip('Open menu'));
+      await press(tester, 'Close reader');
+      await seconds(tester, 12);
+
+      expect(await shelfOf(2, 1), isNull);
+    });
+
+    testWidgets('with a keyboard the box is reached before the shelves, '
+        'and Space ticks it', (tester) async {
+      await open(tester);
+      await press(tester, 'Hoard the other 2');
+      final box = find.widgetWithText(CheckboxListTile, everyPage);
+      bool onBox() => Focus.of(
+        tester.element(find.descendant(of: box, matching: find.byType(Text))),
+      ).hasPrimaryFocus;
+
+      for (var tabs = 0; tabs < 6 && !onBox(); tabs++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+      }
+      expect(onBox(), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(tester.widget<CheckboxListTile>(box).value, isTrue);
+
+      // The next stop is the first shelf.
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text(turning), findsOneWidget);
+      expect(await shelfOf(1, 1), Shelf.toRead);
     });
   });
 

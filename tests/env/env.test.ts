@@ -2,10 +2,13 @@
 // and that nothing of it is left when it is closed.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { parseHTML } from 'linkedom';
+import { ao3, ofReadersList, onward } from '../../packages/core/src/index.ts';
 import { asked, startHand } from './device.ts';
 import { startHoard } from './hoard.ts';
+import { listedId, listedOnEach, listPages } from './lists.ts';
 import { catalogue, hoarded, sampleFic, seed, seedSample } from './seed.ts';
-import { paragraphs, refusedWords, signInCookie, signInPath, startSites, widePath } from './sites.ts';
+import { haltedList, haltedReader, paragraphs, refusedWords, signInCookie, signInPath, startSites, widePath } from './sites.ts';
 
 test('an environment starts with one account and nothing else, and is gone when closed', async () => {
   const hoard = await startHoard();
@@ -112,6 +115,57 @@ test("the invented fic pages: each site's stand-in gives that site's pages by th
     await sites.close();
   }
   await assert.rejects(fetch(`${sites.origins['archiveofourown.org']}/works/1`));
+});
+
+test('the invented lists a reader keeps on Archive of Our Own are lists as the site draws them: each page leads to the next and the last ends; one reader\'s, of fics of its own, runs into "Retry later"', async () => {
+  const sites = await startSites();
+  try {
+    const origin = sites.origins['archiveofourown.org'];
+    // Read as the app and the browser script read a page there: by the site's adapter, at the site's own address.
+    const read = async (path: string) => {
+      const at = `https://archiveofourown.org${path}`;
+      const answer = await fetch(`${origin}${path}`);
+      const doc = parseHTML(await answer.text()).document as unknown as Document;
+      return { status: answer.status, ids: ao3.parseListing(doc, at).map((work) => work.siteWorkId), onward: onward(ao3, doc, at), end: ao3.listEnd!(doc), ofList: ofReadersList(ao3, doc, at) };
+    };
+    const places = Array.from({ length: listedOnEach }, (_, at) => at + 1);
+    for (const list of ['/users/wren/readings', '/users/wren/bookmarks', '/users/wren/readings?show=to-read']) {
+      const all: string[] = [];
+      let path: string | null = list;
+      for (let page = 1; page <= listPages; page++) {
+        const seen = await read(path!);
+        assert.equal(seen.status, 200, path!);
+        assert.deepEqual(seen.ids, places.map((place) => listedId(page, place)), path!);
+        assert.equal(seen.ofList, true, path!);
+        assert.equal(seen.end, page === listPages, path!);
+        all.push(...seen.ids);
+        // (On to the next page of the same list: Marked for Later stays Marked for Later.)
+        if (page < listPages) assert.equal(seen.onward, `https://archiveofourown.org${list}${list.includes('?') ? '&' : '?'}page=${page + 1}`.replace(/\?(show=[^&]+)&(page=\d+)$/, '?$2&$1'));
+        else assert.equal(seen.onward, null, `${path} is the last`);
+        path = seen.onward && new URL(seen.onward).pathname + new URL(seen.onward).search;
+      }
+      assert.equal(new Set(all).size, listPages * listedOnEach, list);
+    }
+    // After the last page: a page that lists nothing, and is no page of a list.
+    const beyond = await read(`/users/wren/readings?page=${listPages + 1}`);
+    assert.deepEqual([beyond.status, beyond.ids, beyond.ofList], [200, [], false]);
+
+    // The list that does not come to its end: fics of its own, and from its second page the way on leads to what the
+    // site refuses to show.
+    const first = await read(`/users/${haltedReader}/readings`);
+    assert.deepEqual(first.ids, places.map((place) => listedId(1, place, haltedList)));
+    assert.ok(!first.ids.some((id) => id === listedId(1, 1)));
+    const second = await read(new URL(first.onward!).pathname + new URL(first.onward!).search);
+    assert.deepEqual(second.ids, places.map((place) => listedId(2, place, haltedList)));
+    const refusedAt = new URL(second.onward!);
+    assert.equal(refusedAt.pathname, `/users/${haltedReader}/readings`);
+    assert.ok([...refusedAt.searchParams.values()].includes(refusedWords));
+    const refused = await fetch(`${origin}${refusedAt.pathname}${refusedAt.search}`);
+    assert.equal(refused.status, 429);
+    assert.equal(await refused.text(), 'Retry later\n');
+  } finally {
+    await sites.close();
+  }
 });
 
 test('the fic the invented pages are of can be put in the hoard, two chapters read', async () => {
