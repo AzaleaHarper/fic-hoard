@@ -101,17 +101,43 @@ Future<void> gone(WidgetTester tester, Finder what) async {
 }
 
 /// Waits until [what] is on the screen, and presses it.
-Future<void> press(WidgetTester tester, Finder what) async {
+Future<void> press(
+  WidgetTester tester,
+  Finder what, {
+  Duration within = const Duration(seconds: 60),
+}) async {
   await shows(tester, what);
-  await tester.ensureVisible(what.first);
-  await tester.pump();
-  // (While the screen is still moving, as when a keyboard comes up, what
-  // is there may be under something else for a moment: it is pressed once
-  // a press would reach it. If it never is, what a press reaches instead
-  // is said.)
-  final end = DateTime.now().add(const Duration(seconds: 60));
-  while (what.hitTestable().evaluate().isEmpty) {
+  // (While the screen is still moving, what is there may be under
+  // something else for a moment; and a keyboard that comes up after
+  // something was typed leaves what is below it out of sight for good,
+  // whenever it comes: before this looks, or after. So it is scrolled
+  // to each time round, as a reader would, and pressed once a press
+  // would reach it. If it never is, what a press reaches instead is
+  // said, and how much of the screen a keyboard takes.)
+  final end = DateTime.now().add(within);
+  while (true) {
+    if (what.evaluate().isNotEmpty) {
+      await tester.ensureVisible(what.first);
+      await tester.pump();
+      if (what.hitTestable().evaluate().isNotEmpty) break;
+    }
     if (DateTime.now().isAfter(end)) {
+      final taken = _told(() {
+        final view = tester.view;
+        final by = view.devicePixelRatio;
+        return 'Of a screen ${view.physicalSize / by}, a keyboard or the '
+            'like takes ${view.viewInsets.bottom / by} at the bottom.';
+      });
+      // (A list no longer keeps what has gone far enough out of sight.)
+      if (what.evaluate().isEmpty) {
+        fail(
+          'On the screen at first, and no more after '
+          '${within.inSeconds} s: ${_named(what)}\n'
+          '$taken\n'
+          'The screen says: ${_said(tester)}\n'
+          '${_thrown(tester)}',
+        );
+      }
       final reaches = _told(() {
         final at = tester.getCenter(what.first);
         final reached = HitTestResult();
@@ -120,9 +146,10 @@ Future<void> press(WidgetTester tester, Finder what) async {
         return 'A press at $at reaches: ${path.join(' < ')}';
       });
       fail(
-        'On the screen, but under something else after 60 s: '
-        '${_named(what)}\n'
+        'On the screen, but under something else after '
+        '${within.inSeconds} s: ${_named(what)}\n'
         '$reaches\n'
+        '$taken\n'
         'The screen says: ${_said(tester)}\n'
         '${_thrown(tester)}',
       );
