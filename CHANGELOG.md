@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.20.0
+
+What was asked for on 10 December, a whole list brought in from Archive of
+Our Own by itself, and a pass over the app for keyboards and screen readers.
+
+- **Saved searches.** "Save this search" under Browse's box keeps what it
+  asks for (its words, its filters, its order and, on a phone that searches
+  the sites, where it looks) under a name. They are kept with your account:
+  every device you sign in on has them. One press searches it again; the
+  one Browse is showing is marked as chosen.
+- **What is chosen stands out.** A chosen chip or button is drawn in the
+  theme's own green, in light and in dark, so it is plain which one is
+  picked.
+- **A whole list from Archive of Our Own.** Where Import asks for a shelf, a
+  box to tick, "Every page after this one too", goes on through a History,
+  Marked for Later or bookmarks page by page by itself, until the list ends
+  or Stop is pressed. In the app's reader and in the browser script.
+- **"Asked too often".** A site that answers that it is being asked too
+  often (429) is left alone for five minutes by Browse and by downloads, and
+  the browser script says so instead of "open it again".
+- **Downloads.** A fic its site shows fewer chapters of than are said to be
+  posted is no longer read again at every look: an hour later, six hours
+  later, then daily. A forum's next chapter on a page that is not a
+  chapter's is asked for again. Chapters read offline outlive a sign-in the
+  server ended, and are told once their reader signs in again.
+- **Browse's search in the address.** In a browser, reloading, a bookmark
+  or a shared link comes back to the same search.
+- **Languages.** A fic in another language is told to a screen reader as
+  written in it, and its EPUB says its language: every written language
+  Archive of Our Own lists is known by its own name.
+- **Keyboard and screen reader.** Tab goes through one card before the
+  next and comes round on every screen; buttons on a card are named for
+  their fic; what a screen reader is told follows what is drawn; dialogs
+  have names; what the squares at a fic's head mean is said under More, and
+  the squares grow with the print.
+- **Safer.** The web app keeps another site's window from holding on to it,
+  and asks a browser for nothing it never uses; what a build fetches is held
+  to what it was when written down.
+
 ## 0.19.0
 
 From a pass over the app on a real phone, and the rest of what the full
