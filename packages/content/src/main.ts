@@ -131,8 +131,15 @@ export async function start(platform: Platform, doc: Document = document, opts: 
   // (A page of a list its reader keeps on the site with no fic on it, bookmarks of series only, say, is one of its
   // pages all the same.)
   if (!read && !listing.length && !ofReadersList(adapter, doc, url)) {
-    // Here, and this is no page of the list (the site asks to wait, or to sign in again): said, and it ends.
-    if (going) new Panel(doc, opts.open).show(`${stoppedAfter(going)}The next page of the list did not come: open it again to go on from it.`);
+    // Here, and this is no page of the list (the site asks to wait, or to sign in again): said, and it ends. Why it did
+    // not come is said where it is known: by the number the site answered with, never by what the page shows.
+    if (going) {
+      const why =
+        platform.pageStatus() === 429
+          ? 'The site says it is being asked too often: open this page again in a few minutes to go on from it.'
+          : 'The next page of the list did not come: open it again to go on from it.';
+      new Panel(doc, opts.open).show(`${stoppedAfter(going)}${why}`);
+    }
     return; // nothing else on this page for us
   }
 

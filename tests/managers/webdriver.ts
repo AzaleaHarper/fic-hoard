@@ -8,6 +8,8 @@ import { spawn, type ChildProcess } from 'node:child_process';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf';
+/** The same, for a shadow tree. */
+const SHADOW = 'shadow-6066-11e4-a52e-4f735466cecf';
 
 export class Driver {
   private readonly base: string;
@@ -106,6 +108,20 @@ export class Driver {
   async text(selector: string): Promise<string> {
     const el = await this.find(selector);
     return el ? await this.cmd('GET', `/element/${el}/text`) : '';
+  }
+
+  /**
+   * The words a reader sees in a part of the page that is closed to the page's own scripts (a closed shadow tree: the
+   * script's panel, as in use), read from outside the page, as the browser's own tools can: in the first element
+   * matching `inner` in the shadow tree of the first element matching `host` ('' when there is none).
+   */
+  async closedText(host: string, inner: string): Promise<string> {
+    const el = await this.find(host);
+    if (!el) return '';
+    const root = (await this.cmd('GET', `/element/${el}/shadow`)) as Record<string, string>;
+    const found = (await this.cmd('POST', `/shadow/${root[SHADOW]}/elements`, { using: 'css selector', value: inner })) as Record<string, string>[];
+    const first = found[0]?.[ELEMENT];
+    return first ? await this.cmd('GET', `/element/${first}/text`) : '';
   }
 
   /** A real press on an element found earlier. */

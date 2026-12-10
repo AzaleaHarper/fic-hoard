@@ -30,6 +30,24 @@ export interface Platform {
    */
   getTurning(): Promise<Turning | null>;
   setTurning(turning: Turning | null): Promise<void>;
+  /**
+   * What the site answered this page with, by its number (429: it says it is being asked too
+   * often), where the browser tells a page that of itself; null where it does not (Safari, and
+   * Chromium before 109, Firefox before 129).
+   */
+  pageStatus(): number | null;
+}
+
+/** {@link Platform.pageStatus} as a browser tells it: the answer's number is on the page's own entry among its timings. */
+export function statusOfPage(timings: Pick<Performance, 'getEntriesByType'> = performance): number | null {
+  try {
+    const [page] = timings.getEntriesByType('navigation') as (PerformanceEntry & { responseStatus?: unknown })[];
+    const status = page?.responseStatus;
+    // (0 is "not told", as for what another site keeps to itself.)
+    return typeof status === 'number' && status > 0 ? status : null;
+  } catch {
+    return null; // a browser that will not be asked: not told, then
+  }
 }
 
 /** A reader's list being gone through by itself: see `Platform.getTurning`. */

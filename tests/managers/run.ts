@@ -19,7 +19,7 @@ import { createApp } from '../../apps/server/src/app.ts';
 import { openDb } from '../../apps/server/src/db.ts';
 import { listen } from '../../apps/server/src/serve.ts';
 import { makeConnectionCode } from '../../packages/content/src/platform.ts';
-import { listedId, listedOnEach, listPages, readersListPage } from '../env/lists.ts';
+import { listedId, listedOnEach, listPages, readersListPage, retryLaterPage } from '../env/lists.ts';
 import { startSites } from './sites.ts';
 import { Driver, KEY } from './webdriver.ts';
 
@@ -63,6 +63,10 @@ const HISTORY = '/users/wren/readings';
 const SLOW = '/users/slow/readings';
 const SLOW_LIST = 2;
 const SLOW_MS = 8000;
+/** A third reader's, of fics of its own again: its third page the site answers with "asked too often" (429). */
+const HALTED = '/users/halted/readings';
+const HALTED_LIST = 3;
+const HALTED_AT = 3;
 const sites = await startSites(here('../../packages/core/test/fixtures/'), {
   'archiveofourown.org': {
     '/tags/Example/works': 'ao3-listing.html',
@@ -73,6 +77,10 @@ const sites = await startSites(here('../../packages/core/test/fixtures/'), {
       const page = Number(asked.searchParams.get('page') ?? '1');
       if (page > 1) await new Promise((done) => setTimeout(done, SLOW_MS));
       return readersListPage(SLOW, page, { list: SLOW_LIST });
+    },
+    [HALTED]: (asked) => {
+      const page = Number(asked.searchParams.get('page') ?? '1');
+      return page < HALTED_AT ? readersListPage(HALTED, page, { list: HALTED_LIST }) : { status: 429, body: retryLaterPage };
     },
   },
   'www.fanfiction.net': {},
@@ -335,6 +343,35 @@ try {
     const slowShelves = await Promise.all([1, 2].map(async (page) => (await entryOf(`ao3/${listedId(page, 1, SLOW_LIST)}`)).status ?? null));
     check('what was hoarded before "Stop" stays hoarded, and nothing of the page called off is', JSON.stringify(slowShelves) === JSON.stringify(['to_read', null]), slowShelves);
   }
+
+  // --- 8. the next page of such a list is answered with "asked too often": it stops there, and says so ---
+  // (The script knows it by the number the browser tells it the page was answered with. Whether a browser tells that
+  // to a script its manager keeps apart from the page, nothing but a real one can show.)
+  await driver.goto(`${AO3}${HALTED}`);
+  await driver.waitFor('the list that will be refused to be marked', async () => (await driver.js<number>(`return document.querySelectorAll('.fichoard-mark').length`)) >= listedOnEach, 20_000).catch(() => false);
+  check('the panel on the list that will be refused can be reached with the keyboard', await intoPanel(2));
+  await driver.keys(KEY.space);
+  await settle();
+  await driver.keys(KEY.space);
+  await settle();
+  await driver.keys(KEY.tab);
+  await driver.keys(KEY.space);
+  const refusedPage = `${AO3}${HALTED}?page=${HALTED_AT}`;
+  const refusedCame = await driver.waitFor('the page the site refuses', async () => (await driver.url()) === refusedPage, 60_000).catch(() => false);
+  await driver.waitFor('the panel on the page the site refused', () => driver.js<boolean>(`return !!document.querySelector('#fichoard-panel')`), 20_000).catch(() => {});
+  // Longer than a page stays before the next is asked for: had it gone on, it would have asked again by now.
+  await new Promise((done) => setTimeout(done, 7000));
+  await shot('09-list-asked-too-often');
+  const haltedAsked = sites.seen.filter((asked) => asked.startsWith(`archiveofourown.org ${HALTED}`)).map((asked) => asked.split(' ')[1]);
+  check('a list whose next page the site answers with "asked too often" stops at that page', refusedCame && (await driver.url()) === refusedPage, { url: await driver.url(), asked: haltedAsked });
+  check('the page the site refused is asked for once, and nothing after it', JSON.stringify(haltedAsked) === JSON.stringify([HALTED, `${HALTED}?page=2`, `${HALTED}?page=${HALTED_AT}`]), haltedAsked);
+  // (Read from outside the page: the page itself still cannot look inside.)
+  const said = await driver.closedText('#fichoard-panel', '.msg').catch((e) => `(not read: ${String((e as Error).message)})`);
+  check('the panel says the site is being asked too often: under a manager too, the browser tells the script what the page was answered with', said === 'Stopped after 2 pages: 6 new fics. The site says it is being asked too often: open this page again in a few minutes to go on from it.', said);
+  check('the page still cannot look inside the panel', await driver.js<boolean>(`return document.querySelector('#fichoard-panel')?.shadowRoot === null`));
+  const haltedFics = [1, 2].flatMap((page) => Array.from({ length: listedOnEach }, (_, place) => listedId(page, place + 1, HALTED_LIST)));
+  const haltedShelves = await Promise.all(haltedFics.map(async (id) => (await entryOf(`ao3/${id}`)).status ?? null));
+  check('what was hoarded before the site refused stays hoarded', haltedShelves.every((shelf) => shelf === 'to_read'), haltedShelves);
 
   check('the sample pages were served at the sites\' own addresses', sites.seen.some((s) => s.startsWith('archiveofourown.org /tags/')), sites.seen);
 } catch (e) {

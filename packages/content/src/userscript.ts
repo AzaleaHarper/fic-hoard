@@ -1,6 +1,6 @@
 /** Entry point for the userscript build (Tampermonkey, Violentmonkey, and compatible managers). */
 import { start } from './main.ts';
-import { asTurning } from './platform.ts';
+import { asTurning, statusOfPage } from './platform.ts';
 import type { Config, Platform } from './platform.ts';
 
 declare const GM_getValue: (key: string, fallback?: string) => string | undefined;
@@ -52,6 +52,7 @@ const platform: Platform = {
   leave: (url) => location.replace(url),
   // (As the browser's own "stop" does.)
   stay: () => window.stop(),
+  pageStatus: () => statusOfPage(),
   async getTurning() {
     try {
       return asTurning(JSON.parse(GM_getValue(TURNING) ?? 'null'));

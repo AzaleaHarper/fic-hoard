@@ -54,7 +54,12 @@ test.beforeAll(async ({ browser }) => {
   pages = createServer((request, response) => {
     const name = new URL(request.url ?? '/', 'http://x').pathname.slice(1);
     // A list a reader keeps on Archive of Our Own, three pages long ("-bare": that page of it with no fic on it), and the
-    // page the site gives when it is asked too often.
+    // page the site gives when it is asked too often: as "retry-later.html" with nothing but its words to know it by, as
+    // "too-often.html" with the number the site answers it with.
+    if (name === 'too-often.html') {
+      response.writeHead(429, { 'content-type': 'text/html; charset=utf-8', 'retry-after': '300' }).end(retryLaterPage);
+      return;
+    }
     const list = /^readings-([1-9])(-bare)?\.html$/.exec(name);
     const made = name === 'retry-later.html' ? retryLaterPage : list ? readersListPage(HISTORY_PATH, Number(list[1]), { listed: list[2] ? 0 : listedOnEach }) : null;
     if (made !== null) {
@@ -105,6 +110,8 @@ async function inject(pretend: string, connected: boolean | { token: string }, p
       askCode: async () => window.__code ?? null,
       leave: (to) => { window.__left = to; window.__leftAt = Date.now(); },
       stay: () => { window.__stayed += 1; },
+      // (As the script itself reads it: from this browser, of this page.)
+      pageStatus: () => FicHoardContent.statusOfPage(),
       getTurning: async () => window.__turning,
       setTurning: async (kept) => { window.__turning = kept; },
       request: async (method, url, token, body) => {
@@ -115,6 +122,12 @@ async function inject(pretend: string, connected: boolean | { token: string }, p
     }, document, ${pace});
   })()`);
 }
+
+/** What this browser tells the page showing of the answer it came with, read as the script reads it. */
+const answeredWith = async (): Promise<number | null> => {
+  await site.evaluate(CONTENT);
+  return site.evaluate(`FicHoardContent.statusOfPage()`) as Promise<number | null>;
+};
 
 const panel = <T>(body: string): Promise<T | null> =>
   site.evaluate(`(() => { const root = document.querySelector('#fichoard-panel')?.shadowRoot; if (!root) return null; ${body} })()`) as Promise<T | null>;
@@ -558,6 +571,42 @@ test('where the next page of the list should be and is not, that is said, and it
   await inject(historyAt(2), true, turningPace(TURN_MS));
   await quiet();
   expect(await panel<boolean>(`return true;`)).toBeNull();
+});
+
+test('where the site answers the next page with "asked too often", that is what is said: known by the answer\'s number, as the browser tells it', async () => {
+  // The same words on the page as above, answered with 429 this time.
+  await open('too-often.html');
+  expect(await answeredWith()).toBe(429);
+  await inject(historyAt(2), true, turningPace(TURN_MS), { shelf: 'reading', next: historyAt(2), fics: 3, pages: 1, at: Date.now() });
+  await says('Stopped after 1 page: 3 new fics. The site says it is being asked too often: open this page again in a few minutes to go on from it.');
+  expect(await panelText()).not.toContain('did not come');
+  expect(await buttons()).toEqual([]);
+  expect(await kept()).toBeNull();
+  await site.screenshot({ path: `${pictures}listing-turning-asked-too-often.png` });
+
+  // With nothing on its way to it, nothing is said there either.
+  await open('too-often.html');
+  await inject(historyAt(2), true, turningPace(TURN_MS));
+  await quiet();
+  expect(await panel<boolean>(`return true;`)).toBeNull();
+
+  // A page that came as pages do is not taken for it, whatever it shows.
+  await open('retry-later.html');
+  expect(await answeredWith()).toBe(200);
+});
+
+test('a browser that does not tell a page what it was answered with: nothing is known, and nothing is made up', async () => {
+  await open('retry-later.html');
+  await site.evaluate(CONTENT);
+  const told = (entries: string) => site.evaluate(`FicHoardContent.statusOfPage({ getEntriesByType: (kind) => (kind === 'navigation' ? ${entries} : [{ responseStatus: 429 }]) })`);
+  // (Safari's entry has no such thing; 0 is "not told"; a page with no entry of its own.)
+  expect(await told(`[{ name: 'https://archiveofourown.org/users/wren/readings?page=2' }]`)).toBeNull();
+  expect(await told(`[{ responseStatus: 0 }]`)).toBeNull();
+  expect(await told(`[{ responseStatus: '429' }]`)).toBeNull();
+  expect(await told(`[]`)).toBeNull();
+  expect(await site.evaluate(`FicHoardContent.statusOfPage({ getEntriesByType: () => { throw new Error('not here'); } })`)).toBeNull();
+  expect(await told(`[{ responseStatus: 429 }]`)).toBe(429);
+  expect(await told(`[{ responseStatus: 503 }]`)).toBe(503);
 });
 
 test('a list that never ended is not followed for ever: after a thousand pages it stops and says so', async () => {

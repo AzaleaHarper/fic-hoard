@@ -60,7 +60,13 @@ API, with a token made on the Account screen. A working example is in
   only on to the next page of that same list. A page of it with no fic
   on it (bookmarks of series only) is passed over. Where the next page
   does not come (the site asks to wait, or to sign in again), it stops
-  and says how far it came. It stops after a thousand pages in any case.
+  and says how far it came; and that the site says it is being asked too
+  often, where that is what the site answered ("429 Too Many Requests"):
+  known by the answer's number, not by what the page shows, as the
+  phone's web view tells it to the app and the browser tells it to the
+  browser script (Safari tells a page no such thing: there the script
+  says only that the page did not come). It stops after a thousand pages
+  in any case.
 - **While searching from the app:** on a phone, Browse searches the sites
   with the catalogue, from the moment it is opened. Each site's own search
   page (newest update first; with nothing typed, Archive of Our Own's

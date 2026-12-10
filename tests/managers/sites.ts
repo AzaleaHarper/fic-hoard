@@ -18,8 +18,12 @@ import { connect, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-/** What answers a path: a sample page (its file), or a page made for the address asked for (in its own time). */
-export type Page = string | ((asked: URL) => string | Promise<string>);
+/**
+ * What answers a path: a sample page (its file), or a page made for the address asked for (in its own time); for a
+ * page the site refuses, the number it answers with beside the page.
+ */
+export type Page = string | ((asked: URL) => Made | Promise<Made>);
+type Made = string | { status: number; body: string };
 /** For each site name, what answers which path. */
 export type Pages = Record<string, Record<string, Page>>;
 
@@ -57,10 +61,16 @@ export async function startSites(fixtures: string, pages: Pages): Promise<Sites>
       res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('This page is not one of the sample pages.');
       return;
     }
-    const answer = (body: string | Buffer) => res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(body);
+    const answer = (body: string | Buffer, status = 200) => res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }).end(body);
     if (typeof page === 'string') answer(readFileSync(join(fixtures, page)));
     // (A browser that no longer wants the page has closed the connection: nothing is written to it.)
-    else void Promise.resolve(page(asked)).then((body) => { if (!res.destroyed) answer(body); });
+    else {
+      void Promise.resolve(page(asked)).then((made) => {
+        if (res.destroyed) return;
+        if (typeof made === 'string') answer(made);
+        else answer(made.body, made.status);
+      });
+    }
   });
   const sitePort = await listening(site);
 
