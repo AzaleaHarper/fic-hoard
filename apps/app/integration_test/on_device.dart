@@ -14,6 +14,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'asked.dart';
+
 /// Where the test environment's server is, as the device reaches it.
 const server = String.fromEnvironment('TEST_SERVER');
 
@@ -127,57 +129,18 @@ Future<String> fromOutside(String what, String said) async {
   }
 }
 
+/// The environment's reader, asking the server from outside the app.
+const _outside = Outside(
+  server: server,
+  username: username,
+  password: password,
+);
+
 /// What the server holds of the fic AO3 numbers [fic] in the reader's
 /// hoard (the fic the invented pages are of, unless another is named).
 /// Null: it is not in the hoard.
-Future<Map<String, dynamic>?> held([String fic = '1234567']) async {
-  final client = HttpClient();
-  try {
-    Future<Object?> ask(
-      String method,
-      String path, {
-      Object? body,
-      String? token,
-    }) async {
-      final request = await client.openUrl(
-        method,
-        Uri.parse('$server/v1$path'),
-      );
-      request.headers.contentType = ContentType.json;
-      if (token != null) {
-        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
-      }
-      if (body != null) request.write(jsonEncode(body));
-      final answer = await request.close();
-      final text = await utf8.decodeStream(answer);
-      if (answer.statusCode >= 400) {
-        fail('$method $path: ${answer.statusCode} $text');
-      }
-      return text.isEmpty ? null : jsonDecode(text);
-    }
-
-    final session =
-        (await ask(
-              'POST',
-              '/sessions',
-              body: {'username': username, 'password': password},
-            ))!
-            as Map<String, dynamic>;
-    final token = session['token'] as String;
-    final library =
-        (await ask('GET', '/library', token: token))! as Map<String, dynamic>;
-    await ask('DELETE', '/sessions/current', token: token);
-    return (library['entries'] as List<dynamic>)
-        .cast<Map<String, dynamic>>()
-        .where(
-          (entry) =>
-              (entry['work'] as Map<String, dynamic>)['siteWorkId'] == fic,
-        )
-        .singleOrNull;
-  } finally {
-    client.close(force: true);
-  }
-}
+Future<Map<String, dynamic>?> held([String fic = '1234567']) =>
+    _outside.held(fic);
 
 /// Lets [time] pass with the app running. By the clock, on purpose: only
 /// for showing that something does NOT happen, which needs time for it not
@@ -190,17 +153,11 @@ Future<void> letPass(WidgetTester tester, Duration time) async {
 }
 
 /// Waits until the server holds chapter [chapter] as the last one read.
-Future<void> serverHolds(WidgetTester tester, int chapter) async {
-  final end = DateTime.now().add(const Duration(seconds: 60));
-  while (true) {
-    final last = (await held())?['lastChapter'];
-    if (last == chapter) return;
-    if (DateTime.now().isAfter(end)) {
-      fail('The server holds chapter $last as the last read, not $chapter.');
-    }
-    await tester.pump(const Duration(milliseconds: 500));
-  }
-}
+Future<void> serverHolds(WidgetTester tester, int chapter) => _outside.holds(
+  '1234567',
+  chapter,
+  wait: () => tester.pump(const Duration(milliseconds: 500)),
+);
 
 /// Words on the screen, wherever they are written. (As `styleOf`: the same
 /// as `test/helpers/pump_reader.dart`'s.)
