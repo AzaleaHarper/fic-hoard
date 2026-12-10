@@ -911,6 +911,42 @@ void main() {
       await settled();
       expect(downloads.copyOf(id)!.count, 4);
     });
+
+    test('ended (the reader signed out) while it waits to hear whether the '
+        'phone is on Wi-Fi: nothing is downloaded', () async {
+      await keeper.choose(on: true);
+      final heard = Completer<bool>();
+      final ended = ShelfKeeper(
+        store: store,
+        downloads: downloads,
+        onWifi: () => heard.future,
+        now: () => clock,
+      );
+      await ended.load();
+
+      final looked = ended.look([on(Shelf.reading)]);
+      ended.dispose();
+      heard.complete(true);
+      await looked;
+      await settled();
+
+      expect(site.asked, isEmpty);
+    });
+
+    test('ended while it reads what was chosen: nobody is told', () async {
+      await keeper.choose(on: true);
+      final ended = ShelfKeeper(
+        store: store,
+        downloads: downloads,
+        onWifi: () async => wifi,
+      );
+
+      final loaded = ended.load();
+      ended.dispose();
+
+      await loaded;
+      expect(ended.on, isFalse);
+    });
   });
 }
 

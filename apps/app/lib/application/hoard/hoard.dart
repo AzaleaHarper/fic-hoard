@@ -84,7 +84,7 @@ class Hoard extends ChangeNotifier {
   Future<void> load() async {
     _loading = true;
     _puts++;
-    notifyListeners();
+    _changed();
     try {
       _view = HoardView.fromJson(await _store.read(StoreKey.hoardView));
       _asked = _readAsked(await _store.read(StoreKey.asked));
@@ -95,7 +95,7 @@ class Hoard extends ChangeNotifier {
       _problem = e;
     } finally {
       _loading = false;
-      notifyListeners();
+      _changed();
     }
   }
 
@@ -112,13 +112,17 @@ class Hoard extends ChangeNotifier {
       final fetched = await _guarded(_fics.library);
       // Something was done here while the answer was on its way: what is
       // held is newer than what was fetched.
-      if (puts != _puts || _acting || listEquals(fetched, _entries)) {
+      // (Or the hoard was ended meanwhile: there is nobody left to tell.)
+      if (_disposed ||
+          puts != _puts ||
+          _acting ||
+          listEquals(fetched, _entries)) {
         return false;
       }
       _entries = fetched;
       _settle();
       _onChanged?.call();
-      notifyListeners();
+      _changed();
       return true;
     } on ApiFailure {
       return false;
@@ -241,20 +245,20 @@ class Hoard extends ChangeNotifier {
   Future<void> show(HoardView view) async {
     _view = view;
     _settle();
-    notifyListeners();
+    _changed();
     await _store.write(StoreKey.hoardView, view.toJson());
   }
 
   void search(String query) {
     _query = query;
     _settle();
-    notifyListeners();
+    _changed();
   }
 
   /// Does not ask "more like this?" about the fics now in [justFinished].
   Future<void> stopAsking() async {
     _asked = {..._asked, ...justFinished.map((e) => e.key)};
-    notifyListeners();
+    _changed();
     // The newest 500: a list that only grows is not kept for ever.
     final kept = _asked.toList();
     await _store.write(
@@ -386,7 +390,7 @@ class Hoard extends ChangeNotifier {
   void adopt(Entry entry) {
     _put(entry);
     _onChanged?.call();
-    notifyListeners();
+    _changed();
   }
 
   /// What was said about the fic called [key] has been taken back
@@ -395,7 +399,7 @@ class Hoard extends ChangeNotifier {
     final held = _entries?.where((e) => e.key == key).firstOrNull;
     if (held == null) return;
     _put(held.copyWith(signal: null, aspects: const []));
-    notifyListeners();
+    _changed();
   }
 
   Future<bool> _act(Future<void> Function() action) async {
@@ -406,12 +410,26 @@ class Hoard extends ChangeNotifier {
     _puts++;
     try {
       await _guarded(action);
-      _onChanged?.call();
+      if (!_disposed) _onChanged?.call();
       return true;
     } finally {
       _acting = false;
-      notifyListeners();
+      _changed();
     }
+  }
+
+  // Ended (the reader signed out) while the server was still answering:
+  // what it answers is told to nobody.
+  void _changed() {
+    if (!_disposed) notifyListeners();
+  }
+
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 
   Future<T> _guarded<T>(Future<T> Function() ask) async {

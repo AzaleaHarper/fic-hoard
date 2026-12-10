@@ -455,4 +455,71 @@ void main() {
       expect(fresh.entries, isNull);
     });
   });
+
+  group('ended (the reader signed out, the shell is gone) while the server '
+      'is still answering', () {
+    late Hoard ended;
+    late int changes;
+
+    setUp(() async {
+      ended = hoardOf(
+        server.client(token: await store.read(StoreKey.token)),
+        onChanged: () => changes++,
+      );
+      await ended.load();
+      changes = 0;
+    });
+
+    /// What the server says once [asked] has been asked of it, held back
+    /// until the hoard has been ended.
+    Future<T> answeredAfterItEnded<T>(Future<T> Function() asked) async {
+      final answer = server.holding = Completer<void>();
+      final answered = asked();
+      await Future<void>.delayed(Duration.zero);
+      server.holding = null;
+      ended.dispose();
+      answer.complete();
+      return await answered;
+    }
+
+    test('a look for what changed: nothing is taken in, and nobody is '
+        'told', () async {
+      final other = server.client(token: await store.read(StoreKey.token));
+      await other.progress(idOf(longWay), chapter: 5);
+      other.close();
+      final held = ended.entries;
+
+      expect(await answeredAfterItEnded(ended.refresh), isFalse);
+
+      expect(identical(ended.entries, held), isTrue);
+      expect(changes, 0);
+    });
+
+    test('something the reader did: it is done on the server, and nobody '
+        'is told', () async {
+      final entry = ended.toContinue.single;
+
+      expect(await answeredAfterItEnded(() => ended.reach(entry, 3)), isTrue);
+
+      expect(changes, 0);
+      final other = server.client(token: await store.read(StoreKey.token));
+      final kept = (await other.library()).singleWhere(
+        (e) => e.key == entry.key,
+      );
+      other.close();
+      expect(kept.lastChapter, 3);
+    });
+
+    test('the first fetch: nobody is told', () async {
+      final fresh = hoardOf(
+        server.client(token: await store.read(StoreKey.token)),
+        onChanged: () => changes++,
+      );
+      ended = fresh;
+
+      await answeredAfterItEnded(fresh.load);
+
+      expect(changes, 0);
+    });
+  });
 }

@@ -34,7 +34,9 @@ class ShelfKeeper extends ChangeNotifier {
   Set<String> _seen = const {};
 
   Future<void> load() async {
-    _on = await _store.read(StoreKey.keepReading) == 'on';
+    final on = await _store.read(StoreKey.keepReading) == 'on';
+    if (_disposed) return;
+    _on = on;
     notifyListeners();
   }
 
@@ -62,9 +64,19 @@ class ShelfKeeper extends ChangeNotifier {
         setEquals(seen, _seen)) {
       return;
     }
-    if (!await _onWifi()) return;
+    // (Ended while it waited to hear: the reader signed out, and nothing
+    // of theirs is downloaded after that.)
+    if (!await _onWifi() || _disposed) return;
     _looked = now;
     _seen = seen;
     _downloads.keepUpToDate(reading);
+  }
+
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }
