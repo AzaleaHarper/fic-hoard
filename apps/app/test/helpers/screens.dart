@@ -117,6 +117,15 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
     presses: ['Hoard the other 2', _everyPage, 'Put on To read'],
     after: 8,
   ),
+  'the reader, a list whose site says it is being asked too often': (tester) =>
+      showReader(
+        tester,
+        history: true,
+        historyTooOften: {2},
+        seconds: 2,
+        presses: ['Hoard the other 2', _everyPage, 'Put on To read'],
+        after: 8,
+      ),
   'the first screen': (tester) => pumpApp(tester, started: false),
   'choosing a server': pumpApp,
   'choosing a server, refused': (tester) async {
@@ -856,6 +865,9 @@ final screenSays = <String, String>{
   'the reader, a list whose next page did not come':
       'Stopped after 1 page: 2 new fics. The next page of the list did '
       'not come: open it again to go on from it.',
+  'the reader, a list whose site says it is being asked too often':
+      'Stopped after 1 page: 2 new fics. The site says it is being asked '
+      'too often: go on from the next page in a few minutes.',
   'the first screen': 'Keep track of the fics you are reading.',
   'choosing a server': 'Server address',
   'choosing a server, refused': 'Enter the address first.',

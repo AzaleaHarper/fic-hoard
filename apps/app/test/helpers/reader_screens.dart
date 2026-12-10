@@ -182,13 +182,18 @@ final Chapter _chapter = sampleChapter();
 /// with each of [presses] pressed in turn (by its words, or by its name
 /// where it is a picture). With [firstTime], on a phone that has not
 /// read in the reader view before. With [slow], the site's page never
-/// comes to its end, and has nothing on it yet.
+/// comes to its end, and has nothing on it yet. With [history], on a
+/// list its reader keeps on the site, three pages long: a page of it in
+/// [historyWithout] is not there, and at one in [historyTooOften] the site
+/// says it is being asked too often. [after] seconds more go by at the
+/// end.
 Future<void> showReader(
   WidgetTester tester, {
   bool hoarded = true,
   bool listing = false,
   bool history = false,
   Set<int> historyWithout = const {},
+  Set<int> historyTooOften = const {},
   bool signedIn = true,
   int seconds = 1,
   int after = 0,
@@ -219,6 +224,9 @@ Future<void> showReader(
     // A list its reader keeps on the site, three pages long.
     page = historyList;
     putHistory(phone.site, without: historyWithout);
+    for (final asked in historyTooOften) {
+      phone.site.put(historyPage(asked), const TooOften());
+    }
   } else if (listing) {
     page = Uri.parse('https://archiveofourown.org/works/search?q=rain');
     phone.site.put(
