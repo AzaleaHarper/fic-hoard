@@ -3,6 +3,8 @@
 // has no place for is kept as typed; and a fic a site lists is let
 // through as the server would let it through its catalogue.
 
+import 'dart:io';
+
 import 'package:fic_hoard/domain/discover/catalogue.dart';
 import 'package:fic_hoard/domain/discover/filters.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,7 +39,38 @@ Found _fic({
   },
 );
 
+/// One of the server's own lists of what a filter's word stands for on each
+/// site (apps/server/src/discover.ts), read out of its source: the app keeps
+/// a copy of each, to let through on the phone what the server would.
+Map<String, List<String>> _theServers(String list) {
+  final source = File('../server/src/discover.ts').readAsStringSync();
+  final from = source.indexOf(
+    'export const $list: Record<string, string[]> = {',
+  );
+  expect(from, isNot(-1), reason: '$list is not where it was');
+  final rows = source
+      .substring(source.indexOf('\n', from) + 1, source.indexOf('\n};', from))
+      .split('\n');
+  final row = RegExp(r'^\s*(\w+): \[(.*)\],$');
+  final name = RegExp("'([^']*)'");
+  final lists = <String, List<String>>{};
+  for (final written in rows) {
+    final found = row.firstMatch(written);
+    if (found == null) fail('a row of $list that is not read: $written');
+    lists[found[1]!] = [for (final one in name.allMatches(found[2]!)) one[1]!];
+  }
+  return lists;
+}
+
 void main() {
+  test('the ratings and the languages are the server’s own lists, name for '
+      'name', () {
+    expect({
+      for (final rating in Rating.values) rating.name: rating.onSites,
+    }, _theServers('RATINGS'));
+    expect(languageNames, _theServers('LANGUAGES'));
+  });
+
   test('what is chosen is written in one order, whatever order it was '
       'typed in; what the form has no place for is kept', () {
     final chosen = Filters.parse(
