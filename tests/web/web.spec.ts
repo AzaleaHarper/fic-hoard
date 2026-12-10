@@ -712,7 +712,7 @@ for (const [at, title] of [
         const moved = first || el !== marked.lastOn;
         marked.lastOn = el;
         const name = el === null || el === document.body ? '' : (el.getAttribute('aria-label') ?? el.textContent ?? '').trim();
-        return { name, moved, round: !first && el === marked.startedOn };
+        return { name, moved, round: !first && el === marked.startedOn, startIsThere: document.contains(marked.startedOn ?? null) };
       }, first);
 
     // The round starts on the app's name, which is on every screen and stays.
@@ -730,7 +730,7 @@ for (const [at, title] of [
         await takenIn(page);
         if (now.round) break;
         stops.push(now.name);
-        expect(stops.length, `${key} comes round again`).toBeLessThan(200);
+        expect(stops.length, `${key} comes round again (where it started is ${now.startIsThere ? 'still' : 'no longer'} in the page); it went on by: ${stops.slice(-40).join(' | ')}`).toBeLessThan(200);
       }
       expect(stops.length, "there is more than the app's name to stop on").toBeGreaterThan(3);
       expect(
