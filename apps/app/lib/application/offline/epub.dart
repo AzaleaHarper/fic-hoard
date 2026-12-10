@@ -7,11 +7,17 @@ import 'dart:typed_data';
 
 import 'package:fic_hoard/domain/offline/kept_copy.dart';
 import 'package:fic_hoard/domain/reader/chapter.dart';
+import 'package:fic_hoard/domain/work/language.dart';
+import 'package:fic_hoard/domain/work/work.dart';
 
 /// A downloaded fic as an EPUB file (EPUB 2, with its table of contents
 /// as e-readers such as a Kobo read it): a page for the title, and one for
 /// each chapter, written from the chapters as the app draws them. Pictures
 /// are their descriptions: the file asks for nothing from anywhere.
+///
+/// It says what language the fic is written in, where its site said (an
+/// e-reader breaks lines, looks words up and reads out by it); a book has
+/// to say one, and says English where none is known.
 List<int> epubOf(
   KeptCopy copy,
   List<Chapter> chapters, {
@@ -20,6 +26,7 @@ List<int> epubOf(
   final id = 'fichoard-${copy.fic.site}-${copy.fic.siteWorkId}';
   final title = copy.title.isEmpty ? id : copy.title;
   final authors = copy.authors.join(', ');
+  final language = languageTag(Details(copy.meta).language);
   final pages = <(String, String, String)>[]; // file, title, body
   for (final (index, chapter) in chapters.indexed) {
     final named = chapter.parts.isEmpty ? null : chapter.parts.first.title;
@@ -43,7 +50,8 @@ List<int> epubOf(
       '<?xml version="1.0" encoding="utf-8"?>\n'
       '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" '
       '"http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">\n'
-      '<html xmlns="http://www.w3.org/1999/xhtml"><head>'
+      '<html xmlns="http://www.w3.org/1999/xhtml"'
+      '${language == null ? '' : ' xml:lang="$language"'}><head>'
       '<title>${_esc(heading)}</title>'
       '<link rel="stylesheet" type="text/css" href="style.css"/>'
       '</head><body>\n$body</body></html>\n';
@@ -69,7 +77,7 @@ List<int> epubOf(
     opf.write('<dc:creator opf:role="aut">${_esc(author)}</dc:creator>\n');
   }
   opf
-    ..write('<dc:language>en</dc:language>\n')
+    ..write('<dc:language>${language ?? 'en'}</dc:language>\n')
     ..write(
       '<dc:date>${at.toUtc().toIso8601String().substring(0, 10)}</dc:date>\n',
     )

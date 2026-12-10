@@ -96,6 +96,75 @@ void main() {
     expect(files['OEBPS/toc.ncx'], contains('Chapter 1: Arrival'));
   });
 
+  test('the book says what language its fic is written in, as its site '
+      'named it when the fic was downloaded: an e-reader breaks lines, '
+      'looks words up and reads out by it. A fic whose site said none, or '
+      'named what is not known as a language, is a book in English as '
+      'before', () {
+    Map<String, String> book(Map<String, dynamic> meta) => _unzip(
+      epubOf(
+        KeptCopy(
+          fic: copy.fic,
+          title: 'Письма из ниоткуда',
+          authors: copy.authors,
+          chapters: [copy.chapters.first],
+          keptAt: copy.keptAt,
+          meta: meta,
+        ),
+        [
+          chapter(1, const [
+            Paragraph([Words('Шёл дождь.')]),
+          ]),
+        ],
+        at: DateTime.utc(2026, 12, 3),
+      ),
+    );
+    const plainPage = '<html xmlns="http://www.w3.org/1999/xhtml"><head>';
+
+    final russian = book({'language': 'Русский'});
+    expect(
+      russian['OEBPS/content.opf'],
+      contains('<dc:language>ru</dc:language>'),
+    );
+    for (final page in ['OEBPS/title.xhtml', 'OEBPS/c1.xhtml']) {
+      expect(
+        russian[page],
+        contains(
+          '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="ru"><head>',
+        ),
+        reason: page,
+      );
+    }
+    // (FanFiction.Net's name for it; and one written in two countries.)
+    expect(
+      book({'language': 'Russian'})['OEBPS/content.opf'],
+      contains('<dc:language>ru</dc:language>'),
+    );
+    final brazilian = book({'language': 'Português brasileiro'});
+    expect(
+      brazilian['OEBPS/content.opf'],
+      contains('<dc:language>pt-BR</dc:language>'),
+    );
+    expect(brazilian['OEBPS/c1.xhtml'], contains('xml:lang="pt-BR"'));
+
+    for (final unsaid in [
+      <String, dynamic>{},
+      {'language': 'Scandinavian'},
+      {'language': 7},
+    ]) {
+      final files = book(unsaid);
+      expect(
+        files['OEBPS/content.opf'],
+        contains('<dc:language>en</dc:language>'),
+        reason: '$unsaid',
+      );
+      for (final page in ['OEBPS/title.xhtml', 'OEBPS/c1.xhtml']) {
+        expect(files[page], contains(plainPage), reason: '$unsaid, $page');
+        expect(files[page], isNot(contains('xml:lang')), reason: page);
+      }
+    }
+  });
+
   test('what a book file cannot hold at all is left out of it: the control '
       'characters a word processor leaves in pasted text, and half of a '
       'character; a whole character of two halves stays', () {

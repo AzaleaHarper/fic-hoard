@@ -220,7 +220,9 @@ the fic, and told the server when it next answers, with the time it
 happened: the server keeps the newer, so nothing read elsewhere since is
 undone. A download can be saved as an EPUB file (More, **Export as
 EPUB**), written from the kept chapters; its pictures are their
-descriptions.
+descriptions. The file says what language the fic is written in, where
+its site said when it was downloaded (an e-reader breaks lines and looks
+words up by it), and English otherwise.
 
 Signing out takes the downloads off the phone, and with them any reading
 the server has not heard of: where there is something to lose, the app

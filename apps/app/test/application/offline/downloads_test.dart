@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/offline/chapter_fetcher.dart';
@@ -80,7 +81,12 @@ void main() {
   late Downloads downloads;
 
   /// Chapter [n] of the fic, read from [address], leading on to [next].
-  FetchedChapter chapter(int n, {Uri? next, WorkId? of}) => FetchedChapter(
+  FetchedChapter chapter(
+    int n, {
+    Uri? next,
+    WorkId? of,
+    Map<String, dynamic>? said,
+  }) => FetchedChapter(
     answer: 'chapter $n as told',
     chapter: Chapter(
       site: 'ao3',
@@ -93,7 +99,7 @@ void main() {
     ),
     page: StoryPage(
       fic: of ?? id,
-      meta: longWay,
+      meta: said ?? longWay,
       here: n,
       whole: false,
       atEnd: false,
@@ -143,6 +149,19 @@ void main() {
     expect(kept.kept[id]!.count, 3, reason: 'kept on the phone as it goes');
     expect(downloads.running(id), isNull);
     expect(downloads.trouble(id), isNull);
+  });
+
+  test('what the fic’s page said of the fic is kept with its copy, and read '
+      'back with it: the language it is written in among it, which the book '
+      'made of the copy says', () async {
+    site.pages[first()] = chapter(1, said: {...longWay, 'language': 'Русский'});
+    downloads.download(id);
+    await settled();
+
+    final copy = downloads.copyOf(id)!;
+    expect(Details(copy.meta).language, 'Русский');
+    final again = KeptCopy.fromJson(jsonDecode(jsonEncode(copy.toJson())))!;
+    expect(Details(again.meta).language, 'Русский');
   });
 
   test('brought up to date: its last kept chapter is read again (it says '
