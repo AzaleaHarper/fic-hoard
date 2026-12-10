@@ -363,6 +363,43 @@ test('ffn: the phone site, listing page', () => {
   assert.equal(ffn.chapterEnd(page), null);
 });
 
+test("ffn: a fandom's own page on the full site: its fics are of the fandom it names once at the top", () => {
+  const page = doc('ffn-fandom.html');
+  const works = ffn.parseListing(page, 'https://www.fanfiction.net/book/Example-Fandom/?&srt=1&r=10');
+  assert.deepEqual(works.map((w) => [w.siteWorkId, w.title, w.fandoms, w.rating, w.language, w.tags, w.relationships, w.characters, w.complete]), [
+    ['777', 'First Desk Story', ['Example Fandom'], 'T', 'English', ['Romance', 'Hurt/Comfort'], ['Ada E./Bea S.'], ['Ada E.', 'Bea S.', 'Cy O.'], false],
+    ['778', 'Second Desk Story', ['Example Fandom'], 'K', 'Spanish', [], [], [], true],
+  ]);
+  // A page that names no fandom at its top: the arrow drawn in a fic's way to its last chapter names nothing.
+  const url = 'https://www.fanfiction.net/book/Example-Fandom/';
+  const bare = (top: string) => parseHTML(`<html><body>${top}<div class="z-list"><a class="stitle" href="/s/779/1/T">T</a> <a href="/s/779/2/T"><span class="icon-chevron-right xicon-section-arrow"></span></a> by <a href="/u/5/p">p</a><div class="z-indent">S<div class="z-padtop2 xgray">Rated: K - English - Words: 5 - Published: <span data-xutime="1672617600">1/2/2023</span></div></div></div></body></html>`).document as unknown as Document;
+  assert.deepEqual(ffn.parseListing(bare(''), url).map((w) => w.fandoms), [[]]);
+  // Nor one whose section's arrow is followed by nothing, or that follows no section's link.
+  assert.deepEqual(ffn.parseListing(bare('<div><a href="/book/">Books</a><span class="xicon-section-arrow"></span></div>'), url).map((w) => w.fandoms), [[]]);
+  assert.deepEqual(ffn.parseListing(bare('<div><a href="/u/5/p">p</a><span class="xicon-section-arrow"></span>Not One</div>'), url).map((w) => w.fandoms), [[]]);
+  assert.deepEqual(ffn.parseListing(bare('<div><a href="/anime/">Anime/Manga</a><span class="xicon-section-arrow"></span>Example Anime</div>'), url).map((w) => w.fandoms), [['Example Anime']]);
+  assert.equal(ffn.nextPage!(page, 'https://www.fanfiction.net/book/Example-Fandom/?&srt=1&r=10'), 'https://www.fanfiction.net/book/Example-Fandom/?&srt=1&r=10&p=2');
+});
+
+test("ffn: a fandom's own page says what its form narrows it by that is its own: its languages and characters, with their codes", () => {
+  // The full site: `languageid`, `characterid1` (and the same characters again in the other lists).
+  assert.deepEqual(ffn.listChoices!(doc('ffn-fandom.html')), {
+    languages: [{ name: 'English', code: '1' }, { name: 'Español', code: '2' }],
+    characters: [{ name: 'Ada E.', code: '101' }, { name: 'Bea S.', code: '102' }, { name: 'Cy O.', code: '103' }],
+  });
+  // The phone site: `lan`, `c1`.
+  assert.deepEqual(ffn.listChoices!(doc('ffn-m-listing.html')), {
+    languages: [{ name: 'English', code: '1' }, { name: 'Français', code: '3' }],
+    characters: [{ name: 'Ada E.', code: '101' }, { name: 'Bea S.', code: '102' }],
+  });
+  // Only a name with a code: not "All", nor what has no code, a code that is not one, or no name.
+  const odd = parseHTML('<html><body><select name="languageid"><option value="0">Language</option><option value="1">English</option><option>No code</option><option value="12a">Letters after</option><option value="a12">Letters before</option><option value="1234567890123">Too long</option><option value="3"> </option></select></body></html>').document as unknown as Document;
+  assert.deepEqual(ffn.listChoices!(odd), { languages: [{ name: 'English', code: '1' }], characters: [] });
+  // A page without the form has none.
+  assert.equal(ffn.listChoices!(doc('ffn-listing.html')), null);
+  assert.equal(ffn.listChoices!(doc('ffn-m-search.html')), null);
+});
+
 test('ffn: the phone site, a list of more than one fandom (a search, Just In)', () => {
   // Each fic names its fandom first there; a fandom's own page (above) does not.
   const works = ffn.parseListing(doc('ffn-m-search.html'), 'https://m.fanfiction.net/search/?keywords=phone+story&type=story');

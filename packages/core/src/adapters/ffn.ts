@@ -1,4 +1,4 @@
-import type { ChapterRead, FandomListed, PageRead, SiteAdapter, WorkMeta, WorkRef } from '../types.ts';
+import type { ChapterRead, FandomListed, ListChoice, PageRead, SiteAdapter, WorkMeta, WorkRef } from '../types.ts';
 import { absUrl, clean, parseCount, unixToIsoDate, prose } from '../util.ts';
 
 const HOSTS = /(^|\.)fanfiction\.net$/;
@@ -293,6 +293,32 @@ function mobileWork(doc: Document, url: string, p: { id: string; chapter: number
   return { work, chapterIndex: p.chapter, entireWork: false };
 }
 
+/** The site's sections of fandoms (`/cartoon/`, a list of its fandoms), a fandom's own list of fics in one (`/cartoon/Owl-House/`). */
+const SECTIONS = 'anime|book|cartoon|comic|game|misc|movie|play|tv';
+
+/**
+ * The fandom a fandom's own list on the full site is of, as it names it once at the top, after its
+ * section's link and an arrow ("Cartoons > Owl House"): its fics name none. Empty on a page that
+ * names none. (The same arrow drawn in a fic's way to its last chapter is inside that link.)
+ */
+function ownFandom(doc: Document): string {
+  const arrow = SECTIONS.split('|')
+    .map((section) => `a[href="/${section}/"] + span.xicon-section-arrow`)
+    .join(', ');
+  return clean(doc.querySelector(arrow)?.nextSibling?.textContent);
+}
+
+/** The choices of one of the form's lists, named one way on the full site and another on the phone site: all but "All". */
+function choicesIn(doc: Document, full: string, phone: string): ListChoice[] {
+  const out: ListChoice[] = [];
+  for (const option of doc.querySelectorAll(`select[name="${full}"] option[value], select[name="${phone}"] option[value]`)) {
+    const code = option.getAttribute('value')!;
+    const name = clean(option.textContent);
+    if (/^[1-9]\d{0,11}$/.test(code) && name) out.push({ name, code });
+  }
+  return out;
+}
+
 function mobileRows(doc: Document): { row: Element; link: Element }[] {
   const out: { row: Element; link: Element }[] = [];
   for (const row of doc.querySelectorAll('#content div.bs')) {
@@ -387,7 +413,7 @@ export const ffn: SiteAdapter = {
 
   parseFandomIndex(doc, url) {
     // A section's page (`/cartoon/`, `/book/`, ...): every fandom in it, a link to its own list.
-    const section = /^\/(anime|book|cartoon|comic|game|misc|movie|play|tv)\/$/.exec(new URL(url).pathname)?.[1];
+    const section = new RegExp(`^/(${SECTIONS})/$`).exec(new URL(url).pathname)?.[1];
     if (!section) return [];
     const out: FandomListed[] = [];
     for (const a of doc.querySelectorAll(`#list_output a[href^="/${section}/"]`)) {
@@ -399,6 +425,15 @@ export const ffn: SiteAdapter = {
       if (name && !name.endsWith('...')) out.push({ name, url: `https://www.fanfiction.net${new URL(to).pathname}` });
     }
     return out;
+  },
+
+  listChoices(doc) {
+    // A fandom's page has a form to narrow its list by (shown on a press), with the languages its
+    // fics are in and its characters, each with the code its address takes (`lan=1`, `c1=176858`).
+    // Its genres, ratings, lengths and states are the same for every fandom.
+    const characters = choicesIn(doc, 'characterid1', 'c1');
+    const languages = choicesIn(doc, 'languageid', 'lan');
+    return characters.length || languages.length ? { languages, characters } : null;
   },
 
   nextPage(doc, url) {
@@ -417,6 +452,8 @@ export const ffn: SiteAdapter = {
 
   parseListing(doc, url): WorkMeta[] {
     const out: WorkMeta[] = [];
+    // A fandom's own list names its fandom once, not on each fic.
+    const own = ownFandom(doc);
     for (const row of doc.querySelectorAll('div.z-list')) {
       const link = row.querySelector('a.stitle');
       const p = parseUrl(absUrl(link?.getAttribute('href'), url) ?? '');
@@ -424,12 +461,14 @@ export const ffn: SiteAdapter = {
       if (!link || !p || !infoRoot) continue;
       const a = row.querySelector('a[href^="/u/"]');
       // Listing info lines start with the fandom on favourites / community pages
-      // ("Harry Potter - Rated: T - ..."); on a fandom's own page they start at "Rated:".
+      // ("Harry Potter - Rated: T - ..."); on a fandom's own page they start at "Rated:", and the
+      // page names its fandom once.
       const text = clean(infoRoot.textContent);
       const lead = /^(.*?) - Rated:/.exec(text);
       // "Crossover - X & Y" names two; without that word the whole lead is one name ("Rizzoli & Isles").
       const crossover = lead ? /^Crossover - (.*)$/.exec(lead[1]!) : null;
-      const fandoms = crossover ? crossover[1]!.split(' & ').map(clean).filter(Boolean) : lead && clean(lead[1]) ? [clean(lead[1])] : [];
+      // (The text is clean already: no part of it is empty.)
+      const fandoms = crossover ? crossover[1]!.split(' & ').map(clean) : lead && clean(lead[1]) ? [clean(lead[1])] : own ? [own] : [];
       const title = titleOf(link);
       if (!title) continue;
       const work = build(p.id, title, a ? { name: clean(a.textContent), url: absUrl(a.getAttribute('href'), url) } : null, fandoms, infoRoot);

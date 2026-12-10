@@ -293,6 +293,77 @@ void main() {
       expect(before.onward, Uri.parse(fourth));
       expect(before.ended, isFalse);
     });
+
+    test('says what its own form narrows it by, each choice a name with a '
+        'code: what is not is left out', () {
+      final page =
+          _read({
+                ...listing(),
+                'choices': {
+                  'languages': [
+                    {'name': 'English', 'code': '1'},
+                    {'name': 'Español', 'code': '2'},
+                  ],
+                  'characters': [
+                    {'name': 'Luz N.', 'code': '176858'},
+                    {'name': 'Amity B.', 'code': '176860'},
+                    {'name': 'No code', 'code': ''},
+                    {'name': 'Zero', 'code': '0'},
+                    {'name': 'Words', 'code': '12a'},
+                    {'name': 'Too long a code', 'code': '1234567890123'},
+                    {'name': '', 'code': '5'},
+                    {'name': 'x' * 101, 'code': '6'},
+                    {'name': 'y' * 100, 'code': '8'},
+                    {'name': 'Code a number', 'code': 7},
+                    'Eda',
+                    null,
+                  ],
+                },
+              }, at: _search)!
+              as ListingPage;
+
+      expect(page.choices.languages, {'English': '1', 'Español': '2'});
+      expect(page.choices.characters, {
+        'Luz N.': '176858',
+        'Amity B.': '176860',
+        'y' * 100: '8',
+      });
+      // Five thousand of each at most: the first.
+      final many =
+          _read({
+                ...listing(),
+                'choices': {
+                  'characters': [
+                    for (var at = 1; at <= 5001; at++)
+                      {'name': 'Someone $at', 'code': '$at'},
+                  ],
+                },
+              }, at: _search)!
+              as ListingPage;
+      expect(many.choices.characters, hasLength(5000));
+      expect(many.choices.characters.keys.last, 'Someone 5000');
+      // What a page's form offers is kept on the device as it was said.
+      expect(
+        ListChoices.fromJson(jsonDecode(jsonEncode(page.choices.toJson())))
+            .characters,
+        page.choices.characters,
+      );
+
+      // A page without a form, or with one that is not a form, offers none.
+      for (final none in [
+        null,
+        'a form',
+        <Object?>[],
+        {'languages': 'English'},
+      ]) {
+        final read = _read({...listing(), 'choices': none}, at: _search)!;
+        expect((read as ListingPage).choices.isEmpty, isTrue, reason: '$none');
+      }
+      expect(
+        (_read(listing(), at: _search)! as ListingPage).choices.isEmpty,
+        isTrue,
+      );
+    });
   });
 
   group('any other page', () {

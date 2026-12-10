@@ -89,8 +89,9 @@ export function makePageReader(doc: Document) {
         seenAs = url;
       }
       if (seen.kind === 'story') return JSON.stringify({ kind: 'story', site: seen.adapter.site, work: seen.work, here: seen.here, whole: seen.whole, end: endOnScreen(seen.adapter), at: through(textOf(seen, url), view) });
-      // (`end`: the site's own way to the next page is there, and leads no further.)
-      if (seen.kind === 'listing') return JSON.stringify({ kind: 'listing', site: seen.adapter.site, works: seen.works, wanted: wanted.splice(0), next: seen.adapter.nextPage?.(doc, url) ?? null, end: seen.adapter.listEnd?.(doc) === true });
+      // (`end`: the site's own way to the next page is there, and leads no further. `choices`: what the
+      // page's own form narrows it by that is the list's own, with the codes its address takes.)
+      if (seen.kind === 'listing') return JSON.stringify({ kind: 'listing', site: seen.adapter.site, works: seen.works, wanted: wanted.splice(0), next: seen.adapter.nextPage?.(doc, url) ?? null, end: seen.adapter.listEnd?.(doc) === true, choices: seen.adapter.listChoices?.(doc) ?? null });
       // A site's list of its fandoms: each one's name, and where its fics are listed.
       if (seen.kind === 'fandoms') return JSON.stringify({ kind: 'fandoms', site: seen.adapter.site, fandoms: seen.fandoms });
       // `fic` says the address is a fic's even though no fic could be read: the site is asking something first.

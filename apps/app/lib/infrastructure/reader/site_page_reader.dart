@@ -102,6 +102,7 @@ ListingPage _listing(Map<String, dynamic> said, String site, Uri address) {
     // where the page is, never from what the page says of itself.)
     onward: onward(address, next),
     ended: next == null && said['end'] == true,
+    choices: ListChoices.fromJson(said['choices']),
   );
 }
 

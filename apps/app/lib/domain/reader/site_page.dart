@@ -56,6 +56,7 @@ class ListingPage extends SitePage {
     this.next,
     this.onward,
     this.ended = false,
+    this.choices = const ListChoices(),
   });
 
   final String site;
@@ -76,6 +77,60 @@ class ListingPage extends SitePage {
   /// True where the page says the site's own way to the next page is
   /// there and leads no further: the last page of a list of several.
   final bool ended;
+
+  /// What the page's own form narrows the list by that is the list's own
+  /// (FanFiction.Net's fandom page: its languages and characters).
+  final ListChoices choices;
+}
+
+/// What a list's own form narrows it by that is the list's own, each by its
+/// name there with the code its address takes (FanFiction.Net's fandom
+/// page: the languages its fics are in, `lan=2` for "Español", and its
+/// characters, `c1=176858` for "Luz N.").
+class ListChoices {
+  const new({this.languages = const {}, this.characters = const {}});
+
+  /// Read from what a page said of its form, or from what [toJson] wrote:
+  /// what is not a name with a code is left out.
+  factory fromJson(Object? json) {
+    Map<String, String> each(Object? said) => {
+      if (said is List<dynamic>)
+        for (final choice in said.take(mostChoices))
+          if (choice case {'name': final String name, 'code': final String code}
+              when name.isNotEmpty &&
+                  name.length <= 100 &&
+                  _code.hasMatch(code))
+            name: code,
+    };
+    return json is Map<String, dynamic>
+        ? ListChoices(
+            languages: each(json['languages']),
+            characters: each(json['characters']),
+          )
+        : const ListChoices();
+  }
+
+  /// The most of each taken from a page (a fandom's characters are some
+  /// hundreds at most).
+  static const mostChoices = 5000;
+
+  static final _code = RegExp(r'^[1-9]\d{0,11}$');
+
+  final Map<String, String> languages;
+  final Map<String, String> characters;
+
+  bool get isEmpty => languages.isEmpty && characters.isEmpty;
+
+  Map<String, Object?> toJson() => {
+    'languages': [
+      for (final MapEntry(:key, :value) in languages.entries)
+        {'name': key, 'code': value},
+    ],
+    'characters': [
+      for (final MapEntry(:key, :value) in characters.entries)
+        {'name': key, 'code': value},
+    ],
+  };
 }
 
 class Listed {

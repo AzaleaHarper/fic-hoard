@@ -75,6 +75,21 @@ export interface FandomListed {
   url: string;
 }
 
+/** One of what a list can be narrowed to in the site's own form: its name there, and the code its address takes. */
+export interface ListChoice {
+  name: string;
+  code: string;
+}
+
+/**
+ * What a list page's own form narrows it by that is the list's own (FanFiction.Net's fandom page:
+ * the languages its fics are in and its characters), each with the code its address takes.
+ */
+export interface ListChoices {
+  languages: ListChoice[];
+  characters: ListChoice[];
+}
+
 /** Result of reading a page the user is looking at. */
 export interface PageRead {
   work: WorkMeta;
@@ -155,6 +170,11 @@ export interface SiteAdapter {
   parseWorkPage(doc: Document, url: string): PageRead | null;
   /** Read every work shown on a listing page (search, tag, bookmarks, history). */
   parseListing(doc: Document, url: string): WorkMeta[];
+  /**
+   * What the list page's own form narrows it by that is the list's own, where it has such a form
+   * (FanFiction.Net's fandom page: its languages and characters). Null on any other page.
+   */
+  listChoices?(doc: Document): ListChoices | null;
   /**
    * A site's list of its fandoms, where it has one (FanFiction.Net's "Cartoons", "Books", ...):
    * each fandom's full name and the address of its own list of fics. Empty on any other page.
