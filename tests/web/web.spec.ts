@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { reader } from '../env/hoard.ts';
 import { seed, seedSample } from '../env/seed.ts';
-import { button, expect, expectKeyboardIn, heard, listenIn, password, place, pressInto, said, showWhole, signIn, takenIn, test, toldToScreenReaders, typeInto, typeKeysInto } from './served.ts';
+import { button, expect, expectKeyboardIn, heard, holds, listenIn, password, place, pressInto, said, showWhole, signIn, takenIn, test, toldToScreenReaders, typeInto, typeKeysInto } from './served.ts';
 
 const fic = 'https://archiveofourown.org/works/555';
 
@@ -192,6 +192,88 @@ test("the browser's back and forward buttons move between the places", async ({ 
   await page.goForward();
   await expect(button(page, 'Sign out')).toBeVisible();
   await expect(page).toHaveURL(`${hoard.origin}/account`);
+});
+
+test('a search on Browse is part of the address: a link to it opens that search, for someone not signed in once they are, and loading the page again keeps it', async ({ page, hoard }) => {
+  await seed(hoard);
+  const address = `${hoard.origin}/discover/browse?q=whitby&sort=title`;
+  await page.goto(address);
+  await signIn(page);
+
+  const shows = async () => {
+    await expect(said(page, '1 unhoarded fic')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'A Scandal in Whitby' })).toBeVisible();
+    await expect(said(page, 'Title, A to Z')).toBeVisible();
+    await expect(page).toHaveURL(address);
+    await holds(page, 'Search the catalogue', 'whitby');
+    // (Looking into the box asked for nothing else.)
+    await expect(page).toHaveURL(address);
+  };
+  await shows();
+
+  await page.reload();
+
+  await shows();
+});
+
+test('a search typed on Browse is in the address once the typing stops, in place of the address before it: the keyboard stays in the box, and Back leaves Browse as it did', async ({ page, hoard }) => {
+  await seed(hoard);
+  await page.goto(hoard.origin);
+  await signIn(page);
+  await place(page, 'Discover').click();
+  await expect(page).toHaveURL(`${hoard.origin}/discover`);
+  await page.getByRole('checkbox', { name: 'Browse', exact: true }).click();
+  await expect(page).toHaveURL(`${hoard.origin}/discover/browse`);
+  await expect(said(page, '5 unhoarded fics')).toBeVisible();
+  const steps = await page.evaluate(() => history.length);
+
+  await typeKeysInto(page, 'Search the catalogue', 'whit');
+  await expect(page).toHaveURL(`${hoard.origin}/discover/browse?q=whit`);
+  // (Typed on, with no press on the box in between: the address changing took the keyboard nowhere.)
+  await page.keyboard.type('by');
+
+  await expect(page.getByLabel('Search the catalogue')).toHaveValue('whitby');
+  await expect(page).toHaveURL(`${hoard.origin}/discover/browse?q=whitby`);
+  await expect(said(page, '1 unhoarded fic')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'A Scandal in Whitby' })).toBeVisible();
+  expect(await page.evaluate(() => history.length)).toBe(steps);
+
+  await page.goBack();
+  await expect(page).toHaveURL(`${hoard.origin}/discover`);
+  await expect(page.getByLabel('Search the catalogue')).toHaveCount(0);
+
+  await page.goForward();
+  await expect(page).toHaveURL(`${hoard.origin}/discover/browse?q=whitby`);
+  await expect(page.getByRole('link', { name: 'A Scandal in Whitby' })).toBeVisible();
+  await holds(page, 'Search the catalogue', 'whitby');
+});
+
+test("the browser's Back to an address that says an earlier search shows that search", async ({ page, hoard }) => {
+  await seed(hoard);
+  await page.goto(`${hoard.origin}/discover/browse?q=whitby`);
+  await signIn(page);
+  await expect(page.getByRole('link', { name: 'A Scandal in Whitby' })).toBeVisible();
+  // Away to another place and back: Browse is where it was left, and so is its address.
+  await place(page, 'Hoard').click();
+  await expect(page).toHaveURL(`${hoard.origin}/hoard`);
+  await place(page, 'Discover').click();
+  await expect(page).toHaveURL(`${hoard.origin}/discover/browse?q=whitby`);
+  // Another search, typed over the first.
+  await pressInto(page, 'Search the catalogue');
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type('ember');
+  await expect(page).toHaveURL(`${hoard.origin}/discover/browse?q=ember`);
+  await expect(page.getByRole('link', { name: 'Ember Island Summers' })).toBeVisible();
+
+  await page.goBack();
+  await expect(page).toHaveURL(`${hoard.origin}/hoard`);
+  await page.goBack();
+
+  await expect(page).toHaveURL(`${hoard.origin}/discover/browse?q=whitby`);
+  await expect(page.getByRole('link', { name: 'A Scandal in Whitby' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ember Island Summers' })).toHaveCount(0);
+  await holds(page, 'Search the catalogue', 'whitby');
+  await expect(page).toHaveURL(`${hoard.origin}/discover/browse?q=whitby`);
 });
 
 test('"Download my data" hands the browser a file of everything kept about the reader', async ({ page, hoard }) => {

@@ -109,6 +109,17 @@ export async function pressInto(page: Page, label: string): Promise<void> {
 }
 
 /**
+ * Checks that the field called `label` holds `text`, by pressing into it: what the app itself put
+ * into a field (not what was typed there) is in the page only once the field has had the keyboard.
+ * Until then the framework's engine leaves the page's own box empty, which is what a screen reader
+ * is told too (flutter/flutter#194548, open as of Flutter 3.50).
+ */
+export async function holds(page: Page, label: string, text: string): Promise<void> {
+  await pressInto(page, label);
+  await expect(page.getByLabel(label, { exact: true })).toHaveValue(text);
+}
+
+/**
  * Types into the field called `label` key by key, as a keyboard does: every key goes through the
  * app, which may have another use for it. Waits until a field on the page holds what was typed.
  */

@@ -34,6 +34,14 @@ tap; things done rarely are one level in, grouped with their own kind.
 Navigation: Home, Discover, Hoard and Account are the only destinations. On a phone
 they sit at the bottom, under the thumb; on a wide screen, in the header.
 Each has its own address, so the browser's Back button and bookmarks work.
+A search on Browse is part of Browse's address (its words, its filters and
+its order): loading the page again, a bookmark, and a link given to someone
+else on the same server all come back to that search. It is written in
+place of the address before it, so typing adds no step for Back: Back
+leaves Browse as it always did, and returns to an earlier search only where
+the reader went somewhere else between the two. The Hoard's search is not
+in its address: the hoard is searched on the device and its words are never
+sent to the server, and an address is, each time its page is loaded.
 
 ## Words
 
@@ -197,7 +205,9 @@ and answers these, screen by screen:
   reader still where they were?
 - How many fics fit on one phone screen? Is every line on a card earning
   its place?
-- Do Back, reload and a shared link do what a person would expect?
+- Do Back, reload and a shared link do what a person would expect? Is what
+  a screen was asked for still there after a reload, and did typing it add
+  a step for Back?
 
 **Does it hold together?**
 - Phone and desktop, light and dark: same names, same order, nothing cut

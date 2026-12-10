@@ -64,6 +64,10 @@ class FakeHoard {
   /// it does with an answer that arrives late.
   Completer<void>? holding;
 
+  /// Every search of the catalogue this server worked out an answer to,
+  /// in the order they came: the words and filters of each, as one line.
+  final searches = <String>[];
+
   final _users = <String, _User>{};
   final _tokens = <String, _Token>{};
   final _invites = <_Invite>[];
@@ -1365,6 +1369,7 @@ class _FakeApi implements HoardApi {
     int limit = 20,
     int offset = 0,
   }) => _answer(() {
+    _at.searches.add(query.asked);
     final hoard = _hoard;
     final chosen = query.chosen;
     final catalogue = _at._catalogue;

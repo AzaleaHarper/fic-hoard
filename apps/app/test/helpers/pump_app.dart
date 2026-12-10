@@ -17,6 +17,7 @@ import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/section.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fake_hoard.dart';
@@ -153,6 +154,16 @@ Future<Session> pumpApp(
   await tester.pumpAndSettle();
   return session;
 }
+
+/// The address the app is at: what a browser shows for it.
+String addressOf(WidgetTester tester) =>
+    '${_router(tester).routerDelegate.currentConfiguration.uri}';
+
+/// Sends the app to [address], as a link to it pressed somewhere does.
+void goTo(WidgetTester tester, String address) => _router(tester).go(address);
+
+GoRouter _router(WidgetTester tester) =>
+    GoRouter.of(tester.element(find.byType(Navigator).first));
 
 /// Types [text] into the box labelled [label].
 Future<void> typeInto(WidgetTester tester, String label, String text) async {

@@ -8,6 +8,7 @@ import 'package:fic_hoard/domain/discover/filters.dart';
 import 'package:fic_hoard/domain/discover/on_the_sites.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
+import 'package:fic_hoard/presentation/discover/browse_address.dart';
 import 'package:fic_hoard/presentation/discover/browse_filters.dart';
 import 'package:fic_hoard/presentation/discover/found_card.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
@@ -68,6 +69,9 @@ class _DiscoverPageState extends State<DiscoverPage> {
   int? _before;
   bool _anew = false;
 
+  // What keeps this screen's search and its address saying the same.
+  final _both = SearchAndAddress();
+
   @override
   void initState() {
     super.initState();
@@ -94,6 +98,44 @@ class _DiscoverPageState extends State<DiscoverPage> {
     if (_route.currentConfiguration.uri.path == widget.view.path) {
       unawaited(_discover.visit(widget.view));
     }
+    _keepInAddress();
+  }
+
+  // What Browse is asked for is part of its address: a reload, a bookmark
+  // and a link someone shares come back to the search. The two are made
+  // to say the same whenever either changes, and when the screen is come
+  // to: an address that says a search is then the search to show.
+  //
+  // (A moment later: this is said while the address is changing, or the
+  // search is. And before a visit asks the server for anything: a search
+  // come to by its address is the first thing fetched, not the second.)
+  void _keepInAddress() {
+    if (widget.view != DiscoverView.browse) return;
+    scheduleMicrotask(() {
+      if (!mounted) return;
+      final here = _route.currentConfiguration.uri;
+      if (here.path != widget.view.path) return;
+      switch (_both.settle(
+        address: searchAskedBy(here),
+        search: _discover.query,
+      )) {
+        // A search asked for from outside (the browser's Back to an
+        // earlier one, a link): the one to show.
+        case (Settle.show, final search):
+          _search.text = search.q;
+          unawaited(_discover.ask(search));
+        // In place of the address before it, not after it: Back goes
+        // where it went.
+        case (Settle.write, final search):
+          final said = searchInAddress(search);
+          final to = Uri(
+            path: here.path,
+            queryParameters: said.isEmpty ? null : said,
+          );
+          Router.neglect(context, () => GoRouter.of(context).go('$to'));
+        case null:
+      }
+    });
   }
 
   // The tags kept arrive after the screen is drawn, and change when they
@@ -104,6 +146,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
     // visit to wait for.
     final list = _discover.list(widget.view);
     if (list.stale && !list.loading) _visited();
+    _keepInAddress();
     _sayWhatCame(list);
     final kept = _discover.exclusions.join(', ');
     if (kept == _neverFor) return;
@@ -204,7 +247,13 @@ class _DiscoverPageState extends State<DiscoverPage> {
                       child: TabChip(
                         name: name,
                         chosen: other == view,
-                        onChosen: () => context.go(other.path),
+                        // (The one chosen is where the reader is: its
+                        // address may say more than its name does, a
+                        // search, and pressing it takes none of that
+                        // away, nor adds a step for Back.)
+                        onChosen: () {
+                          if (other != view) context.go(other.path);
+                        },
                       ),
                     ),
                 ],
