@@ -777,6 +777,7 @@ class _ReaderPageState extends State<ReaderPage>
                                       onNotification: _moved,
                                       child: ChapterView(
                                         chapter: chapter,
+                                        language: reader.language,
                                         look: look,
                                         place: _place,
                                         onLink: (link) =>

@@ -5,6 +5,7 @@ import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/fic_parts.dart';
 import 'package:fic_hoard/presentation/shared/fold.dart';
+import 'package:fic_hoard/presentation/shared/in_its_language.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/site_look.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
@@ -261,7 +262,8 @@ class _DetailsState extends State<_Details> {
         style: muted,
       ),
       children: [
-        if (summary != null) Text(summary),
+        if (summary != null)
+          InItsLanguage(language: language, child: Text(summary)),
         // In the order, and by the names, its site gives them.
         ?fact(work.site == 'ao3' ? words.factRating : words.factRated, [
           ?rating,
@@ -331,7 +333,14 @@ class _DetailsState extends State<_Details> {
         if (summary != null && !_open)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(summary, maxLines: 2, overflow: TextOverflow.ellipsis),
+            child: InItsLanguage(
+              language: language,
+              child: Text(
+                summary,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ),
         if (spans.isNotEmpty && !_open)
           Padding(

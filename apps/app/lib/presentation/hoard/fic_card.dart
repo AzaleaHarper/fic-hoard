@@ -10,6 +10,7 @@ import 'package:fic_hoard/presentation/hoard/download_part.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:fic_hoard/presentation/shared/fic_parts.dart';
+import 'package:fic_hoard/presentation/shared/in_its_language.dart';
 import 'package:fic_hoard/presentation/shared/link_to.dart';
 import 'package:fic_hoard/presentation/shared/not_filled_in.dart';
 import 'package:fic_hoard/presentation/shared/site_look.dart';
@@ -164,10 +165,13 @@ class _FicCardState extends State<FicCard> {
                 if (summary != null && !_open)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      summary,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                    child: InItsLanguage(
+                      language: work.details.language,
+                      child: Text(
+                        summary,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
                 if (known && spans.isNotEmpty && !_open)
@@ -607,7 +611,13 @@ class _More extends StatelessWidget {
                 ),
               ),
           ],
-          if (summary != null) ...[const SizedBox(height: 12), Text(summary)],
+          if (summary != null) ...[
+            const SizedBox(height: 12),
+            InItsLanguage(
+              language: work.details.language,
+              child: Text(summary),
+            ),
+          ],
           // What the squares at the card's head show, in words and by
           // its site's names for them: a square is a letter and a colour,
           // and what it stands for otherwise comes up only over a pointer

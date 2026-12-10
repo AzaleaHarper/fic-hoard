@@ -1324,6 +1324,42 @@ void main() {
     expect(again.look.size, 18);
     expect(again.prefersReaderView, isFalse);
   });
+
+  // (For a screen reader, which reads a chapter out in the voice of the
+  // language it is told the chapter is in.)
+  group('the language a fic is written in', () {
+    test('is not known before a fic is on the page', () {
+      expect(reader.language, isNull);
+    });
+
+    test('is what its page says it is, as the site names it', () async {
+      await read({
+        ...fic(id: '9001', title: 'Письма из ниоткуда'),
+        'language': 'Русский',
+      }, 2);
+
+      expect(reader.language, 'Русский');
+    });
+
+    test('is what the hoard holds of the fic, where its page does not '
+        'say', () async {
+      final letters = fic(id: '9002', title: 'Cartas desde ninguna parte');
+      await api!.hoard(
+        idOf(letters),
+        meta: {...letters, 'language': 'Español'},
+      );
+
+      await read(letters, 2);
+
+      expect(reader.language, 'Español');
+    });
+
+    test('is not known where neither says: nothing is guessed', () async {
+      await read(fic(id: '9003', title: 'Unsaid'), 2);
+
+      expect(reader.language, isNull);
+    });
+  });
 }
 
 /// A device that keeps nothing while it is [full].

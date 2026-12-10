@@ -478,6 +478,73 @@ void main() {
 
       expect(onCard('Paper Boats', 'Reading'), findsNothing);
     });
+
+    // (A screen reader reads words out in the voice of the language it is
+    // told they are in.)
+    testWidgets('the summary of a fic in another language than the app’s is '
+        'told to a screen reader in that language, folded and under More; '
+        'what the app says on the card is not, and on the card of a fic in '
+        'the app’s language no language is told', (tester) async {
+      final handle = tester.ensureSemantics();
+      final letters = {
+        ...fic(
+          id: '9001',
+          title: 'Письма из ниоткуда',
+          summary: 'Она писала ему каждый день.',
+        ),
+        'language': 'Русский',
+      };
+      final inEnglish = {
+        ...fic(
+          id: '9002',
+          title: 'Letters from Nowhere',
+          summary: 'She wrote to him every day.',
+        ),
+        'language': 'English',
+      };
+      // (The newest of the hoard, so the first of it.)
+      hoard.now = hoard.now.add(const Duration(minutes: 1));
+      final server = await api();
+      await server.hoard(idOf(inEnglish), meta: inEnglish);
+      hoard.now = hoard.now.add(const Duration(minutes: 1));
+      await server.hoard(idOf(letters), meta: letters);
+      server.close();
+      await open(tester);
+
+      Locale? toldIn(String words) => tester
+          .getSemantics(onCard('Письма из ниоткуда', words))
+          .getSemanticsData()
+          .locale;
+      expect(toldIn('Она писала ему каждый день.'), const Locale('ru'));
+      for (final words in [
+        'by quillfeather',
+        'Sherlock Holmes - Arthur Conan Doyle',
+        'More',
+      ]) {
+        expect(toldIn(words), isNull, reason: words);
+      }
+
+      await openMore(tester, 'Письма из ниоткуда');
+
+      expect(toldIn('Она писала ему каждый день.'), const Locale('ru'));
+      expect(toldIn('Unhoard'), isNull);
+
+      // On the card of a fic in the app's own language (its site says
+      // so), nothing is told of any language.
+      await reveal(tester, cardOf('Letters from Nowhere'));
+      expect(
+        languagesTold(
+          tester.getSemantics(
+            find.descendant(
+              of: cardOf('Letters from Nowhere'),
+              matching: find.byType(Card),
+            ),
+          ),
+        ),
+        {null},
+      );
+      handle.dispose();
+    });
   });
 
   group('managing a fic', () {

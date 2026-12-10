@@ -82,6 +82,7 @@ Future<_Shown> _show(
   _Shown? shown,
   PictureOf? pictureOf,
   DrawingOf? drawingOf,
+  String? language,
 }) async {
   final to = shown ?? _Shown();
   if (shown == null) addTearDown(to.place.dispose);
@@ -89,6 +90,7 @@ Future<_Shown> _show(
     tester,
     ChapterView(
       chapter: chapter,
+      language: language,
       look: look,
       place: to.place,
       onLink: to.links.add,
@@ -1631,6 +1633,175 @@ void main() {
       expect(find.text('Chapter 1'), findsOneWidget);
       expect(find.text('Chapter 20', skipOffstage: false), findsNothing);
       expect(tester.allWidgets.whereType<RichText>().length, lessThan(60 * 5));
+    });
+  });
+
+  // (A screen reader reads words out in the voice of the language it is
+  // told they are in: a Russian chapter in an English voice is noise.)
+  group('a chapter of a fic in another language than the app’s', () {
+    /// The language a screen reader is told the thing named [name] is in:
+    /// told of the thing, or else of the whole of its name (as it is of a
+    /// link in a line). Null: none, so the app's own.
+    Locale? toldIn(WidgetTester tester, String name) {
+      final named = [
+        for (final node in _nodes(tester))
+          if (node.getSemanticsData().label == name) node,
+      ];
+      expect(named, hasLength(1), reason: name);
+      final told = named.single.getSemanticsData();
+      return told.locale ??
+          told.attributedLabel.attributes
+              .whereType<LocaleStringAttribute>()
+              .where((of) => of.range == TextRange(start: 0, end: name.length))
+              .firstOrNull
+              ?.locale;
+    }
+
+    Chapter letters() => Chapter(
+      site: 'ao3',
+      title: 'Письма из ниоткуда',
+      authors: const ['Зимняя Вишня'],
+      here: 3,
+      of: 12,
+      parts: [
+        ChapterPart(
+          title: 'Chapter 3: Маяк',
+          before: [Note(NoteKind.notes, _text('<p>Спасибо, что читаете.</p>'))],
+          text: _text(
+            '<p>Шёл дождь.</p>'
+            '<p>См. <a href="https://example.org/map">карту</a> сначала.</p>'
+            '<p>Знак <img src="https://example.org/sign.png"> у двери.</p>'
+            '<p><img src="https://example.org/art.png" alt="Маяк ночью"></p>'
+            '<p><img src="https://example.org/more.png"></p>'
+            '<details><summary>Примечания</summary><p>Дождь.</p></details>'
+            '<details><p>Ещё дождь.</p></details>'
+            '<p class="embed"><a href="https://www.example.org/embed/1">'
+            'example.org</a></p>',
+          ),
+        ),
+      ],
+      previous: Uri.parse('https://archiveofourown.org/works/1/chapters/2'),
+      next: Uri.parse('https://archiveofourown.org/works/1/chapters/4'),
+    );
+
+    /// Opens everything folded away on the page.
+    Future<void> openAll(WidgetTester tester) async {
+      for (final fold in ["Author's notes", 'Примечания', 'Details']) {
+        await press(tester, fold);
+      }
+      await _picturesCome(tester);
+    }
+
+    testWidgets('its own words are told in its language: the fic’s name, '
+        'its text, a link in it, what a picture is of, the name its writer '
+        'gave something folded away, and what its writer says beside '
+        'it', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _show(tester, letters(), language: 'Русский');
+      await openAll(tester);
+
+      for (final words in [
+        'Письма из ниоткуда',
+        'Шёл дождь.',
+        // A link in a line, and the words either side of it: each a thing
+        // of its own.
+        'См. ',
+        'карту',
+        ' сначала.',
+        'Маяк ночью',
+        'Примечания',
+        'Дождь.',
+        'Ещё дождь.',
+        'Спасибо, что читаете.',
+      ]) {
+        expect(toldIn(tester, words), const Locale('ru'), reason: words);
+      }
+      handle.dispose();
+    });
+
+    testWidgets('what the app says itself is told in the app’s language, '
+        'around the chapter and inside it: the names of what is folded '
+        'away, a picture nobody described, the way to something from '
+        'elsewhere, the ways on', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _show(tester, letters(), language: 'Русский');
+      await openAll(tester);
+
+      // Inside the text, where its language is told of all around them.
+      for (final words in ['Details', 'Open example.org']) {
+        expect(toldIn(tester, words), const Locale('en'), reason: words);
+      }
+      // (One on lines of its own, and one standing in a line of words.)
+      expect(
+        [
+          for (final picture in _pictures(tester))
+            if (picture.getSemanticsData().label ==
+                'Picture without a description')
+              picture.getSemanticsData().locale,
+        ],
+        [const Locale('en'), const Locale('en')],
+      );
+      // Outside it, where none is told.
+      for (final words in [
+        'by Зимняя Вишня',
+        "Author's notes",
+        'Go to next chapter',
+        'Go to previous chapter',
+        'End of chapter 3 of 12',
+      ]) {
+        expect(toldIn(tester, words), isNull, reason: words);
+      }
+      // (Its first words are the site's, the rest its writer's: one name,
+      // told as the app's own.)
+      expect(toldIn(tester, 'Chapter 3: Маяк'), isNull);
+      handle.dispose();
+    });
+
+    testWidgets('a language is one more thing told, and changes nothing '
+        'else: every name is told as it was, in the same order, and what '
+        'is pressed is pressed as it was', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _show(tester, letters());
+      await openAll(tester);
+      final plain = _everythingTold(tester);
+      List<String> pressed() => [
+        for (final node in _nodes(tester))
+          if (node.getSemanticsData().hasAction(SemanticsAction.tap))
+            node.getSemanticsData().label,
+      ];
+      final plainPressed = pressed();
+
+      final shown = await _show(tester, letters(), language: 'Русский');
+      await openAll(tester);
+
+      expect(_everythingTold(tester), plain);
+      expect(pressed(), plainPressed);
+      expect(plainPressed, containsAll(['карту', 'Примечания', 'Details']));
+      await press(tester, 'Open example.org');
+      expect(shown.links, [Uri.parse('https://www.example.org/embed/1')]);
+      handle.dispose();
+    });
+
+    testWidgets('a chapter in the app’s own language, or of a fic whose '
+        'language is not known, is told as it always was: no language, '
+        'and nothing more for a screen reader to go through', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _show(tester, letters());
+      await openAll(tester);
+      final before = _nodes(tester).length;
+
+      for (final language in ['English', 'Klingon']) {
+        await _show(tester, letters(), language: language);
+        await openAll(tester);
+
+        expect(_nodes(tester), hasLength(before), reason: language);
+        expect(
+          {for (final node in _nodes(tester)) node.getSemanticsData().locale},
+          {null},
+          reason: language,
+        );
+      }
+      handle.dispose();
     });
   });
 }

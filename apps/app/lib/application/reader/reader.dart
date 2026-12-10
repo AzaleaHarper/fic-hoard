@@ -210,6 +210,15 @@ class Reader extends ChangeNotifier implements SiteEvents {
   /// known yet.
   Entry? get entry => _entry;
 
+  /// The language the fic on the page is written in, as its site names it
+  /// ("Русский", "Russian"): what the page says, or else what the hoard
+  /// holds of the fic. Null: neither says, and nothing is guessed.
+  String? get language {
+    final seen = _story;
+    return (seen == null ? null : Details(seen.meta).language) ??
+        _entry?.work.details.language;
+  }
+
   /// How many of the list's fics are not hoarded.
   int get unhoarded {
     final listing = _listing;

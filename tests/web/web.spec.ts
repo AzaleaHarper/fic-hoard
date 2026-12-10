@@ -853,6 +853,25 @@ test('a fic’s card is told to a screen reader from its title on: what its squa
   });
 });
 
+test('the summary of a fic in another language is marked as written in that language, for a screen reader to read it out in that language’s voice; what the app says on the card is not, nor the summary of a fic in the app’s own language', async ({ page, hoard }) => {
+  await seed(hoard);
+  await page.goto(`${hoard.origin}/hoard`);
+  await signIn(page);
+  await expect(page).toHaveTitle('Your hoard · Fic Hoard');
+  await showWhole(page);
+  // The language the page says some words are in: that of the nearest thing around them that names
+  // one. The last of those is the page itself, which names the app's own.
+  const languageOf = (words: string) =>
+    said(page, words).evaluate((thing) => {
+      const named = thing.closest('[lang]');
+      return named && `${named === document.documentElement ? 'the page' : 'a part of it'}: ${named.getAttribute('lang')}`;
+    });
+  await expect.poll(() => languageOf('図書館に住む竜と、毎日本を借りに来る公子の話。')).toBe('a part of it: ja');
+  // (The same card: what the app says on it.)
+  expect(await languageOf('More for 転生したら図書館の竜だった件')).toBe('the page: en');
+  expect(await languageOf('Izuku comes to the house with one bag')).toBe('the page: en');
+});
+
 test('a box that was typed in leaves nothing behind in the page: no form of the framework\'s, with a "Submit" and a copy of the box for a screen reader to find', async ({ page, hoard }) => {
   // (Someone who does not run the server: an account that can be deleted.)
   await hoard.as('nell');

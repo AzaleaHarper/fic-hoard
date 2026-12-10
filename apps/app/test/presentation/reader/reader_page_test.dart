@@ -1683,4 +1683,26 @@ void main() {
       ]);
     });
   });
+
+  testWidgets('a chapter of a fic whose page says it is in another language '
+      'than the app’s is told to a screen reader in that language', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final letters = {
+      ...fic(id: '9001', title: 'Письма из ниоткуда'),
+      'language': 'Русский',
+    };
+
+    await read(tester, chapter(letters, 2));
+
+    expect(
+      tester
+          .getSemantics(says('The rain had not let up, in chapter 2.'))
+          .getSemanticsData()
+          .locale,
+      const Locale('ru'),
+    );
+    handle.dispose();
+  });
 }

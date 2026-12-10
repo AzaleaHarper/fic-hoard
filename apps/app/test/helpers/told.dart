@@ -1,3 +1,5 @@
+import 'dart:ui' show Locale;
+
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -31,6 +33,23 @@ List<String> told(WidgetTester tester, {SemanticsNode? of}) {
       look(view.owner!.semanticsOwner!.rootSemanticsNode!);
     }
   }
+  return all;
+}
+
+/// The languages a screen reader is told the things in [of] are in, [of]
+/// among them. `{null}`: none is told of any of them, and all of it is read
+/// out as the app's own words are.
+Set<Locale?> languagesTold(SemanticsNode of) {
+  final all = <Locale?>{};
+  void look(SemanticsNode node) {
+    all.add(node.getSemanticsData().locale);
+    node.visitChildren((child) {
+      look(child);
+      return true;
+    });
+  }
+
+  look(of);
   return all;
 }
 

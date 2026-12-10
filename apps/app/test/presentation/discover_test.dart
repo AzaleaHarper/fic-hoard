@@ -466,6 +466,63 @@ void main() {
         findsOneWidget,
       );
     });
+
+    // (A screen reader reads words out in the voice of the language it is
+    // told they are in.)
+    testWidgets('the summary of a fic in another language than the app’s is '
+        'told to a screen reader in that language, folded and among its '
+        'details; what the app says on the card is not', (tester) async {
+      final handle = tester.ensureSemantics();
+      hoard.observe({
+        ...fic(
+          id: '5901',
+          title: 'Письма из ниоткуда',
+          fandoms: ['Les Misérables - Victor Hugo'],
+          summary: 'Она писала ему каждый день.',
+        ),
+        'language': 'Русский',
+      });
+      await open(tester);
+      await reveal(tester, foundCardOf('Письма из ниоткуда'));
+
+      Locale? toldIn(String words) => tester
+          .getSemantics(onFound('Письма из ниоткуда', words))
+          .getSemanticsData()
+          .locale;
+      expect(toldIn('Она писала ему каждый день.'), const Locale('ru'));
+      expect(toldIn('by quillfeather'), isNull);
+
+      await pressOn(
+        tester,
+        find.descendant(
+          of: foundCardOf('Письма из ниоткуда'),
+          matching: find.textContaining('Show details'),
+        ),
+      );
+      await reveal(
+        tester,
+        onFound('Письма из ниоткуда', 'Она писала ему каждый день.'),
+      );
+
+      expect(toldIn('Она писала ему каждый день.'), const Locale('ru'));
+      expect(toldIn('Open the fic on Archive of Our Own'), isNull);
+
+      // On the card of a fic in the app's own language (its site says
+      // so), nothing is told of any language.
+      await reveal(tester, foundCardOf('Barricade Days'));
+      expect(
+        languagesTold(
+          tester.getSemantics(
+            find.descendant(
+              of: foundCardOf('Barricade Days'),
+              matching: find.byType(Card),
+            ),
+          ),
+        ),
+        {null},
+      );
+      handle.dispose();
+    });
   });
 
   group('steering from a card', () {

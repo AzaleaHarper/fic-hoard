@@ -7,6 +7,7 @@ import 'package:fic_hoard/domain/reader/readable.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/reader/reader_fonts.dart';
+import 'package:fic_hoard/presentation/shared/in_its_language.dart';
 import 'package:fic_hoard/presentation/shared/key_scroll.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -96,6 +97,7 @@ class ChapterView extends StatefulWidget {
     required this.look,
     required this.place,
     required this.onLink,
+    this.language,
     this.onPrevious,
     this.onNext,
     this.onLaidOut,
@@ -106,6 +108,12 @@ class ChapterView extends StatefulWidget {
   });
 
   final Chapter chapter;
+
+  /// The language the fic is written in, as its site names it ("Русский",
+  /// "Russian"): what a screen reader is told the fic's own words are in.
+  /// Null: its site does not say.
+  final String? language;
+
   final TextLook look;
   final ChapterPlace place;
 
@@ -240,6 +248,7 @@ class _ChapterViewState extends State<ChapterView> {
       look: look,
       colours: colours,
       words: words,
+      language: widget.language,
       onLink: widget.onLink,
       pictureOf: widget.pictureOf,
       drawingOf: widget.drawingOf,
@@ -310,15 +319,20 @@ class _ChapterViewState extends State<ChapterView> {
                           // The page's headings in their order: the
                           // fic's name, under it the chapter's, under
                           // that the writer's own.
-                          Semantics(
-                            header: true,
-                            headingLevel: 1,
-                            child: Text(
-                              chapter.title,
-                              style: set.body.copyWith(
-                                fontSize: 1.45 * set.em,
-                                height: 1.25,
-                                fontWeight: _Setting.weighing(_Setting.heading),
+                          InItsLanguage(
+                            language: set.language,
+                            child: Semantics(
+                              header: true,
+                              headingLevel: 1,
+                              child: Text(
+                                chapter.title,
+                                style: set.body.copyWith(
+                                  fontSize: 1.45 * set.em,
+                                  height: 1.25,
+                                  fontWeight: _Setting.weighing(
+                                    _Setting.heading,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -441,6 +455,7 @@ class _Setting {
     required this.look,
     required PaperColours colours,
     required this.words,
+    required this.language,
     required this.onLink,
     required this.pictureOf,
     required this.drawingOf,
@@ -456,6 +471,7 @@ class _Setting {
   new _aside(_Setting of)
     : look = of.look,
       words = of.words,
+      language = of.language,
       onLink = of.onLink,
       pictureOf = of.pictureOf,
       drawingOf = of.drawingOf,
@@ -471,6 +487,7 @@ class _Setting {
   new _on(_Setting of, this.ground)
     : look = of.look,
       words = of.words,
+      language = of.language,
       onLink = of.onLink,
       pictureOf = of.pictureOf,
       drawingOf = of.drawingOf,
@@ -498,6 +515,10 @@ class _Setting {
 
   final TextLook look;
   final AppLocalizations words;
+
+  /// The language the fic is written in, as its site names it. Null: its
+  /// site does not say.
+  final String? language;
   final ValueChanged<Uri> onLink;
   final PictureOf pictureOf;
   final DrawingOf drawingOf;
@@ -596,6 +617,8 @@ class _Part extends StatelessWidget {
   Widget build(BuildContext context) {
     final title = part.title;
     final things = [
+      // (Not told in the fic's language, as the text is: its first words,
+      // "Chapter 3", are its site's.)
       if (title != null)
         Semantics(
           header: true,
@@ -610,7 +633,8 @@ class _Part extends StatelessWidget {
           ),
         ),
       for (final note in part.before) _NoteBox(note, set),
-      if (part.text.isNotEmpty) _Blocks(part.text, set),
+      if (part.text.isNotEmpty)
+        InItsLanguage(language: set.language, child: _Blocks(part.text, set)),
       for (final note in part.after) _NoteBox(note, set),
     ];
     final rooms = _rooms(part);
@@ -743,22 +767,21 @@ class _Blocks extends StatelessWidget {
       child: _inside(text),
     ),
     Verbatim(:final text) => _Lines(text, set, verbatim: true),
-    Picture(:final address, :final says, :final ornament, :final link) => Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: _PictureBox(address, says, set, ornament: ornament, link: link),
-    ),
-    Elsewhere(:final address) => OutlinedButton(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: set.link,
-        side: BorderSide(color: set.rule),
-        padding: const EdgeInsets.all(12),
-      ),
-      onPressed: () => set.onLink(address),
-      child: Text(
-        set.words.readerElsewhere(
-          address.host.startsWith('www.')
-              ? address.host.substring(4)
-              : address.host,
+    Picture() => _picture(block),
+    Elsewhere(:final address) => InTheAppsLanguage(
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: set.link,
+          side: BorderSide(color: set.rule),
+          padding: const EdgeInsets.all(12),
+        ),
+        onPressed: () => set.onLink(address),
+        child: Text(
+          set.words.readerElsewhere(
+            address.host.startsWith('www.')
+                ? address.host.substring(4)
+                : address.host,
+          ),
         ),
       ),
     ),
@@ -772,10 +795,26 @@ class _Blocks extends StatelessWidget {
       says: says.isEmpty
           ? Text(set.words.readerFold)
           : _Lines(says, set, loose: true),
+      ours: says.isEmpty,
       set: set,
       child: _inside(text),
     ),
   };
+
+  Widget _picture(Picture picture) {
+    final box = _PictureBox(
+      picture.address,
+      picture.says,
+      set,
+      ornament: picture.ornament,
+      link: picture.link,
+    );
+    final placed = Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: box,
+    );
+    return box.toldByTheApp ? InTheAppsLanguage(child: placed) : placed;
+  }
 
   Widget _group(Widget child, {int? behind, bool? rightToLeft}) {
     var group = child;
@@ -951,6 +990,10 @@ class _LinesState extends State<_Lines> {
     return Text.rich(
       TextSpan(
         style: base,
+        // (A link in the line, and the words either side of it, are told
+        // the fic's language with their own words: what is told around
+        // the text does not reach them.)
+        locale: languageToTell(context, set.language),
         children: [for (final piece in widget.text) _span(piece, base)],
       ),
       textAlign: switch (widget.sits) {
@@ -980,17 +1023,18 @@ class _LinesState extends State<_Lines> {
         :final ornament,
         :final link,
       ):
+        final box = _PictureBox(
+          address,
+          says,
+          set,
+          ornament: ornament,
+          link: link,
+        );
         // Standing on the line, as a letter does.
         return WidgetSpan(
           alignment: PlaceholderAlignment.aboveBaseline,
           baseline: TextBaseline.alphabetic,
-          child: _PictureBox(
-            address,
-            says,
-            set,
-            ornament: ornament,
-            link: link,
-          ),
+          child: box.toldByTheApp ? InTheAppsLanguage(child: box) : box,
         );
       case Glossed(:final text, :final above):
         // The small words over the word: a line of their own above it,
@@ -1158,6 +1202,21 @@ class _PictureBox extends StatefulWidget {
   final bool ornament;
   final Uri? link;
 
+  /// What someone listening is told it is: what the page said it is of;
+  /// where the page said nothing, that it is a picture nobody described,
+  /// so that they know something is there. Nothing (null) where its writer
+  /// marked it as an ornament, unless it is a link: that needs a name to
+  /// be pressed by.
+  String? get told => says.isNotEmpty
+      ? says
+      : ornament && link == null
+      ? null
+      : set.words.readerPictureUndescribed;
+
+  /// True where what is told of it is the app's own words, and not its
+  /// writer's.
+  bool get toldByTheApp => says.isEmpty && told != null;
+
   @override
   State<_PictureBox> createState() => _PictureBoxState();
 }
@@ -1237,16 +1296,7 @@ class _PictureBoxState extends State<_PictureBox> {
     final set = widget.set;
     final says = widget.says;
     final link = widget.link;
-    // What someone listening is told it is: what the page said it is of;
-    // where the page said nothing, that it is a picture nobody described,
-    // so that they know something is there. Nothing where its writer
-    // marked it as an ornament, unless it is a link: that needs a name to
-    // be pressed by.
-    final told = says.isNotEmpty
-        ? says
-        : widget.ornament && link == null
-        ? null
-        : set.words.readerPictureUndescribed;
+    final told = widget.told;
     if (!_wanted) {
       const room = SizedBox.square(dimension: 1);
       if (told == null) return room;
@@ -1734,19 +1784,34 @@ class _NoteBox extends StatelessWidget {
       NoteKind.summary => set.words.readerNoteSummary,
       NoteKind.notes => set.words.readerNoteNotes,
     }),
+    ours: true,
     set: set.aside,
-    child: DefaultTextStyle(
-      style: set.aside.body,
-      child: _Blocks(note.text, set.aside),
+    child: InItsLanguage(
+      language: set.language,
+      child: DefaultTextStyle(
+        style: set.aside.body,
+        child: _Blocks(note.text, set.aside),
+      ),
     ),
   );
 }
 
 /// What is under a line of its own until the reader opens it.
 class _FoldBox extends StatefulWidget {
-  const new({required this.says, required this.set, required this.child});
+  const new({
+    required this.says,
+    required this.ours,
+    required this.set,
+    required this.child,
+  });
 
+  /// What it is called: on the line that opens it.
   final Widget says;
+
+  /// True where that is the app's own words ("Details", "Author's notes"),
+  /// and not its writer's.
+  final bool ours;
+
   final _Setting set;
   final Widget child;
 
@@ -1761,6 +1826,39 @@ class _FoldBoxState extends State<_FoldBox> {
   Widget build(BuildContext context) {
     final set = widget.set;
     final style = set.body;
+    final line = Semantics(
+      button: true,
+      expanded: _open,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => setState(() => _open = !_open),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: 0.9 * set.em,
+              vertical: 8,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  _open ? Icons.expand_more : Icons.chevron_right,
+                  color: style.color,
+                  size: 1.2 * set.em,
+                ),
+                SizedBox(width: 0.4 * set.em),
+                Expanded(
+                  child: DefaultTextStyle.merge(
+                    style: style.copyWith(fontWeight: FontWeight.w600),
+                    child: widget.says,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border.all(color: set.rule),
@@ -1769,39 +1867,8 @@ class _FoldBoxState extends State<_FoldBox> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            button: true,
-            expanded: _open,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: () => setState(() => _open = !_open),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 0.9 * set.em,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        _open ? Icons.expand_more : Icons.chevron_right,
-                        color: style.color,
-                        size: 1.2 * set.em,
-                      ),
-                      SizedBox(width: 0.4 * set.em),
-                      Expanded(
-                        child: DefaultTextStyle.merge(
-                          style: style.copyWith(fontWeight: FontWeight.w600),
-                          child: widget.says,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
+          // (Around the whole line: it is one thing told, by its name.)
+          if (widget.ours) InTheAppsLanguage(child: line) else line,
           if (_open)
             Padding(
               padding: EdgeInsets.fromLTRB(
