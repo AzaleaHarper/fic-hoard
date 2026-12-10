@@ -203,7 +203,12 @@ and the next. It
 keeps each chapter as the page script told it: the same stripped text
 the reader view draws, never the site's page itself. Only this fic's
 chapters, in order, are kept; anything else stops the download (a
-sign-in or an age question is said, to answer once in the reader).
+sign-in or an age question is said, to answer once in the reader). A fic
+on the shelf kept downloaded whose site shows fewer chapters than are
+said to be posted (its page some minutes behind the site, or a count
+that is not right) is not read again at every look: an hour later, six
+hours after that, then once a day, until another number is said. **Check
+for new chapters** reads it at once.
 
 The chapters are kept in the app's own folder, which nothing else on the
 phone can read, and are never sent to any server. A download is removed

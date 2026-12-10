@@ -78,6 +78,7 @@ void main() {
   late _Site site;
   late _Kept kept;
   late List<Duration> paused;
+  late DateTime now;
   late Downloads downloads;
 
   /// Chapter [n] of the fic, read from [address], leading on to [next].
@@ -120,14 +121,45 @@ void main() {
     }
   }
 
+  const minutes = Duration(minutes: 1);
+  const hours = Duration(hours: 1);
+
+  /// The fic on the Reading shelf, with [posted] chapters said to be
+  /// posted.
+  Entry reading({int posted = 3}) => Entry(
+    work: Work.fromJson({
+      ...longWay,
+      'chaptersPosted': posted,
+      'url': 'https://archiveofourown.org/works/4040',
+      'readUrl': 'https://archiveofourown.org/works/4040',
+    }),
+    status: Shelf.reading,
+    lastChapter: 0,
+    unreadChapters: 0,
+    newChapters: 0,
+    newlyComplete: false,
+    addedAt: '2026-01-01',
+  );
+
+  /// The pages the site is asked for when the shelf is kept up to date
+  /// [later] than the last time.
+  Future<List<Uri>> lookAfter(Duration later, {int posted = 3}) async {
+    now = now.add(later);
+    site.asked.clear();
+    downloads.keepUpToDate([reading(posted: posted)]);
+    await settled();
+    return [...site.asked];
+  }
+
   setUp(() {
     site = _Site();
     kept = _Kept();
     paused = [];
+    now = DateTime.utc(2026, 12, 3, 12);
     downloads = Downloads(
       kept,
       site,
-      now: () => DateTime.utc(2026, 12, 3, 12),
+      now: () => now,
       pause: (gap) async => paused.add(gap),
     );
   });
@@ -381,6 +413,111 @@ void main() {
     );
     await settled();
     expect(site.asked, isEmpty, reason: 'all three kept: nothing to do');
+  });
+
+  test('kept up to date, a fic its site shows fewer chapters of than the '
+      'server says are posted: the site is asked once for them, then after '
+      'an hour, after six more, and once a day, not at every look; at once '
+      'when the server says another number, or the reader asks', () async {
+    // (The server says 3 are posted; the site shows 2.)
+    postAll(2);
+    expect(await lookAfter(Duration.zero), [first(), at(2)]);
+    expect(downloads.copyOf(id)!.count, 2);
+
+    expect(await lookAfter(minutes * 15), isEmpty);
+    expect(await lookAfter(minutes * 44), isEmpty);
+    // An hour after it was asked: once more (a site's page can be a few
+    // minutes behind the site).
+    expect(await lookAfter(minutes), [at(2)]);
+    expect(await lookAfter(hours * 5), isEmpty);
+    expect(await lookAfter(hours), [at(2)]);
+    expect(await lookAfter(hours * 23), isEmpty);
+    expect(await lookAfter(hours), [at(2)]);
+    expect(await lookAfter(hours * 23), isEmpty);
+    expect(await lookAfter(hours), [at(2)]);
+
+    // The server says another number: asked at once, and that number is
+    // waited for from the start.
+    expect(await lookAfter(minutes, posted: 4), [at(2)]);
+    expect(await lookAfter(minutes * 59, posted: 4), isEmpty);
+    expect(await lookAfter(minutes, posted: 4), [at(2)]);
+
+    // The reader asks: at once, and what the shelf waits for starts again.
+    now = now.add(minutes);
+    site.asked.clear();
+    downloads.download(id);
+    await settled();
+    expect(site.asked, [at(2)]);
+    expect(await lookAfter(minutes, posted: 4), [at(2)]);
+    expect(await lookAfter(minutes * 59, posted: 4), isEmpty);
+
+    // The chapter is there at last: kept, and nothing is waited for.
+    postAll(4);
+    expect(await lookAfter(minutes, posted: 4), [at(2), at(3), at(4)]);
+    expect(downloads.copyOf(id)!.count, 4);
+    expect(await lookAfter(hours * 30, posted: 4), isEmpty);
+  });
+
+  test('taken off the phone, or the reader signed out: what the shelf '
+      'waited for goes with it', () async {
+    // (The server says 3 are posted; the site shows 2.)
+    postAll(2);
+    expect(await lookAfter(Duration.zero), [first(), at(2)]);
+    expect(await lookAfter(hours), [at(2)]);
+
+    // Not on the phone: downloaded at the next look, whatever was waited
+    // for, and the waiting starts from its beginning.
+    await downloads.forget(id);
+    expect(await lookAfter(minutes), [first(), at(2)]);
+    expect(await lookAfter(minutes * 59), isEmpty);
+    expect(await lookAfter(minutes), [at(2)]);
+
+    await downloads.forgetAll();
+    expect(await lookAfter(minutes), [first(), at(2)]);
+    expect(await lookAfter(minutes * 59), isEmpty);
+    expect(await lookAfter(minutes), [at(2)]);
+  });
+
+  test('a look that the reader stopped half-way is not one that went to '
+      'its end: nothing is said of it, and the shelf waits no longer for '
+      'it', () async {
+    // (The server says 3 are posted; the site shows 2.)
+    postAll(2);
+    expect(await lookAfter(Duration.zero), [first(), at(2)]);
+
+    // An hour on, the next look: stopped while its chapter is written.
+    now = now.add(hours);
+    site.asked.clear();
+    kept.writing = Completer<void>();
+    downloads.keepUpToDate([reading()]);
+    await settled();
+    downloads.stop(id);
+    kept.writing!.complete();
+    kept.writing = null;
+    await settled();
+    expect(site.asked, [at(2)]);
+    expect(downloads.checked(id), isNull);
+
+    expect(await lookAfter(minutes), [at(2)]);
+    expect(downloads.checked(id), isNotNull);
+  });
+
+  test('asked for again while it is being downloaded, or while it waits '
+      'its turn, a fic is downloaded once', () async {
+    const other = WorkId(site: 'ao3', siteWorkId: '5050');
+    final start = Uri.parse('https://archiveofourown.org/works/5050');
+    postAll(2);
+    site.pages[start] = chapter(1, of: other);
+
+    downloads
+      ..download(other)
+      // (The first is being downloaded; this one waits.)
+      ..download(id)
+      ..download(id)
+      ..download(other);
+    await settled();
+
+    expect(site.asked, [start, first(), at(2)]);
   });
 
   test('what was kept is there again when the app starts', () async {

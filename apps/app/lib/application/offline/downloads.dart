@@ -55,6 +55,29 @@ typedef DownloadRun = ({int got, int? of});
 /// end: when, and how many chapters it added to the copy.
 typedef DownloadCheck = ({DateTime at, int added});
 
+/// A fic asked for: by the reader, or by the shelf it is kept up to date
+/// on, which says how many chapters are said to be posted (`wanted`).
+typedef _Asked = ({WorkId fic, int? wanted});
+
+/// A fic read to its end on its site for the shelf it is kept up to date
+/// on: how many chapters were said to be posted ([of]), when it was last
+/// read so, and how many times running for that number.
+class _Looked {
+  const new({required this.of, required this.at, required this.times});
+
+  final int of;
+  final DateTime at;
+  final int times;
+
+  /// How long after [at] the site is asked for that number again, where
+  /// the fic is still short of it.
+  Duration get wait => switch (times) {
+    1 => const Duration(hours: 1),
+    2 => const Duration(hours: 6),
+    _ => const Duration(days: 1),
+  };
+}
+
 /// The fics downloaded to the phone, and the downloading of them: one at
 /// a time, a chapter at a time, with a pause between pages so that a
 /// site is never asked for much at once.
@@ -77,9 +100,11 @@ class Downloads extends ChangeNotifier {
   final Future<void> Function(Duration) _pause;
 
   final _copies = <WorkId, KeptCopy>{};
-  final _queue = Queue<WorkId>();
+  // Those waiting to be downloaded.
+  final _queue = Queue<_Asked>();
   final _troubles = <WorkId, DownloadTrouble>{};
   final _checks = <WorkId, DownloadCheck>{};
+  final _looked = <WorkId, _Looked>{};
   final _stopping = <WorkId>{};
   WorkId? _current;
   DownloadRun? _run;
@@ -98,7 +123,7 @@ class Downloads extends ChangeNotifier {
   DownloadRun? running(WorkId fic) => _current == fic ? _run : null;
 
   /// True while [fic] waits for the downloads before it.
-  bool waiting(WorkId fic) => _queue.contains(fic);
+  bool waiting(WorkId fic) => _queue.any((asked) => asked.fic == fic);
 
   /// Why [fic]'s last download stopped before the end. Null: it did not.
   DownloadTrouble? trouble(WorkId fic) => _troubles[fic];
@@ -119,16 +144,24 @@ class Downloads extends ChangeNotifier {
 
   /// Downloads [fic], or the chapters of it not kept yet (and its last
   /// kept chapter again: it says what comes after it).
-  void download(WorkId fic) {
-    if (_current == fic || _queue.contains(fic)) return;
-    _troubles.remove(fic);
-    _queue.add(fic);
+  void download(WorkId fic) => _ask((fic: fic, wanted: null));
+
+  void _ask(_Asked asked) {
+    if (_current == asked.fic || waiting(asked.fic)) return;
+    _troubles.remove(asked.fic);
+    _queue.add(asked);
     _changed();
     unawaited(_work());
   }
 
   /// Keeps every fic of [entries] downloaded, new chapters too: those not
   /// kept yet, and those with more chapters posted than are kept.
+  ///
+  /// A fic whose site showed fewer chapters than are said to be posted
+  /// (the site's page a few minutes behind the site; a chapter taken
+  /// down; a count that was never right) is not asked for again at every
+  /// look: after an hour, after six more, and then once a day, until
+  /// another number is said to be posted.
   void keepUpToDate(Iterable<Entry> entries) {
     for (final entry in entries) {
       final fic = entry.work.id;
@@ -136,14 +169,25 @@ class Downloads extends ChangeNotifier {
       if (_troubles.containsKey(fic)) continue;
       final kept = _copies[fic]?.count ?? 0;
       final posted = entry.work.chaptersPosted;
-      if (kept == 0 || (posted != null && posted > kept)) download(fic);
+      if (kept != 0 && (posted == null || posted <= kept)) continue;
+      // (Read to its end for this number not long ago: not yet again.)
+      final looked = _looked[fic];
+      if (looked != null &&
+          looked.of == posted &&
+          _now().difference(looked.at) < looked.wait) {
+        continue;
+      }
+      _ask((fic: fic, wanted: posted));
     }
   }
 
   /// Stops [fic]'s download, or takes it out of those waiting. What is
   /// kept so far stays.
   void stop(WorkId fic) {
-    if (_queue.remove(fic)) _changed();
+    if (waiting(fic)) {
+      _queue.removeWhere((asked) => asked.fic == fic);
+      _changed();
+    }
     if (_current == fic) _stopping.add(fic);
   }
 
@@ -152,6 +196,7 @@ class Downloads extends ChangeNotifier {
     stop(fic);
     _troubles.remove(fic);
     _checks.remove(fic);
+    _looked.remove(fic);
     _copies.remove(fic);
     _changed();
     await _store.forget(fic);
@@ -170,6 +215,7 @@ class Downloads extends ChangeNotifier {
     _copies.clear();
     _troubles.clear();
     _checks.clear();
+    _looked.clear();
     _stopping.clear();
     _loaded = true;
     _changed();
@@ -193,7 +239,7 @@ class Downloads extends ChangeNotifier {
           if (_queue.isEmpty || _disposed) break;
         }
         first = false;
-        final fic = _queue.removeFirst();
+        final (:fic, :wanted) = _queue.removeFirst();
         final before = _copies[fic]?.count ?? 0;
         _current = fic;
         _run = (got: before, of: null);
@@ -201,12 +247,27 @@ class Downloads extends ChangeNotifier {
         _changed();
         final trouble = await _download(fic);
         final stopped = _stopping.remove(fic);
+        final copy = _copies[fic];
         if (trouble != null) {
           _troubles[fic] = trouble;
-        } else if (!stopped && before > 0 && _copies.containsKey(fic)) {
+        } else if (!stopped && copy != null) {
           // A copy looked at again, to its end: what that found is kept
           // to be said, for it may have found nothing.
-          _checks[fic] = (at: _now(), added: _copies[fic]!.count - before);
+          if (before > 0) {
+            _checks[fic] = (at: _now(), added: copy.count - before);
+          }
+          // Read to its end for the shelf: if that left it short of the
+          // chapters said to be posted, the shelf's next look for that
+          // number waits. (Read so for the reader, who asked: nothing
+          // waits.)
+          final last = _looked.remove(fic);
+          if (wanted != null) {
+            _looked[fic] = _Looked(
+              of: wanted,
+              at: _now(),
+              times: last != null && last.of == wanted ? last.times + 1 : 1,
+            );
+          }
         }
         _current = null;
         _run = null;
