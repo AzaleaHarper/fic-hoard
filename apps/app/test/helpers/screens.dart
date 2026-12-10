@@ -1,10 +1,9 @@
-import 'dart:convert';
-
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/hoard_api.dart';
 import 'package:fic_hoard/domain/account/account.dart';
 import 'package:fic_hoard/domain/discover/catalogue.dart';
 import 'package:fic_hoard/domain/discover/on_the_sites.dart';
+import 'package:fic_hoard/domain/discover/saved_search.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
@@ -940,7 +939,8 @@ final screenSays = <String, String>{
       'minutes.',
   'Browse, a story forum searched too': 'SpaceBattles: 1 fic, all it has',
   'Browse, searches saved, the one shown chosen': 'Forget this saved search',
-  'Browse, saving a search': 'Kept on this device until you sign out.',
+  'Browse, saving a search':
+      'Kept with your account, on every device you sign in on.',
   'Browse, saving a search under a name kept already':
       'Takes the place of the saved search of that name.',
   'Browse, forgetting a saved search':
@@ -1156,23 +1156,22 @@ Future<void> _people(WidgetTester tester) async {
 
 /// Two searches saved on a phone, as the app keeps them: the first is
 /// Browse's search for "lantern", everywhere Browse searches first.
-final String _savedTwo = jsonEncode([
-  {
-    'name': 'Lanterns',
-    'q': 'lantern',
-    'filters': '',
-    'sort': 'updated',
-    'places': ['server', 'ao3', 'ffn'],
-  },
-  {
-    'name': 'Avatar, teen hurt/comfort',
-    'q': '',
-    'filters':
-        'fandom:"Avatar: The Last Airbender" rating:teen genre:hurt/comfort',
-    'sort': 'liked',
-    'places': ['ao3'],
-  },
-]);
+const List<SavedSearch> _savedTwo = [
+  SavedSearch(
+    name: 'Lanterns',
+    query: BrowseQuery(q: 'lantern'),
+    places: {'server', 'ao3', 'ffn'},
+  ),
+  SavedSearch(
+    name: 'Avatar, teen hurt/comfort',
+    query: BrowseQuery(
+      filters:
+          'fandom:"Avatar: The Last Airbender" rating:teen genre:hurt/comfort',
+      sort: BrowseOrder.liked,
+    ),
+    places: {'ao3'},
+  ),
+];
 
 /// Browse on a phone that reads the sites' searches, [words] searched in
 /// every place (none: Browse as it is come to, each place's newest):
@@ -1185,8 +1184,7 @@ final String _savedTwo = jsonEncode([
 /// With [liked], the list is sorted most liked first: Archive of Our Own's
 /// search is asked for it, and FanFiction.Net's cannot be.
 ///
-/// With [saved], the phone keeps those searches saved (as the app writes
-/// them).
+/// With [saved], the reader's account keeps those searches saved.
 Future<void> showSitesSearched(
   WidgetTester tester, {
   required String words,
@@ -1194,7 +1192,7 @@ Future<void> showSitesSearched(
   bool forum = false,
   bool liked = false,
   bool tooOften = false,
-  String? saved,
+  List<SavedSearch> saved = const [],
 }) async {
   final hoard = FakeHoard();
   final phone = FakePhone()..lister = FakeLister();
@@ -1297,7 +1295,13 @@ Future<void> showSitesSearched(
   }
   final store = await realShapedPhone(hoard);
   if (forum) await store.write(StoreKey.searchIn, 'server,ao3,ffn,sb');
-  if (saved != null) await store.write(StoreKey.savedSearches, saved);
+  if (saved.isNotEmpty) {
+    final account = hoard.client(token: await store.read(StoreKey.token));
+    for (final search in saved) {
+      await account.keepSearch(search);
+    }
+    account.close();
+  }
   await pumpApp(
     tester,
     hoard: hoard,

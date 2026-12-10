@@ -43,6 +43,7 @@ void main() {
     discover = Discover(
       catalogue: api,
       steering: api,
+      savedSearches: api,
       fics: api,
       hoard: hoard,
       onSignedOut: () => signedOut++,

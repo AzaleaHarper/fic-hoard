@@ -255,7 +255,6 @@ void main() {
     const look = '{"font":"lora"}';
     const view = '{"shelf":"reading"}';
     const asked = '["ao3:7"]';
-    const saved = '[{"name":"Long WIPs","filters":"words>100k"}]';
 
     Future<Session> signedIn() async {
       hoard.join('reader');
@@ -265,7 +264,6 @@ void main() {
       await s.signIn(username: 'reader', password: _password);
       await store.write(StoreKey.hoardView, view);
       await store.write(StoreKey.asked, asked);
-      await store.write(StoreKey.savedSearches, saved);
       await store.write(StoreKey.ao3Name, 'reader_on_ao3');
       await store.write(StoreKey.readerLook, look);
       await store.write(StoreKey.readerView, 'site');
@@ -279,12 +277,7 @@ void main() {
     }
 
     Future<void> expectReaderGone() async {
-      for (final key in [
-        StoreKey.token,
-        StoreKey.hoardView,
-        StoreKey.asked,
-        StoreKey.savedSearches,
-      ]) {
+      for (final key in [StoreKey.token, StoreKey.hoardView, StoreKey.asked]) {
         expect(await store.read(key), isNull, reason: key.name);
       }
     }
@@ -436,7 +429,6 @@ void main() {
       expect(await store.read(StoreKey.token), token);
       expect(await store.read(StoreKey.hoardView), view);
       expect(await store.read(StoreKey.asked), asked);
-      expect(await store.read(StoreKey.savedSearches), saved);
       expect(await store.read(StoreKey.ao3Name), 'reader_on_ao3');
       // Taken back, it is not kept a second time.
       expect(await store.read(StoreKey.signIns), isNull);

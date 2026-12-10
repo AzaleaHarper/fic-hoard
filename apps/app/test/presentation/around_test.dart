@@ -5,6 +5,8 @@
 import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
+import 'package:fic_hoard/domain/discover/catalogue.dart';
+import 'package:fic_hoard/domain/discover/saved_search.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
@@ -49,10 +51,20 @@ void main() {
     other.close();
   }
 
+  // Each step a phone takes on the way out of an app and back into it (a
+  // screen that listens for them is told no step it could not be).
   Future<void> lookAway(WidgetTester tester, Duration length) async {
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    const away = [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ];
+    away.forEach(tester.binding.handleAppLifecycleStateChanged);
     hoard.now = hoard.now.add(length);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    [
+      ...away.reversed.skip(1),
+      AppLifecycleState.resumed,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
     await tester.pumpAndSettle();
   }
 
@@ -112,6 +124,32 @@ void main() {
         findsOneWidget,
       );
       expectOpenPlace(tester, 'Home');
+    });
+
+    testWidgets('shows the searches saved on another device meanwhile', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        hoard: hoard,
+        store: phone,
+        location: '/discover/browse',
+      );
+      expect(find.text('Saved searches'), findsNothing);
+      final other = hoard.client(token: await phone.read(StoreKey.token));
+      await other.keepSearch(
+        const SavedSearch(
+          name: 'Moths',
+          query: BrowseQuery(q: 'moth'),
+        ),
+      );
+      other.close();
+
+      await lookAway(tester, const Duration(minutes: 3));
+
+      await expectShown(tester, 'Saved searches');
+      await reveal(tester, find.text('Moths'));
+      expect(find.text('Moths'), findsOneWidget);
     });
 
     testWidgets('asks again what the account may do', (tester) async {

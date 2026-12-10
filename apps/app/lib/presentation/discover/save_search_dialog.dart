@@ -1,7 +1,9 @@
 import 'package:fic_hoard/application/discover/discover.dart';
+import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/domain/discover/saved_search.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
+import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:fic_hoard/presentation/shared/not_filled_in.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -38,6 +40,9 @@ class _SaveDialogState extends State<_SaveDialog> {
   )..selection = TextSelection(baseOffset: 0, extentOffset: _nameFor.length);
   late final String _nameFor = SavedSearch.nameFor(widget.discover.query);
   bool _saving = false;
+  // Why the last press of Save did not save: said in the dialog, which
+  // stays open with what was typed in it.
+  String? _problem;
 
   @override
   void dispose() {
@@ -47,12 +52,23 @@ class _SaveDialogState extends State<_SaveDialog> {
 
   Future<void> _submit() async {
     if (_saving) return;
-    setState(() => _saving = true);
-    final saved = await widget.discover.save(_name.text);
-    if (!mounted) return;
+    setState(() {
+      _saving = true;
+      _problem = null;
+    });
     final words = AppLocalizations.of(context);
-    Navigator.of(context).pop();
-    say(widget.messenger, words.browseSavedAs(saved.name));
+    try {
+      final saved = await widget.discover.save(_name.text);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      say(widget.messenger, words.browseSavedAs(saved.name));
+    } on ApiFailure catch (failure) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _problem = failureText(words, failure);
+      });
+    }
   }
 
   @override
@@ -70,7 +86,7 @@ class _SaveDialogState extends State<_SaveDialog> {
             // (Said under the box: that saving takes the place of one kept
             // under the name typed, before it is too late to type another.)
             final replaces = widget.discover.savedNamed(named) != null;
-            return TextField(
+            final field = TextField(
               autofillHints: notFilledIn,
               controller: _name,
               autofocus: true,
@@ -84,6 +100,13 @@ class _SaveDialogState extends State<_SaveDialog> {
                     : words.browseSaveKept,
                 helperMaxLines: 3,
               ),
+            );
+            final problem = _problem;
+            if (problem == null) return field;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [field, const SizedBox(height: 12), Problem(problem)],
             );
           },
         ),
@@ -115,6 +138,13 @@ Future<void> forgetSavedSearch(BuildContext context, SavedSearch search) async {
     loses: true,
   );
   if (!sure) return;
-  await discover.forget(search);
+  try {
+    await discover.forget(search);
+  } on ApiFailure catch (failure) {
+    // Signed out: the way in, where the reader now is, says so itself.
+    if (failure is ApiError && failure.signedOut) return;
+    say(messenger, words.didNotWork(failureText(words, failure)), bad: true);
+    return;
+  }
   say(messenger, words.browseForgotten(search.name));
 }

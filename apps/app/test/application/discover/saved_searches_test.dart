@@ -1,15 +1,18 @@
-// Searches the reader saved in Browse, to come back to: kept on the device
-// (one reader's own: see session_test), told when they are what Browse
-// asks for, used again where they were searched, and forgotten.
+// Searches the reader saved in Browse, to come back to: kept with their
+// account (on the server: one reader's own, see the contract test), told
+// when they are what Browse asks for, used again where they were searched,
+// and forgotten.
 
-import 'dart:convert';
+import 'dart:async';
 
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/discover/discover.dart';
 import 'package:fic_hoard/application/hoard/hoard.dart';
 import 'package:fic_hoard/application/hoard_api.dart';
+import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/domain/discover/catalogue.dart';
 import 'package:fic_hoard/domain/discover/saved_search.dart';
+import 'package:fic_hoard/domain/discover/saved_search_repository.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -33,9 +36,10 @@ void main() {
   late FakeLister sites;
   late Discover discover;
 
-  Discover make({bool lister = true}) => Discover(
+  Discover make({bool lister = true, SavedSearchRepository? saved}) => Discover(
     catalogue: api,
     steering: api,
+    savedSearches: saved ?? api,
     fics: api,
     hoard: hoard,
     lister: lister ? sites : null,
@@ -61,18 +65,22 @@ void main() {
     await discover.visit(_browse);
   });
 
-  Future<List<String>> keptNames() async {
-    final kept = await store.read(StoreKey.savedSearches);
-    return [
-      for (final search in SavedSearches.fromJson(
-        kept == null ? null : jsonDecode(kept),
-      ).all)
-        search.name,
-    ];
-  }
+  List<String> names(Iterable<SavedSearch> searches) => [
+    for (final search in searches) search.name,
+  ];
 
-  test('a search saved is kept on the device under the name it was given, '
-      'and is the one Browse shows; the app opened again has it', () async {
+  // What the server keeps for the reader, as another device of theirs
+  // would be told.
+  Future<List<String>> keptNames() async => names(
+    (await server
+            .client(token: await store.read(StoreKey.token))
+            .savedSearches())
+        .all,
+  );
+
+  test('a search saved is kept with the account under the name it was '
+      'given, and is the one Browse shows; the app opened again has it, and '
+      'so does another device', () async {
     await discover.ask(_lanterns);
 
     final saved = await discover.save('  Lanterns  ');
@@ -157,7 +165,7 @@ void main() {
     expect(there.places, isEmpty);
   });
 
-  test('forgotten, it is gone from the device too', () async {
+  test('forgotten, it is gone from the account too', () async {
     await discover.ask(_lanterns);
     final lanterns = await discover.save('Lanterns');
     await discover.ask(const BrowseQuery(q: 'moth'));
@@ -173,11 +181,12 @@ void main() {
     await discover.ask(_lanterns);
     final saved = await discover.save('Lanterns');
     await discover.forget(saved);
-    expect(await store.read(StoreKey.savedSearches), isNull);
+    expect(discover.saved, isEmpty);
+    expect(await keptNames(), isEmpty);
   });
 
-  test('saved under a name kept already, it takes that one’s place, on the '
-      'device too', () async {
+  test('saved under a name kept already, it takes that one’s place, in the '
+      'account too', () async {
     await discover.ask(_lanterns);
     await discover.save('Lanterns');
     await discover.ask(const BrowseQuery(q: 'moth'));
@@ -190,12 +199,94 @@ void main() {
     expect(discover.saved.first.query.q, 'lanterns, at last');
   });
 
-  test('what is kept that this app did not write is no saved searches, '
-      'and Browse opens all the same', () async {
-    await store.write(StoreKey.savedSearches, '{not json');
-    final again = make();
-    await again.visit(_browse);
-    expect(again.saved, isEmpty);
-    expect(again.list(_browse).loaded, isTrue);
+  test('one saved on another device is here once the reader comes back to '
+      'the app; one forgotten there is gone', () async {
+    await discover.ask(_lanterns);
+    await discover.save('Lanterns');
+    final phone = server.client(token: await store.read(StoreKey.token));
+    await phone.keepSearch(
+      const SavedSearch(
+        name: 'Moths',
+        query: BrowseQuery(q: 'moth'),
+      ),
+    );
+    await phone.forgetSearch('lanterns');
+    expect(names(discover.saved), ['Lanterns'], reason: 'until then');
+
+    await discover.refreshSaved();
+
+    expect(names(discover.saved), ['Moths']);
   });
+
+  test('saving where the server cannot be reached, or refuses, changes '
+      'nothing, and says why', () async {
+    await discover.ask(_lanterns);
+    final lanterns = await discover.save('Lanterns');
+    await discover.ask(const BrowseQuery(q: 'moth'));
+    server.unreachable = true;
+
+    await expectLater(discover.save('Moths'), throwsA(isA<Unreachable>()));
+    await expectLater(discover.forget(lanterns), throwsA(isA<Unreachable>()));
+    expect(names(discover.saved), ['Lanterns']);
+
+    server.unreachable = false;
+    await expectLater(
+      discover.save('x' * 101),
+      throwsA(isA<ApiError>().having((e) => e.status, 'status', 400)),
+    );
+    expect(names(discover.saved), ['Lanterns']);
+    expect(await keptNames(), ['Lanterns']);
+  });
+
+  test('an answer that comes after a newer one is not taken in: one asked '
+      'for before a save does not take the save away', () async {
+    // A fetch of them is asked for, and its answer is slow to come.
+    final slow = Completer<void>();
+    server.holding = slow;
+    final fetched = discover.refreshSaved();
+    await null;
+    server.holding = null;
+    await discover.ask(_lanterns);
+    await discover.save('Lanterns');
+
+    slow.complete();
+    await fetched;
+
+    expect(names(discover.saved), ['Lanterns']);
+    expect(discover.savedNow?.name, 'Lanterns');
+  });
+
+  test('where the server keeps none (one from before they were kept), '
+      'Browse opens all the same, and saving says why it cannot', () async {
+    final older = make(saved: const _OlderServer());
+    await older.visit(_browse);
+    expect(older.saved, isEmpty);
+    expect(older.list(_browse).loaded, isTrue);
+
+    await older.ask(_lanterns);
+    await expectLater(older.save('Lanterns'), throwsA(isA<ApiError>()));
+    expect(older.saved, isEmpty);
+    expect(older.savedNow, isNull);
+  });
+}
+
+/// A server from before saved searches were kept with an account: it has
+/// no such address, and says so as the server does.
+final class _OlderServer implements SavedSearchRepository {
+  const new();
+
+  static const _none = ApiError(
+    status: 404,
+    code: 'not_found',
+    message: 'Not found',
+  );
+
+  @override
+  Future<SavedSearches> savedSearches() => Future.error(_none);
+
+  @override
+  Future<SavedSearches> keepSearch(SavedSearch search) => Future.error(_none);
+
+  @override
+  Future<SavedSearches> forgetSearch(String name) => Future.error(_none);
 }

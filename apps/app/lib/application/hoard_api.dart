@@ -1,6 +1,7 @@
 import 'package:fic_hoard/domain/account/account_repository.dart';
 import 'package:fic_hoard/domain/account/people_repository.dart';
 import 'package:fic_hoard/domain/discover/catalogue_repository.dart';
+import 'package:fic_hoard/domain/discover/saved_search_repository.dart';
 import 'package:fic_hoard/domain/discover/steering_repository.dart';
 import 'package:fic_hoard/domain/hoard/hoard_repository.dart';
 
@@ -12,6 +13,7 @@ abstract interface class HoardApi
         PeopleRepository,
         HoardRepository,
         SteeringRepository,
+        SavedSearchRepository,
         CatalogueRepository {
   /// The address of the server, as the reader gave it.
   Uri get server;

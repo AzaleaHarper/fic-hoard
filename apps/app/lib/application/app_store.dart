@@ -43,11 +43,6 @@ enum StoreKey {
   /// `on` when the reader keeps their Reading shelf downloaded on Wi-Fi.
   keepReading,
 
-  /// The searches the reader saved in Browse, to come back to: each one's
-  /// name, words, filters, order and places (JSON, as SavedSearches
-  /// writes it).
-  savedSearches,
-
   /// What was read in downloaded fics with no connection, not yet told
   /// the server; and what the hoard last said of each downloaded fic.
   outbox,

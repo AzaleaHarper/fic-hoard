@@ -157,6 +157,24 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE library ADD COLUMN place_fraction REAL;
   ALTER TABLE library ADD COLUMN place_at TEXT;
   `,
+  `
+  -- The searches a reader saved in Browse to come back to, on any device they sign in on: the
+  -- name they gave each one (one search to a name, whatever its capitals: name_key is the name
+  -- in small letters), where it stands among the others, and what it asks for (its words, its
+  -- filter line, its order, and where it searches, on a device that searches the sites itself:
+  -- a JSON list of places).
+  CREATE TABLE saved_searches (
+    user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name_key  TEXT NOT NULL,
+    name      TEXT NOT NULL,
+    position  INTEGER NOT NULL,
+    q         TEXT NOT NULL,
+    filters   TEXT NOT NULL,
+    sort      TEXT NOT NULL,
+    places    TEXT NOT NULL,
+    PRIMARY KEY (user_id, name_key)
+  ) WITHOUT ROWID;
+  `,
 ];
 
 export function openDb(path: string): Db {

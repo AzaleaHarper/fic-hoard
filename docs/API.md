@@ -154,8 +154,11 @@ the history allows it, `newWords` and `unreadWords`.
 | `PUT /v1/signals/:site/:id` `{signal?, aspects?, hidden?}` | Steer suggestions. `signal`: `more`, `less`, `exclude` (do not learn from it) or `null`. `aspects` narrows more / less to any of `pairing`, `tropes`, `fandom`, `author`, `length`. `hidden: true` = never suggest it. |
 | `GET /v1/signals` · `DELETE /v1/signals/:site/:id` | Everything the reader has said; take one back. |
 | `GET /v1/exclusions` · `PUT /v1/exclusions` `{tags}` | Tags never to suggest. |
+| `GET /v1/saved-searches` | Browse's searches the reader saved to come back to, in the order saved: each is `name`, `q` (the words), `filters` (the filter line), `sort` (the app's name for an order) and `places` (the app's names for where it searches, on a device that searches the sites itself; may be empty). |
+| `POST /v1/saved-searches` `{name, q?, filters?, sort, places?}` | Keeps one: in the place of the one saved under the same name, whatever its capitals, or after the others. `name` 1 to 100 characters, `q` up to 1,000, `filters` up to 4,000, `sort` and each of up to 20 `places` a word of letters and digits. At most 100 are kept: a 101st is refused (400). Answers `{searches}`, all now kept. |
+| `DELETE /v1/saved-searches` `{name}` | Forgets the one saved under `name`, whatever its capitals, if there is one. Answers `{searches}`. |
 
-Signals and exclusions are private and affect only that reader's suggestions.
+Signals, exclusions and saved searches are private: only that reader sees them.
 
 ## Observations: `POST /v1/observations`
 

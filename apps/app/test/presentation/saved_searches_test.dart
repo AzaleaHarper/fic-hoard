@@ -1,7 +1,8 @@
 // Saving Browse's search to come back to: the button, the dialog, the
 // searches saved and the one shown among them, going back to one (its
 // words in the box, its filters, its order, the address), forgetting one
-// after a question, and none of it outliving a sign-out.
+// after a question, what is said when the server cannot be reached, and
+// all of it kept with the account: there again after signing out and in.
 
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
@@ -32,6 +33,16 @@ void main() {
       location: '/discover/browse',
     );
   }
+
+  // What the reader's account keeps, as another device of theirs is told.
+  Future<List<String>> keptNames() async => [
+    for (final search
+        in (await hoard
+                .client(token: await phone.read(StoreKey.token))
+                .savedSearches())
+            .all)
+      search.name,
+  ];
 
   String inTheBox(WidgetTester tester) =>
       typingIn(tester, 'Search the catalogue').textEditingValue.text;
@@ -87,7 +98,10 @@ void main() {
     await search(tester, 'slow burn');
 
     await press(tester, 'Save this search');
-    expect(find.text('Kept on this device until you sign out.'), findsOne);
+    expect(
+      find.text('Kept with your account, on every device you sign in on.'),
+      findsOne,
+    );
     final offered = tester.widget<TextField>(
       find.descendant(
         of: find.byType(AlertDialog),
@@ -105,7 +119,7 @@ void main() {
     expect(await chosen(tester, 'Slow burns'), isTrue);
     expect(find.text('Save this search'), findsNothing);
     expect(find.text('Forget this saved search'), findsOne);
-    expect(await phone.read(StoreKey.savedSearches), contains('Slow burns'));
+    expect(await keptNames(), ['Slow burns']);
   });
 
   testWidgets('one pressed is searched again: its words in the box, its '
@@ -198,25 +212,100 @@ void main() {
     expect(find.text('Saved searches'), findsNothing);
     expect(find.text('Save this search'), findsOne);
     expect(inTheBox(tester), 'rain');
-    expect(await phone.read(StoreKey.savedSearches), isNull);
+    expect(await keptNames(), isEmpty);
   });
 
-  testWidgets('the searches saved do not outlive signing out: whoever signs '
-      'in next on this device finds none', (tester) async {
+  testWidgets('the searches saved are kept with the account: signed out '
+      'and in again, they are there', (tester) async {
     await open(tester);
     await search(tester, 'rain');
     await save(tester, 'Rain');
     await pressOn(tester, placeCalled('Account'));
     await press(tester, 'Sign out');
 
-    expect(await phone.read(StoreKey.savedSearches), isNull);
     await typeInto(tester, 'Username', 'reader');
     await typeInto(tester, 'Password', 'correct horse battery');
     await press(tester, 'Sign in');
     await pressOn(tester, placeCalled('Discover'));
     await press(tester, 'Browse');
 
-    expect(find.text('Saved searches'), findsNothing);
-    expect(find.text('Rain'), findsNothing);
+    await expectShown(tester, 'Saved searches');
+    expect(await chosen(tester, 'Rain'), isFalse, reason: 'none is asked');
+  });
+
+  testWidgets('a save the server does not hear keeps the dialog open, with '
+      'what was typed and why; pressed again, it saves', (tester) async {
+    await open(tester);
+    await search(tester, 'rain');
+    hoard.unreachable = true;
+
+    await save(tester, 'Rain');
+
+    expect(find.byType(AlertDialog), findsOne);
+    expect(
+      find.text(
+        'The server did not answer. Check your connection and try again.',
+      ),
+      findsOne,
+    );
+    expect(
+      tester
+          .widget<TextField>(
+            find.descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byType(TextField),
+            ),
+          )
+          .controller!
+          .text,
+      'Rain',
+    );
+    hoard.unreachable = false;
+    expect(await keptNames(), isEmpty);
+
+    await pressOn(
+      tester,
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Save'),
+      ),
+    );
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Saved as “Rain”.'), findsOne);
+    expect(await chosen(tester, 'Rain'), isTrue);
+  });
+
+  testWidgets('forgetting where the server does not hear says why, and '
+      'keeps it', (tester) async {
+    await open(tester);
+    await search(tester, 'rain');
+    await save(tester, 'Rain');
+    await press(tester, 'Forget this saved search');
+    hoard.unreachable = true;
+
+    await pressOn(
+      tester,
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Forget'),
+      ),
+    );
+
+    expect(
+      find.text(
+        'That did not work: The server did not answer. Check your '
+        'connection and try again.',
+      ),
+      findsOne,
+    );
+    expect(find.text('“Rain” is forgotten.'), findsNothing);
+    // And nothing waits to be said after it.
+    await press(tester, 'Hide this message');
+    expect(find.textContaining('That did not work'), findsNothing);
+    expect(find.text('“Rain” is forgotten.'), findsNothing);
+    expect(await chosen(tester, 'Rain'), isTrue);
+    hoard.unreachable = false;
+    expect(await keptNames(), ['Rain']);
   });
 }

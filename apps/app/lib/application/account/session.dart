@@ -121,9 +121,6 @@ class Session extends ChangeNotifier {
     StoreKey.asked,
     StoreKey.keepReading,
     StoreKey.outbox,
-    // (What someone searches for is theirs: the next reader of this device
-    // does not find it.)
-    StoreKey.savedSearches,
   ];
 
   final _alsoForgotten = <Future<void> Function({required bool byServer})>[];

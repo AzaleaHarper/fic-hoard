@@ -180,6 +180,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _discover = Discover(
       catalogue: server,
       steering: server,
+      savedSearches: server,
       fics: server,
       hoard: _hoard,
       onSignedOut: session.signedOutElsewhere,
@@ -263,8 +264,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   }
 
   // The reader has come back to the app (another tab, another app, the
-  // phone unlocked): what they read elsewhere meanwhile is fetched, without
-  // a word, and what they are looking at stays until it is in.
+  // phone unlocked): what they read elsewhere meanwhile is fetched, and the
+  // searches they saved (on another device too), without a word, and what
+  // they are looking at stays until it is in.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
@@ -273,6 +275,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _looked = now;
     unawaited(_hoard.refresh());
     unawaited(context.read<Session>().refreshAccount());
+    unawaited(_discover.refreshSaved());
   }
 
   @override

@@ -7,6 +7,7 @@ import 'package:fic_hoard/domain/account/account.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/domain/discover/catalogue.dart';
 import 'package:fic_hoard/domain/discover/filters.dart';
+import 'package:fic_hoard/domain/discover/saved_search.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/hoard/import_work.dart';
 import 'package:fic_hoard/domain/work/names.dart';
@@ -75,6 +76,7 @@ class FakeHoard {
   final _catalogue = <String, _Known>{};
   final _said = <String, Map<String, _Said>>{};
   final _never = <String, List<String>>{};
+  final _kept = <String, List<Map<String, Object?>>>{};
   var _made = 0;
   var _sayings = 0;
 
@@ -134,8 +136,9 @@ class FakeHoard {
     return found;
   }
 
-  /// Erases an account: the person, their hoard, what they said, their
-  /// tokens and the invites of theirs nobody has used.
+  /// Erases an account: the person, their hoard, what they said, the
+  /// searches they saved, their tokens and the invites of theirs nobody has
+  /// used.
   void _erase(String username) {
     final gone = _users.remove(username);
     // Those they let in answer to whoever let them in.
@@ -151,6 +154,7 @@ class FakeHoard {
     _hoards.remove(username);
     _said.remove(username);
     _never.remove(username);
+    _kept.remove(username);
   }
 
   /// What a reader app reports when a fic's page is open: the catalogue
@@ -800,6 +804,7 @@ class _FakeApi implements HoardApi {
         'reads': <Object?>[],
         'signals': <Object?>[],
         'exclusions': _at._never[reader] ?? <String>[],
+        'savedSearches': [...?_at._kept[reader]],
       }),
     ) as Map<String, dynamic>;
   });
@@ -1160,6 +1165,73 @@ class _FakeApi implements HoardApi {
     _reader;
     return [...?_at._never[_reader]];
   });
+
+  @override
+  Future<SavedSearches> savedSearches() =>
+      _answer(() => SavedSearches.fromJson([...?_at._kept[_reader]]));
+
+  @override
+  Future<SavedSearches> keepSearch(SavedSearch search) => _answer(() {
+    final reader = _reader;
+    final places = search.places.toList();
+    if (places.length > 20) {
+      throw const ApiError(
+        status: 400,
+        code: 'invalid',
+        message: '"places" must be a list of at most 20.',
+      );
+    }
+    final kept = <String, Object?>{
+      'name': _text(search.name, 'name', 100),
+      'q': _text(search.query.q, 'q', 1000, min: 0),
+      'filters': _text(search.query.filters, 'filters', 4000, min: 0),
+      'sort': _word(search.query.sort.name, 'sort'),
+      'places': [
+        ...{
+          for (final (i, place) in places.indexed) _word(place, 'places[$i]'),
+        },
+      ],
+    };
+    final all = _at._kept.putIfAbsent(reader, () => []);
+    final key = (kept['name']! as String).toLowerCase();
+    final at = all.indexWhere(
+      (each) => (each['name']! as String).toLowerCase() == key,
+    );
+    if (at >= 0) {
+      all[at] = kept;
+    } else if (all.length >= 100) {
+      throw const ApiError(
+        status: 400,
+        code: 'invalid',
+        message: 'At most 100 searches can be saved: forget one first.',
+      );
+    } else {
+      all.add(kept);
+    }
+    return SavedSearches.fromJson([...all]);
+  });
+
+  @override
+  Future<SavedSearches> forgetSearch(String name) => _answer(() {
+    final reader = _reader;
+    final key = _text(name, 'name', 100).toLowerCase();
+    final all = _at._kept[reader]
+      ?..removeWhere((each) => (each['name']! as String).toLowerCase() == key);
+    return SavedSearches.fromJson([...?all]);
+  });
+
+  /// A name the app gives a thing (an order, a place to search), as the
+  /// server takes one: letters and digits, at most 30.
+  static String _word(String value, String name) {
+    if (!RegExp(r'^[A-Za-z0-9]{1,30}$').hasMatch(value)) {
+      throw ApiError(
+        status: 400,
+        code: 'invalid',
+        message: '"$name" must be a word of letters and digits.',
+      );
+    }
+    return value;
+  }
 
   @override
   Future<List<String>> exclude(List<String> tags) => _answer(() {

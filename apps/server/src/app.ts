@@ -2,7 +2,7 @@ import type { WorkMeta, WorkRef } from '@fic-hoard/core';
 import { authenticate, countInvitesBy, createInvite, deleteInvite, endIdleSessions, hashPassword, issueToken, listInvites, unusedInvite, useInvite, verifyPasswordOf } from './auth.ts';
 import type { User } from './auth.ts';
 import { observe, resetWork } from './catalogue.ts';
-import { ASPECTS, SIGNALS, SORTS, clearSignal, getExclusions, listFandoms, listNames, listSignals, recommend, searchCatalogue, setExclusions, setSignal } from './discover.ts';
+import { ASPECTS, SIGNALS, SORTS, clearSignal, forgetSavedSearch, getExclusions, getSavedSearches, keepSavedSearch, listFandoms, listNames, listSignals, recommend, searchCatalogue, setExclusions, setSignal } from './discover.ts';
 import { tx } from './db.ts';
 import type { Db } from './db.ts';
 import { HttpError, RateLimiter, Router, bad, json, notFound } from './http.ts';
@@ -492,6 +492,30 @@ export function createApp(opts: AppOptions) {
     return { tags: tx(db, () => setExclusions(db, user.id, tags)) };
   });
 
+  // --- Saved searches: Browse's searches a reader keeps, to come back to --------------
+
+  router.on('GET', '/v1/saved-searches', ({ user }) => ({ searches: getSavedSearches(db, user.id) }));
+
+  // One at a time, named in the body (a name can be anything, "/" and ".." too).
+  router.on('POST', '/v1/saved-searches', ({ user, body }) => {
+    writes(user);
+    if (body.places !== undefined && (!Array.isArray(body.places) || body.places.length > 20)) throw bad('"places" must be a list of at most 20.');
+    const search = {
+      name: str(body.name, 'name', 100),
+      q: str(body.q ?? '', 'q', 1000, 0),
+      filters: str(body.filters ?? '', 'filters', 4000, 0),
+      // The app's own names for an order and a place: a newer app may know more of them.
+      sort: word(body.sort, 'sort'),
+      places: [...new Set(((body.places as unknown[] | undefined) ?? []).map((p, i) => word(p, `places[${i}]`)))],
+    };
+    return { searches: tx(db, () => keepSavedSearch(db, user.id, search)) };
+  });
+
+  router.on('DELETE', '/v1/saved-searches', ({ user, body }) => {
+    writes(user);
+    return { searches: tx(db, () => forgetSavedSearch(db, user.id, str(body.name, 'name', 100))) };
+  });
+
   // --- Updates --------------------------------------------------------------------
 
   router.on('GET', '/v1/updates', ({ user }) => ({ updates: listUpdates(db, user.id) }));
@@ -517,6 +541,12 @@ export function createApp(opts: AppOptions) {
 /** A whole number from a query string, kept inside its range ("1.5", "Infinity" and "x" are not errors, only wrong). */
 /** The most a list answers with at a time, whatever `limit` asks for. (docs/API.md says it too: a test holds the two together.) */
 export const MOST_LISTED = 50;
+
+/** A name the app gives a thing (an order, a place to search): letters and digits, at most 30. */
+function word(v: unknown, name: string): string {
+  if (typeof v !== 'string' || !/^[A-Za-z0-9]{1,30}$/.test(v)) throw bad(`"${name}" must be a word of letters and digits.`);
+  return v;
+}
 
 function page(given: string | null, fallback: number, min: number, max: number): number {
   const n = Math.trunc(Number(given));

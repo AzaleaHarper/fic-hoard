@@ -5,6 +5,7 @@ import 'package:fic_hoard/application/hoard_api.dart';
 import 'package:fic_hoard/domain/account/account.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/domain/discover/catalogue.dart';
+import 'package:fic_hoard/domain/discover/saved_search.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/hoard/import_work.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
@@ -442,6 +443,28 @@ class ApiClient implements HoardApi {
   static List<String> _tags(Map<String, dynamic> answer) => [
     for (final tag in answer['tags'] as List<dynamic>) tag as String,
   ];
+
+  @override
+  Future<SavedSearches> savedSearches() =>
+      _shaped(() async => _searches(await _object('GET', '/saved-searches')));
+
+  // (The name goes in the body: a name can be anything, "/" and ".." too.)
+  @override
+  Future<SavedSearches> keepSearch(SavedSearch search) => _shaped(
+    () async => _searches(
+      await _object('POST', '/saved-searches', body: search.toJson()),
+    ),
+  );
+
+  @override
+  Future<SavedSearches> forgetSearch(String name) => _shaped(
+    () async => _searches(
+      await _object('DELETE', '/saved-searches', body: {'name': name}),
+    ),
+  );
+
+  static SavedSearches _searches(Map<String, dynamic> answer) =>
+      SavedSearches.fromJson(answer['searches'] as List<dynamic>);
 
   @override
   Future<Suggestions> suggestions({int limit = 20, int offset = 0}) => _shaped(

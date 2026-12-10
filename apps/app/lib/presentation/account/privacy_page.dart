@@ -147,6 +147,7 @@ class PrivacyText extends StatelessWidget {
               item(words.privacyKeptHoard, words.privacyKeptHoardText),
               item(words.privacyKeptLog, words.privacyKeptLogText),
               item(words.privacyKeptSteering, words.privacyKeptSteeringText),
+              item(words.privacyKeptSearches, words.privacyKeptSearchesText),
               item(words.privacyKeptTokens, words.privacyKeptTokensText),
             ],
           ),

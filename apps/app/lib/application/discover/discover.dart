@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/discover/ffn_fandoms.dart';
 import 'package:fic_hoard/application/discover/site_lister.dart';
@@ -9,6 +7,7 @@ import 'package:fic_hoard/domain/discover/catalogue.dart';
 import 'package:fic_hoard/domain/discover/catalogue_repository.dart';
 import 'package:fic_hoard/domain/discover/on_the_sites.dart';
 import 'package:fic_hoard/domain/discover/saved_search.dart';
+import 'package:fic_hoard/domain/discover/saved_search_repository.dart';
 import 'package:fic_hoard/domain/discover/steering_repository.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/hoard/hoard_repository.dart';
@@ -164,6 +163,7 @@ class Discover extends ChangeNotifier {
   new({
     required this._catalogue,
     required this._steering,
+    required this._savedSearches,
     required this._fics,
     required this._hoard,
     this._onSignedOut,
@@ -175,6 +175,7 @@ class Discover extends ChangeNotifier {
 
   final CatalogueRepository _catalogue;
   final SteeringRepository _steering;
+  final SavedSearchRepository _savedSearches;
   final HoardRepository _fics;
   final Hoard _hoard;
   final void Function()? _onSignedOut;
@@ -206,10 +207,15 @@ class Discover extends ChangeNotifier {
   Set<String> _searchIn = {...searchFirst};
   bool _searchInLoaded = false;
 
-  /// The searches the reader saved, in the order they saved them.
+  /// The searches the reader saved, in the order they saved them: kept
+  /// with their account, so the same on every device they sign in on.
   List<SavedSearch> get saved => _saved.all;
   SavedSearches _saved = const SavedSearches();
   bool _savedLoaded = false;
+  // Each fetch, save and forget takes a turn: an answer is taken in only
+  // while no other has been asked for since (one that arrives late says
+  // less than the last).
+  int _savedTurn = 0;
 
   /// The one saved under [name] (case aside), if any.
   SavedSearch? savedNamed(String name) => _saved.named(name);
@@ -321,7 +327,6 @@ class Discover extends ChangeNotifier {
       final list = this.list(view);
       if (view == DiscoverView.browse) {
         if (!_searchInLoaded) await _loadSearchIn();
-        if (!_savedLoaded) await _loadSaved();
         // (Asked at each visit: what reads the pages may have been
         // updated since.)
         final readable = await _lister?.usable() ?? false;
@@ -334,6 +339,7 @@ class Discover extends ChangeNotifier {
         if ((!list.loaded || list.stale) && !list.loading) reload(view),
         if (view == DiscoverView.forYou) loadSteering(),
         if (view == DiscoverView.browse && !_fandomsLoaded) _loadFandoms(),
+        if (view == DiscoverView.browse && !_savedLoaded) _loadSaved(),
       ]);
       // The shelves changed while the answer was on its way: it is asked
       // for again, until what is shown is what the shelves now say.
@@ -463,26 +469,29 @@ class Discover extends ChangeNotifier {
 
   /// Keeps what Browse asks for now, and where, as [name]: in the place of
   /// a search saved under that name, or after the others. With no name, it
-  /// is named by what it asks for.
+  /// is named by what it asks for. Answers it as it was kept; a refusal or
+  /// no answer is thrown as an [ApiFailure], and nothing is changed.
   Future<SavedSearch> save(String name) async {
-    if (!_savedLoaded) await _loadSaved();
     final named = name.trim();
     final search = SavedSearch(
       name: named.isEmpty ? SavedSearch.nameFor(_query) : named,
       query: _query,
       places: searchesSites ? {..._searchIn} : const {},
     );
-    _saved = _saved.keep(search);
-    _changed();
-    await _keepSaved();
-    return search;
+    final kept = await _savedAnswer(() => _savedSearches.keepSearch(search));
+    return kept.named(search.name) ?? search;
   }
 
-  /// Keeps [search] no longer.
+  /// Keeps [search] no longer. A refusal or no answer is thrown as an
+  /// [ApiFailure], and nothing is changed.
   Future<void> forget(SavedSearch search) async {
-    _saved = _saved.without(search);
-    _changed();
-    await _keepSaved();
+    await _savedAnswer(() => _savedSearches.forgetSearch(search.name));
+  }
+
+  /// Fetches the saved searches again, where they have been fetched: they
+  /// may have been changed on another device meanwhile.
+  Future<void> refreshSaved() async {
+    if (_savedLoaded) await _loadSaved();
   }
 
   /// Asks Browse for [search], where it was searched when it was saved
@@ -507,25 +516,27 @@ class Discover extends ChangeNotifier {
   }
 
   Future<void> _loadSaved() async {
-    _savedLoaded = true;
-    final kept = await _store?.read(StoreKey.savedSearches);
-    if (kept == null) return;
     try {
-      _saved = SavedSearches.fromJson(jsonDecode(kept));
-    } on FormatException {
-      // (Not what this app writes: none, rather than a Browse that cannot
-      // open. Saving one writes the list anew.)
-      _saved = const SavedSearches();
+      await _savedAnswer(_savedSearches.savedSearches);
+    } on ApiFailure {
+      // Browse works without them; asked for again at the next visit.
     }
-    _changed();
   }
 
-  Future<void> _keepSaved() =>
-      _store?.write(
-        StoreKey.savedSearches,
-        _saved.isEmpty ? null : jsonEncode(_saved.toJson()),
-      ) ??
-      Future<void>.value();
+  /// Asks the server about the saved searches, and takes in all it answers
+  /// are kept, unless something else has been asked of it since.
+  Future<SavedSearches> _savedAnswer(
+    Future<SavedSearches> Function() ask,
+  ) async {
+    final turn = ++_savedTurn;
+    final kept = await _guarded(ask);
+    if (turn == _savedTurn && !_disposed) {
+      _saved = kept;
+      _savedLoaded = true;
+      _changed();
+    }
+    return kept;
+  }
 
   /// Searches every place ticked, from the start: the catalogue at once,
   /// the sites once the search has stayed as it is for [siteWait].

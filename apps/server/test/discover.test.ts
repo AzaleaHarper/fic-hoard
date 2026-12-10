@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import { createApp } from '../src/app.ts';
 import { openDb } from '../src/db.ts';
+import { MOST_SAVED } from '../src/discover.ts';
 
 function setup() {
-  const app = createApp({ db: openDb(':memory:'), signup: 'open', now: () => new Date('2026-01-01T00:00:00Z') });
+  const db = openDb(':memory:');
+  const app = createApp({ db, signup: 'open', now: () => new Date('2026-01-01T00:00:00Z') });
   const call = async (method: string, path: string, body?: unknown, token?: string) => {
     const res = await app.handle(new Request(`http://test${path}`, {
       method, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },
@@ -14,7 +17,7 @@ function setup() {
     return { status: res.status, body: text ? JSON.parse(text) : undefined };
   };
   const signUp = async (username: string) => (await call('POST', '/v1/accounts', { username, password: 'correct horse battery' })).body.token as string;
-  return { call, signUp };
+  return { call, signUp, db };
 }
 
 let next = 1000;
@@ -171,6 +174,83 @@ test('recommendations: exclusions and "not interested" always win; nothing cross
 
   const exp = (await s.call('GET', '/v1/account/export', undefined, t)).body;
   assert.deepEqual(exp.exclusions, ['major character death']);
+});
+
+test('saved searches: kept with the account in the order saved, one to a name whatever its capitals, forgotten by name, and only their reader\'s', async () => {
+  const s = setup();
+  const t = await s.signUp('reader');
+  const names = (r: { body: { searches: { name: string }[] } }) => r.body.searches.map((x) => x.name);
+  assert.deepEqual((await s.call('GET', '/v1/saved-searches', undefined, t)).body, { searches: [] });
+
+  const slow = await s.call('POST', '/v1/saved-searches', { name: ' Slow burns ', q: 'rain', filters: 'complete:yes rating:teen', sort: 'title', places: ['server', 'ao3', 'ao3'] }, t);
+  assert.equal(slow.status, 200);
+  assert.deepEqual(slow.body.searches, [{ name: 'Slow burns', q: 'rain', filters: 'complete:yes rating:teen', sort: 'title', places: ['server', 'ao3'] }], 'as given, the name trimmed and a place once');
+  assert.deepEqual(names(await s.call('POST', '/v1/saved-searches', { name: 'Fluff', sort: 'updated' }, t)), ['Slow burns', 'Fluff'], 'after the others');
+  assert.deepEqual((await s.call('GET', '/v1/saved-searches', undefined, t)).body.searches[1], { name: 'Fluff', q: '', filters: '', sort: 'updated', places: [] }, 'words, filters and places may be left out');
+
+  // The same name with other capitals takes the place of the first: where it stood, as now written.
+  const again = await s.call('POST', '/v1/saved-searches', { name: 'SLOW BURNS', q: 'snow', sort: 'liked' }, t);
+  assert.deepEqual(again.body.searches, [
+    { name: 'SLOW BURNS', q: 'snow', filters: '', sort: 'liked', places: [] },
+    { name: 'Fluff', q: '', filters: '', sort: 'updated', places: [] },
+  ]);
+  // A name can be anything a reader types: it is in the body, never in the address.
+  assert.deepEqual(names(await s.call('POST', '/v1/saved-searches', { name: '../Ä/b?c=d', sort: 'title' }, t)), ['SLOW BURNS', 'Fluff', '../Ä/b?c=d']);
+  assert.deepEqual(names(await s.call('POST', '/v1/saved-searches', { name: '../ä/B?C=D', sort: 'updated' }, t)), ['SLOW BURNS', 'Fluff', '../ä/B?C=D'], 'capitals outside A to Z too');
+
+  // Another reader has their own, and nothing of the first's.
+  const other = await s.signUp('other');
+  assert.deepEqual((await s.call('GET', '/v1/saved-searches', undefined, other)).body.searches, []);
+  assert.deepEqual(names(await s.call('POST', '/v1/saved-searches', { name: 'Fluff', q: 'theirs', sort: 'title' }, other)), ['Fluff']);
+  assert.deepEqual(names(await s.call('DELETE', '/v1/saved-searches', { name: 'slow burns' }, other)), ['Fluff'], 'forgetting a name they do not have');
+  assert.deepEqual(names(await s.call('GET', '/v1/saved-searches', undefined, t)), ['SLOW BURNS', 'Fluff', '../ä/B?C=D']);
+  assert.equal((await s.call('GET', '/v1/saved-searches', undefined, t)).body.searches[1].q, '', 'their "Fluff" is not this one');
+
+  assert.deepEqual(names(await s.call('DELETE', '/v1/saved-searches', { name: 'slow Burns' }, t)), ['Fluff', '../ä/B?C=D'], 'forgotten whatever the capitals');
+  const kept = await s.call('POST', '/v1/saved-searches', { name: 'Slow burns', sort: 'title' }, t);
+  assert.deepEqual(names(kept), ['Fluff', '../ä/B?C=D', 'Slow burns'], 'saved again: after the others');
+
+  assert.deepEqual((await s.call('GET', '/v1/account/export', undefined, t)).body.savedSearches, kept.body.searches, 'in the export');
+  assert.equal((await s.call('DELETE', '/v1/account', { password: 'correct horse battery' }, t)).status, 204);
+  const left = s.db.prepare('SELECT COUNT(*) AS n FROM saved_searches').get() as { n: number };
+  assert.equal(left.n, 1, 'gone with the account: only the other reader\'s is left');
+});
+
+test('saved searches: what is not one is refused, at most ' + MOST_SAVED + ' are kept, and the API doc says so', async () => {
+  const s = setup();
+  const t = await s.signUp('reader');
+  const save = (body: unknown) => s.call('POST', '/v1/saved-searches', body, t);
+  assert.equal((await s.call('GET', '/v1/saved-searches')).status, 401);
+  assert.equal((await s.call('POST', '/v1/saved-searches', { name: 'A', sort: 'title' })).status, 401);
+  for (const [body, why] of [
+    [{ sort: 'title' }, 'no name'],
+    [{ name: '   ', sort: 'title' }, 'a name of spaces'],
+    [{ name: 'x'.repeat(101), sort: 'title' }, 'a name too long'],
+    [{ name: 'A' }, 'no order'],
+    [{ name: 'A', sort: 'new est' }, 'an order that is no word'],
+    [{ name: 'A', sort: 'x'.repeat(31) }, 'an order too long'],
+    [{ name: 'A', sort: 'title', q: 'x'.repeat(1001) }, 'words too long'],
+    [{ name: 'A', sort: 'title', filters: 'x'.repeat(4001) }, 'a filter line too long'],
+    [{ name: 'A', sort: 'title', q: 7 }, 'words that are no text'],
+    [{ name: 'A', sort: 'title', places: 'ao3' }, 'places that are no list'],
+    [{ name: 'A', sort: 'title', places: Array.from({ length: 21 }, (_, i) => `p${i}`) }, 'too many places'],
+    [{ name: 'A', sort: 'title', places: ['ao3', 'a/b'] }, 'a place that is no word'],
+  ] as const) {
+    assert.equal((await save(body)).status, 400, why);
+  }
+  assert.equal((await s.call('DELETE', '/v1/saved-searches', {}, t)).status, 400, 'forgetting no name');
+  assert.deepEqual((await s.call('GET', '/v1/saved-searches', undefined, t)).body.searches, [], 'nothing refused was kept');
+
+  for (let i = 0; i < MOST_SAVED; i++) assert.equal((await save({ name: `search ${i}`, sort: 'title' })).status, 200);
+  const over = await save({ name: 'one more', sort: 'title' });
+  assert.equal(over.status, 400);
+  assert.match(over.body.error.message, new RegExp(`At most ${MOST_SAVED}`));
+  assert.equal((await save({ name: 'SEARCH 7', q: 'changed', sort: 'title' })).status, 200, 'one in the place of another is no more');
+  assert.equal((await s.call('DELETE', '/v1/saved-searches', { name: 'search 0' }, t)).status, 200);
+  assert.equal((await save({ name: 'one more', sort: 'title' })).status, 200, 'room again once one is forgotten');
+
+  const doc = readFileSync(new URL('../../../docs/API.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(doc.includes(`At most ${MOST_SAVED} are kept`), 'the API doc says the limit as it is');
 });
 
 test('one name for one thing: fics are found, filtered and suggested across sites that spell things differently', async () => {

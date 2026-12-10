@@ -64,6 +64,7 @@ void main() {
   }) => Discover(
     catalogue: api,
     steering: api,
+    savedSearches: api,
     fics: api,
     hoard: hoard,
     lister: lister ? sites : null,

@@ -9,6 +9,7 @@ import 'package:fic_hoard/application/hoard_api.dart';
 import 'package:fic_hoard/domain/account/account.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/domain/discover/catalogue.dart';
+import 'package:fic_hoard/domain/discover/saved_search.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/hoard/import_work.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
@@ -479,6 +480,12 @@ void _contract(HoardApi Function() connect) {
       await api.observe([longWay]);
       await api.hoard(idOf(longWay), shelf: Shelf.reading);
       await api.exclude(['Angst']);
+      await api.keepSearch(
+        const SavedSearch(
+          name: 'Slow burns',
+          query: BrowseQuery(q: 'rain', sort: BrowseOrder.title),
+        ),
+      );
 
       final held = await api.exportData();
 
@@ -490,7 +497,17 @@ void _contract(HoardApi Function() connect) {
         'reads',
         'signals',
         'exclusions',
+        'savedSearches',
       });
+      expect(held['savedSearches'], [
+        {
+          'name': 'Slow burns',
+          'q': 'rain',
+          'filters': '',
+          'sort': 'title',
+          'places': <Object?>[],
+        },
+      ]);
       expect((held['user'] as Map<String, dynamic>)['username'], 'reader');
       final library = held['library'] as List<dynamic>;
       final entry = library.single as Map<String, dynamic>;
@@ -1755,6 +1772,110 @@ void _contract(HoardApi Function() connect) {
     await api.progress(idOf(first), chapter: 1);
 
     expect((await api.library()).map((e) => e.work.title), ['First', 'Second']);
+  });
+
+  group('saved searches', () {
+    SavedSearch search(
+      String name, {
+      String q = '',
+      String filters = '',
+      BrowseOrder sort = BrowseOrder.updated,
+      Set<String> places = const {},
+    }) => SavedSearch(
+      name: name,
+      query: BrowseQuery(q: q, filters: filters, sort: sort),
+      places: places,
+    );
+    List<String> names(SavedSearches kept) => [
+      for (final each in kept.all) each.name,
+    ];
+    final refused = throwsA(
+      isA<ApiError>().having((e) => e.status, 'status', 400),
+    );
+
+    test('are kept with the account in the order saved, one to a name '
+        'whatever its capitals, and forgotten by name', () async {
+      await join('reader');
+      expect((await api.savedSearches()).all, isEmpty);
+
+      final slow = (await api.keepSearch(
+        search(
+          ' Slow burns ',
+          q: 'rain',
+          filters: 'complete:yes',
+          sort: BrowseOrder.title,
+          places: {'server', 'ao3'},
+        ),
+      )).all.single;
+      expect(
+        [slow.name, slow.query, slow.places],
+        [
+          'Slow burns',
+          const BrowseQuery(
+            q: 'rain',
+            filters: 'complete:yes',
+            sort: BrowseOrder.title,
+          ),
+          {'server', 'ao3'},
+        ],
+      );
+      expect(names(await api.keepSearch(search('Fluff'))), [
+        'Slow burns',
+        'Fluff',
+      ]);
+
+      // In the place of the one of the same name, as it is now written.
+      final again = await api.keepSearch(search('SLOW BURNS', q: 'snow'));
+      expect(names(again), ['SLOW BURNS', 'Fluff']);
+      expect(again.all.first.query, const BrowseQuery(q: 'snow'));
+      expect(again.all.first.places, isEmpty);
+      // A name can be anything a reader types.
+      expect(names(await api.keepSearch(search('../Ä/b?c=d'))), [
+        'SLOW BURNS',
+        'Fluff',
+        '../Ä/b?c=d',
+      ]);
+      expect(names(await api.keepSearch(search('../ä/B?C=D'))), [
+        'SLOW BURNS',
+        'Fluff',
+        '../ä/B?C=D',
+      ]);
+
+      expect(names(await api.forgetSearch('slow Burns')), [
+        'Fluff',
+        '../ä/B?C=D',
+      ]);
+      expect(names(await api.forgetSearch('none of that name')), [
+        'Fluff',
+        '../ä/B?C=D',
+      ]);
+      expect(names(await api.savedSearches()), ['Fluff', '../ä/B?C=D']);
+
+      // Another reader has none of them.
+      await join('other');
+      expect((await api.savedSearches()).all, isEmpty);
+      expect(names(await api.forgetSearch('Fluff')), isEmpty);
+    });
+
+    test('at most 100 are kept, and one with no name or a place that is no '
+        'word is refused', () async {
+      await join('reader');
+      await expectLater(api.keepSearch(search('   ')), refused);
+      await expectLater(
+        api.keepSearch(search('Here', places: {'a/b'})),
+        refused,
+      );
+      await expectLater(api.forgetSearch('  '), refused);
+      expect((await api.savedSearches()).all, isEmpty);
+
+      for (var i = 0; i < 100; i++) {
+        await api.keepSearch(search('search $i'));
+      }
+      await expectLater(api.keepSearch(search('one more')), refused);
+      final kept = await api.keepSearch(search('SEARCH 7', q: 'changed'));
+      expect(kept.all, hasLength(100));
+      expect(kept.all[7].query.q, 'changed');
+    });
   });
 }
 

@@ -24,6 +24,7 @@ const VALUES: Record<string, Record<string, unknown>> = {
   // (Tags are made again from the fic's details when the rules for names change: the same tag.)
   works: { meta: JSON.stringify({ title: 'Kept', tags: ['Kept Tag'] }), observed_at: '2026-01-01T00:00:00.000Z' },
   work_tags: { kind: 'tag', tag: 'Kept Tag' },
+  saved_searches: { places: '["ao3"]' },
 };
 
 function fill(db: Db): void {

@@ -1957,7 +1957,7 @@ abstract class AppLocalizations {
   /// No description provided for @browseSaveKept.
   ///
   /// In en, this message translates to:
-  /// **'Kept on this device until you sign out.'**
+  /// **'Kept with your account, on every device you sign in on.'**
   String get browseSaveKept;
 
   /// No description provided for @browseSaveReplaces.
@@ -3105,6 +3105,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Each \"more like this\", \"less like this\" and \"not interested\" you have chosen, and your list of tags never to suggest.'**
   String get privacyKeptSteeringText;
+
+  /// No description provided for @privacyKeptSearches.
+  ///
+  /// In en, this message translates to:
+  /// **'Searches you save'**
+  String get privacyKeptSearches;
+
+  /// No description provided for @privacyKeptSearchesText.
+  ///
+  /// In en, this message translates to:
+  /// **'Each search you save in Browse: the name you gave it, its words, filters and order, and which sites it searched.'**
+  String get privacyKeptSearchesText;
 
   /// No description provided for @privacyKeptTokens.
   ///

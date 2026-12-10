@@ -9,7 +9,7 @@ import type { WorkRef } from '@fic-hoard/core';
 import { ensureWork } from './catalogue.ts';
 import type { WorkRow } from './catalogue.ts';
 import type { Db } from './db.ts';
-import { notFound } from './http.ts';
+import { bad, notFound } from './http.ts';
 
 export const SIGNALS = ['more', 'less', 'exclude'] as const;
 export type Signal = (typeof SIGNALS)[number];
@@ -92,6 +92,62 @@ export function setExclusions(db: Db, userId: number, tags: string[]): string[] 
   const insert = db.prepare('INSERT OR IGNORE INTO exclusions (user_id, tag) VALUES (?, ?)');
   for (const t of tags) insert.run(userId, t);
   return getExclusions(db, userId);
+}
+
+// --- saved searches -------------------------------------------------------------------
+
+/** A search a reader saved in Browse, as the app writes it: its name, words, filter line, order and places. */
+export interface SavedSearch {
+  name: string;
+  q: string;
+  filters: string;
+  sort: string;
+  places: string[];
+}
+
+/** The most searches a reader can keep saved. (docs/API.md says it too: a test holds the two together.) */
+export const MOST_SAVED = 100;
+
+/** The reader's saved searches, in the order they were saved. */
+export function getSavedSearches(db: Db, userId: number): SavedSearch[] {
+  const rows = db.prepare('SELECT name, q, filters, sort, places FROM saved_searches WHERE user_id = ? ORDER BY position').all(userId) as {
+    name: string;
+    q: string;
+    filters: string;
+    sort: string;
+    places: string;
+  }[];
+  return rows.map((r) => ({ name: r.name, q: r.q, filters: r.filters, sort: r.sort, places: JSON.parse(r.places) as string[] }));
+}
+
+/**
+ * Keeps [search]: in the place of the one saved under the same name, whatever its capitals (the
+ * name takes the capitals given now), or after all the others. Answers all that are now kept.
+ * One device saving while another does loses neither: each says only what it keeps.
+ */
+export function keepSavedSearch(db: Db, userId: number, search: SavedSearch): SavedSearch[] {
+  const key = nameKeyOf(search.name);
+  const values = [search.name, search.q, search.filters, search.sort, JSON.stringify(search.places)];
+  const replaced = db
+    .prepare('UPDATE saved_searches SET name = ?, q = ?, filters = ?, sort = ?, places = ? WHERE user_id = ? AND name_key = ?')
+    .run(...values, userId, key);
+  if (Number(replaced.changes) === 0) {
+    const { n, last } = db.prepare('SELECT COUNT(*) AS n, MAX(position) AS last FROM saved_searches WHERE user_id = ?').get(userId) as { n: number; last: number | null };
+    if (n >= MOST_SAVED) throw bad(`At most ${MOST_SAVED} searches can be saved: forget one first.`);
+    db.prepare('INSERT INTO saved_searches (user_id, name_key, position, name, q, filters, sort, places) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(userId, key, (last ?? -1) + 1, ...values);
+  }
+  return getSavedSearches(db, userId);
+}
+
+/** Keeps the search saved under [name] (whatever its capitals) no longer, if there is one. Answers all that are now kept. */
+export function forgetSavedSearch(db: Db, userId: number, name: string): SavedSearch[] {
+  db.prepare('DELETE FROM saved_searches WHERE user_id = ? AND name_key = ?').run(userId, nameKeyOf(name));
+  return getSavedSearches(db, userId);
+}
+
+/** A saved search's name as it is compared: in small letters, as the app compares it. */
+function nameKeyOf(name: string): string {
+  return name.toLowerCase();
 }
 
 // --- searching the catalogue ----------------------------------------------------------

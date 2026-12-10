@@ -1433,7 +1433,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseSaveName => 'Name';
 
   @override
-  String get browseSaveKept => 'Kept on this device until you sign out.';
+  String get browseSaveKept =>
+      'Kept with your account, on every device you sign in on.';
 
   @override
   String get browseSaveReplaces =>
@@ -2241,6 +2242,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get privacyKeptSteeringText =>
       'Each \"more like this\", \"less like this\" and \"not interested\" you have chosen, and your list of tags never to suggest.';
+
+  @override
+  String get privacyKeptSearches => 'Searches you save';
+
+  @override
+  String get privacyKeptSearchesText =>
+      'Each search you save in Browse: the name you gave it, its words, filters and order, and which sites it searched.';
 
   @override
   String get privacyKeptTokens => 'Sign-ins and device tokens';

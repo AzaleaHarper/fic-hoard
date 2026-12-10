@@ -3,6 +3,7 @@ import type { WorkRef } from '@fic-hoard/core';
 import { ensureWork, unreadWords } from './catalogue.ts';
 import type { WorkRow } from './catalogue.ts';
 import type { Db } from './db.ts';
+import { getSavedSearches } from './discover.ts';
 import { bad, notFound } from './http.ts';
 
 export const STATUSES = ['to_read', 'reading', 'finished', 'dropped', 'waiting'] as const;
@@ -382,5 +383,5 @@ export function exportAccount(db: Db, userId: number): unknown {
        FROM reads r JOIN works w ON w.id = r.work_id WHERE r.user_id = ? ORDER BY r.id`,
     )
     .all(userId);
-  return { user, tokens, invites, library: listLibrary(db, userId), reads, signals, exclusions };
+  return { user, tokens, invites, library: listLibrary(db, userId), reads, signals, exclusions, savedSearches: getSavedSearches(db, userId) };
 }
