@@ -81,23 +81,46 @@ class HiddenChapterFetcher implements ChapterFetcher {
     final until = DateTime.now().add(within);
     Duration left() => until.difference(DateTime.now());
 
-    final started = window.starts;
-    final finished = window.finishes;
+    /// The chapter on the page showing, which [seen] says it is.
+    Future<FetchedChapter?> chapterOn(SitePage? seen) async {
+      if (seen is! StoryPage) return null;
+      final kept = await window.ask((view) => view.chapterToKeep(), left());
+      if (kept == null) return null;
+      return FetchedChapter(
+        answer: kept.answer,
+        chapter: kept.chapter,
+        page: seen,
+      );
+    }
+
+    var started = window.starts;
+    var finished = window.finishes;
     final before = await window.ask((view) => view.address(), left());
     if (window.died) return null;
     await window.ask((view) => view.open(address), left());
     if (window.died) return null;
     // Its page loads, unless only the "#" changed (a forum's next chapter
     // on the same page): then nothing loads, and it is there already.
-    final samePage =
-        before != null &&
+    if (before != null &&
         before != address &&
-        before.removeFragment() == address.removeFragment();
-    if (!samePage &&
-        !await window.until(
-          () => window.starts > started && window.finishes > finished,
-          left(),
-        )) {
+        before.removeFragment() == address.removeFragment()) {
+      final there = await chapterOn(
+        await window.ask<SitePage?>((view) => view.look(), left()),
+      );
+      if (there != null) return there;
+      // What is there is not the chapter (a page that asked something
+      // first, or that the site was in no state to give), and the site
+      // was asked nothing for it. It is asked now: opened at the address
+      // it is at, a page loads again.
+      started = window.starts;
+      finished = window.finishes;
+      await window.ask((view) => view.open(address), left());
+      if (window.died) return null;
+    }
+    if (!await window.until(
+      () => window.starts > started && window.finishes > finished,
+      left(),
+    )) {
       return null;
     }
     SitePage? seen;
@@ -106,16 +129,8 @@ class HiddenChapterFetcher implements ChapterFetcher {
       final loaded = window.finishes;
       seen = await window.ask<SitePage?>((view) => view.look(), left());
       if (window.died) return null;
-      if (seen is StoryPage) {
-        final kept = await window.ask((view) => view.chapterToKeep(), left());
-        if (kept != null) {
-          return FetchedChapter(
-            answer: kept.answer,
-            chapter: kept.chapter,
-            page: seen,
-          );
-        }
-      }
+      final chapter = await chapterOn(seen);
+      if (chapter != null) return chapter;
       // Not a chapter (yet): given a moment to go on to another page, or
       // to finish drawing this one.
       final wait = left() < settle ? left() : settle;

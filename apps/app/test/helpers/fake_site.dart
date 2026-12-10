@@ -169,6 +169,10 @@ class FakeSite implements SiteView {
   /// The pages opened, the one showing last.
   final history = <Uri>[];
 
+  /// What the site was asked for: each page opened that loaded. (One
+  /// where only the "#" changed asks the site for nothing.)
+  final asked = <Uri>[];
+
   /// The page showing, for what draws it.
   final shown = ValueNotifier<Uri?>(null);
 
@@ -266,6 +270,16 @@ class FakeSite implements SiteView {
   Future<SitePage?> _look() async {
     looks++;
     if (blank) return null;
+    // At another "#" of a page that was no chapter's when the site was
+    // asked for it, there is what there was: nothing was asked again.
+    final stale = switch (asked.lastOrNull) {
+      final loaded? when loaded != showing => switch (pages[loaded]) {
+        StoryPage() || null => null,
+        final was => was,
+      },
+      _ => null,
+    };
+    if (stale != null) return stale;
     final page = pages[showing] ?? const OtherPage();
     if (page case ListingPage(wanted: [_, ...])) {
       // Each look takes what was pressed since the last.
@@ -334,13 +348,17 @@ class FakeSite implements SiteView {
     history.add(address);
     shown.value = address;
     wentTo = null;
-    // Only the "#" changing is the same page: as on a phone, nothing says
-    // a page started or finished.
+    // Only the "#" changing is the same page: as on a phone, nothing
+    // loads and nothing says a page started; that it finished is said
+    // (Android's web view: "fragment navigations do not have a matching
+    // onPageStarted", and tells onPageFinished).
     if (before != null &&
         before != address &&
         before.removeFragment() == address.removeFragment()) {
+      events?.pageFinished();
       return;
     }
+    asked.add(address);
     events?.pageStarted();
     if (!slow) events?.pageFinished();
   }

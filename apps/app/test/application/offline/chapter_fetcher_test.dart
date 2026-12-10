@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fic_hoard/application/offline/chapter_fetcher.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -72,6 +74,97 @@ void main() {
     final next = await fetcher.fetch(on(12));
 
     expect((next! as FetchedChapter).chapter.here, 12);
+    expect(site.asked, [on(11)], reason: 'the site is asked once');
+  });
+
+  test("a forum's next chapter on the same page, where the page there is "
+      'one that asked something first: it is not read again as it stands '
+      '(only the "#" changing asks the site for nothing), but asked '
+      'for', () async {
+    final thread = fic(site: 'sb', id: '4242', chapters: 14, planned: null);
+    Uri on(int n) => Uri.parse(
+      'https://forums.spacebattles.com/threads/4242/reader/page-2#chapter-$n',
+    );
+    site
+      ..put(on(11), const OtherPage(ofFic: true))
+      // (What the site answers when it is asked again.)
+      ..put(
+        on(12),
+        storyPage(thread, here: 12),
+        chapter: chapterOf(thread, 12, at: on),
+      );
+    expect(await fetcher.fetch(on(11)), isA<NoChapter>());
+
+    final next = await fetcher.fetch(on(12));
+
+    expect(next, isA<FetchedChapter>());
+    expect((next! as FetchedChapter).chapter.here, 12);
+    expect(site.asked, [on(11), on(12)]);
+  });
+
+  for (final (what, again) in [('another page', false), ('the same', true)]) {
+    test('a page asked for after one that was read ($what) is not read '
+        'before it has finished loading: what shows until then is the '
+        'page before', () async {
+      final first = ao3Chapter(longWay, 2);
+      final second = again ? first : ao3Chapter(longWay, 3);
+      site
+        ..put(
+          first,
+          storyPage(longWay, here: 2),
+          chapter: chapterOf(longWay, 2),
+        )
+        ..put(
+          second,
+          storyPage(longWay, here: again ? 2 : 3),
+          chapter: chapterOf(longWay, again ? 2 : 3),
+        );
+      await fetcher.fetch(first);
+      site.slow = true;
+
+      var done = false;
+      unawaited(fetcher.fetch(second).then((_) => done = true));
+      await pumpEventQueue();
+      expect(site.asked, [first, second]);
+      expect(done, isFalse, reason: 'the page has not finished loading');
+
+      site.finish();
+      await pumpEventQueue();
+      expect(done, isTrue);
+    });
+  }
+
+  test('a page asked for again so is waited for to its end, as any page '
+      'is', () async {
+    final thread = fic(site: 'sb', id: '4242', chapters: 14, planned: null);
+    Uri on(int n) => Uri.parse(
+      'https://forums.spacebattles.com/threads/4242/reader/page-2#chapter-$n',
+    );
+    site
+      ..put(on(11), const OtherPage(ofFic: true))
+      ..put(
+        on(12),
+        storyPage(thread, here: 12),
+        chapter: chapterOf(thread, 12, at: on),
+      );
+    await fetcher.fetch(on(11));
+    site.slow = true;
+
+    Fetched? next;
+    var done = false;
+    unawaited(
+      fetcher.fetch(on(12)).then((fetched) {
+        next = fetched;
+        done = true;
+      }),
+    );
+    await pumpEventQueue();
+    expect(site.asked, [on(11), on(12)]);
+    expect(done, isFalse, reason: 'the page has not finished loading');
+
+    site.finish();
+    await pumpEventQueue();
+    expect(next, isA<FetchedChapter>());
   });
 
   test('an address that is no fic site is not opened', () async {
