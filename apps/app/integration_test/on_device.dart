@@ -35,14 +35,36 @@ const username = 'reader';
 const password = 'correct horse battery';
 
 /// What the screen says, for a failure to say what was there instead.
-String _said(WidgetTester tester) {
+String _said(WidgetTester tester) => _told(() {
   final said = <String>{
     for (final text in tester.widgetList<Text>(find.byType(Text))) ?text.data,
     for (final text in tester.widgetList<RichText>(find.byType(RichText)))
       text.text.toPlainText(),
   }.join(' | ');
   return said.length > 1500 ? '${said.substring(0, 1500)}…' : said;
+});
+
+/// [what] by its name, for a failure to say what was looked for. (Not by
+/// looking for it once more, as writing a finder out does: looking can
+/// itself fail while the screen is changing, and then the failure that
+/// was to be told is lost for that one.)
+String _named(Finder what) => what.describeMatch(Plurality.many);
+
+/// What [tell] has to say, or that it could not be said: no part of a
+/// failure's message is what fails.
+String _told(String Function() tell) {
+  try {
+    return tell();
+  } on Object catch (error) {
+    return '(could not be told: $error)';
+  }
 }
+
+/// What the app itself threw while it drew, if anything, for a failure to
+/// say: a screen that stopped part-way through being drawn shows as
+/// things missing, or as things that cannot be pressed.
+String _thrown(WidgetTester tester) =>
+    _told(() => 'The app threw: ${tester.takeException() ?? 'nothing'}');
 
 /// Waits until [what] is on the screen.
 Future<void> shows(
@@ -54,8 +76,9 @@ Future<void> shows(
   while (what.evaluate().isEmpty) {
     if (DateTime.now().isAfter(end)) {
       fail(
-        'Not on the screen after ${within.inSeconds} s: $what\n'
-        'The screen says: ${_said(tester)}',
+        'Not on the screen after ${within.inSeconds} s: ${_named(what)}\n'
+        'The screen says: ${_said(tester)}\n'
+        '${_thrown(tester)}',
       );
     }
     await tester.pump(const Duration(milliseconds: 100));
@@ -67,7 +90,11 @@ Future<void> gone(WidgetTester tester, Finder what) async {
   final end = DateTime.now().add(const Duration(seconds: 60));
   while (what.evaluate().isNotEmpty) {
     if (DateTime.now().isAfter(end)) {
-      fail('Still on the screen after 60 s: $what');
+      fail(
+        'Still on the screen after 60 s: ${_named(what)}\n'
+        'The screen says: ${_said(tester)}\n'
+        '${_thrown(tester)}',
+      );
     }
     await tester.pump(const Duration(milliseconds: 100));
   }
@@ -85,14 +112,19 @@ Future<void> press(WidgetTester tester, Finder what) async {
   final end = DateTime.now().add(const Duration(seconds: 60));
   while (what.hitTestable().evaluate().isEmpty) {
     if (DateTime.now().isAfter(end)) {
-      final at = tester.getCenter(what.first);
-      final reached = HitTestResult();
-      tester.binding.hitTestInView(reached, at, tester.view.viewId);
+      final reaches = _told(() {
+        final at = tester.getCenter(what.first);
+        final reached = HitTestResult();
+        tester.binding.hitTestInView(reached, at, tester.view.viewId);
+        final path = reached.path.take(12).map((entry) => entry.target);
+        return 'A press at $at reaches: ${path.join(' < ')}';
+      });
       fail(
-        'On the screen, but under something else after 60 s: $what\n'
-        'A press at $at reaches: '
-        '${reached.path.take(12).map((entry) => entry.target).join(' < ')}\n'
-        'The screen says: ${_said(tester)}',
+        'On the screen, but under something else after 60 s: '
+        '${_named(what)}\n'
+        '$reaches\n'
+        'The screen says: ${_said(tester)}\n'
+        '${_thrown(tester)}',
       );
     }
     await tester.pump(const Duration(milliseconds: 100));
