@@ -344,7 +344,9 @@ void main() {
       expect(
         tester.getSemantics(onCard('Paper Boats', 'More')),
         isSemantics(
-          label: 'More: mark read, shelf, chapter, rating, note, unhoard',
+          label:
+              'More for Paper Boats: mark read, shelf, chapter, rating, '
+              'note, unhoard',
           isButton: true,
           hasExpandedState: true,
           isExpanded: false,
@@ -358,8 +360,8 @@ void main() {
     });
 
     testWidgets('to a screen reader "More" is a button it can press, called '
-        'by all it leads to: it says whether it is open, and that the '
-        'keyboard is on it when it is', (tester) async {
+        'by its fic and all it leads to: it says whether it is open, and '
+        'that the keyboard is on it when it is', (tester) async {
       final handle = tester.ensureSemantics();
       await open(tester);
       await reveal(tester, onCard('Paper Boats', 'More'));
@@ -368,7 +370,9 @@ void main() {
       expect(
         more,
         isSemantics(
-          label: 'More: mark read, shelf, chapter, rating, note, unhoard',
+          label:
+              'More for Paper Boats: mark read, shelf, chapter, rating, '
+              'note, unhoard',
           isButton: true,
           hasTapAction: true,
           isFocusable: true,
@@ -385,7 +389,9 @@ void main() {
       expect(
         tester.getSemantics(less),
         isSemantics(
-          label: 'Less: mark read, shelf, chapter, rating, note, unhoard',
+          label:
+              'Less for Paper Boats: mark read, shelf, chapter, rating, '
+              'note, unhoard',
           isButton: true,
           hasTapAction: true,
           isExpanded: true,
@@ -428,9 +434,34 @@ void main() {
         'Work in progress',
         '2 new chapters · 14,650 words',
         'Stop showing this as new. The fic stays in your hoard.',
-        'Mark as seen',
+        'Mark as seen: The Long Way Round',
         'Shelf: Reading',
       ]);
+      handle.dispose();
+    });
+
+    // (Down a list every card has the same buttons: "More", "Open fic".
+    // Someone who goes from button to button, as a screen reader lets
+    // them, heard the same words again and again, of no fic.)
+    testWidgets('what is pressed on it is named for its fic to a screen '
+        'reader, which goes from button to button: the way to read it, '
+        '"More", and "Mark as seen"; a fic known only by its link, by the '
+        'link', (tester) async {
+      final handle = tester.ensureSemantics();
+      await open(tester);
+
+      const more =
+          'More for The Long Way Round: mark read, shelf, chapter, rating, '
+          'note, unhoard';
+      for (final name in [
+        'Mark as seen: The Long Way Round',
+        'Continue at chapter 4: The Long Way Round',
+        more,
+        'Open fic: Three Rooms',
+        'Start reading: $_unopened',
+      ]) {
+        await expectSaid(tester, name);
+      }
       handle.dispose();
     });
 

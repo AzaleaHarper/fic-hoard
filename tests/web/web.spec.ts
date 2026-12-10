@@ -41,7 +41,7 @@ test('a screen reader is told of a fic being read: its title, how far the reader
   await seedSample(hoard);
   await page.goto(hoard.origin);
   await signIn(page);
-  await expect(page.getByRole('link', { name: 'Continue at chapter 3', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Continue at chapter 3: An Invented Title', exact: true })).toBeVisible();
 
   // (The form signed in with is the browser's until it has taken the password to keep: then
   // nothing of it is left on the page for a screen reader to come across.)
@@ -49,7 +49,7 @@ test('a screen reader is told of a fic being read: its title, how far the reader
   const told = await toldToScreenReaders(page);
 
   // Each a thing of its own, as the browser has it: nothing folded into another, nothing left out.
-  for (const thing of ['link: Continue at chapter 3', 'button: More: mark read, shelf, chapter, rating, note, unhoard']) expect(told.filter((one) => one === thing), thing).toHaveLength(1);
+  for (const thing of ['link: Continue at chapter 3: An Invented Title', 'button: More for An Invented Title: mark read, shelf, chapter, rating, note, unhoard']) expect(told.filter((one) => one === thing), thing).toHaveLength(1);
   // The rest of what can be done is folded under More, not said until it is opened.
   expect(told.filter((one) => one.includes('Mark chapter'))).toEqual([]);
   expect(told.filter((one) => one.startsWith('heading:') && one.includes('An Invented Title'))).toHaveLength(1);
@@ -224,7 +224,7 @@ test('coming back to the tab shows what was read somewhere else meanwhile', asyn
   await page.clock.install();
   await page.goto(`${hoard.origin}/hoard`);
   await signIn(page);
-  await button(page, 'More: mark read, shelf, chapter, rating, note, unhoard').click();
+  await page.getByRole('button', { name: /^More for .*: mark read, shelf, chapter, rating, note, unhoard$/ }).first().click();
   await expect(button(page, 'Mark chapter 1 read')).toBeVisible();
 
   // Read in another tab, or on a phone; then this tab is looked at again.
@@ -782,7 +782,7 @@ test('a question that opens is, to a screen reader, an alert dialog called by wh
   await expectKeyboardIn(page, 'Link to the fic');
 });
 
-test('a fic’s card is told to a screen reader from its title on: what its squares show comes after the title, as one thing in the order they are drawn, and before the next fic', async ({ page, hoard }) => {
+test('a fic’s card is told to a screen reader from its title on: what its squares show comes after the title, as one thing in the order they are drawn, and before the next fic; what is pressed on it is named for its fic', async ({ page, hoard }) => {
   await seed(hoard);
   await page.goto(`${hoard.origin}/hoard`);
   await signIn(page);
@@ -802,9 +802,16 @@ test('a fic’s card is told to a screen reader from its title on: what its squa
       bothTitles: first > -1 && next > first,
       beforeTheFirstTitle: named(all.slice(0, Math.max(first, 0))),
       ofTheFirstFic: named(all.slice(Math.max(first, 0), Math.max(next, 0))),
+      // What is pressed on a card says which fic it is of: down the list every card has the same.
+      pressedOnTheFirst: all.slice(Math.max(first, 0), Math.max(next, 0)).filter((one) => /^(link|button): (Open fic|More)/.test(one)),
     };
   };
-  await expect.poll(told).toEqual({ bothTitles: true, beforeTheFirstTitle: [], ofTheFirstFic: ['Rated: General Audiences; Work in progress'] });
+  await expect.poll(told).toEqual({
+    bothTitles: true,
+    beforeTheFirstTitle: [],
+    ofTheFirstFic: ['Rated: General Audiences; Work in progress'],
+    pressedOnTheFirst: ['link: Open fic: Письма из ниоткуда', 'button: More for Письма из ниоткуда: mark read, shelf, chapter, rating, note, unhoard'],
+  });
 });
 
 test('a box that was typed in leaves nothing behind in the page: no form of the framework\'s, with a "Submit" and a copy of the box for a screen reader to find', async ({ page, hoard }) => {

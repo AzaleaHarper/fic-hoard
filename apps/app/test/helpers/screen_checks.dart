@@ -56,7 +56,9 @@ import 'package:material_ui/material_ui.dart';
 ///     card told before the card's title (the framework tells a card by
 ///     where things lie on it, column by column: a fic's squares, what is
 ///     new on it and a button at its edge came before the title that says
-///     which fic they are of).
+///     which fic they are of); and the same name on things to press on
+///     two cards (someone going from button to button is told which card
+///     each is of by its name alone).
 ///
 /// Empty when nothing is.
 List<String> wrongOnScreen(WidgetTester tester) {
@@ -498,6 +500,7 @@ List<String> _wrongAsTold(WidgetTester tester) {
   // button at its far edge, before the title that says which fic all of
   // it is about. Someone going from title to title hears them with the
   // fic before, and its "Mark as seen" with them.
+  final pressedOn = <String, Set<String>>{};
   for (final card in find.byType(Card).evaluate()) {
     final holder = tester.getSemantics(
       find.byElementPredicate((each) => each == card),
@@ -542,6 +545,41 @@ List<String> _wrongAsTold(WidgetTester tester) {
         'told before the title of its card: "${_start(before!)}" before '
         '"${_start(title!)}"',
       );
+    }
+    // Down a list every card has the same things to press. Someone who
+    // goes from button to button, as a screen reader lets them, is told
+    // which card each is of only by its name: the same name on two cards
+    // (of two things: a fic can be listed twice) says nothing.
+    if (title != null) {
+      void pressed(SemanticsNode node) {
+        final data = node.getSemanticsData();
+        if (data.flagsCollection.isHidden) return;
+        if (own.contains(node) &&
+            data.hasAction(SemanticsAction.tap) &&
+            !data.flagsCollection.isTextField) {
+          final name = plain(
+            [data.label, data.tooltip].where((it) => it.isNotEmpty).join(' '),
+          );
+          if (name.isNotEmpty) {
+            final others = pressedOn.putIfAbsent(name, () => {});
+            if (others.isNotEmpty && !others.contains(title)) {
+              wrong.add(
+                'the same name on things to press on two cards: '
+                '"${_start(name)}" on "${_start(others.first)}" and on '
+                '"${_start(title!)}"',
+              );
+            }
+            others.add(title!);
+          }
+        }
+        if (node.mergeAllDescendantsIntoThisNode) return;
+        node.visitChildren((inside) {
+          pressed(inside);
+          return true;
+        });
+      }
+
+      pressed(holder);
     }
   }
 

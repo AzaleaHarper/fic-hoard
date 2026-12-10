@@ -365,6 +365,8 @@
   "cardLess": "Less",
   "cardMoreSaid": "{shown}: {what}",
   "@cardMoreSaid": {"placeholders": {"shown": {"type": "String"}, "what": {"type": "String"}}},
+  "cardMoreSaidFor": "{shown} for {title}: {what}",
+  "@cardMoreSaidFor": {"placeholders": {"shown": {"type": "String"}, "title": {"type": "String"}, "what": {"type": "String"}}},
   "cardOnShelf": "Shelf: {shelf}",
   "@cardOnShelf": {"placeholders": {"shelf": {"type": "String"}}},
   "manageShelf": "Shelf",

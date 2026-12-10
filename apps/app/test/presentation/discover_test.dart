@@ -530,6 +530,11 @@ void main() {
         await expectSaid(tester, '$button: Barricade Days');
       }
       await expectSaid(tester, 'Not interested: Barricade Days');
+      // (And the line that opens what more there is to say of it.)
+      await expectSaid(
+        tester,
+        RegExp(r'^Show details(, \+\d+ more)?: Barricade Days$'),
+      );
 
       await press(tester, '$_steering (1 choice)');
       await expectSaid(tester, 'Clear choice: Old Roads');

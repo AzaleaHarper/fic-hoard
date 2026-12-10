@@ -284,7 +284,7 @@ EditableTextState typingIn(WidgetTester tester, String label) =>
 
 /// Expects a screen reader to be told [label] somewhere on the screen,
 /// scrolling to it first if it is further up or down.
-Future<void> expectSaid(WidgetTester tester, String label) async {
+Future<void> expectSaid(WidgetTester tester, Pattern label) async {
   final said = find.bySemanticsLabel(label);
   await reveal(tester, said);
   expect(said, findsOneWidget);

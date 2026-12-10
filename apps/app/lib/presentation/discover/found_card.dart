@@ -242,6 +242,11 @@ class _DetailsState extends State<_Details> {
     Widget? fact(String label, List<String> values) =>
         values.isEmpty ? null : Fact(label, values);
 
+    final shown = _open
+        ? words.foundHideDetails
+        : more > 0
+        ? words.foundDetailsMore(more)
+        : words.foundShowDetails;
     final fold = Fold(
       key: ValueKey(_fold),
       open: _open,
@@ -250,11 +255,9 @@ class _DetailsState extends State<_Details> {
         setState(() => _open = open);
       },
       title: Text(
-        _open
-            ? words.foundHideDetails
-            : more > 0
-            ? words.foundDetailsMore(more)
-            : words.foundShowDetails,
+        shown,
+        // (Of which fic: down the list every card has this line.)
+        semanticsLabel: words.actionFor(shown, work.title),
         style: muted,
       ),
       children: [

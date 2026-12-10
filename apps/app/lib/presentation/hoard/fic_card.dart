@@ -76,12 +76,23 @@ class _FicCardState extends State<FicCard> {
     // recognised by them without opening anything.
     final (:spans, left: _) = tagLine(work.details);
     final shown = _open ? words.cardLess : words.cardMore;
-    final described = words.cardMoreSaid(
-      shown,
-      context.read<OfflineDevice?>() == null
-          ? words.manage
-          : words.manageOnPhone,
-    );
+    final manage = context.read<OfflineDevice?>() == null
+        ? words.manage
+        : words.manageOnPhone;
+    // To a pointer resting on it, whose fic is in sight.
+    final described = words.cardMoreSaid(shown, manage);
+    // What is pressed on a card is named for its fic to a screen reader:
+    // down a list every card has the same, and someone going from button
+    // to button is told which fic each is of by its name alone.
+    final title = _called(work);
+    // (What the way to read it says.)
+    final opens = over
+        ? words.cardOpen
+        : e.lastChapter == 0 && stopped == null
+        ? words.cardStart
+        : e.unreadChapters > 0
+        ? words.cardContinue(e.lastChapter + 1)
+        : words.cardOpen;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -109,12 +120,7 @@ class _FicCardState extends State<FicCard> {
                 // it and its fandoms.
                 SiteHead(
                   work: work.listed,
-                  title: FicTitle(
-                    title: known && work.title.isNotEmpty
-                        ? work.title
-                        : work.url,
-                    url: work.url,
-                  ),
+                  title: FicTitle(title: title, url: work.url),
                 ),
                 if (!known) Text(words.cardUnknown, style: muted),
                 if (known || widget.showShelf)
@@ -186,13 +192,8 @@ class _FicCardState extends State<FicCard> {
                         builder: (context, open) => FilledButton(
                           onPressed: open,
                           child: Text(
-                            over
-                                ? words.cardOpen
-                                : e.lastChapter == 0 && stopped == null
-                                ? words.cardStart
-                                : e.unreadChapters > 0
-                                ? words.cardContinue(e.lastChapter + 1)
-                                : words.cardOpen,
+                            opens,
+                            semanticsLabel: words.actionFor(opens, title),
                           ),
                         ),
                       ),
@@ -218,7 +219,14 @@ class _FicCardState extends State<FicCard> {
                         // a screen reader, and its place for the keyboard.)
                         label: Semantics(
                           expanded: _open,
-                          child: Text(shown, semanticsLabel: described),
+                          child: Text(
+                            shown,
+                            semanticsLabel: words.cardMoreSaidFor(
+                              shown,
+                              title,
+                              manage,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -238,6 +246,11 @@ class _FicCardState extends State<FicCard> {
     );
   }
 }
+
+/// What a fic is called on its card: its title, or its link while that
+/// is all that is known of it.
+String _called(Work work) =>
+    work.known && work.title.isNotEmpty ? work.title : work.url;
 
 /// Where the reader stopped inside the chapter they are on, when a reader
 /// app has said. Null when they stopped nowhere worth saying.
@@ -389,6 +402,11 @@ class _News extends StatelessWidget {
                 attempt(context, () => context.read<Hoard>().markSeen(e)),
             child: Text(
               words.cardMarkSeen,
+              // (Of which fic: see the card's other things to press.)
+              semanticsLabel: words.actionFor(
+                words.cardMarkSeen,
+                _called(e.work),
+              ),
               style: const TextStyle(decoration: TextDecoration.underline),
             ),
           ),

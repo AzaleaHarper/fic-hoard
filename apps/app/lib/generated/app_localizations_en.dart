@@ -607,6 +607,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String cardMoreSaidFor(String shown, String title, String what) {
+    return '$shown for $title: $what';
+  }
+
+  @override
   String cardOnShelf(String shelf) {
     return 'Shelf: $shelf';
   }

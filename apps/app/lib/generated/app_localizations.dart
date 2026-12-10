@@ -838,6 +838,12 @@ abstract class AppLocalizations {
   /// **'{shown}: {what}'**
   String cardMoreSaid(String shown, String what);
 
+  /// No description provided for @cardMoreSaidFor.
+  ///
+  /// In en, this message translates to:
+  /// **'{shown} for {title}: {what}'**
+  String cardMoreSaidFor(String shown, String title, String what);
+
   /// No description provided for @cardOnShelf.
   ///
   /// In en, this message translates to:

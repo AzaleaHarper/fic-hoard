@@ -596,6 +596,40 @@ void main() {
     told.dispose();
   });
 
+  testWidgets('the same name on things to press on two cards is found; '
+      'not where each is named for its card, nor on two cards of the same '
+      'thing', (tester) async {
+    final told = tester.ensureSemantics();
+    Widget card(String title, String button) => Card(
+      child: Semantics(
+        explicitChildNodes: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Semantics(header: true, child: Text(title)),
+            TextButton(onPressed: () {}, child: Text(button)),
+          ],
+        ),
+      ),
+    );
+    Widget two(Widget one, Widget other) =>
+        Column(mainAxisSize: MainAxisSize.min, children: [one, other]);
+
+    const finding =
+        'the same name on things to press on two cards: "Open fic" on '
+        '"Rain" and on "Whitby"';
+    for (final (shown, found) in <(Widget, List<String>)>[
+      (two(card('Rain', 'Open fic'), card('Whitby', 'Open fic')), [finding]),
+      (two(card('Rain', 'Open fic: Rain'), card('Whitby', 'Open: Whitby')), []),
+      (two(card('Rain', 'Open fic'), card('Rain', 'Open fic')), []),
+    ]) {
+      await show(tester, shown);
+
+      expect(wrongOnScreen(tester), found);
+    }
+    told.dispose();
+  });
+
   testWidgets('something to press that tells a screen reader its name and '
       'nothing else is found: it is told as a button with no way to press '
       'it, and the keyboard can be on it without a screen reader being '

@@ -12,8 +12,9 @@
 // before something they are drawn under, a button with no way to press it,
 // somewhere the keyboard stops that is not told or has no name; a box
 // that is no name or password handed to whatever fills in forms; a chip
-// that is only pressed, which a browser is told is a tick box; and
-// something on a card told before the card's title.
+// that is only pressed, which a browser is told is a tick box; something
+// on a card told before the card's title; and the same name on things to
+// press on two cards.
 //
 // A screen added to the app is added to `helpers/screens.dart`.
 

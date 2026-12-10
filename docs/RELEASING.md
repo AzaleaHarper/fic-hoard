@@ -48,6 +48,9 @@ On every screen it fails the run if it finds:
   framework tells a card by where things lie on it, column by column, and
   a fic's squares, what is new on it and a button at its far edge came
   before the title that says which fic they are of;
+- the same name on things to press on two cards: down a list every card
+  has the same buttons, and someone going from button to button is told
+  which fic each is of by its name alone ("More for The Long Way Round");
 - anything laid out past the edge of what holds it.
 
 And in a wide window, where cards lie two side by side, Tab is pressed all

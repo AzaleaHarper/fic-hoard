@@ -105,7 +105,10 @@ How the voice is used:
     own, as a fic's title has, they are told after the name. A button
     that says more to a screen reader than is drawn on it says it as its
     own words: it is still pressed from a screen reader, and the keyboard
-    on it is still told. Tab goes round a screen through what can be seen
+    on it is still told. What is pressed on a fic's card is named for
+    its fic ("Continue at chapter 4: The Long Way Round"): down a list
+    every card has the same buttons, and a screen reader goes from one
+    button to the next. Tab goes round a screen through what can be seen
     and has a name, and stops on nothing else; where two cards lie side
     by side it goes through all of one before the other. A dialog is
     called, in a browser, by its title or by what it asks. Larger print
