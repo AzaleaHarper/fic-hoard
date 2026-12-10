@@ -552,6 +552,18 @@ test('each account has its share: a flood of writes or costly searches from one 
   assert.ok(sent > 200, `not before a reader could need: ${sent}`);
   assert.equal((await s.call('PUT', '/v1/library', { work: AO3 }, other)).status, 200, 'another account writes on');
   assert.equal((await s.call('PUT', '/v1/library', { work: AO3 }, flood)).status, 429, 'every write of that account');
+  // Every write that counts towards the share, whichever it is.
+  for (const [method, path, body] of [
+    ['POST', '/v1/library/import', { works: [{ url: 'https://archiveofourown.org/works/1234' }] }],
+    ['PUT', '/v1/library/ao3/1234/place', { chapter: 1, fraction: 0.5 }],
+    ['POST', '/v1/progress', { work: AO3, fraction: 0.5 }],
+    ['POST', '/v1/observations', { works: [meta()] }],
+    ['PUT', '/v1/signals/ao3/1234', { hidden: true }],
+    ['POST', '/v1/saved-searches', { name: 'Fluff', sort: 'title' }],
+    ['DELETE', '/v1/saved-searches', { name: 'Fluff' }],
+  ] as const) {
+    assert.equal((await s.call(method, path, body, flood)).status, 429, `${method} ${path}`);
+  }
   s.advance(61_000);
   assert.equal((await s.call('PUT', '/v1/library', { work: AO3 }, flood)).status, 200, 'a minute later');
 

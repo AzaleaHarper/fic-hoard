@@ -134,7 +134,7 @@ export function keepSavedSearch(db: Db, userId: number, search: SavedSearch): Sa
   if (Number(replaced.changes) === 0) {
     const { n, last } = db.prepare('SELECT COUNT(*) AS n, MAX(position) AS last FROM saved_searches WHERE user_id = ?').get(userId) as { n: number; last: number | null };
     if (n >= MOST_SAVED) throw bad(`At most ${MOST_SAVED} searches can be saved: forget one first.`);
-    db.prepare('INSERT INTO saved_searches (user_id, name_key, position, name, q, filters, sort, places) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(userId, key, (last ?? -1) + 1, ...values);
+    db.prepare('INSERT INTO saved_searches (user_id, name_key, position, name, q, filters, sort, places) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(userId, key, (last ?? 0) + 1, ...values);
   }
   return getSavedSearches(db, userId);
 }

@@ -216,30 +216,49 @@ test('saved searches: kept with the account in the order saved, one to a name wh
   assert.equal(left.n, 1, 'gone with the account: only the other reader\'s is left');
 });
 
+test('saved searches: two names are one when their small letters are, as the app compares them', async () => {
+  const s = setup();
+  const t = await s.signUp('reader');
+  const save = async (name: string) => ((await s.call('POST', '/v1/saved-searches', { name, sort: 'title' }, t)).body.searches as { name: string }[]).map((x) => x.name);
+  assert.deepEqual(await save('Straße'), ['Straße']);
+  // In small letters "strasse" and "straße" (in capitals both would be "STRASSE").
+  assert.deepEqual(await save('STRASSE'), ['Straße', 'STRASSE']);
+  assert.deepEqual(await save('STRAßE'), ['STRAßE', 'STRASSE'], 'and "straße" again');
+});
+
 test('saved searches: what is not one is refused, at most ' + MOST_SAVED + ' are kept, and the API doc says so', async () => {
   const s = setup();
   const t = await s.signUp('reader');
   const save = (body: unknown) => s.call('POST', '/v1/saved-searches', body, t);
   assert.equal((await s.call('GET', '/v1/saved-searches')).status, 401);
   assert.equal((await s.call('POST', '/v1/saved-searches', { name: 'A', sort: 'title' })).status, 401);
-  for (const [body, why] of [
-    [{ sort: 'title' }, 'no name'],
-    [{ name: '   ', sort: 'title' }, 'a name of spaces'],
-    [{ name: 'x'.repeat(101), sort: 'title' }, 'a name too long'],
-    [{ name: 'A' }, 'no order'],
-    [{ name: 'A', sort: 'new est' }, 'an order that is no word'],
-    [{ name: 'A', sort: 'x'.repeat(31) }, 'an order too long'],
-    [{ name: 'A', sort: 'title', q: 'x'.repeat(1001) }, 'words too long'],
-    [{ name: 'A', sort: 'title', filters: 'x'.repeat(4001) }, 'a filter line too long'],
-    [{ name: 'A', sort: 'title', q: 7 }, 'words that are no text'],
-    [{ name: 'A', sort: 'title', places: 'ao3' }, 'places that are no list'],
-    [{ name: 'A', sort: 'title', places: Array.from({ length: 21 }, (_, i) => `p${i}`) }, 'too many places'],
-    [{ name: 'A', sort: 'title', places: ['ao3', 'a/b'] }, 'a place that is no word'],
+  // Each refusal names what is wrong, as it was sent.
+  const word = (name: string) => `"${name}" must be a word of letters and digits.`;
+  for (const [body, why, said] of [
+    [{ sort: 'title' }, 'no name', '"name" must be text.'],
+    [{ name: '   ', sort: 'title' }, 'a name of spaces', '"name" must be 1-100 characters.'],
+    [{ name: 'x'.repeat(101), sort: 'title' }, 'a name too long', '"name" must be 1-100 characters.'],
+    [{ name: 'A' }, 'no order', word('sort')],
+    [{ name: 'A', sort: 'new est' }, 'an order that is no word', word('sort')],
+    [{ name: 'A', sort: 'x'.repeat(31) }, 'an order too long', word('sort')],
+    [{ name: 'A', sort: 'title', q: 'x'.repeat(1001) }, 'words too long', '"q" must be 0-1000 characters.'],
+    [{ name: 'A', sort: 'title', filters: 'x'.repeat(4001) }, 'a filter line too long', '"filters" must be 0-4000 characters.'],
+    [{ name: 'A', sort: 'title', q: 7 }, 'words that are no text', '"q" must be text.'],
+    [{ name: 'A', sort: 'title', places: 'ao3' }, 'places that are no list', '"places" must be a list of at most 20.'],
+    [{ name: 'A', sort: 'title', places: Array.from({ length: 21 }, (_, i) => `p${i}`) }, 'too many places', '"places" must be a list of at most 20.'],
+    [{ name: 'A', sort: 'title', places: ['ao3', 'a/b'] }, 'a place that is no word', word('places[1]')],
   ] as const) {
-    assert.equal((await save(body)).status, 400, why);
+    const refused = await save(body);
+    assert.equal(refused.status, 400, why);
+    assert.equal(refused.body.error.message, said, why);
   }
-  assert.equal((await s.call('DELETE', '/v1/saved-searches', {}, t)).status, 400, 'forgetting no name');
+  const forgetting = await s.call('DELETE', '/v1/saved-searches', {}, t);
+  assert.equal(forgetting.status, 400, 'forgetting no name');
+  assert.equal(forgetting.body.error.message, '"name" must be text.');
   assert.deepEqual((await s.call('GET', '/v1/saved-searches', undefined, t)).body.searches, [], 'nothing refused was kept');
+  const twenty = Array.from({ length: 20 }, (_, i) => `p${i}`);
+  assert.deepEqual((await save({ name: 'Everywhere', sort: 'title', places: twenty })).body.searches[0].places, twenty, 'twenty places are not too many');
+  assert.equal((await s.call('DELETE', '/v1/saved-searches', { name: 'Everywhere' }, t)).status, 200);
 
   for (let i = 0; i < MOST_SAVED; i++) assert.equal((await save({ name: `search ${i}`, sort: 'title' })).status, 200);
   const over = await save({ name: 'one more', sort: 'title' });
