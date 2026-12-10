@@ -52,6 +52,12 @@ enum StoreKey {
   /// it has none).
   ffnFandoms,
 
+  /// What each fandom's page on FanFiction.Net offers in its form that is
+  /// the fandom's own, as last seen there: by the fandom's one name, its
+  /// languages and characters, each with the code its address takes. Of
+  /// the fandoms last browsed only.
+  ffnChoices,
+
   /// What is kept for servers this device was disconnected from while
   /// signed in: the sign-in to each, and how its reader had things. Kept
   /// in the device's secure storage.

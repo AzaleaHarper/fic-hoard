@@ -646,12 +646,48 @@ class Discover extends ChangeNotifier {
           }
           return;
         }
+        // The fandom's own languages and characters, each with the code
+        // its page's address takes, from its page's form: read from its
+        // page first where the filters name one and it was never read.
+        var choices = await _ffnFandoms.choicesOf(fandom);
+        if (turn != list._turn) return;
+        // (Only where it can be asked in the order chosen.)
+        if (listingIn(
+              run.place,
+              '',
+              order: _query.sort,
+              ffnFandom: found.page,
+            ).address
+            case final page?
+            when found.page != null &&
+                choices == null &&
+                ffnWantsOwnCodes(_query.chosen)) {
+          final seen = await _lister!.read(page);
+          // (What it offers is the fandom's, whatever is asked for now: kept
+          // even for a search since changed.)
+          switch (seen) {
+            case ListingPage(choices: final offered):
+              await _ffnFandoms.offered(fandom, offered);
+              choices = offered;
+            case TooOften():
+              run.tooOften = true;
+              return;
+            case null:
+              run.noAnswer = true;
+              return;
+            // (Not a list: asked for what every fandom's form takes.)
+            case _:
+          }
+          if (turn != list._turn) return;
+        }
         final ask = listingIn(
           run.place,
           _query.q,
           filters: _query.chosen,
           order: _query.sort,
           ffnFandom: found.page,
+          ffnLanguages: choices?.languages ?? const {},
+          ffnCharacters: choices?.characters ?? const {},
         );
         run
           ..address = ask.address
@@ -678,7 +714,11 @@ class Discover extends ChangeNotifier {
         final seen = await _lister!.read(run._next ?? run.address!);
         if (turn != list._turn) return;
         switch (seen) {
-          case ListingPage(:final fics, :final next):
+          case ListingPage(:final fics, :final next, :final choices):
+            // (What a fandom's page offers, kept as it changes.)
+            if (_ffnPageWanted(run.place, _query)) {
+              await _ffnFandoms!.offered(_query.chosen.fandom!, choices);
+            }
             got = await _fromSite(run.place, fics);
             if (turn != list._turn) return;
             run

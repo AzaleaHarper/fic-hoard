@@ -49,6 +49,28 @@ final Uri _ao3Next = Uri.parse(
   'https://archiveofourown.org/works/search?page=2&work_search[query]=lantern',
 );
 
+/// [kept], whose read of what fandoms' pages offered waits while [hold] is
+/// set: [reached] once one does.
+class _HeldStore implements AppStore {
+  new(this.kept);
+
+  final AppStore kept;
+  Completer<void>? hold;
+  final reached = Completer<void>();
+
+  @override
+  Future<String?> read(StoreKey key) async {
+    if (hold case final held? when key == StoreKey.ffnChoices) {
+      if (!reached.isCompleted) reached.complete();
+      await held.future;
+    }
+    return await kept.read(key);
+  }
+
+  @override
+  Future<void> write(StoreKey key, String? value) => kept.write(key, value);
+}
+
 void main() {
   late FakeHoard server;
   late HoardApi api;
@@ -61,6 +83,7 @@ void main() {
     int pageSize = 20,
     Duration siteWait = Duration.zero,
     bool lister = true,
+    AppStore? keptIn,
   }) => Discover(
     catalogue: api,
     steering: api,
@@ -68,7 +91,7 @@ void main() {
     fics: api,
     hoard: hoard,
     lister: lister ? sites : null,
-    store: store,
+    store: keptIn ?? store,
     pageSize: pageSize,
     siteWait: siteWait,
   );
@@ -543,6 +566,242 @@ void main() {
     sites.asked.clear();
     await discover.ask(query);
     expect(sites.asked, [house.replace(query: '&srt=4&r=10')]);
+  });
+
+  group("FanFiction.Net's fandom page, asked for what of the filters its "
+      'form takes', () {
+    final house = Uri.parse(
+      'https://www.fanfiction.net/cartoon/Lantern-House/',
+    );
+    const offered = ListChoices(
+      languages: {'English': '1', 'Español': '2'},
+      characters: {'Wren A.': '301', 'Ash B.': '302', 'Eda': '303'},
+    );
+    final plain = house.replace(query: '&srt=1&r=10');
+    final romance = house.replace(query: '&srt=1&g1=2&r=10');
+    final narrowed = house.replace(
+      query: '&srt=1&g1=2&lan=1&r=10&c1=302&c2=301',
+    );
+    // Ash and Wren's, as FanFiction.Net names them.
+    Map<String, dynamic> paired(String id, String updated) => {
+      ..._lantern('ffn', id, updated, fandoms: ['Lantern House']),
+      'relationships': ['Ash B./Wren A.'],
+      'characters': ['Ash B.', 'Wren A.'],
+      'tags': ['Romance'],
+      'language': 'English',
+    };
+    ListingPage listing(List<Map<String, dynamic>> fics) => ListingPage(
+      site: 'ffn',
+      fics: [for (final fic in fics) Listed(idOf(fic), fic)],
+      choices: offered,
+    );
+    const pairing = BrowseQuery(
+      filters:
+          'fandom:"The Lantern House (Cartoon)" genre:romance '
+          'pairing:"Ash Bell/Wren Alder" language:english',
+    );
+
+    setUp(() async {
+      sites.put(
+        ffnSection('cartoon'),
+        FandomsPage(
+          site: 'ffn',
+          fandoms: [(name: 'Lantern House', address: house)],
+        ),
+      );
+      await discover.searchOnly({'ffn'});
+      await discover.visit(_browse);
+      sites.asked.clear();
+    });
+
+    test("the fandom's own languages and characters, by their codes there, "
+        'read from its page the first time and remembered', () async {
+      sites
+        // Its newest fics: none of them Ash and Wren's.
+        ..put(
+          plain,
+          listing([
+            _lantern('ffn', '951', '2026-05-01', fandoms: ['Lantern House']),
+          ]),
+        )
+        ..put(
+          narrowed,
+          listing([paired('952', '2026-04-01'), paired('953', '2026-03-01')]),
+        );
+
+      await discover.ask(pairing);
+
+      expect(sites.asked, [ffnSection('cartoon'), plain, narrowed]);
+      expect(titles(), ['Lantern 952', 'Lantern 953']);
+
+      // The app opened again: the fandom's page and its codes are known.
+      discover = make();
+      await discover.visit(_browse);
+      sites.asked.clear();
+      await discover.ask(pairing);
+      expect(sites.asked, [narrowed]);
+      expect(titles(), ['Lantern 952', 'Lantern 953']);
+    });
+
+    test('what every fandom’s form takes alike is asked for with nothing '
+        'read first; what the page offers is kept from any of its pages, '
+        'the next too', () async {
+      final second = romance.replace(query: '${romance.query}&p=2');
+      sites
+        ..put(
+          romance,
+          ListingPage(
+            site: 'ffn',
+            fics: [
+              Listed(
+                idOf(paired('961', '2026-04-01')),
+                paired('961', '2026-04-01'),
+              ),
+            ],
+            next: second,
+          ),
+        )
+        ..put(second, listing([paired('962', '2026-03-01')]))
+        ..put(narrowed, listing([paired('963', '2026-02-01')]));
+
+      await discover.ask(
+        const BrowseQuery(
+          filters: 'fandom:"The Lantern House (Cartoon)" genre:romance',
+        ),
+      );
+      expect(sites.asked, [ffnSection('cartoon'), romance]);
+      await discover.showMore();
+      expect(sites.asked, [ffnSection('cartoon'), romance, second]);
+      expect(titles(), ['Lantern 961', 'Lantern 962']);
+
+      // (Its second page offered them: its first did not.)
+      sites.asked.clear();
+      await discover.ask(pairing);
+      expect(sites.asked, [narrowed]);
+      expect(titles(), ['Lantern 963']);
+    });
+
+    test('a search changed while the codes remembered are looked up: '
+        'nothing more is asked for the first', () async {
+      final kept = _HeldStore(store);
+      discover = make(keptIn: kept);
+      await discover.visit(_browse);
+      sites
+        ..asked.clear()
+        ..put(romance, listing([paired('981', '2026-04-01')]));
+      final held = kept.hold = Completer<void>();
+
+      final first = discover.ask(pairing);
+      await kept.reached.future;
+      final second = discover.ask(
+        const BrowseQuery(
+          filters: 'fandom:"The Lantern House (Cartoon)" genre:romance',
+        ),
+      );
+      kept.hold = null;
+      held.complete();
+      await Future.wait([first, second]);
+
+      expect(sites.asked, [ffnSection('cartoon'), romance]);
+      expect(titles(), ['Lantern 981']);
+    });
+
+    test('a search changed while the fandom’s page is read for its codes: '
+        'what it offers is remembered all the same, and nothing more is '
+        'asked for the first', () async {
+      const romantic = BrowseQuery(
+        filters: 'fandom:"The Lantern House (Cartoon)" genre:romance',
+      );
+      final found = paired('991', '2026-04-01');
+      sites
+        ..put(plain, listing([]))
+        // (A page of it that offers none.)
+        ..put(
+          romance,
+          ListingPage(site: 'ffn', fics: [Listed(idOf(found), found)]),
+        )
+        ..put(narrowed, listing([paired('992', '2026-03-01')]));
+      // (Its page known already: looked for in an order it cannot be asked
+      // in.)
+      await discover.ask(
+        BrowseQuery(filters: pairing.filters, sort: BrowseOrder.read),
+      );
+      sites.asked.clear();
+      final held = sites.hold = Completer<void>();
+
+      final first = discover.ask(pairing);
+      await Future<void>.delayed(Duration.zero);
+      expect(sites.asked, [plain]);
+      sites.hold = null;
+      await discover.ask(romantic);
+      held.complete();
+      await first;
+
+      expect(sites.asked, [plain, romance]);
+      expect(titles(), ['Lantern 991']);
+
+      await discover.ask(pairing);
+      expect(sites.asked, [plain, romance, narrowed]);
+      expect(titles(), ['Lantern 992']);
+    });
+
+    test('in an order the fandom’s page cannot be asked in, it is not read '
+        'for its codes either', () async {
+      await discover.ask(
+        BrowseQuery(filters: pairing.filters, sort: BrowseOrder.read),
+      );
+
+      expect(sites.asked, [ffnSection('cartoon')]);
+      expect(run('ffn').why, NotAsked.never);
+      expect(run('ffn').done, isTrue);
+    });
+
+    test('the fandom’s page not answering, or FanFiction.Net saying it is '
+        'asked too often, while the page is read for its codes: said so, and '
+        'read again when the reader says; a page that is no list: asked '
+        'without them', () async {
+      sites.put(plain, null);
+
+      await discover.ask(pairing);
+
+      expect(sites.asked, [ffnSection('cartoon'), plain]);
+      expect(run('ffn').noAnswer, isTrue);
+      expect(run('ffn').tooOften, isFalse);
+      expect(run('ffn').stopped, isTrue);
+      expect(titles(), isEmpty);
+
+      sites
+        ..asked.clear()
+        ..put(plain, const TooOften());
+      await discover.retryPlace('ffn');
+
+      expect(sites.asked, [plain]);
+      expect(run('ffn').tooOften, isTrue);
+      expect(run('ffn').noAnswer, isFalse);
+      expect(run('ffn').stopped, isTrue);
+      expect(titles(), isEmpty);
+
+      // Not a list of fics this time (the site asking something first):
+      // asked for what every fandom's form takes alike, the app keeping
+      // to the rest.
+      sites
+        ..asked.clear()
+        ..put(plain, const OtherPage())
+        ..put(
+          romance,
+          listing([
+            paired('971', '2026-04-01'),
+            {
+              ...paired('972', '2026-03-01'),
+              'relationships': ['Ash B./Eda'],
+            },
+          ]),
+        );
+      await discover.retryPlace('ffn');
+      expect(sites.asked, [plain, romance]);
+      expect(run('ffn').tooOften, isFalse);
+      expect(titles(), ['Lantern 971']);
+    });
   });
 
   test('FanFiction.Net saying it is asked too often while a fandom’s own '

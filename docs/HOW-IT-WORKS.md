@@ -81,9 +81,16 @@ API, with a token made on the Account screen. A working example is in
   server never does. A fic a site lists is told to the server only when
   the reader hoards, steers or hides it. Browse's filters are asked of
   Archive of Our Own by its own search's names for them (fandom,
-  characters, relationships, tags, length, complete); FanFiction.Net is
-  asked for the words only. Whatever a site lists, the phone keeps to the
-  filters itself, by the same rules the server uses on its catalogue.
+  characters, relationships, tags, length, complete). FanFiction.Net's
+  search is asked for the words only; a fandom's own page there is asked
+  for what its form takes (two genres, the ratings, a length, complete,
+  and the fandom's own language and up to four of its characters, by the
+  codes its form gives them, read from the fandom's page the first time
+  and remembered on the phone for the twenty fandoms last browsed). It is
+  asked only for what leaves out no fic the phone would keep: not for its
+  "Pairing" box, which leaves out a pairing of three. Whatever a site
+  lists, the phone keeps to the filters itself, by the same rules the
+  server uses on its catalogue.
   The reader's own fandoms, under the search box, set the fandom of the
   search.
 - **From a bridge**, through the API.

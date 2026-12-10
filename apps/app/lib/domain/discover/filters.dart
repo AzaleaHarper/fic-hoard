@@ -288,23 +288,11 @@ final class Filters {
   /// server's to decide, and lets everything through here.
   bool accepts(Found work) {
     final details = work.details;
-    // In whole words, by what the site wrote or by the name's key: the
-    // server's own rule ("character:eda" is not Luz Noceda).
-    bool inside(String value, String wanted) =>
-        wanted.isNotEmpty && ' $value '.contains(' $wanted ');
     bool hasIn(
       List<String> names,
       String wanted, [
       String Function(String) key = fold,
-    ]) {
-      final asWritten = fold(wanted);
-      final asKey = fold(key(wanted));
-      return names.any(
-        (name) =>
-            inside(fold(name), asWritten) ||
-            inside(fold(key(name)), asKey.isEmpty ? asWritten : asKey),
-      );
-    }
+    ]) => names.any((name) => namedAs(name, wanted, key));
 
     final rating = Rating.ofSite(details.rating);
     return (ratings.isEmpty || (rating != null && ratings.contains(rating))) &&
@@ -321,8 +309,11 @@ final class Filters {
                 .where((person) => person.isNotEmpty)
                 .every(
                   (person) =>
-                      inside(fold(theirs), fold(person)) ||
-                      inside(fold(pairingKey(theirs)), fold(personKey(person))),
+                      _inside(fold(theirs), fold(person)) ||
+                      _inside(
+                        fold(pairingKey(theirs)),
+                        fold(personKey(person)),
+                      ),
                 ),
           ),
         ) &&
@@ -340,6 +331,23 @@ final class Filters {
   @override
   String toString() => 'Filters($line)';
 }
+
+/// True when [written], a name as a site wrote it, is the one [wanted]
+/// names: in whole words, as written or by the name's [key]. The server's
+/// own rule ("character:eda" is Eda Clawthorne, and not Luz Noceda).
+bool namedAs(
+  String written,
+  String wanted, [
+  String Function(String) key = fold,
+]) {
+  final asWritten = fold(wanted);
+  final asKey = fold(key(wanted));
+  return _inside(fold(written), asWritten) ||
+      _inside(fold(key(written)), asKey.isEmpty ? asWritten : asKey);
+}
+
+bool _inside(String value, String wanted) =>
+    wanted.isNotEmpty && ' $value '.contains(' $wanted ');
 
 /// A rating, the same on both sites.
 enum Rating {

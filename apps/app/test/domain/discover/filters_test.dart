@@ -147,6 +147,10 @@ void main() {
       ('character:Eda', false),
       ('character:noceda', true),
       ('character:noce', false),
+      // A name with no key of its own (all of it in brackets) is its own
+      // key, as on the server.
+      ('character:"(Luz N.)"', true),
+      ('character:"(Luz B.)"', false),
       // A pairing in any order, by part of each name.
       ('pairing:luz/amity', true),
       ('pairing:luz/eda', false),

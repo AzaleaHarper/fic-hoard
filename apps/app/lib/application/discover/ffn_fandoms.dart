@@ -30,6 +30,14 @@ class FfnFandoms {
   // or empty when it has none.
   Map<String, String>? _kept;
 
+  // What each fandom's page offered in its form that is its own, by the
+  // fandom's one name, the one last seen last.
+  Map<String, ListChoices>? _offered;
+
+  /// How many fandoms' choices are remembered: those last browsed. (A
+  /// fandom's characters can be some hundreds.)
+  static const mostRemembered = 20;
+
   /// FanFiction.Net's page of [fandom] (a name as any site writes it).
   Future<FfnFandomPage> pageOf(String fandom) async {
     final key = fandomKey(fandom);
@@ -59,6 +67,43 @@ class FfnFandoms {
     return (page: null, answered: true, tooOften: false);
   }
 
+  /// What [fandom]'s page offers in its form that is the fandom's own: its
+  /// languages and characters, with their codes, as last seen there. Null
+  /// before its page was read.
+  Future<ListChoices?> choicesOf(String fandom) async =>
+      (_offered ??= await _loadOffered())[fandomKey(fandom)];
+
+  /// Remembers that [fandom]'s page offered [choices] (the same in each of
+  /// its pages, whatever it was narrowed by). That it offered none is
+  /// remembered too, so that it is not read again for them; but a page
+  /// that offers none does not take the place of one that did.
+  Future<void> offered(String fandom, ListChoices choices) async {
+    final offered = _offered ??= await _loadOffered();
+    final key = fandomKey(fandom);
+    final kept = choices.isEmpty ? offered[key] ?? choices : choices;
+    // (Written again only when something changed: what it offers, or
+    // which was seen last.)
+    if (offered.isNotEmpty &&
+        offered.keys.last == key &&
+        jsonEncode(offered[key]!.toJson()) == jsonEncode(kept.toJson())) {
+      return;
+    }
+    // The one last seen goes last; only so many are kept.
+    offered
+      ..remove(key)
+      ..[key] = kept;
+    while (offered.length > mostRemembered) {
+      offered.remove(offered.keys.first);
+    }
+    await _store?.write(
+      StoreKey.ffnChoices,
+      jsonEncode({
+        for (final MapEntry(:key, :value) in offered.entries)
+          key: value.toJson(),
+      }),
+    );
+  }
+
   /// The fandoms [page] lists, by their one names.
   Map<String, Uri> _fandoms(FandomsPage page) {
     final found = <String, Uri>{};
@@ -82,6 +127,20 @@ class FfnFandoms {
         for (final MapEntry(:key, :value)
             in (jsonDecode(kept) as Map<String, dynamic>).entries)
           if (value is String) key: value,
+      };
+    } on Object {
+      return {};
+    }
+  }
+
+  Future<Map<String, ListChoices>> _loadOffered() async {
+    final kept = await _store?.read(StoreKey.ffnChoices);
+    if (kept == null) return {};
+    try {
+      return {
+        for (final MapEntry(:key, :value)
+            in (jsonDecode(kept) as Map<String, dynamic>).entries)
+          if (value is Map<String, dynamic>) key: ListChoices.fromJson(value),
       };
     } on Object {
       return {};
