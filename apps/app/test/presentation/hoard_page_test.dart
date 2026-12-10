@@ -723,6 +723,60 @@ void main() {
       expect((await server(paperBoats)).note, 'Reread in wi');
     });
 
+    testWidgets('a note being typed keeps the keyboard, and what is typed, '
+        'when a fic hoarded somewhere else comes in above it', (tester) async {
+      final api = hoard.client(token: await phone.read(StoreKey.token));
+      for (var i = 0; i < 12; i++) {
+        final filler = fic(id: '77$i', title: 'Filler $i');
+        await api.hoard(idOf(filler), meta: filler);
+      }
+      await manage(tester, 'Paper Boats');
+      final note = find.descendant(
+        of: cardOf('Paper Boats'),
+        matching: find.widgetWithText(TextField, 'Your note'),
+      );
+      await reveal(tester, note);
+      await tester.enterText(note, 'Reread in wi');
+      await tester.pump();
+      bool typedInto() => Focus.of(
+        tester.element(
+          find.descendant(of: note, matching: find.byType(EditableText)),
+        ),
+      ).hasFocus;
+      expect(typedInto(), isTrue);
+
+      // With the browser script, say, while the app is not looked at: the
+      // newest fic of the hoard, so the first of it.
+      hoard.now = hoard.now.add(const Duration(minutes: 1));
+      final elsewhere = fic(id: '9001', title: 'Hoarded Elsewhere');
+      await api.hoard(idOf(elsewhere), meta: elsewhere);
+      api.close();
+      // (Each step a phone takes on the way out of an app and back into it.)
+      const away = [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ];
+      away.forEach(tester.binding.handleAppLifecycleStateChanged);
+      hoard.now = hoard.now.add(const Duration(minutes: 3));
+      [
+        ...away.reversed.skip(1),
+        AppLifecycleState.resumed,
+      ].forEach(tester.binding.handleAppLifecycleStateChanged);
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<TextField>(note).controller!.text, 'Reread in wi');
+      expect(typedInto(), isTrue);
+      expect(tester.testTextInput.hasAnyClients, isTrue);
+      // And the fic has come in: it is the first of the hoard.
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(cardTitles(tester).first, 'Hoarded Elsewhere');
+    });
+
     testWidgets('what it teaches Discover is chosen, and narrowed', (
       tester,
     ) async {
