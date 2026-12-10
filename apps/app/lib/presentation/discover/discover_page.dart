@@ -703,7 +703,6 @@ class _SearchIn extends StatelessWidget {
     final words = AppLocalizations.of(context);
     final discover = context.watch<Discover>();
     final ticked = discover.searchIn;
-    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Semantics(
@@ -728,16 +727,10 @@ class _SearchIn extends StatelessWidget {
               runSpacing: 6,
               children: [
                 for (final place in searchPlaces)
+                  // (Filled when ticked, as every chosen chip is: see
+                  // AppTheme.)
                   FilterChip(
-                    label: Text(
-                      placeShortName(words, place),
-                      style: ticked.contains(place)
-                          ? TextStyle(color: scheme.onPrimary)
-                          : null,
-                    ),
-                    // (Filled as strongly as the For you / Browse switch:
-                    // which are ticked shows in dark as well as light.)
-                    selectedColor: scheme.primary,
+                    label: Text(placeShortName(words, place)),
                     // (Its full name: what a screen reader adds, and what a
                     // long press shows.)
                     tooltip: placeName(words, place),

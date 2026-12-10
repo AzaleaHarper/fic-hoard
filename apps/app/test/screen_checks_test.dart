@@ -2,6 +2,7 @@
 // find what they are there to find: a check that cannot fail checks nothing.
 
 import 'package:fic_hoard/presentation/shared/chip_button.dart';
+import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -796,6 +797,105 @@ void main() {
       );
 
       expect(wrongOnScreen(tester), faint ? hasLength(1) : isEmpty);
+    }
+  });
+
+  testWidgets('a chosen chip drawn other than as the app draws what is '
+      'chosen is found, in both schemes; and one not chosen that is filled '
+      'as if it were', (tester) async {
+    for (final theme in [AppTheme.light(), AppTheme.dark()]) {
+      final colors = theme.extension<HoardColors>()!;
+      Future<List<String>> wrongWith(Widget chip) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Scaffold(body: Center(child: chip)),
+          ),
+        );
+        await tester.pumpAndSettle();
+        return wrongOnScreen(tester);
+      }
+
+      final name = theme.brightness.name;
+      // As the app draws them: nothing to say.
+      for (final chosen in [true, false]) {
+        expect(
+          await wrongWith(
+            FilterChip(
+              label: const Text('Teen'),
+              selected: chosen,
+              onSelected: (_) {},
+            ),
+          ),
+          isEmpty,
+          reason: '$name, chosen: $chosen',
+        );
+      }
+      expect(
+        await wrongWith(
+          ChoiceChip(
+            label: const Text('Reading  2'),
+            selected: true,
+            onSelected: (_) {},
+          ),
+        ),
+        isEmpty,
+        reason: name,
+      );
+      // Chosen, in a colour of its own (the old way: the other scheme's).
+      expect(
+        await wrongWith(
+          ChoiceChip(
+            label: const Text('Reading  2'),
+            selected: true,
+            selectedColor: theme.brightness == Brightness.dark
+                ? const Color(0xFFF1ECFF)
+                : const Color(0xFF2A1F45),
+            onSelected: (_) {},
+          ),
+        ),
+        [contains('a chosen chip not filled with the chosen colour')],
+        reason: name,
+      );
+      // Chosen, with words that cannot be read on it.
+      expect(
+        await wrongWith(
+          FilterChip(
+            label: Text('AO3', style: TextStyle(color: colors.chosen)),
+            selected: true,
+            onSelected: (_) {},
+          ),
+        ),
+        [contains('words on a chosen chip too faint to read')],
+        reason: name,
+      );
+      // Chosen, on something of its own colour.
+      expect(
+        await wrongWith(
+          Material(
+            color: colors.chosen,
+            child: FilterChip(
+              label: const Text('AO3'),
+              selected: true,
+              onSelected: (_) {},
+            ),
+          ),
+        ),
+        [contains('does not stand out from what it is on')],
+        reason: name,
+      );
+      // Not chosen, and filled as if it were.
+      expect(
+        await wrongWith(
+          FilterChip(
+            label: const Text('SB'),
+            backgroundColor: colors.chosen,
+            onSelected: (_) {},
+          ),
+        ),
+        [contains('a chip not chosen, filled as if it were')],
+        reason: name,
+      );
     }
   });
 

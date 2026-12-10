@@ -1,5 +1,4 @@
 import 'package:fic_hoard/generated/app_localizations.dart';
-import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,17 +21,12 @@ class TabChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final words = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final colors = HoardColors.of(context);
-    final ink = chosen ? colors.onChosen : theme.colorScheme.onSurface;
     final count = this.count;
+    // (Its colours, chosen or not, are every chip's: see AppTheme.)
     return ChoiceChip(
       selected: chosen,
       onSelected: (_) => onChosen(),
       showCheckmark: false,
-      backgroundColor: theme.colorScheme.surfaceContainer,
-      selectedColor: colors.chosen,
-      side: BorderSide(color: chosen ? colors.chosen : colors.edge),
       shape: const StadiumBorder(),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
       label: Text.rich(
@@ -48,7 +42,6 @@ class TabChip extends StatelessWidget {
         ),
         semanticsLabel: count == null ? null : words.shelfCount(count, name),
         style: TextStyle(
-          color: ink,
           fontWeight: chosen ? FontWeight.w600 : FontWeight.w400,
         ),
       ),

@@ -389,20 +389,15 @@ class _Chips<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = HoardColors.of(context);
-    final theme = Theme.of(context);
     return Wrap(
       spacing: 8,
       runSpacing: 8,
       children: [
         for (final (option, name) in options)
+          // (Drawn as every chip is: see AppTheme.)
           FilterChip(
             label: Text(name),
             selected: chosen.contains(option),
-            backgroundColor: theme.colorScheme.surfaceContainer,
-            side: BorderSide(
-              color: chosen.contains(option) ? colors.chosen : colors.edge,
-            ),
             onSelected: (on) => onChanged(
               on ? {...chosen, option} : ({...chosen}..remove(option)),
             ),
@@ -974,11 +969,10 @@ class _NamesBoxState extends State<_NamesBox> with _KeyboardWatched {
             runSpacing: 8,
             children: [
               for (final name in widget.chosen)
+                // (A name in the filter: edged in the chosen colour, on a
+                // card as every chip is.)
                 InputChip(
                   label: Text(name),
-                  backgroundColor: Theme.of(context)
-                      .colorScheme
-                      .surfaceContainer,
                   side: BorderSide(color: HoardColors.of(context).chosen),
                   deleteButtonTooltipMessage: words.filterRemove(name),
                   onDeleted: () => widget.onChanged([

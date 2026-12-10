@@ -2,6 +2,7 @@ import 'dart:ui' show CheckedState, Tristate;
 
 import 'package:fic_hoard/presentation/shared/chip_button.dart';
 import 'package:fic_hoard/presentation/shared/contrast.dart';
+import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,6 +26,11 @@ import 'package:material_ui/material_ui.dart';
 ///     the screen;
 ///   - a badge's count drawn too faintly on it to read (under 4.5:1: the
 ///     guidelines' own check does not look at badges);
+///   - a chip that is chosen and not drawn as the app draws what is
+///     chosen: filled with the scheme's own green (not a colour of its
+///     own, nor of the other scheme), its words readable on it (4.5:1),
+///     standing out from what it is on (3:1); and a chip that is not
+///     chosen, filled as if it were;
 ///   - a dialog that does not stand apart from the page dimmed behind it:
 ///     neither its surface (1.5:1) nor an edge (3:1) sets it apart;
 ///   - a box to type into that is no name and no password, handed to
@@ -161,6 +167,44 @@ List<String> wrongOnScreen(WidgetTester tester) {
     final ratio = contrast(ink, ground);
     if (ratio < 4.5) {
       wrong.add('a badge too faint to read: ${ratio.toStringAsFixed(2)}:1');
+    }
+  }
+
+  for (final element in find.byType(RawChip).evaluate()) {
+    final colors = Theme.of(element).extension<HoardColors>();
+    final fill = _chipFill(element);
+    if (colors == null || fill == null) continue;
+    final chip = element.widget as RawChip;
+    final named = _chipWords(element);
+    if (!chip.selected) {
+      if (fill == colors.chosen) {
+        wrong.add('a chip not chosen, filled as if it were: "$named"');
+      }
+      continue;
+    }
+    if (fill != colors.chosen) {
+      wrong.add(
+        'a chosen chip not filled with the chosen colour: "$named" '
+        '(${_hex(fill)}, not ${_hex(colors.chosen)})',
+      );
+      continue;
+    }
+    for (final ink in _chipInks(element)) {
+      final ratio = contrast(ink, fill);
+      if (ratio < 4.5) {
+        wrong.add(
+          'words on a chosen chip too faint to read: "$named" '
+          '(${ratio.toStringAsFixed(2)}:1)',
+        );
+      }
+    }
+    final ground = _groundOf(element);
+    final apart = contrast(fill, ground);
+    if (apart < 3) {
+      wrong.add(
+        'a chosen chip that does not stand out from what it is on: '
+        '"$named" (${apart.toStringAsFixed(2)}:1)',
+      );
     }
   }
 
@@ -672,4 +716,82 @@ String? _holdsNothing(SemanticsData data) {
     _ when flags.isChecked != CheckedState.none => 'a tick box',
     _ => null,
   };
+}
+
+/// What a chip is filled with, as drawn: the colour of its own ink (the
+/// first, which is the chip's; what is inside it comes after).
+Color? _chipFill(Element chip) {
+  Color? fill;
+  void look(Element element) {
+    if (fill != null) return;
+    final widget = element.widget;
+    if (widget is Ink && widget.decoration is ShapeDecoration) {
+      fill = (widget.decoration! as ShapeDecoration).color;
+      return;
+    }
+    element.visitChildren(look);
+  }
+
+  chip.visitChildren(look);
+  return fill;
+}
+
+/// The words on a chip, for saying which chip is meant.
+String _chipWords(Element chip) {
+  final said = <String>[];
+  void look(Element element) {
+    final words = element.renderObject;
+    if (element.widget is RichText && words is RenderParagraph) {
+      said.add(words.text.toPlainText());
+    }
+    element.visitChildren(look);
+  }
+
+  chip.visitChildren(look);
+  return _start(said.join(' ').trim());
+}
+
+/// The colours the words on a chip are drawn in, each part of them.
+Iterable<Color> _chipInks(Element chip) {
+  final inks = <Color>{};
+  void look(Element element) {
+    final words = element.renderObject;
+    if (element.widget is RichText && words is RenderParagraph) {
+      words.text.visitChildren((span) {
+        if (span is TextSpan && (span.text ?? '').trim().isNotEmpty) {
+          final ink = span.style?.color ?? words.text.style?.color;
+          if (ink != null) inks.add(ink);
+        }
+        return true;
+      });
+      if (words.text.style?.color case final ink?) inks.add(ink);
+    }
+    element.visitChildren(look);
+  }
+
+  chip.visitChildren(look);
+  return inks;
+}
+
+/// What something is drawn on: the nearest surface under it that has a
+/// colour (a card, a dialog, the page).
+Color _groundOf(Element element) {
+  Color? ground;
+  element.visitAncestorElements((above) {
+    final widget = above.widget;
+    if (widget is Material &&
+        widget.type != MaterialType.transparency &&
+        widget.color != null &&
+        widget.color!.a == 1) {
+      ground = widget.color;
+      return false;
+    }
+    return true;
+  });
+  return ground ?? Theme.of(element).scaffoldBackgroundColor;
+}
+
+String _hex(Color colour) {
+  final digits = colour.toARGB32().toRadixString(16).padLeft(8, '0');
+  return '#${digits.substring(2).toUpperCase()}';
 }

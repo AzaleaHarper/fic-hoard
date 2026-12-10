@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
 /// Fic Hoard's own colours, beyond what a Material colour scheme names.
@@ -31,7 +32,10 @@ class HoardColors extends ThemeExtension<HoardColors> {
   final Color brand;
   final Color onBrand;
 
-  /// What is chosen (a shelf, a tab): unmistakable in both schemes.
+  /// What is chosen (a shelf, a tab, a filter, a place to search): filled
+  /// with the scheme's own green, the colour of its main buttons, so that
+  /// it belongs to the scheme it is in and still stands out from all
+  /// around it (3:1 at least, against the page and the cards).
   final Color chosen;
   final Color onChosen;
 
@@ -42,7 +46,7 @@ class HoardColors extends ThemeExtension<HoardColors> {
     warn: Color(0xFFA44A17),
     brand: Color(0xFF2A1F45),
     onBrand: Color(0xFFFFFFFF),
-    chosen: Color(0xFF2A1F45),
+    chosen: Color(0xFF237A52),
     onChosen: Color(0xFFFFFFFF),
   );
 
@@ -53,8 +57,8 @@ class HoardColors extends ThemeExtension<HoardColors> {
     warn: Color(0xFFF2B441),
     brand: Color(0xFF2A1F45),
     onBrand: Color(0xFFFFFFFF),
-    chosen: Color(0xFFF1ECFF),
-    onChosen: Color(0xFF171226),
+    chosen: Color(0xFF48BD88),
+    onChosen: Color(0xFF10261B),
   );
 
   /// The colours for wherever [context] is.
@@ -134,6 +138,10 @@ abstract final class AppTheme {
     required Color danger,
     required HoardColors colors,
   }) {
+    assert(
+      colors.chosen == accent && colors.onChosen == onAccent,
+      "what is chosen is drawn in the scheme's own green",
+    );
     final scheme = ColorScheme(
       brightness: brightness,
       primary: accent,
@@ -156,6 +164,16 @@ abstract final class AppTheme {
     );
     // Everything to press is at least 48 high: a finger, not a mouse.
     const pressable = Size(48, 48);
+    bool picked(Set<WidgetState> states) =>
+        states.contains(WidgetState.selected);
+    // A chip's words as the framework has them for English, the app's one
+    // language (lib/l10n), which is what Theme.of gives every other word:
+    // a chip style set here takes the place of the framework's own whole,
+    // so it is given whole (its size and weight, not its colour alone).
+    final type = Typography.material2021(platform: defaultTargetPlatform);
+    final chipWords = type.englishLike.labelLarge!.merge(
+      (brightness == Brightness.dark ? type.white : type.black).labelLarge,
+    );
     return ThemeData(
       colorScheme: scheme,
       scaffoldBackgroundColor: page,
@@ -168,6 +186,29 @@ abstract final class AppTheme {
       tooltipTheme: const TooltipThemeData(
         ignorePointer: false,
         exitDuration: Duration(milliseconds: 400),
+      ),
+      // Every chip, one way: one that is chosen is filled with the
+      // scheme's green and its words are in the ink that goes on it (a tick
+      // too, where the chip has one); one that is not is a card with an
+      // edge that can be seen (3:1). Chosen and not chosen is never told by
+      // the edge alone, nor by a colour of the other scheme.
+      chipTheme: ChipThemeData(
+        backgroundColor: card,
+        selectedColor: colors.chosen,
+        checkmarkColor: colors.onChosen,
+        side: WidgetStateBorderSide.resolveWith(
+          (states) =>
+              BorderSide(color: picked(states) ? colors.chosen : colors.edge),
+        ),
+        labelStyle: chipWords.copyWith(
+          color: WidgetStateColor.resolveWith(
+            (states) => picked(states)
+                ? colors.onChosen
+                : states.contains(WidgetState.disabled)
+                ? colors.muted
+                : ink,
+          ),
+        ),
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: colors.brand,
