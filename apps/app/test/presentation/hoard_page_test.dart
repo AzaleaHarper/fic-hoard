@@ -208,6 +208,24 @@ void main() {
       );
     });
 
+    testWidgets('a place kept in a chapter further on is not the card’s '
+        'to say: it is not in the chapter that is read next', (tester) async {
+      await (await api()).keepPlace(
+        idOf(paperBoats),
+        chapter: 5,
+        fraction: 0.2,
+      );
+      await open(tester);
+
+      await reveal(tester, cardOf('Paper Boats'));
+
+      expect(
+        onCard('Paper Boats', 'Chapter 2 of 10 · 8 chapters to read'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('through chapter'), findsNothing);
+    });
+
     testWidgets('a complete fic says so, with the day of its last chapter', (
       tester,
     ) async {
