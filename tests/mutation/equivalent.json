@@ -40,5 +40,26 @@
     "mutator": "AssignmentOperator",
     "replacement": "=",
     "why": "A section's list, once read, is kept for as long as the app runs (_reading), so its fandoms are always found from that one list: finding them again from it each time gives the same, only more slowly."
+  },
+  {
+    "file": "packages/core/src/adapters/xenforo.ts",
+    "line": "? newest(marked(doc).flatMap((post) => [...post.querySelectorAll(momentsIn('[class*=\"message-attribution\"]'))].filter((t) => !t.closest('.bbWrapper')).slice(0, 1)))",
+    "mutator": "MethodExpression",
+    "replacement": "[...post.querySelectorAll(momentsIn('[class*=\"message-attribution\"]'))].filter(t => !t.closest('.bbWrapper'))",
+    "why": "Every header time of a post is that post's own: the forums write it twice, once for each layout (listInline, --list2), the same moment or a second apart (measured 12-11 on SpaceBattles' and Sufficient Velocity's reader pages, 20 posts). The newest of them is the first of them."
+  },
+  {
+    "file": "packages/core/src/adapters/xenforo.ts",
+    "line": "? newest(marked(doc).flatMap((post) => [...post.querySelectorAll(momentsIn('[class*=\"message-attribution\"]'))].filter((t) => !t.closest('.bbWrapper')).slice(0, 1)))",
+    "mutator": "MethodExpression",
+    "replacement": "[...post.querySelectorAll(momentsIn('[class*=\"message-attribution\"]'))]",
+    "why": "Only the first time is taken, and a post's own header comes before its text: a header time quoted in the text is never the first (none in 20 posts of the real reader pages, 12-11; the header always has its time)."
+  },
+  {
+    "file": "packages/core/src/adapters/xenforo.ts",
+    "line": "? newest(marked(doc).flatMap((post) => [...post.querySelectorAll(momentsIn('[class*=\"message-attribution\"]'))].filter((t) => !t.closest('.bbWrapper')).slice(0, 1)))",
+    "mutator": "StringLiteral",
+    "replacement": "\"\"",
+    "why": "Both strings on this line. momentsIn(''): every moment in the post, and only the first is taken: the header's, written before the post's text and its 'Last edited' note (so on every post of SpaceBattles' and Sufficient Velocity's reader pages, 20 measured 12-11). closest(''): matches nothing in the tests' DOM (linkedom): the filter left out, the entry above. (In a browser it throws.)"
   }
 ]

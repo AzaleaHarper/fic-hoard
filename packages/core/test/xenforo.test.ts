@@ -67,7 +67,7 @@ test('forums: a reader page is read one chapter at a time', () => {
   assert.equal(read?.work.updatedAt, undefined, 'a reader page with a page after it does not have the newest threadmark');
   const lastPage = readFileSync(new URL('./fixtures/sb-reader.html', import.meta.url), 'utf8').replace(/<a class="pageNav-jump pageNav-jump--next"[^>]*>Next<\/a>/, '');
   const last = parseHTML(lastPage).document as unknown as Document;
-  assert.equal(sb.parseWorkPage(last, at('#chapter-12'))?.work.updatedAt, '2024-01-10', 'the last reader page: the day of its newest threadmarked post');
+  assert.equal(sb.parseWorkPage(last, at('#chapter-12'))?.work.updatedAt, '2024-01-10', 'the last reader page: the day its newest threadmarked post was posted, not last edited (2024-02-01)');
   assert.equal(sb.parseWorkPage(d, at(''))?.chapterIndex, 11, 'no chapter named: the first on the page');
   assert.equal(sb.parseWorkPage(d, at('#chapter-40'))?.chapterIndex, 11, 'a chapter not on this page: the first on it');
 
@@ -112,6 +112,20 @@ test('forums: a forum list and a search are listings; the pinned rules are not f
   assert.deepEqual(second!.authors.map((a) => a.name), ['Plumtree']);
   assert.deepEqual(sb.listingAnchors(d).map((a) => a.siteWorkId), ['1', '4242', '5151'], 'every row is marked, the rules too: marks say only what is hoarded');
   assert.equal(sb.nextPage!(d, 'https://forums.spacebattles.com/forums/creative-writing.18/'), 'https://forums.spacebattles.com/forums/creative-writing.18/page-2?order=last_threadmark&direction=desc');
+});
+
+test('forums: a moment written as data-time (Sufficient Velocity) is read as one written as data-timestamp (SpaceBattles)', () => {
+  // The same pages as Sufficient Velocity writes them: each moment as data-time.
+  const asSv = (name: string, change = (html: string) => html) => {
+    const html = change(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8')).replaceAll(' data-timestamp=', ' data-time=');
+    assert.ok(html.includes(' data-time=') && !html.includes('data-timestamp'), name);
+    return parseHTML(html).document as unknown as Document;
+  };
+  const [first] = sb.parseListing(asSv('sb-listing.html'), 'https://forums.spacebattles.com/forums/creative-writing.18/');
+  assert.equal(first!.updatedAt, '2024-02-01', 'the newest threadmark, not the latest reply (2024-12-03)');
+  assert.equal(sb.parseWorkPage(asSv('sb-thread.html'), THREAD)?.work.publishedAt, '2023-04-01');
+  const last = asSv('sb-reader.html', (html) => html.replace(/<a class="pageNav-jump pageNav-jump--next"[^>]*>Next<\/a>/, ''));
+  assert.equal(sb.parseWorkPage(last, `${THREAD}reader/page-2#chapter-12`)?.work.updatedAt, '2024-01-10', 'the last reader page: the day its newest threadmarked post was posted, not last edited (2024-02-01)');
 });
 
 test('forums: counts as the forum writes them', () => {

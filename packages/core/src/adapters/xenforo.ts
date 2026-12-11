@@ -84,8 +84,20 @@ function rowPairs(row: Element): Map<string, string> {
   return out;
 }
 
+/**
+ * A moment as the forums write it: in unix seconds, as `data-timestamp` (SpaceBattles) or as
+ * `data-time` (Sufficient Velocity). Asked for by the first alone, every day on Sufficient
+ * Velocity was missed.
+ */
+const MOMENT = 'time[data-timestamp], time[data-time]';
+
+/** A moment under `scope`. (Not `:is()`: the web view of an Android 8 never updated has none.) */
+function momentsIn(scope: string): string {
+  return MOMENT.split(', ').map((m) => `${scope} ${m}`).join(', ');
+}
+
 /** The latest of the moments (unix seconds) found under `root`. */
-function latest(root: ParentNode | null | undefined, selector = 'time[data-timestamp]'): string | undefined {
+function latest(root: ParentNode | null | undefined, selector = MOMENT): string | undefined {
   if (!root) return undefined;
   return newest([...root.querySelectorAll(selector)]);
 }
@@ -103,7 +115,7 @@ function newest(times: Element[]): string | undefined {
  */
 function rowUpdated(row: Element): string | undefined {
   return newest(
-    [...row.querySelectorAll('time[data-timestamp]')].filter((t) => {
+    [...row.querySelectorAll(MOMENT)].filter((t) => {
       if (t.classList.contains('structItem-latestDate') || t.closest('.structItem-latest-reply')) return false;
       // The row's own "latest" cell is its latest reply; a threadmark's, within it, is that threadmark's day.
       const cell = t.closest('.structItem-cell--latest');
@@ -236,7 +248,7 @@ export function xenforo(forum: Forum): SiteAdapter {
         // other page says: the thread's menu of threadmarks gives no days.)
         updatedAt:
           readerPage(u.pathname) != null && !own(doc, 'a.pageNav-jump--next')
-            ? newest(marked(doc).flatMap((post) => [...post.querySelectorAll('[class*="message-attribution"] time[data-timestamp]')].filter((t) => !t.closest('.bbWrapper')).slice(0, 1)))
+            ? newest(marked(doc).flatMap((post) => [...post.querySelectorAll(momentsIn('[class*="message-attribution"]'))].filter((t) => !t.closest('.bbWrapper')).slice(0, 1)))
             : undefined,
         series: [],
       };
