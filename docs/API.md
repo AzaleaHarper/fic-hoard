@@ -160,6 +160,20 @@ the history allows it, `newWords` and `unreadWords`.
 
 Signals, exclusions and saved searches are private: only that reader sees them.
 
+## Names: what the sites call things
+
+What a site calls a fandom, and the codes its addresses take for it, as
+devices came across them, kept for every device signed in to the server
+(and every reader on it). For now FanFiction.Net's: the fandoms in each of
+its sections' lists, and what each fandom's own form offers to narrow its
+list by. Nothing kept says who read what.
+
+| Request | Does |
+|---|---|
+| `GET /v1/names/ffn/fandom?name=&sections=` | A fandom's page on FanFiction.Net. `name`: the fandom as any site names it. `sections`: where to look, the likeliest first, comma-separated, each once: `anime`, `book`, `cartoon`, `comic`, `game`, `misc`, `movie`, `play`, `tv`. Looked for by the fandom's key, or by its first title alone (FanFiction.Net's "Gundam Wing/AC" is "Gundam Wing" elsewhere), in each section in turn. Answers `{page, choices}` once a section's list has it: `page` is its address's path (`/cartoon/Owl-House/`), `choices` what its form offered when last read (`{languages, characters}`, each a list of `{name, code}`), or null if no device has read its form yet. `{page: null, read}` when the section `read` must be read first: no device has read its list, or not for 7 days (the site adds fandoms). `{page: null}` when no section asked about has it. |
+| `POST /v1/names/ffn/fandoms` `{section, fandoms, whole}` | Fandoms a device read in a section's list: each `{name, page}`, `name` 1 to 300 characters, `page` a fandom's path in that section (`/cartoon/<name>/`, at most 300 characters between the strokes). One that is not refuses the whole request, so a client leaves out what it cannot send. Up to 2000 at a time: a longer list comes in parts, `whole: true` with the last, and only then is what it lacks known not to be there. A whole list with no fandoms in it is refused: every section has some. |
+| `PUT /v1/names/ffn/choices` `{page, languages, characters}` | What a fandom's page offered in its form, each a list of at most 5000 `{name, code}` (a name 1 to 100 characters; a code a number of 1 to 12 digits, as the page's addresses take it). In the place of what it offered before: what it no longer offers is not given out again. A form with nothing in it changes nothing a form with something said. Kept with the page, whatever names a list gives it. Answers `{kept: false}` for a page no list has had. |
+
 ## Observations: `POST /v1/observations`
 
 `{"works": [meta, …]}` (up to 100). A client reports what it can see for works

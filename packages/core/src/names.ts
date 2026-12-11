@@ -68,6 +68,16 @@ export function fandomKey(name: string): string {
   return key || fold(name);
 }
 
+/**
+ * "Gundam Wing/AC" -> "gundam wing": a fandom written with a second title after a stroke (as
+ * FanFiction.Net writes some) may be known elsewhere by its first alone. The key of that first
+ * title, where it is not the whole name's; otherwise null.
+ */
+export function firstTitleKey(name: string): string | null {
+  const first = fandomKey(name.split('/')[0]!);
+  return first && first !== fandomKey(name) ? first : null;
+}
+
 /** "Hermione Granger", "Hermione G." and "Hermione Granger (Harry Potter)" -> "hermione g". */
 export function personKey(name: string): string {
   const key = fold(name.replace(/\([^)]*\)/g, ' ').replace(/\s\|.*$/, ''));

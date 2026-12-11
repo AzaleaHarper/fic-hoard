@@ -43,6 +43,16 @@ String fandomKey(String name) {
   return key.isEmpty ? fold(name) : key;
 }
 
+/// "Gundam Wing/AC" -> "gundam wing": a fandom written with a second title
+/// after a stroke (as FanFiction.Net writes some) may be known elsewhere by
+/// its first alone. The key of that first title, where it is not the whole
+/// name's; otherwise null. The server's own rule (`firstTitleKey` in
+/// names.ts), checked against the same cases.
+String? firstTitleKey(String name) {
+  final first = fandomKey(name.split('/').first);
+  return first.isNotEmpty && first != fandomKey(name) ? first : null;
+}
+
 final _letter = RegExp(r'\p{L}', unicode: true);
 final _latin = RegExp(r'\p{Script=Latin}', unicode: true);
 

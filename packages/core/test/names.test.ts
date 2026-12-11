@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { fandomKey, fold, nameKey, pairingKey, personKey } from '../src/index.ts';
+import { fandomKey, firstTitleKey, fold, nameKey, pairingKey, personKey } from '../src/index.ts';
 
 test('every name comes to its key: the cases the app is checked against too (fixtures/names.json)', () => {
   const { rows } = JSON.parse(readFileSync(new URL('./fixtures/names.json', import.meta.url), 'utf8')) as {
-    rows: { name: string; fold: string; fandom: string; person: string; pairing: string }[];
+    rows: { name: string; fold: string; fandom: string; first: string | null; person: string; pairing: string }[];
   };
   assert.ok(rows.length > 0);
   for (const row of rows) {
     assert.deepEqual(
-      { name: row.name, fold: fold(row.name), fandom: fandomKey(row.name), person: personKey(row.name), pairing: pairingKey(row.name) },
+      { name: row.name, fold: fold(row.name), fandom: fandomKey(row.name), first: firstTitleKey(row.name), person: personKey(row.name), pairing: pairingKey(row.name) },
       row,
     );
   }
@@ -36,6 +36,14 @@ test('fandoms: the same fandom comes out the same from each site', () => {
   assert.equal(fandomKey('X/1999'), 'x 1999', 'numbers are no other alphabet');
   assert.equal(fandomKey('銀魂/ぎんたま'), '銀魂 ぎんたま', 'a title with no Latin letters keeps both parts');
   assert.equal(fandomKey('Fate/Zero/フェイト'), 'fate zero', 'only the part after the last stroke goes');
+});
+
+test('fandoms: a second title after a stroke, by which the first alone may be known elsewhere', () => {
+  assert.equal(firstTitleKey('Gundam Wing/AC'), 'gundam wing');
+  assert.equal(firstTitleKey('Fate/stay night'), 'fate');
+  assert.equal(firstTitleKey('Overlord/オーバーロード'), null, 'one in another alphabet is no second title: the name is the first already');
+  assert.equal(firstTitleKey('Owl House'), null, 'no stroke');
+  assert.equal(firstTitleKey('/AC'), null, 'nothing before it');
 });
 
 test('characters: a full name and an abbreviated surname are the same person', () => {

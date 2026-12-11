@@ -431,7 +431,7 @@ test('a database made by each earlier layout\'s own release opens in this one wi
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   // (Made again from the fics' details when the rules for names change.)
-  const remade = new Set(['work_tags.norm', 'app_state.value']);
+  const remade = new Set(['work_tags.norm', 'app_state.value', 'names.key', 'names.also']);
   const dir = mkdtempSync(join(tmpdir(), 'fh-released-'));
   try {
     for (const tag of RELEASES) {
@@ -561,6 +561,8 @@ test('each account has its share: a flood of writes or costly searches from one 
     ['PUT', '/v1/signals/ao3/1234', { hidden: true }],
     ['POST', '/v1/saved-searches', { name: 'Fluff', sort: 'title' }],
     ['DELETE', '/v1/saved-searches', { name: 'Fluff' }],
+    ['POST', '/v1/names/ffn/fandoms', { section: 'cartoon', fandoms: [], whole: false }],
+    ['PUT', '/v1/names/ffn/choices', { page: '/cartoon/Owl-House/', languages: [], characters: [] }],
   ] as const) {
     assert.equal((await s.call(method, path, body, flood)).status, 429, `${method} ${path}`);
   }
@@ -573,5 +575,6 @@ test('each account has its share: a flood of writes or costly searches from one 
   }
   assert.equal(status, 429);
   assert.ok(searched > 50, `${searched}`);
+  assert.equal((await s.call('GET', '/v1/names/ffn/fandom?name=Owl&sections=cartoon', undefined, flood)).status, 429, "asking where a FanFiction.Net fandom is too");
   assert.equal((await s.call('GET', '/v1/discover/search?q=x', undefined, other)).status, 200);
 });

@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { NAMES_VERSION, nameKey } from '@fic-hoard/core';
+import { NAMES_VERSION, firstTitleKey, nameKey } from '@fic-hoard/core';
 
 export type Db = DatabaseSync;
 
@@ -175,6 +175,46 @@ export const MIGRATIONS: string[] = [
     PRIMARY KEY (user_id, name_key)
   ) WITHOUT ROWID;
   `,
+  `
+  -- What the sites call the things a fic can be tagged with, kept as readers come across them,
+  -- so that one thing can be found on every site, whatever each calls it: for now FanFiction.Net's
+  -- fandoms (from its lists of a section's fandoms) and the languages and characters each one's
+  -- own form offers, with the code the site's addresses take for each. Nothing here says who
+  -- came across what.
+  --   source:  the site (ffn, ao3, ...)
+  --   kind:    fandom, character, language, ...
+  --   within:  the fandom (a row here) whose own list or form it is in; none for a fandom
+  --   code:    what the site's addresses take for it: a fandom's page (/cartoon/Owl-House/),
+  --            a character's or a language's number in its fandom's form (176858)
+  --   key:     its key by the rules of packages/core/src/names.ts, made again when they change
+  --   also:    a second key it is looked up by, and only looked up by: a FanFiction.Net fandom's
+  --            first title alone ("Gundam Wing/AC" is "Gundam Wing" elsewhere)
+  --   offered: whether the site's own list or form had it when last read
+  CREATE TABLE names (
+    id       INTEGER PRIMARY KEY,
+    source   TEXT NOT NULL,
+    kind     TEXT NOT NULL,
+    within   INTEGER REFERENCES names(id) ON DELETE CASCADE,
+    name     TEXT NOT NULL,
+    code     TEXT NOT NULL DEFAULT '',
+    key      TEXT NOT NULL,
+    also     TEXT,
+    offered  INTEGER NOT NULL DEFAULT 1
+  );
+  CREATE UNIQUE INDEX names_each ON names (source, kind, ifnull(within, 0), name, code);
+  CREATE INDEX names_key ON names (source, kind, key);
+  CREATE INDEX names_also ON names (source, kind, also) WHERE also IS NOT NULL;
+  CREATE INDEX names_within ON names (within, kind);
+
+  -- When a site's whole list of something was last read (FanFiction.Net's list of a section's
+  -- fandoms: anime, book, cartoon, ...): what is not in it is not there.
+  CREATE TABLE name_lists (
+    source   TEXT NOT NULL,
+    list     TEXT NOT NULL,
+    read_at  TEXT NOT NULL,
+    PRIMARY KEY (source, list)
+  ) WITHOUT ROWID;
+  `,
 ];
 
 export function openDb(path: string): Db {
@@ -223,8 +263,11 @@ function rekeyIfStale(db: Db): void {
   const held = db.prepare("SELECT value FROM app_state WHERE key = 'names_version'").get() as { value: string } | undefined;
   if (held?.value === String(NAMES_VERSION)) return;
   const works = db.prepare('SELECT id, meta FROM works WHERE observed_at IS NOT NULL').all() as unknown as { id: number; meta: string }[];
+  const names = db.prepare('SELECT id, kind, name FROM names').all() as unknown as { id: number; kind: string; name: string }[];
   tx(db, () => {
     for (const w of works) indexTags(db, w.id, JSON.parse(w.meta));
+    const rekey = db.prepare('UPDATE names SET key = ?, also = ? WHERE id = ?');
+    for (const n of names) rekey.run(nameKey(n.kind, n.name), n.kind === 'fandom' ? firstTitleKey(n.name) : null, n.id);
     db.prepare("INSERT INTO app_state (key, value) VALUES ('names_version', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(String(NAMES_VERSION));
   });
 }

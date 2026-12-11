@@ -23,6 +23,7 @@ void main() {
       final name = row['name'] as String;
       expect(fold(name), row['fold'], reason: 'fold($name)');
       expect(fandomKey(name), row['fandom'], reason: 'fandomKey($name)');
+      expect(firstTitleKey(name), row['first'], reason: 'firstTitleKey($name)');
       expect(personKey(name), row['person'], reason: 'personKey($name)');
       expect(pairingKey(name), row['pairing'], reason: 'pairingKey($name)');
     }

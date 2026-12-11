@@ -1,5 +1,5 @@
 import { adapterFor, resolve } from '@fic-hoard/core';
-import type { Author, SeriesRef, WorkMeta, WorkRef } from '@fic-hoard/core';
+import type { Author, ListChoice, SeriesRef, WorkMeta, WorkRef } from '@fic-hoard/core';
 import { bad } from './http.ts';
 
 export function isObj(v: unknown): v is Record<string, unknown> {
@@ -50,6 +50,20 @@ function optDate(v: unknown, name: string, now: Date): string | undefined {
   // further ahead would let a report be held newer than every real one for days.
   if (t > now.getTime() + AHEAD_MS) throw bad(`"${name}" is a date that has not come yet.`);
   return v as string;
+}
+
+/** A site's code for one of what its form offers: a number, as its addresses take it. */
+const CODE = /^[1-9]\d{0,11}$/;
+
+/** What a site's form offers to narrow a list by: each a name (as the form writes it) and a code. */
+export function choiceList(v: unknown, name: string, maxItems: number): ListChoice[] {
+  if (!Array.isArray(v) || v.length > maxItems) throw bad(`"${name}" must be a list of at most ${maxItems}.`);
+  return v.map((c: unknown, i) => {
+    if (!isObj(c)) throw bad(`"${name}[${i}]" must be a name and a code.`);
+    const code = str(c.code, `${name}[${i}].code`, 12);
+    if (!CODE.test(code)) throw bad(`"${name}[${i}].code" must be a number of 1-12 digits, not starting with 0.`);
+    return { name: str(c.name, `${name}[${i}].name`, 100), code };
+  });
 }
 
 function strList(v: unknown, name: string, maxItems = 300, maxLen = 200): string[] {

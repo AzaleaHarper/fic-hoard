@@ -6,12 +6,14 @@ import { ASPECTS, SIGNALS, SORTS, clearSignal, forgetSavedSearch, getExclusions,
 import { tx } from './db.ts';
 import type { Db } from './db.ts';
 import { HttpError, RateLimiter, Router, bad, json, notFound } from './http.ts';
+import { FFN_PAGE, FFN_SECTIONS, MOST_CHOICES, MOST_LISTED_AT_ONCE, ffnFandom, keepFfnChoices, keepFfnFandoms } from './names.ts';
+import type { FfnSection } from './names.ts';
 import { deleteAccount, downstream, findUser, listPeople, setSuspended, signOutEverywhere } from './people.ts';
 import { serveStatic } from './static.ts';
 import type { WebFiles } from './static.ts';
 import { STATUSES, exportAccount, getEntry, importEntries, previewImport, listLibrary, listUpdates, lookupEntries, markSeen, patchEntry, removeEntry, reportProgress, setPlace, upsertEntry } from './library.ts';
 import type { ImportItem } from './library.ts';
-import { eventTime, isObj, oneOf, optInt, optStr, str, workMeta, workRef } from './validate.ts';
+import { choiceList, eventTime, isObj, oneOf, optInt, optStr, str, workMeta, workRef } from './validate.ts';
 
 export interface AppOptions {
   db: Db;
@@ -453,6 +455,45 @@ export function createApp(opts: AppOptions) {
         limit: page(q.get('limit'), 12, 1, MOST_LISTED),
       }),
     };
+  });
+
+  // --- Names: what the sites call things, as readers came across them --------------------
+
+  router.on('GET', '/v1/names/ffn/fandom', ({ user, url }) => {
+    searches(user);
+    const q = url.searchParams;
+    const sections = q.get('sections')?.split(',');
+    if (!sections || new Set(sections).size !== sections.length || !sections.every((s) => (FFN_SECTIONS as readonly string[]).includes(s))) {
+      throw bad(`"sections" must be 1-${FFN_SECTIONS.length} of FanFiction.Net's sections, each once.`);
+    }
+    return ffnFandom(db, str(q.get('name'), 'name', 300), sections as FfnSection[], clock());
+  });
+
+  router.on('POST', '/v1/names/ffn/fandoms', ({ user, body }) => {
+    writes(user);
+    const section = oneOf(body.section, 'section', FFN_SECTIONS);
+    if (!Array.isArray(body.fandoms) || body.fandoms.length > MOST_LISTED_AT_ONCE) throw bad(`"fandoms" must be a list of at most ${MOST_LISTED_AT_ONCE}.`);
+    const fandoms = body.fandoms.map((f: unknown, i) => {
+      const where = `fandoms[${i}]`;
+      if (!isObj(f)) throw bad(`"${where}" must be a fandom: its name and its page.`);
+      const page = str(f.page, `${where}.page`, 320);
+      if (!FFN_PAGE.test(page) || !page.startsWith(`/${section}/`)) throw bad(`"${where}.page" must be a fandom's page in the section: /${section}/<name>/.`);
+      return { name: str(f.name, `${where}.name`, 300), page };
+    });
+    if (typeof body.whole !== 'boolean') throw bad('"whole" must be true or false.');
+    // (A list read with nothing in it is not a section's: every section has some. Taken as whole,
+    // it would say that the section has none of them, to every device, for days.)
+    if (body.whole && !fandoms.length) throw bad('"fandoms" must not be empty in a whole list: every section has some.');
+    keepFfnFandoms(db, section, fandoms, body.whole, clock());
+    return { kept: fandoms.length };
+  });
+
+  router.on('PUT', '/v1/names/ffn/choices', ({ user, body }) => {
+    writes(user);
+    const page = str(body.page, 'page', 320);
+    if (!FFN_PAGE.test(page)) throw bad('"page" must be a fandom\'s page on FanFiction.Net: /<section>/<name>/.');
+    const choices = { languages: choiceList(body.languages, 'languages', MOST_CHOICES), characters: choiceList(body.characters, 'characters', MOST_CHOICES) };
+    return { kept: keepFfnChoices(db, page, choices, clock()) };
   });
 
   router.on('GET', '/v1/discover/recommendations', ({ user, url }) => {
