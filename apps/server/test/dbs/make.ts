@@ -25,6 +25,8 @@ const VALUES: Record<string, Record<string, unknown>> = {
   works: { meta: JSON.stringify({ title: 'Kept', tags: ['Kept Tag'] }), observed_at: '2026-01-01T00:00:00.000Z' },
   work_tags: { kind: 'tag', tag: 'Kept Tag' },
   saved_searches: { places: '["ao3"]' },
+  // (A name in no other: a fandom's section is a name too, and refers to nothing here.)
+  names: { within: null },
 };
 
 function fill(db: Db): void {

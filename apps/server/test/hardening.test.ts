@@ -464,8 +464,8 @@ test('a database made by each earlier layout\'s own release opens in this one wi
 test('the migrations already released are never changed: a database made by them would not be what they now say', async () => {
   const { MIGRATIONS } = await import('../src/db.ts');
   const { createHash } = await import('node:crypto');
-  // As released in 0.20.0. A new migration is added after these; these stay as they are.
-  const released = ['26881d5b88d6a916', 'a5f5e31d5da89a37', 'c637e1989c0984de', '00e9cc20c8822c56', '14bb97e718b80f80', '90120e5bf29e6845', '1187def62c078ebf'];
+  // As released in 0.21.0. A new migration is added after these; these stay as they are.
+  const released = ['26881d5b88d6a916', 'a5f5e31d5da89a37', 'c637e1989c0984de', '00e9cc20c8822c56', '14bb97e718b80f80', '90120e5bf29e6845', '1187def62c078ebf', '7406618b5bb8e089'];
   assert.deepEqual(
     MIGRATIONS.slice(0, released.length).map((sql) => createHash('sha256').update(sql).digest('hex').slice(0, 16)),
     released,
