@@ -396,6 +396,18 @@ class FakeScreen implements ChapterScreen {
   }
 }
 
+/// A FanFiction.Net section's list with a fandom of its own in it (a
+/// section is never without some), none of those the tests look for.
+FandomsPage otherFandoms(String section) => FandomsPage(
+  site: 'ffn',
+  fandoms: [
+    (
+      name: 'Elsewhere Show',
+      address: Uri.https('www.fanfiction.net', '/$section/Elsewhere-Show/'),
+    ),
+  ],
+);
+
 /// The sites' searches, as read out of sight: what each address lists is
 /// put by the test. An address with nothing put at it lists nothing.
 class FakeLister implements SiteLister {

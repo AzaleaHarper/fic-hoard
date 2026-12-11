@@ -12,6 +12,8 @@ import 'package:fic_hoard/domain/discover/catalogue.dart';
 import 'package:fic_hoard/domain/discover/saved_search.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/hoard/import_work.dart';
+import 'package:fic_hoard/domain/reader/site_names_repository.dart';
+import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/domain/work/work.dart';
 import 'package:fic_hoard/infrastructure/api_client.dart';
@@ -1772,6 +1774,202 @@ void _contract(HoardApi Function() connect) {
     await api.progress(idOf(first), chapter: 1);
 
     expect((await api.library()).map((e) => e.work.title), ['First', 'Second']);
+  });
+
+  group('what the sites call things', () {
+    Uri cartoon(String name) =>
+        Uri.https('www.fanfiction.net', '/cartoon/$name/');
+    final house = cartoon('Lantern-House');
+    Matcher refused(String message) => throwsA(
+      isA<ApiError>()
+          .having((e) => e.status, 'status', 400)
+          .having((e) => e.message, 'message', message),
+    );
+    ListChoices? offered(FfnFandomFound found) =>
+        (found as FfnFandomAt).choices;
+
+    test("FanFiction.Net's fandoms: a section's list is read and told first; "
+        'then a fandom is found by every reader, by any site’s name for it '
+        'or by its first title alone', () async {
+      await join('wren');
+      expect(
+        await api.ffnFandom('The Lantern House (Cartoon)', ['cartoon', 'tv']),
+        isA<FfnSectionToRead>().having(
+          (it) => it.section,
+          'section',
+          'cartoon',
+        ),
+      );
+      await api.ffnListed('cartoon', [
+        (name: 'Lantern House', address: house),
+        (name: 'Gundam Wing/AC', address: cartoon('Gundam-Wing-AC')),
+        // (What the server does not take is left out, and the rest kept.)
+        (
+          name: 'Elsewhere',
+          address: Uri.https('www.fanfiction.net', '/book/Elsewhere/'),
+        ),
+        (name: 'Long ${'a' * 300}', address: cartoon('Long')),
+      ]);
+
+      await join('ash');
+      expect(
+        await api.ffnFandom('The Lantern House (Cartoon)', ['cartoon', 'tv']),
+        isA<FfnFandomAt>()
+            .having((it) => it.page, 'page', house)
+            .having((it) => it.choices, 'choices', isNull),
+      );
+      expect(
+        await api.ffnFandom('Gundam Wing', ['cartoon']),
+        isA<FfnFandomAt>().having(
+          (it) => it.page,
+          'page',
+          cartoon('Gundam-Wing-AC'),
+        ),
+      );
+      for (final name in ['Elsewhere', 'Long ${'a' * 300}'.substring(0, 300)]) {
+        expect(
+          await api.ffnFandom(name, ['cartoon']),
+          isA<FfnFandomNowhere>(),
+          reason: name,
+        );
+      }
+      expect(
+        await api.ffnFandom('Elsewhere', ['cartoon', 'book']),
+        isA<FfnSectionToRead>().having((it) => it.section, 'section', 'book'),
+      );
+    });
+
+    test("what a fandom's page offers is known to every reader: what it "
+        'offers now, in the order first offered; a page that offers none '
+        'does not take its place, and a page no list has had is not '
+        'kept', () async {
+      await join('wren');
+      await api.ffnListed('cartoon', [(name: 'Lantern House', address: house)]);
+      await api.ffnOffered(
+        house,
+        const ListChoices(
+          languages: {'English': '1', 'Español': '2'},
+          characters: {'Wren A.': '101', 'Ash B.': '102'},
+        ),
+      );
+      await api.ffnOffered(house, const ListChoices());
+
+      await join('ash');
+      var now = offered(await api.ffnFandom('Lantern House', ['cartoon']));
+      expect(
+        [now?.languages, now?.characters],
+        [
+          {'English': '1', 'Español': '2'},
+          {'Wren A.': '101', 'Ash B.': '102'},
+        ],
+      );
+      await api.ffnOffered(
+        house,
+        const ListChoices(characters: {'Cy O.': '103', 'Wren A.': '101'}),
+      );
+      now = offered(await api.ffnFandom('Lantern House', ['cartoon']));
+      expect(
+        [now?.languages, now?.characters.keys.toList()],
+        [
+          <String, String>{},
+          ['Wren A.', 'Cy O.'],
+        ],
+      );
+
+      await api.ffnOffered(
+        cartoon('Unlisted'),
+        const ListChoices(characters: {'Wren A.': '101'}),
+      );
+      expect(
+        await api.ffnFandom('Unlisted', ['cartoon']),
+        isA<FfnFandomNowhere>(),
+      );
+    });
+
+    test('what is not a section, a fandom’s page or a choice on its form is '
+        'refused, and nothing is asked without a sign-in', () async {
+      await expectLater(
+        api.ffnFandom('Lantern House', ['cartoon']),
+        throwsA(
+          isA<ApiError>().having((e) => e.signedOut, 'signedOut', isTrue),
+        ),
+      );
+      await join('wren');
+      for (final sections in [
+        <String>[],
+        ['cartoon', 'cartoon'],
+        ['cartoons'],
+      ]) {
+        await expectLater(
+          api.ffnFandom('Lantern House', sections),
+          refused(
+            '"sections" must be 1-9 of FanFiction.Net\'s sections, each '
+            'once.',
+          ),
+          reason: '$sections',
+        );
+      }
+      await expectLater(
+        api.ffnFandom(' ', ['cartoon']),
+        refused('"name" must be 1-300 characters.'),
+      );
+      await expectLater(
+        api.ffnListed('cartoons', const []),
+        refused(
+          '"section" must be one of: anime, book, cartoon, comic, game, '
+          'misc, movie, play, tv.',
+        ),
+      );
+      // (A list with nothing in it, or nothing the server would take.)
+      for (final fandoms in [
+        const <({String name, Uri address})>[],
+        [(name: ' ', address: house)],
+      ]) {
+        await expectLater(
+          api.ffnListed('cartoon', fandoms),
+          refused(
+            '"fandoms" must not be empty in a whole list: every section has '
+            'some.',
+          ),
+          reason: '$fandoms',
+        );
+      }
+      await expectLater(
+        api.ffnOffered(
+          Uri.https('www.fanfiction.net', '/s/123/1/'),
+          const ListChoices(),
+        ),
+        refused(
+          '"page" must be a fandom\'s page on FanFiction.Net: '
+          '/<section>/<name>/.',
+        ),
+      );
+      for (final (choices, message) in [
+        (
+          const ListChoices(characters: {'Wren A.': '0101'}),
+          '"characters[0].code" must be a number of 1-12 digits, not '
+              'starting with 0.',
+        ),
+        (
+          const ListChoices(characters: {'Wren A.': '1234567890123'}),
+          '"characters[0].code" must be 1-12 characters.',
+        ),
+        (
+          ListChoices(languages: {'English': '1', 'a' * 101: '2'}),
+          '"languages[1].name" must be 1-100 characters.',
+        ),
+        (
+          const ListChoices(languages: {' ': '1'}),
+          '"languages[0].name" must be 1-100 characters.',
+        ),
+      ]) {
+        await expectLater(
+          api.ffnOffered(house, choices),
+          refused(message),
+          reason: message,
+        );
+      }
+    });
   });
 
   group('saved searches', () {

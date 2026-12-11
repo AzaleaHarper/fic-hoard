@@ -3,7 +3,10 @@ import 'dart:convert';
 
 import 'package:fic_hoard/domain/account/account.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
+import 'package:fic_hoard/domain/discover/on_the_sites.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
+import 'package:fic_hoard/domain/reader/site_names_repository.dart';
+import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/work/work.dart';
 import 'package:fic_hoard/infrastructure/api_client.dart';
 import 'package:flutter/foundation.dart';
@@ -404,6 +407,199 @@ void main() {
       gone.health(),
       throwsA(isA<Unreachable>().having((e) => e.status, 'status', isNull)),
     );
+  });
+  group("FanFiction.Net's fandoms", () {
+    Uri ffn(String path) => Uri.https('www.fanfiction.net', path);
+
+    test("where a fandom is listed: only a fandom's page on FanFiction.Net, "
+        'and only a section asked about, is taken from the server', () async {
+      Object? answer;
+      final asked = <Uri>[];
+      final api = clientAnswering((request) {
+        asked.add(request.url);
+        return http.Response(jsonEncode(answer), 200);
+      });
+      Future<FfnFandomFound> find() =>
+          api.ffnFandom('Lantern House', ['cartoon', 'tv']);
+
+      answer = {'page': '/cartoon/Lantern-House/', 'choices': null};
+      expect(
+        await find(),
+        isA<FfnFandomAt>()
+            .having((it) => it.page, 'page', ffn('/cartoon/Lantern-House/'))
+            .having((it) => it.choices, 'choices', isNull),
+      );
+      expect(asked.single.path, '/v1/names/ffn/fandom');
+      expect(asked.single.queryParameters, {
+        'name': 'Lantern House',
+        'sections': 'cartoon,tv',
+      });
+
+      answer = {
+        'page': '/cartoon/Lantern-House/',
+        'choices': {
+          'languages': [
+            {'name': 'English', 'code': '1'},
+          ],
+          'characters': <Object?>[],
+        },
+      };
+      final choices = (await find() as FfnFandomAt).choices;
+      expect(
+        [choices?.languages, choices?.characters],
+        [
+          {'English': '1'},
+          <String, String>{},
+        ],
+      );
+      answer = {'page': null, 'read': 'tv'};
+      expect(
+        await find(),
+        isA<FfnSectionToRead>().having((it) => it.section, 'section', 'tv'),
+      );
+      answer = {'page': null};
+      expect(await find(), isA<FfnFandomNowhere>());
+
+      // Every section's fandom pages, up to 300 characters between the
+      // strokes.
+      for (final section in ffnSections('')) {
+        for (final name in ['X', 'b' * 300]) {
+          answer = {'page': '/$section/$name/'};
+          expect((await find() as FfnFandomAt).page, ffn('/$section/$name/'));
+        }
+      }
+      // Anything else is no answer from a Fic Hoard server, and says why.
+      for (final wrong in <Object?>[
+        {'page': null, 'read': 'book'},
+        {'page': null, 'read': null},
+        {'page': '/cartoon/${'b' * 301}/'},
+        {'page': '//elsewhere.example/cartoon/X/'},
+        {'page': '@elsewhere.example/cartoon/X/'},
+        {'page': '/cartoon/X/?r=10'},
+        {'page': '/cartoon/X'},
+        {'page': '/s/123/1/'},
+        {'page': '/cartoons/X/'},
+        {'page': 7},
+        <String, Object?>{},
+      ]) {
+        answer = wrong;
+        await expectLater(
+          find(),
+          throwsA(
+            isA<Unreachable>().having(
+              (e) => '$e',
+              'what it says',
+              contains('not where a fandom is listed'),
+            ),
+          ),
+          reason: '$wrong',
+        );
+      }
+      answer = [];
+      await expectLater(find(), throwsA(isA<Unreachable>()));
+    });
+
+    test("a section's list goes in parts the server takes, whole with the "
+        'last: 2000 at most, and 200 KB at most, counted in bytes', () async {
+      final sent = <Map<String, dynamic>>[];
+      final asked = <String>[];
+      final api = clientAnswering((request) {
+        asked.add('${request.method} ${request.url.path}');
+        sent.add(jsonDecode(request.body) as Map<String, dynamic>);
+        return http.Response('{"kept":0}', 200);
+      });
+      List<({String name, Uri address})> named(
+        int count,
+        String Function(int) name,
+      ) => [
+        for (var n = 0; n < count; n++)
+          (name: name(n), address: ffn('/book/F-${'$n'.padLeft(4, '0')}/')),
+      ];
+      List<(int, Object?)> parts() => [
+        for (final part in sent)
+          ((part['fandoms'] as List<dynamic>).length, part['whole']),
+      ];
+
+      await api.ffnListed('book', named(4001, (n) => 'Fandom $n'));
+      expect(parts(), [(2000, false), (2000, false), (1, true)]);
+      expect(asked.toSet(), {'POST /v1/names/ffn/fandoms'});
+      expect(sent.map((part) => part['section']).toSet(), {'book'});
+      expect((sent.first['fandoms'] as List<dynamic>).first, {
+        'name': 'Fandom 0',
+        'page': '/book/F-0000/',
+      });
+
+      // Each one 800 bytes with what joins it to the next (a name of 255
+      // letters of three bytes each): 256 come to 200 KB exactly, and so do
+      // the next 256. A part that full takes nothing more, however small:
+      // the 513th, of 36 bytes, goes in a third.
+      sent.clear();
+      await api.ffnListed('book', named(513, (n) => n < 512 ? 'ア' * 255 : 'X'));
+      expect(parts(), [(256, false), (256, false), (1, true)]);
+
+      sent.clear();
+      await api.ffnListed('misc', const []);
+      expect(sent, [
+        {'section': 'misc', 'fandoms': <Object?>[], 'whole': true},
+      ]);
+    });
+
+    test('what the server would refuse is left out of a list, and the rest '
+        'sent: a name blank or over 300 characters, a page not a fandom’s '
+        'in the section', () async {
+      final sent = <Map<String, dynamic>>[];
+      final api = clientAnswering((request) {
+        sent.add(jsonDecode(request.body) as Map<String, dynamic>);
+        return http.Response('{"kept":0}', 200);
+      });
+
+      await api.ffnListed('cartoon', [
+        (name: '  Lantern House  ', address: ffn('/cartoon/Lantern-House/')),
+        (name: '   ', address: ffn('/cartoon/Blank/')),
+        (name: 'a' * 300, address: ffn('/cartoon/Long/')),
+        (name: 'a' * 301, address: ffn('/cartoon/Longer/')),
+        (name: 'Elsewhere', address: ffn('/book/Elsewhere/')),
+        (name: 'Deeper', address: ffn('/cartoon/Lantern-House/more/')),
+        (name: 'Edge', address: ffn('/cartoon/${'b' * 300}/')),
+        (name: 'Over', address: ffn('/cartoon/${'b' * 301}/')),
+      ]);
+      expect(sent.single['fandoms'], [
+        {'name': 'Lantern House', 'page': '/cartoon/Lantern-House/'},
+        {'name': 'a' * 300, 'page': '/cartoon/Long/'},
+        {'name': 'Edge', 'page': '/cartoon/${'b' * 300}/'},
+      ]);
+    });
+
+    test("what a fandom's page offers is sent with its page", () async {
+      final asked = <String>[];
+      final sent = <Object?>[];
+      final api = clientAnswering((request) {
+        asked.add('${request.method} ${request.url.path}');
+        sent.add(jsonDecode(request.body));
+        return http.Response('{"kept":true}', 200);
+      });
+
+      await api.ffnOffered(
+        ffn('/cartoon/Lantern-House/'),
+        const ListChoices(
+          languages: {'English': '1'},
+          characters: {'Wren A.': '101', 'Ash B.': '102'},
+        ),
+      );
+      expect(asked, ['PUT /v1/names/ffn/choices']);
+      expect(sent, [
+        {
+          'page': '/cartoon/Lantern-House/',
+          'languages': [
+            {'name': 'English', 'code': '1'},
+          ],
+          'characters': [
+            {'name': 'Wren A.', 'code': '101'},
+            {'name': 'Ash B.', 'code': '102'},
+          ],
+        },
+      ]);
+    });
   });
 }
 

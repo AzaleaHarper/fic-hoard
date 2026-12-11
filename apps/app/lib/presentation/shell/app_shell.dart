@@ -185,6 +185,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       hoard: _hoard,
       onSignedOut: session.signedOutElsewhere,
       lister: context.read<SiteLister?>(),
+      names: server,
       store: session.store,
     );
     _mine = MyAccount(account: server, server: server.server, session: session);

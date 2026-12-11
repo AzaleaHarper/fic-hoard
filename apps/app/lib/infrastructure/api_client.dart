@@ -8,6 +8,8 @@ import 'package:fic_hoard/domain/discover/catalogue.dart';
 import 'package:fic_hoard/domain/discover/saved_search.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/hoard/import_work.dart';
+import 'package:fic_hoard/domain/reader/site_names_repository.dart';
+import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/domain/work/work.dart';
 import 'package:flutter/foundation.dart';
@@ -465,6 +467,91 @@ class ApiClient implements HoardApi {
 
   static SavedSearches _searches(Map<String, dynamic> answer) =>
       SavedSearches.fromJson(answer['searches'] as List<dynamic>);
+
+  @override
+  Future<FfnFandomFound> ffnFandom(String fandom, List<String> sections) =>
+      _shaped(() async {
+        final answer = await _object(
+          'GET',
+          '/names/ffn/fandom',
+          query: {'name': fandom, 'sections': sections.join(',')},
+        );
+        return switch (answer) {
+          // (Only a fandom's page on FanFiction.Net, and only a section
+          // asked about: never anywhere else.)
+          {'page': final String page} when _ffnPage.hasMatch(page) =>
+            FfnFandomAt(
+              Uri.parse('https://www.fanfiction.net$page'),
+              choices: switch (answer['choices']) {
+                null => null,
+                final choices => ListChoices.fromJson(choices),
+              },
+            ),
+          {'page': null, 'read': final String section}
+              when sections.contains(section) =>
+            FfnSectionToRead(section),
+          {'page': null} when !answer.containsKey('read') =>
+            const FfnFandomNowhere(),
+          _ => throw const FormatException('not where a fandom is listed'),
+        };
+      });
+
+  /// A fandom's page on FanFiction.Net, as the server keeps it: its path.
+  static final _ffnPage = RegExp(
+    r'^/(anime|book|cartoon|comic|game|misc|movie|play|tv)/[^/?#\s]{1,300}/$',
+  );
+
+  @override
+  Future<void> ffnListed(
+    String section,
+    List<({String name, Uri address})> fandoms,
+  ) async {
+    // In parts the server takes at once (2000 fandoms, and well under its
+    // 256 KB): the last says the list is whole. What the server would not
+    // take is left out, as it would refuse the whole part with it: a name
+    // of over 300 characters, or a page that is not a fandom's in the
+    // section.
+    final parts = <List<Map<String, String>>>[[]];
+    var size = 0;
+    for (final (:name, :address) in fandoms) {
+      final one = {'name': name.trim(), 'page': address.path};
+      if (one['name']!.isEmpty ||
+          one['name']!.length > 300 ||
+          !_ffnPage.hasMatch(address.path) ||
+          !address.path.startsWith('/$section/')) {
+        continue;
+      }
+      final more = utf8.encode(jsonEncode(one)).length + 1;
+      if (parts.last.length == _mostListedAtOnce ||
+          size + more > _mostSentAtOnce) {
+        parts.add([]);
+        size = 0;
+      }
+      parts.last.add(one);
+      size += more;
+    }
+    for (final (n, part) in parts.indexed) {
+      await _send(
+        'POST',
+        '/names/ffn/fandoms',
+        body: {
+          'section': section,
+          'fandoms': part,
+          'whole': n == parts.length - 1,
+        },
+      );
+    }
+  }
+
+  static const _mostListedAtOnce = 2000;
+  static const int _mostSentAtOnce = 200 * 1024;
+
+  @override
+  Future<void> ffnOffered(Uri page, ListChoices choices) => _send(
+    'PUT',
+    '/names/ffn/choices',
+    body: {'page': page.path, ...choices.toJson()},
+  );
 
   @override
   Future<Suggestions> suggestions({int limit = 20, int offset = 0}) => _shaped(

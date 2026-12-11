@@ -33,5 +33,12 @@
     "mutator": "BooleanLiteral",
     "replacement": "false",
     "why": "Where Browse searches is written to the device each time it is changed, before anything reads it: reading it again at the next visit finds what is there already. (Each of the three lines written so.)"
+  },
+  {
+    "file": "apps/app/lib/application/discover/ffn_fandoms.dart",
+    "line": "if ((_sections[section] ??= _fandoms(read))[key] case final page?) {",
+    "mutator": "AssignmentOperator",
+    "replacement": "=",
+    "why": "A section's list, once read, is kept for as long as the app runs (_reading), so its fandoms are always found from that one list: finding them again from it each time gives the same, only more slowly."
   }
 ]

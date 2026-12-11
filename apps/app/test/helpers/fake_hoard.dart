@@ -10,6 +10,8 @@ import 'package:fic_hoard/domain/discover/filters.dart';
 import 'package:fic_hoard/domain/discover/saved_search.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/hoard/import_work.dart';
+import 'package:fic_hoard/domain/reader/site_names_repository.dart';
+import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/work/names.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/domain/work/work.dart';
@@ -77,6 +79,23 @@ class FakeHoard {
   final _said = <String, Map<String, _Said>>{};
   final _never = <String, List<String>>{};
   final _kept = <String, List<Map<String, Object?>>>{};
+  // FanFiction.Net's fandoms as the devices read them (the server's
+  // `names`), in the order told: each one's section, name, page (its
+  // address's path) and keys.
+  final _ffnFandoms =
+      <
+        ({String section, String name, String path, String key, String? also})
+      >[];
+  // When each list was last read whole: a section's (by its name), or a
+  // fandom's form (by its page's path).
+  final _ffnRead = <String, DateTime>{};
+  // Every language and character each fandom's form has offered, by its
+  // page's path, in the order first offered: whether it offers it still.
+  final _ffnChoices = <String, Map<(String, String, String), bool>>{};
+
+  /// How long a section's list read on FanFiction.Net is taken to say which
+  /// fandoms it does not have (the server's `LIST_KEPT_DAYS`).
+  static const ffnListKept = Duration(days: 7);
   var _made = 0;
   var _sayings = 0;
 
@@ -1165,6 +1184,173 @@ class _FakeApi implements HoardApi {
     _reader;
     return [...?_at._never[_reader]];
   });
+
+  static const _ffnSections = [
+    'anime',
+    'book',
+    'cartoon',
+    'comic',
+    'game',
+    'misc',
+    'movie',
+    'play',
+    'tv',
+  ];
+
+  static ApiError _invalid(String message) =>
+      ApiError(status: 400, code: 'invalid', message: message);
+
+  @override
+  Future<FfnFandomFound> ffnFandom(String fandom, List<String> sections) =>
+      _answer(() {
+        _reader;
+        if (sections.isEmpty ||
+            sections.toSet().length != sections.length ||
+            !sections.every(_ffnSections.contains)) {
+          throw _invalid(
+            '"sections" must be 1-9 of FanFiction.Net\'s sections, each once.',
+          );
+        }
+        final key = fandomKey(_text(fandom, 'name', 300));
+        for (final section in sections) {
+          final listed = [
+            for (final one in _at._ffnFandoms)
+              if (one.section == section && (one.key == key || one.also == key))
+                one,
+          ];
+          // (By its whole name before a first title; the first told first.)
+          if (listed.where((one) => one.key == key).firstOrNull ??
+                  listed.firstOrNull
+              case final found?) {
+            return FfnFandomAt(
+              Uri.parse('https://www.fanfiction.net${found.path}'),
+              choices: _at._ffnRead.containsKey(found.path)
+                  ? _offeredAt(found.path)
+                  : null,
+            );
+          }
+          final read = _at._ffnRead[section];
+          if (read == null ||
+              _at.now.difference(read) > FakeHoard.ffnListKept) {
+            return FfnSectionToRead(section);
+          }
+        }
+        return const FfnFandomNowhere();
+      });
+
+  /// What the page at [path] offers in its form now, in the order each
+  /// was first offered.
+  ListChoices _offeredAt(String path) {
+    final offered = [
+      for (final MapEntry(key: choice, value: still)
+          in (_at._ffnChoices[path] ?? const {}).entries)
+        if (still) choice,
+    ];
+    return ListChoices(
+      languages: {
+        for (final (kind, name, code) in offered)
+          if (kind == 'language') name: code,
+      },
+      characters: {
+        for (final (kind, name, code) in offered)
+          if (kind == 'character') name: code,
+      },
+    );
+  }
+
+  static final _ffnPage = RegExp(
+    r'^/(anime|book|cartoon|comic|game|misc|movie|play|tv)/[^/?#\s]{1,300}/$',
+  );
+
+  @override
+  Future<void> ffnListed(
+    String section,
+    List<({String name, Uri address})> fandoms,
+  ) => _answer(() {
+    _reader;
+    if (!_ffnSections.contains(section)) {
+      throw _invalid('"section" must be one of: ${_ffnSections.join(', ')}.');
+    }
+    // (What the server would refuse, the client leaves out: a name of over
+    // 300 characters, or a page that is not a fandom's in the section.)
+    var taken = 0;
+    for (final (:name, :address) in fandoms) {
+      final told = name.trim();
+      final path = address.path;
+      if (told.isEmpty ||
+          told.length > 300 ||
+          !_ffnPage.hasMatch(path) ||
+          !path.startsWith('/$section/')) {
+        continue;
+      }
+      taken++;
+      if (!_at._ffnFandoms.any((one) => one.name == told && one.path == path)) {
+        _at._ffnFandoms.add((
+          section: section,
+          name: told,
+          path: path,
+          key: fandomKey(told),
+          also: firstTitleKey(told),
+        ));
+      }
+    }
+    // (Nor a whole list with nothing in it: every section has some.)
+    if (taken == 0) {
+      throw _invalid(
+        '"fandoms" must not be empty in a whole list: every section has some.',
+      );
+    }
+    _at._ffnRead[section] = _at.now;
+  });
+
+  @override
+  Future<void> ffnOffered(Uri page, ListChoices choices) => _answer(() {
+    _reader;
+    final path = page.path;
+    if (!_ffnPage.hasMatch(path)) {
+      throw _invalid(
+        '"page" must be a fandom\'s page on FanFiction.Net: /<section>/<name>/.',
+      );
+    }
+    final offered = [
+      for (final (kind, plural, each) in [
+        ('language', 'languages', choices.languages),
+        ('character', 'characters', choices.characters),
+      ]) ...[
+        if (each.length > ListChoices.mostChoices)
+          throw _invalid(
+            '"$plural" must be a list of at most ${ListChoices.mostChoices}.',
+          ),
+        for (final (i, MapEntry(key: name, value: code))
+            in each.entries.indexed)
+          (
+            kind,
+            _text(name, '$plural[$i].name', 100),
+            _code(code, '$plural[$i].code'),
+          ),
+      ],
+    ];
+    // (A page no list has had: nothing kept.)
+    if (!_at._ffnFandoms.any((one) => one.path == path)) return;
+    if (offered.isNotEmpty) {
+      final kept = (_at._ffnChoices[path] ??= {})..updateAll((_, _) => false);
+      for (final choice in offered) {
+        kept[choice] = true;
+      }
+    }
+    _at._ffnRead[path] = _at.now;
+  });
+
+  /// A code a site's form gives a choice, as the server takes it.
+  static String _code(String value, String name) {
+    final code = _text(value, name, 12);
+    if (!RegExp(r'^[1-9]\d{0,11}$').hasMatch(code)) {
+      throw _invalid(
+        '"$name" must be a number of 1-12 digits, not starting with 0.',
+      );
+    }
+    return code;
+  }
 
   @override
   Future<SavedSearches> savedSearches() =>

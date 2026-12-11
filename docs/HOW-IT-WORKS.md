@@ -73,20 +73,26 @@ API, with a token made on the Account screen. A working example is in
   search for everything and FanFiction.Net's "Just In"; in another order,
   each site's own list in it, as its search or its story library can be
   asked; on FanFiction.Net, with a fandom chosen and nothing typed, the
-  fandom's own page, found once in the site's own lists of fandoms, a
-  section such as Cartoons at a time, and remembered on the phone) is
-  loaded in a window of the phone's that is never shown, signed in as
-  the reader's own window on that site is, and read by the same page
-  script that reads the reader's pages. Nothing else asks the sites: the
-  server never does. A fic a site lists is told to the server only when
-  the reader hoards, steers or hides it. Browse's filters are asked of
+  fandom's own page, found in the site's own lists of fandoms, a section
+  such as Cartoons at a time) is loaded in a window of the phone's that
+  is never shown, signed in as the reader's own window on that site is,
+  and read by the same page script that reads the reader's pages.
+  Nothing else asks the sites: the server never does. A fic a site lists
+  is told to the server only when the reader hoards, steers or hides it.
+  What FanFiction.Net's lists of fandoms say, and what a fandom's page
+  there offers in its form, is told to the server as it is read, and
+  kept there for every phone signed in to it, so that each is read on the
+  site once (a section's list again after a week, for a fandom it does
+  not have: the site adds fandoms). Nothing kept says who read it. Where
+  the server cannot be asked, the phone reads the site all the same and
+  remembers the pages it found. Browse's filters are asked of
   Archive of Our Own by its own search's names for them (fandom,
   characters, relationships, tags, length, complete). FanFiction.Net's
   search is asked for the words only; a fandom's own page there is asked
   for what its form takes (two genres, the ratings, a length, complete,
   and the fandom's own language and up to four of its characters, by the
   codes its form gives them, read from the fandom's page the first time
-  and remembered on the phone for the twenty fandoms last browsed). It is
+  any phone needs them). It is
   asked only for what leaves out no fic the phone would keep: not for its
   "Pairing" box, which leaves out a pairing of three. Whatever a site
   lists, the phone keeps to the filters itself, by the same rules the
@@ -378,7 +384,10 @@ On a server with only a few readers, the catalogue can give a reader away.
 The fics they open with the app or the browser script, and those they add
 by link, go into it whether they hoard them or not, and Discover can show
 them to the others, who may guess whose they were. They stay after the
-account is deleted. The privacy page in the app says so.
+account is deleted. Browse also tells the server which characters and
+languages a FanFiction.Net fandom's page offers when it reads that page,
+so the others may guess who browsed which fandom there. The privacy page
+in the app says so.
 
 ## Running a server
 

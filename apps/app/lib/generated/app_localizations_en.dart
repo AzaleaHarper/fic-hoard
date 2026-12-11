@@ -2290,7 +2290,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacySmallServer =>
-      'On a server with only a few readers, the catalogue can give you away. The fics you open with the app or the browser script, and those you add by link, go into it whether you hoard them or not, and Discover can show them to the others. With few readers, they may guess which were yours. Those fics stay in the catalogue after you delete your account.';
+      'On a server with only a few readers, the catalogue can give you away. The fics you open with the app or the browser script, and those you add by link, go into it whether you hoard them or not, and Discover can show them to the others. With few readers, they may guess which were yours. Those fics stay in the catalogue after you delete your account. Browse also tells this server which characters and languages a FanFiction.Net fandom\'s page offers when it reads that page, so the others may guess which fandoms you browsed there.';
 
   @override
   String get privacyRunners =>

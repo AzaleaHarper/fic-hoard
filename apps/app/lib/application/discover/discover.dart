@@ -11,6 +11,7 @@ import 'package:fic_hoard/domain/discover/saved_search_repository.dart';
 import 'package:fic_hoard/domain/discover/steering_repository.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/hoard/hoard_repository.dart';
+import 'package:fic_hoard/domain/reader/site_names_repository.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/reader/story_site.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
@@ -168,6 +169,7 @@ class Discover extends ChangeNotifier {
     required this._hoard,
     this._onSignedOut,
     this._lister,
+    this._names,
     this._store,
     this.pageSize = 20,
     this.siteWait = const Duration(seconds: 1),
@@ -180,11 +182,13 @@ class Discover extends ChangeNotifier {
   final Hoard _hoard;
   final void Function()? _onSignedOut;
   final SiteLister? _lister;
+  final SiteNamesRepository? _names;
   final AppStore? _store;
 
-  // Where FanFiction.Net lists a fandom's fics, found as they are needed.
+  // Where FanFiction.Net lists a fandom's fics, found as they are needed:
+  // as the server knows, or read on the site and told to it.
   late final FfnFandoms? _ffnFandoms = switch (_lister) {
-    final lister? => FfnFandoms(lister, store: _store),
+    final lister? => FfnFandoms(lister, names: _names, store: _store),
     null => null,
   };
 

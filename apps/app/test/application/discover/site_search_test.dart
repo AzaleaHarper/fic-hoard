@@ -13,6 +13,7 @@ import 'package:fic_hoard/domain/discover/catalogue.dart';
 import 'package:fic_hoard/domain/discover/filters.dart';
 import 'package:fic_hoard/domain/discover/on_the_sites.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
+import 'package:fic_hoard/domain/reader/site_names_repository.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,26 +50,33 @@ final Uri _ao3Next = Uri.parse(
   'https://archiveofourown.org/works/search?page=2&work_search[query]=lantern',
 );
 
-/// [kept], whose read of what fandoms' pages offered waits while [hold] is
-/// set: [reached] once one does.
-class _HeldStore implements AppStore {
-  new(this.kept);
+/// The server's names as a device asks them, where asking for a fandom's
+/// page waits while [hold] is set: [reached] once one does.
+class _HeldNames implements SiteNamesRepository {
+  new(this._server);
 
-  final AppStore kept;
+  final SiteNamesRepository _server;
   Completer<void>? hold;
   final reached = Completer<void>();
 
   @override
-  Future<String?> read(StoreKey key) async {
-    if (hold case final held? when key == StoreKey.ffnChoices) {
+  Future<FfnFandomFound> ffnFandom(String fandom, List<String> sections) async {
+    if (hold case final held?) {
       if (!reached.isCompleted) reached.complete();
       await held.future;
     }
-    return await kept.read(key);
+    return await _server.ffnFandom(fandom, sections);
   }
 
   @override
-  Future<void> write(StoreKey key, String? value) => kept.write(key, value);
+  Future<void> ffnListed(
+    String section,
+    List<({String name, Uri address})> fandoms,
+  ) => _server.ffnListed(section, fandoms);
+
+  @override
+  Future<void> ffnOffered(Uri page, ListChoices choices) =>
+      _server.ffnOffered(page, choices);
 }
 
 void main() {
@@ -83,7 +91,8 @@ void main() {
     int pageSize = 20,
     Duration siteWait = Duration.zero,
     bool lister = true,
-    AppStore? keptIn,
+    SiteNamesRepository? names,
+    AppStore? on,
   }) => Discover(
     catalogue: api,
     steering: api,
@@ -91,7 +100,8 @@ void main() {
     fics: api,
     hoard: hoard,
     lister: lister ? sites : null,
-    store: keptIn ?? store,
+    names: names ?? api,
+    store: on ?? store,
     pageSize: pageSize,
     siteWait: siteWait,
   );
@@ -566,6 +576,15 @@ void main() {
     sites.asked.clear();
     await discover.ask(query);
     expect(sites.asked, [house.replace(query: '&srt=4&r=10')]);
+
+    // On another phone signed in to the server, with nothing of it kept on
+    // that phone: known there too, from the server.
+    discover = make(on: MemoryStore());
+    await discover.searchOnly({'ffn'});
+    await discover.visit(_browse);
+    sites.asked.clear();
+    await discover.ask(query);
+    expect(sites.asked, [house.replace(query: '&srt=4&r=10')]);
   });
 
   group("FanFiction.Net's fandom page, asked for what of the filters its "
@@ -681,24 +700,24 @@ void main() {
       expect(titles(), ['Lantern 963']);
     });
 
-    test('a search changed while the codes remembered are looked up: '
-        'nothing more is asked for the first', () async {
-      final kept = _HeldStore(store);
-      discover = make(keptIn: kept);
+    test('a search changed while the server is asked for the fandom’s '
+        'page: nothing more is asked for the first', () async {
+      final names = _HeldNames(api);
+      discover = make(names: names);
       await discover.visit(_browse);
       sites
         ..asked.clear()
         ..put(romance, listing([paired('981', '2026-04-01')]));
-      final held = kept.hold = Completer<void>();
+      final held = names.hold = Completer<void>();
 
       final first = discover.ask(pairing);
-      await kept.reached.future;
+      await names.reached.future;
       final second = discover.ask(
         const BrowseQuery(
           filters: 'fandom:"The Lantern House (Cartoon)" genre:romance',
         ),
       );
-      kept.hold = null;
+      names.hold = null;
       held.complete();
       await Future.wait([first, second]);
 
@@ -850,10 +869,7 @@ void main() {
   test('a fandom FanFiction.Net has no list for: sorted by its counts, it '
       'says so; by newest update, its fics just updated are read', () async {
     for (final section in ffnSections('Nowhere')) {
-      sites.put(
-        ffnSection(section),
-        const FandomsPage(site: 'ffn', fandoms: []),
-      );
+      sites.put(ffnSection(section), otherFandoms(section));
     }
     await discover.searchOnly({'ffn'});
     await discover.visit(_browse);

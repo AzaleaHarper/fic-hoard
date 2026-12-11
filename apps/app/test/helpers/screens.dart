@@ -803,6 +803,13 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
     await _account(tester, at: '/account/privacy');
     await reveal(tester, find.text('Open the contact address'));
   },
+  'privacy, on a server with few readers': (tester) async {
+    await _account(tester, at: '/account/privacy');
+    await reveal(
+      tester,
+      find.textContaining('On a server with only a few readers'),
+    );
+  },
   'privacy, before signing in': (tester) async {
     await pumpApp(
       tester,
@@ -1062,6 +1069,10 @@ final screenSays = <String, String>{
       'it was made and when it was last used. A sign-in unused for 90 days '
       'is removed.',
   'privacy, who to ask':
+      'Each place you are signed in, and each device token: its name, when '
+      'it was made and when it was last used. A sign-in unused for 90 days '
+      'is removed.',
+  'privacy, on a server with few readers':
       'Each place you are signed in, and each device token: its name, when '
       'it was made and when it was last used. A sign-in unused for 90 days '
       'is removed.',

@@ -83,7 +83,8 @@ void main() {
     });
 
     testWidgets('says that on a small server the catalogue can give a reader '
-        'away, and keeps those fics after an account is deleted', (
+        'away, and keeps those fics after an account is deleted; and that '
+        'what Browse reads of a fandom on FanFiction.Net can too', (
       tester,
     ) async {
       await open(tester);
@@ -95,7 +96,10 @@ void main() {
         'those you add by link, go into it whether you hoard them or not, '
         'and Discover can show them to the others. With few readers, they '
         'may guess which were yours. Those fics stay in the catalogue after '
-        'you delete your account.',
+        'you delete your account. Browse also tells this server which '
+        "characters and languages a FanFiction.Net fandom's page offers "
+        'when it reads that page, so the others may guess which fandoms you '
+        'browsed there.',
       );
     });
 
