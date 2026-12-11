@@ -31,6 +31,11 @@ test('fandoms: the same fandom comes out the same from each site', () => {
   same('A Very Long Fandom Name (Animated Series 2005) - All Media Types & Related Fandoms', 'A Very Long Fandom Name');
   assert.notEqual(fandomKey('Harry Potter'), fandomKey('Percy Jackson'));
   assert.equal(fandomKey('Spider-Man - All Media Types'), 'spider man', 'a hyphen inside a name is not the title-author dash');
+  same('Overlord/オーバーロード', 'オーバーロード | Overlord', 'Overlord (Anime)');
+  assert.equal(fandomKey('Fate/stay night'), 'fate stay night', 'a stroke inside a title is not the start of another');
+  assert.equal(fandomKey('X/1999'), 'x 1999', 'numbers are no other alphabet');
+  assert.equal(fandomKey('銀魂/ぎんたま'), '銀魂 ぎんたま', 'a title with no Latin letters keeps both parts');
+  assert.equal(fandomKey('Fate/Zero/フェイト'), 'fate zero', 'only the part after the last stroke goes');
 });
 
 test('characters: a full name and an abbreviated surname are the same person', () => {

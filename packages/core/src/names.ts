@@ -14,7 +14,7 @@
  */
 
 /** Bump when the rules below change, so servers rebuild their keys. */
-export const NAMES_VERSION = 3;
+export const NAMES_VERSION = 4;
 
 /** Latin letters that are not a letter and an accent, and so are not split by NFKD. */
 const PLAIN: Record<string, string> = { ø: 'o', æ: 'ae', œ: 'oe', ß: 'ss', đ: 'd', ł: 'l', þ: 'th', ð: 'd', ı: 'i', ħ: 'h' };
@@ -41,11 +41,20 @@ export function fold(s: string): string {
     .trim();
 }
 
+const LETTER = /\p{L}/u;
+const LATIN = /\p{Script=Latin}/u;
+
 /** "Avatar: The Last Airbender (Cartoon)" and "Avatar: Last Airbender" -> "avatar last airbender". */
 export function fandomKey(name: string): string {
   let s = name;
   // "原題 | English Title - Author": the last part is the one other sites use.
   if (s.includes(' | ')) s = s.split(' | ').pop()!;
+  // "Overlord/オーバーロード" (FanFiction.Net): a title in another alphabet after the last stroke
+  // goes too. ("Fate/stay night", "X/1999" and "22/7" stay whole.)
+  const titles = s.split('/');
+  const after = titles.pop()!;
+  const before = titles.join('/');
+  if (LATIN.test(before) && LETTER.test(after) && !LATIN.test(after)) s = before;
   s = s.replace(/\([^)]*\)/g, ' '); // (TV), (2022), (Cartoon)
   s = s.replace(/\s+-\s+All Media Types.*$/i, '').replace(/\s*&\s*Related Fandoms.*$/i, '');
   // "Title - Author": drop the author.

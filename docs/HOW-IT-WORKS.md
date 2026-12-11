@@ -326,7 +326,8 @@ suggested.
 ## One name for one thing
 
 Sites write the same fandom, character and pairing differently: "Harry
-Potter - J. K. Rowling" on one, "Harry Potter" on another; "Hermione
+Potter - J. K. Rowling" on one, "Harry Potter" on another; "オーバーロード |
+Overlord" on one, "Overlord/オーバーロード" on another; "Hermione
 Granger/Draco Malfoy" on one, "Draco M., Hermione G." on another. Beside
 each tag as its site wrote it, the server keeps a **key** that comes out the
 same for both (the rules are in `packages/core/src/names.ts`). Search, the

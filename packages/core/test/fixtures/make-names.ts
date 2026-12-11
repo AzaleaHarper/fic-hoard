@@ -9,6 +9,7 @@ const names = [
   'Hermione Granger', 'Hermione G.', 'Hermione Granger (Harry Potter)', 'Original Female Character(s)', 'Luz',
   'Hermione Granger/Draco Malfoy', 'Draco M./Hermione G.', 'Ladybug/Tangerine (Bullet Train)', 'Luz Noceda & Willow Park',
   'Ørn Æsir straße', 'STRASSE', 'Đặng Thái Sơn', 'Łódź', 'Þórr Óðinsson', 'Œuvre', 'İstanbul', 'Ħamrun',
+  'Overlord/オーバーロード', 'Reincarnation/リー\u3000インカネーション', 'Fate/stay night', 'X/1999', '22/7', '銀魂/ぎんたま', 'Fate/Zero/フェイト',
   '機動戦士ガンダム', '방탄소년단', 'ﬁve Ｈａｒｒｙ', 'Ｍｙ　Ｈｅｒｏ　Ａｃａｄｅｍｉａ', 'Ñandú', 'Мастер и Маргарита', 'Ελληνικά Έπη',
 ];
 const rows = names.map((name) => ({ name, fold: fold(name), fandom: fandomKey(name), person: personKey(name), pairing: pairingKey(name) }));

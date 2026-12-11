@@ -271,6 +271,55 @@ const namesFixture = '''
       "pairing": "hamrun"
     },
     {
+      "name": "Overlord/オーバーロード",
+      "fold": "overlord オーバーロード",
+      "fandom": "overlord",
+      "person": "overlord オ",
+      "pairing": "overlord/オーバーロード"
+    },
+    {
+      "name": "Reincarnation/リー　インカネーション",
+      "fold": "reincarnation リー インカネーション",
+      "fandom": "reincarnation",
+      "person": "reincarnation イ",
+      "pairing": "reincarnation/リー イ"
+    },
+    {
+      "name": "Fate/stay night",
+      "fold": "fate stay night",
+      "fandom": "fate stay night",
+      "person": "fate n",
+      "pairing": "fate/stay n"
+    },
+    {
+      "name": "X/1999",
+      "fold": "x 1999",
+      "fandom": "x 1999",
+      "person": "x 1",
+      "pairing": "1999/x"
+    },
+    {
+      "name": "22/7",
+      "fold": "22 7",
+      "fandom": "22 7",
+      "person": "22 7",
+      "pairing": "22/7"
+    },
+    {
+      "name": "銀魂/ぎんたま",
+      "fold": "銀魂 ぎんたま",
+      "fandom": "銀魂 ぎんたま",
+      "person": "銀魂 ぎ",
+      "pairing": "ぎんたま/銀魂"
+    },
+    {
+      "name": "Fate/Zero/フェイト",
+      "fold": "fate zero フェイト",
+      "fandom": "fate zero",
+      "person": "fate フ",
+      "pairing": "fate/zero/フェイト"
+    },
+    {
       "name": "機動戦士ガンダム",
       "fold": "機動戦士ガンダム",
       "fandom": "機動戦士ガンダム",

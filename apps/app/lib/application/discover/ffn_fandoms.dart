@@ -109,8 +109,9 @@ class FfnFandoms {
     final found = <String, Uri>{};
     for (final (:name, :address) in page.fandoms) {
       found.putIfAbsent(fandomKey(name), () => address);
-      // "My Hero Academia/僕のヒーローアカデミア": the name other sites use
-      // is before the stroke.
+      // "Gundam Wing/AC": a second title after the stroke; other sites may
+      // use the first alone. (One in another alphabet, "Overlord/オーバー
+      // ロード", the fandom's one name already leaves out.)
       final slash = name.indexOf('/');
       if (slash > 0) {
         found.putIfAbsent(fandomKey(name.substring(0, slash)), () => address);

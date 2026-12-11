@@ -11,6 +11,17 @@ String fandomKey(String name) {
   // "原題 | English Title - Author": the last part is the one other sites
   // use.
   if (s.contains(' | ')) s = s.split(' | ').last;
+  // "Overlord/オーバーロード" (FanFiction.Net): a title in another alphabet
+  // after the last stroke goes too. ("Fate/stay night", "X/1999" and "22/7"
+  // stay whole.)
+  final titles = s.split('/');
+  final after = titles.removeLast();
+  final before = titles.join('/');
+  if (_latin.hasMatch(before) &&
+      _letter.hasMatch(after) &&
+      !_latin.hasMatch(after)) {
+    s = before;
+  }
   s = s
       .replaceAll(RegExp(r'\([^)]*\)'), ' ')
       .replaceAll(
@@ -31,6 +42,9 @@ String fandomKey(String name) {
       .replaceAll(RegExp(r' (series|trilogy|saga)$'), '');
   return key.isEmpty ? fold(name) : key;
 }
+
+final _letter = RegExp(r'\p{L}', unicode: true);
+final _latin = RegExp(r'\p{Script=Latin}', unicode: true);
 
 /// Lower case, no accents, no punctuation, single spaces; "&" reads as
 /// "and". The server's own rule (`fold` in names.ts), checked against the

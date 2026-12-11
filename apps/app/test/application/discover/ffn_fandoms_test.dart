@@ -4,6 +4,7 @@
 
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/discover/ffn_fandoms.dart';
+import 'package:fic_hoard/domain/discover/on_the_sites.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,6 +39,36 @@ void main() {
 
   ListChoices only(String character) =>
       ListChoices(characters: {character: '7'});
+
+  test('a fandom FanFiction.Net lists with a second title after a stroke is '
+      'found by the first, as other sites write it; one in another alphabet '
+      'by the name before it', () async {
+    Uri anime(String path) => Uri.https('www.fanfiction.net', '/anime/$path/');
+    final lister = FakeLister()
+      ..put(
+        ffnSection('anime'),
+        FandomsPage(
+          site: 'ffn',
+          fandoms: [
+            (name: 'Gundam Wing/AC', address: anime('Gundam-Wing-AC')),
+            (name: 'Gundam Wing/Other', address: anime('Gundam-Wing-Other')),
+            (name: 'Overlord/オーバーロード', address: anime('Overlord')),
+          ],
+        ),
+      );
+    final fandoms = FfnFandoms(lister, store: store);
+
+    // (The first listed keeps the first title.)
+    expect(
+      (await fandoms.pageOf('Gundam Wing (Anime)')).page,
+      anime('Gundam-Wing-AC'),
+    );
+    expect(
+      (await fandoms.pageOf('オーバーロード | Overlord (Anime)')).page,
+      anime('Overlord'),
+    );
+    expect(lister.asked, [ffnSection('anime')]);
+  });
 
   test("what a fandom's page offered is remembered on the device, by the "
       "fandom's one name", () async {
