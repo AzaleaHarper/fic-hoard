@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.21.0
+
+A search of FanFiction.Net that found nothing, and fandoms kept on the
+server for every device.
+
+- **FanFiction.Net searched with its own filters.** With a fandom chosen,
+  Browse asks the fandom's page for what its form takes: two genres, a
+  language, the ratings, a length, complete, and up to four characters,
+  those of a pairing too. It was asked only for its newest fics, and the
+  app kept to the filters itself: a search for a pairing found only what
+  was among the newest 25, and could find none. The app still keeps to
+  every filter itself.
+- **Fandoms known once, for every device.** Where FanFiction.Net lists
+  each fandom, and the characters and languages each fandom's page offers,
+  are kept on the server: read on the site once by any device signed in
+  to it, for every fandom (a phone kept twenty, each for itself). With no
+  server to ask, or one older than the app, a phone reads the site as
+  before.
+- **Fandom names.** A fandom FanFiction.Net names with its title in
+  another alphabet too ("Overlord/オーバーロード") is one fandom with the
+  same one elsewhere, and a name with a quote in it is read as the site
+  means it. On FanFiction.Net's full site, a fandom's page gives each fic's
+  fandom: a fandom filter left none of them.
+- **Privacy.** The privacy page says that on a server with few readers,
+  the others may guess which FanFiction.Net fandoms you browsed.
+- **Safer.** A list of fandoms read from a site is taken only at addresses
+  on that site a reader would open.
+- **For whoever runs a server.** On its first start the server adds to its
+  database (its eighth layout: the fandoms). 0.20.0 cannot open it after
+  that: to go back, keep a copy of the database from before.
+
 ## 0.20.0
 
 What was asked for on 10 December, a whole list brought in from Archive of
