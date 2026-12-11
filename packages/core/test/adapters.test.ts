@@ -344,6 +344,8 @@ test('ffn: a section\'s list of its fandoms, each by its whole name, with where 
     { name: 'Example Toon', url: 'https://www.fanfiction.net/cartoon/Example-Toon/' },
     { name: 'Invented: Tales of Lanterns & Kites', url: 'https://www.fanfiction.net/cartoon/Invented-Tales-of-Lanterns-Kites/' },
     { name: 'Lantern House', url: 'https://www.fanfiction.net/cartoon/Lantern-House/' },
+    // (Written "Wren\'s \"Kite\"" there.)
+    { name: 'Wren\'s "Kite"', url: 'https://www.fanfiction.net/cartoon/Wren-s-Kite/' },
   ]);
   // Anywhere but a section's own page, there is no such list.
   assert.deepEqual(ffn.parseFandomIndex!(page, 'https://www.fanfiction.net/cartoon/Lantern-House/'), []);

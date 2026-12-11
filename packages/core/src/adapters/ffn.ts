@@ -420,8 +420,9 @@ export const ffn: SiteAdapter = {
       const to = absUrl(a.getAttribute('href'), url);
       // (Only the fandom's list itself: not one of its pages sorted or filtered.)
       if (!to || new URL(to).search || !new RegExp(`^/${section}/[^/]+/$`).test(new URL(to).pathname)) continue;
-      // A long name is cut short in the link's text; the whole of it is its title.
-      const name = clean(a.getAttribute('title')) || clean(a.textContent);
+      // A long name is cut short in the link's text; the whole of it is its title. (Where the site
+      // puts a backslash before a quote in it, "Hero\'s Party", the backslash is taken out.)
+      const name = (clean(a.getAttribute('title')) || clean(a.textContent)).replace(/\\(?=['"])/g, '');
       if (name && !name.endsWith('...')) out.push({ name, url: `https://www.fanfiction.net${new URL(to).pathname}` });
     }
     return out;
