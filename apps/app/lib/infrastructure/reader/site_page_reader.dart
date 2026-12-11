@@ -119,10 +119,13 @@ FandomsPage _fandoms(Map<String, dynamic> said, String site, Uri address) =>
             if (fandom case {'name': final String name, 'url': final String url}
                 when name.isNotEmpty && name.length <= 300)
               if (_address(url) case final to?
-                  // (Only a list of fics on the same site, by the page's own
-                  // address: never one the page sends anywhere else.)
-                  when to.scheme == 'https' &&
-                      to.host == address.host &&
+                  // (Only a list of fics on the same site as the page's own
+                  // address, at an address the reader opens: on any of the
+                  // site's hosts, since the page script gives each one's on
+                  // www.fanfiction.net. Never one the page sends anywhere
+                  // else.)
+                  when isStorySite(to) &&
+                      siteOf(to) == site &&
                       to.pathSegments.where((part) => part.isNotEmpty).length ==
                           2)
                 (name: name, address: to),

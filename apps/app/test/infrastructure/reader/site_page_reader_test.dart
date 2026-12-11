@@ -366,6 +366,121 @@ void main() {
     });
   });
 
+  group('a list of fandoms', () {
+    final section = Uri.parse('https://www.fanfiction.net/cartoon/');
+    Map<String, dynamic> listed(String name, String url) => {
+      'name': name,
+      'url': url,
+    };
+    FandomsPage fandoms(List<Object?> said, {Uri? at}) =>
+        _read({
+              'kind': 'fandoms',
+              'site': 'ffn',
+              'fandoms': said,
+            }, at: at ?? section)!
+            as FandomsPage;
+
+    test('is each fandom by its name, with where its fics are listed', () {
+      final page = fandoms([
+        listed(
+          'Lantern House',
+          'https://www.fanfiction.net/cartoon/Lantern-House/',
+        ),
+        listed(
+          'Example Toon',
+          'https://www.fanfiction.net/cartoon/Example-Toon/',
+        ),
+      ]);
+
+      expect(page.site, 'ffn');
+      expect(page.fandoms, [
+        (
+          name: 'Lantern House',
+          address: Uri.parse(
+            'https://www.fanfiction.net/cartoon/Lantern-House/',
+          ),
+        ),
+        (
+          name: 'Example Toon',
+          address: Uri.parse(
+            'https://www.fanfiction.net/cartoon/Example-Toon/',
+          ),
+        ),
+      ]);
+    });
+
+    test('keeps a fandom of the same site on any of the site’s hosts: the '
+        'page script gives each one’s on www.fanfiction.net', () {
+      final page = fandoms([
+        listed(
+          'Lantern House',
+          'https://www.fanfiction.net/cartoon/Lantern-House/',
+        ),
+        listed(
+          'Example Toon',
+          'https://m.fanfiction.net/cartoon/Example-Toon/',
+        ),
+      ], at: Uri.parse('https://m.fanfiction.net/cartoon/'));
+
+      expect(page.fandoms.map((fandom) => fandom.name), [
+        'Lantern House',
+        'Example Toon',
+      ]);
+    });
+
+    test('keeps only a list of fics on its own site, at a fandom’s own '
+        'address of up to 2000 characters, under a name of 1 to 300', () {
+      // (An address of 2000 characters in all, and of 2001.)
+      final at2000 = 'https://www.fanfiction.net/cartoon/${'b' * 1964}/';
+      final page = fandoms([
+        listed('Kept', 'https://www.fanfiction.net/cartoon/Kept/'),
+        listed('', 'https://www.fanfiction.net/cartoon/Nameless/'),
+        listed('a' * 300, 'https://www.fanfiction.net/cartoon/Long/'),
+        listed('a' * 301, 'https://www.fanfiction.net/cartoon/Longer/'),
+        listed('Far', at2000),
+        listed('Too far', '${at2000.substring(0, 1999)}c/'),
+        listed('Elsewhere', 'https://elsewhere.example/cartoon/Elsewhere/'),
+        listed('Archive', 'https://archiveofourown.org/tags/Lantern/works'),
+        listed('Plain', 'http://www.fanfiction.net/cartoon/Plain/'),
+        listed('Port', 'https://www.fanfiction.net:8443/cartoon/Port/'),
+        listed('User', 'https://someone@www.fanfiction.net/cartoon/User/'),
+        listed('Deeper', 'https://www.fanfiction.net/cartoon/Kept/more/'),
+        listed('Shallow', 'https://www.fanfiction.net/cartoon/'),
+        listed('No address', 'not an address at all ::'),
+        {'name': 'No address'},
+        {'name': 7, 'url': 'https://www.fanfiction.net/cartoon/Seven/'},
+        {'name': 'Seven', 'url': 7},
+        'Not one',
+        null,
+      ]);
+
+      expect(page.fandoms.map((fandom) => fandom.name), [
+        'Kept',
+        'a' * 300,
+        'Far',
+      ]);
+    });
+
+    test(
+      'is no longer than 50,000 fandoms; a list that is not one is none',
+      () {
+        final many = fandoms([
+          for (var n = 0; n <= mostFandoms; n++)
+            listed('F$n', 'https://www.fanfiction.net/book/F$n/'),
+        ]);
+        expect(many.fandoms, hasLength(mostFandoms));
+        expect(many.fandoms.last.name, 'F${mostFandoms - 1}');
+
+        for (final said in [null, 'fandoms', <String, Object?>{}]) {
+          final page =
+              _read({'kind': 'fandoms', 'fandoms': said}, at: section)!
+                  as FandomsPage;
+          expect(page.fandoms, isEmpty, reason: '$said');
+        }
+      },
+    );
+  });
+
   group('any other page', () {
     test('says whether a fic was meant, and where a chapter list leads', () {
       final plain = _read({'kind': 'other', 'fic': false, 'forward': null});
