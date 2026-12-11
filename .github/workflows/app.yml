@@ -44,7 +44,9 @@ jobs:
   check:
     name: format, analyze, test
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # (About 13 minutes; the Flutter SDK alone came from GitHub's cache in 4 of them on
+    # 10 December, when the job was ended at 15 with every test passed so far.)
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: apps/app
