@@ -51,6 +51,13 @@ void main() {
       _keeping(() => ApiClient(server: kept.address), () => kept.invite());
     });
 
+    test('it ends with whoever started it, even one stopped before '
+        'it could stop the server', () async {
+      final ended = server.loseStarter();
+
+      expect(await ended.timeout(const Duration(seconds: 10)), 0);
+    });
+
     test('an address with nothing behind it is unreachable', () async {
       final nowhere = ApiClient(server: Uri.parse('http://127.0.0.1:1'));
       addTearDown(nowhere.close);

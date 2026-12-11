@@ -32,9 +32,15 @@ class HoardServer {
     final kept = onDisk
         ? await Directory.systemTemp.createTemp('fic-hoard-contract')
         : null;
+    // The server ends with whoever started it, also one killed before it
+    // could call stop() (a test run stopped at its time limit): its stdin is
+    // this process's pipe, closed by the system when it ends.
+    const endsWithUs =
+        'data:text/javascript,'
+        'process.stdin.on("end",()=>process.exit(0)).resume()';
     final process = await Process.start(
       'node',
-      ['apps/server/src/main.ts'],
+      ['--import', endsWithUs, 'apps/server/src/main.ts'],
       workingDirectory: repository,
       environment: {
         'PORT': '0',
@@ -93,6 +99,13 @@ class HoardServer {
       throw StateError('no invite (exit ${made.exitCode}):\n${made.stderr}');
     }
     return code;
+  }
+
+  /// Does to the server what the end of whoever started it does: closes
+  /// its stdin. Answers how it ended.
+  Future<int> loseStarter() async {
+    await _process.stdin.close();
+    return await _process.exitCode;
   }
 
   /// Stops the server. Completes when its process has gone.
