@@ -3,7 +3,7 @@ import { authenticate, countInvitesBy, createInvite, deleteInvite, endIdleSessio
 import type { User } from './auth.ts';
 import { observe, resetWork } from './catalogue.ts';
 import { ASPECTS, SIGNALS, SORTS, clearSignal, forgetSavedSearch, getExclusions, getSavedSearches, keepSavedSearch, listFandoms, listNames, listSignals, recommend, searchCatalogue, setExclusions, setSignal } from './discover.ts';
-import { tx } from './db.ts';
+import { COPY_DAYS, removeCopies, tx } from './db.ts';
 import type { Db } from './db.ts';
 import { HttpError, RateLimiter, Router, bad, json, notFound } from './http.ts';
 import { FFN_PAGE, FFN_SECTIONS, MOST_CHOICES, MOST_LISTED_AT_ONCE, ffnFandom, keepFfnChoices, keepFfnFandoms } from './names.ts';
@@ -50,6 +50,25 @@ export function createApp(opts: AppOptions) {
   const clock = opts.now ?? (() => new Date());
   const now = () => clock().toISOString();
   const router = new Router<User>((req) => authenticate(db, req, now()));
+  // A copy of the database kept before a change of its layout (db.ts openDb) holds everyone as they
+  // were: it goes after COPY_DAYS days (looked for when the server starts, then at most hourly), and
+  // every one goes once an account is deleted, which would otherwise live on in it.
+  const removeCopiesMadeBefore = (before: Date | undefined, why: string) => {
+    try {
+      for (const { path, error } of removeCopies(db, before)) {
+        if (error === undefined) console.log(`removed ${path}: ${why}`);
+        else console.error(`could not remove ${path} (${why}): ${error}`);
+      }
+    } catch (error) {
+      console.error(`could not look for the copies of the database kept before a change of its layout (${why}): ${(error as Error).message}`);
+    }
+  };
+  let copiesLookedFor = 0;
+  const removeOldCopies = () => {
+    copiesLookedFor = clock().getTime();
+    removeCopiesMadeBefore(new Date(copiesLookedFor - COPY_DAYS * 86_400_000), `kept ${COPY_DAYS} days`);
+  };
+  removeOldCopies();
   // What has run out goes when the server starts, and again before sign-ins are listed or counted.
   endIdleSessions(db, now());
   const signupLimit = new RateLimiter(10, 60 * 60_000);
@@ -245,7 +264,7 @@ export function createApp(opts: AppOptions) {
   // ?invited=1 also removes everyone this account let in, and everyone they let in.
   router.on('DELETE', '/v1/admin/people/:username', ({ user, params, url }) => {
     const who = target(user, params.username!);
-    return tx(db, () => {
+    const deleted = tx(db, () => {
       const ids = [who.id, ...(url.searchParams.get('invited') === '1' ? downstream(db, who.id) : [])];
       const names = ids.map((id) => (db.prepare('SELECT username FROM users WHERE id = ?').get(id) as { username: string }).username);
       const kept = names.filter((n) => admins.has(n.toLowerCase()) || n.toLowerCase() === user.username.toLowerCase());
@@ -253,6 +272,8 @@ export function createApp(opts: AppOptions) {
       for (const id of ids) deleteAccount(db, id);
       return { deleted: names };
     });
+    removeCopiesMadeBefore(undefined, 'an account was deleted');
+    return deleted;
   });
 
   // (The email address, every sign-in and token, and every invite with its note: not for a device token.)
@@ -268,6 +289,7 @@ export function createApp(opts: AppOptions) {
     // running of the server with it, for the next person to sign up as.
     if (isAdmin(user)) throw new HttpError(403, 'not_allowed', 'This account helps run this server. Take it off the admin list first.');
     tx(db, () => deleteAccount(db, user.id));
+    removeCopiesMadeBefore(undefined, 'an account was deleted');
   });
 
   // --- API tokens for devices and bridges -------------------------------------
@@ -572,6 +594,7 @@ export function createApp(opts: AppOptions) {
 
   return {
     handle(req: Request, ip = ''): Promise<Response> {
+      if (clock().getTime() - copiesLookedFor >= 3_600_000) removeOldCopies();
       const path = new URL(req.url).pathname;
       if (opts.web && !path.startsWith('/v1/') && (req.method === 'GET' || req.method === 'HEAD')) return Promise.resolve(serveStatic(opts.web, path, req.headers));
       return router.handle(req, ip);

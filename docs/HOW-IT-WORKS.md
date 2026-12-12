@@ -380,6 +380,11 @@ A reader can download everything held about them and delete their account.
 Deleting removes all of the above. Catalogue entries are about fics, not
 people, and stay.
 
+When a new release changes how the database is laid out, the server first
+keeps a copy of it as it was, next to it, for whoever runs the server to go
+back to the release before (README, "Upgrading and going back"). A copy is
+removed after 30 days, and every copy when an account is deleted.
+
 On a server with only a few readers, the catalogue can give a reader away.
 The fics they open with the app or the browser script, and those they add
 by link, go into it whether they hoard them or not, and Discover can show

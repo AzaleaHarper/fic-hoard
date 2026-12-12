@@ -1,3 +1,5 @@
+import { readdirSync, rmSync, statSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { NAMES_VERSION, firstTitleKey, nameKey } from '@fic-hoard/core';
 
@@ -217,12 +219,87 @@ export const MIGRATIONS: string[] = [
   `,
 ];
 
-export function openDb(path: string): Db {
+/** The days a copy kept before a change of layout stays: time to find out whether the new release is to be kept. */
+export const COPY_DAYS = 30;
+
+/** The file the database is in; none for one in memory. */
+export function fileOf(db: Db): string | undefined {
+  return (db.prepare("SELECT file FROM pragma_database_list WHERE name = 'main'").get() as { file: string }).file || undefined;
+}
+
+/**
+ * Where the copy of the database in [file] at [layout], made [at], is kept: next to it, named by
+ * the layout it holds and the time, to the second (fic-hoard.layout-7.2026-12-12T183000Z.db).
+ */
+export function copyPath(file: string, layout: number, at: Date): string {
+  return `${file.replace(/\.db$/, '')}.layout-${layout}.${at.toISOString().slice(0, 19).replace(/:/g, '')}Z.db`;
+}
+
+/** The copies kept next to the database in [file]: each one's file, the layout it holds and when it was made. */
+export function keptCopies(file: string): { path: string; layout: number; at: Date }[] {
+  const stem = basename(file).replace(/\.db$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const named = new RegExp(`^${stem}\\.layout-(\\d+)\\.(\\d{4}-\\d{2}-\\d{2})T(\\d{2})(\\d{2})(\\d{2})Z\\.db$`);
+  return readdirSync(dirname(file)).flatMap((name) => {
+    const m = named.exec(name);
+    return m ? [{ path: join(dirname(file), name), layout: Number(m[1]), at: new Date(`${m[2]}T${m[3]}:${m[4]}:${m[5]}Z`) }] : [];
+  });
+}
+
+/** Removes a kept copy, with what SQLite may have left beside it. */
+function removeCopy(path: string): void {
+  for (const part of ['', '-wal', '-shm', '-journal']) rmSync(`${path}${part}`, { force: true });
+}
+
+/**
+ * Removes the copies kept next to [db] that were made before [before], or all of them, each on its
+ * own: what went, and what could not be removed and why. Each holds everyone as they were (README,
+ * "Upgrading and going back").
+ */
+export function removeCopies(db: Db, before?: Date): { path: string; error?: string }[] {
+  const file = fileOf(db);
+  if (!file) return [];
+  return keptCopies(file).filter((copy) => !before || copy.at < before).map(({ path }) => {
+    try {
+      removeCopy(path);
+      return { path };
+    } catch (error) {
+      return { path, error: (error as Error).message };
+    }
+  });
+}
+
+/**
+ * Opens the database, bringing it up to this release's layout. No release changes a database back
+ * to an older layout: before this one changes it, a copy of it as it was is kept next to it, for
+ * going back to the release before (the newest copy of each layout; one older is removed). A
+ * database whose copy cannot be kept is left as it is.
+ */
+export function openDb(path: string, options: { now?: () => Date; told?: (line: string) => void } = {}): Db {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   const row = db.prepare('PRAGMA user_version').get() as { user_version: number };
   if (row.user_version > MIGRATIONS.length) {
-    throw new Error(`${path} was last opened by a newer Fic Hoard (its layout is version ${row.user_version}, this release knows ${MIGRATIONS.length}). Run that release, or restore a backup made before the upgrade.`);
+    throw new Error(`${path} was last opened by a newer Fic Hoard (its layout is version ${row.user_version}, this release knows ${MIGRATIONS.length}). Run that release, or go back with the copy of the database it kept before the upgrade, or a backup (README, "Upgrading and going back").`);
+  }
+  const file = fileOf(db);
+  if (file && row.user_version > 0 && row.user_version < MIGRATIONS.length) {
+    const copy = copyPath(file, row.user_version, (options.now ?? (() => new Date()))());
+    try {
+      // One there already was made from this layout within this second: of the same rows, since
+      // bringing a database up to a layout either ends at it or changes nothing.
+      if (!statSync(copy, { throwIfNoEntry: false })?.isFile()) db.exec(`VACUUM INTO '${copy.replace(/'/g, "''")}'`);
+    } catch (error) {
+      db.close();
+      throw new Error(`${path} is left at layout ${row.user_version}: a copy of it could not be kept at ${copy} before it was brought up to layout ${MIGRATIONS.length} (${(error as Error).message}). Make room for it there, about as much as the database takes, and start again.`);
+    }
+    const told = options.told ?? console.log;
+    // (An older copy that cannot be removed stays; it is no reason not to start.)
+    try {
+      for (const older of keptCopies(file)) if (older.layout === row.user_version && older.path !== copy) removeCopy(older.path);
+    } catch (error) {
+      told(`could not remove the older copies of layout ${row.user_version} beside it: ${(error as Error).message}`);
+    }
+    told(`kept a copy of the database as it was at layout ${row.user_version}, before bringing it up to layout ${MIGRATIONS.length}: ${copy} (removed after ${COPY_DAYS} days, or when an account is deleted)`);
   }
   for (let v = row.user_version; v < MIGRATIONS.length; v++) {
     tx(db, () => {

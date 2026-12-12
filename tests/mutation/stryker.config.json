@@ -7,12 +7,14 @@
   "mutate": [
     "apps/server/src/**/*.ts",
     "apps/server/tool/base-images.ts",
+    "apps/server/tool/release-notes.ts",
     "packages/core/src/**/*.ts"
   ],
   "tap": {
     "testFiles": [
       "apps/server/test/*.test.ts",
       "apps/server/tool/base-images.test.ts",
+      "apps/server/tool/release-notes.test.ts",
       "packages/core/test/*.test.ts"
     ]
   },

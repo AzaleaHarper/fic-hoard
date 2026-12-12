@@ -394,12 +394,12 @@ test('a database from a newer release is refused, not opened and written to', ()
   const made = openDb(path);
   made.exec('PRAGMA user_version = 99');
   made.close();
-  assert.throws(() => openDb(path), /newer Fic Hoard/);
+  assert.throws(() => openDb(path, { told: (line) => assert.fail(line) }), /newer Fic Hoard/);
 });
 
 test('a database left at any layout, released or not, is brought up to this one', async () => {
   const { DatabaseSync } = await import('node:sqlite');
-  const { MIGRATIONS, openDb } = await import('../src/db.ts');
+  const { MIGRATIONS, keptCopies, openDb } = await import('../src/db.ts');
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
@@ -412,8 +412,15 @@ test('a database left at any layout, released or not, is brought up to this one'
       old.exec(`PRAGMA user_version = ${from}`);
       old.prepare('INSERT INTO users (username, pw_hash, created_at) VALUES (?, ?, ?)').run('reader', 'x', '2025-01-01T00:00:00.000Z');
       old.close();
-      const db = openDb(path);
+      const db = openDb(path, { told: () => {} });
       assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, MIGRATIONS.length, `from layout ${from}`);
+      // A copy of it as it was is kept for going back.
+      const copies = keptCopies(path);
+      assert.deepEqual(copies.map((copy) => copy.layout), [from], `from layout ${from}`);
+      const copy = new DatabaseSync(copies[0]!.path);
+      assert.equal((copy.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, from, `the copy from layout ${from}`);
+      assert.equal((copy.prepare('SELECT username FROM users').get() as { username: string }).username, 'reader', `the copy from layout ${from}`);
+      copy.close();
       assert.equal((db.prepare('SELECT username FROM users').get() as { username: string }).username, 'reader', `from layout ${from}`);
       assert.equal((db.prepare('PRAGMA foreign_key_check').all() as unknown[]).length, 0, `from layout ${from}`);
       db.close();
@@ -425,7 +432,7 @@ test('a database left at any layout, released or not, is brought up to this one'
 
 test('a database made by each earlier layout\'s own release opens in this one with every row it held', async () => {
   const { DatabaseSync } = await import('node:sqlite');
-  const { openDb } = await import('../src/db.ts');
+  const { MIGRATIONS, keptCopies, openDb } = await import('../src/db.ts');
   const { RELEASES } = await import('./dbs/releases.ts');
   const { copyFileSync, mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
@@ -434,7 +441,8 @@ test('a database made by each earlier layout\'s own release opens in this one wi
   const remade = new Set(['work_tags.norm', 'app_state.value', 'names.key', 'names.also']);
   const dir = mkdtempSync(join(tmpdir(), 'fh-released-'));
   try {
-    for (const tag of RELEASES) {
+    for (const [i, tag] of RELEASES.entries()) {
+      const layout = i + 2;
       const path = join(dir, `${tag}.db`);
       copyFileSync(new URL(`./dbs/${tag}.db`, import.meta.url), path);
       const old = new DatabaseSync(path);
@@ -444,7 +452,15 @@ test('a database made by each earlier layout\'s own release opens in this one wi
       }
       old.close();
 
-      const db = openDb(path);
+      const db = openDb(path, { told: () => {} });
+      // A copy of it as it was is kept for going back, every row in it, unless it was at this layout.
+      const copies = keptCopies(path);
+      assert.deepEqual(copies.map((copy) => copy.layout), layout < MIGRATIONS.length ? [layout] : [], tag);
+      for (const { path: copyPath } of copies) {
+        const copy = new DatabaseSync(copyPath);
+        for (const [table, rows] of held) assert.deepEqual(copy.prepare(`SELECT * FROM ${table}`).all(), rows, `${tag}: ${table} in the copy`);
+        copy.close();
+      }
       for (const [table, rows] of held) {
         assert.ok(rows.length > 0, `${tag}: ${table} has a row to keep`);
         for (const row of rows) {

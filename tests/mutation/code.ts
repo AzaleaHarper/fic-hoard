@@ -5,7 +5,7 @@ import { nearestTests } from './app-tests.ts';
 
 export const root = new URL('../../', import.meta.url).pathname;
 /** What is mutated: the code the tap runner's test files run (stryker.config.json), and the app's. */
-export const server = ['apps/server/src', 'packages/core/src', 'apps/server/tool/base-images.ts'];
+export const server = ['apps/server/src', 'packages/core/src', 'apps/server/tool/base-images.ts', 'apps/server/tool/release-notes.ts'];
 export const appCode = 'apps/app/lib';
 export const app = `${root}apps/app/`;
 

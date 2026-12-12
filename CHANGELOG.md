@@ -27,9 +27,9 @@ server for every device.
   the others may guess which FanFiction.Net fandoms you browsed.
 - **Safer.** A list of fandoms read from a site is taken only at addresses
   on that site a reader would open.
-- **For whoever runs a server.** On its first start the server adds to its
-  database (its eighth layout: the fandoms). 0.20.0 cannot open it after
-  that: to go back, keep a copy of the database from before.
+- **Database:** layout 8, the fandoms, made on the server's first start.
+  0.20.0 cannot open it after that: to go back, keep a copy of the database
+  from before.
 
 ## 0.20.0
 
@@ -69,6 +69,9 @@ Our Own by itself, and a pass over the app for keyboards and screen readers.
 - **Safer.** The web app keeps another site's window from holding on to it,
   and asks a browser for nothing it never uses; what a build fetches is held
   to what it was when written down.
+- **Database:** layout 7, saved searches, made on the server's first start.
+  0.19.0 cannot open it after that: to go back, keep a copy of the database
+  from before.
 
 ## 0.19.0
 

@@ -91,6 +91,45 @@ Settings (environment variables):
 Invite codes can also be made from the command line:
 `node apps/server/src/invite.ts 3 "for friends"`.
 
+### Upgrading and going back
+
+To upgrade, build the new release and start it on the same data:
+
+    git fetch --tags && git checkout v0.22.0
+    docker build -t fic-hoard .
+    docker rm -f fic-hoard
+    docker run --name fic-hoard -p 8787:8787 -v fic-hoard-data:/data fic-hoard
+
+A release that changes how the database is laid out says so in its notes,
+in a **Database:** line naming the layout it brings it up to. It changes the
+database on its first start, and the release before cannot open it after
+that. Just before, the server keeps a copy of the database as it was, next
+to it: `fic-hoard.layout-8.2026-12-12T183000Z.db` is layout 8 as it was at
+18:30 UTC on 12 December 2026. It keeps the newest copy of each layout for
+30 days, and removes every copy when an account is deleted, since the
+account would otherwise live on in it. If it cannot keep a copy (the disk is
+full), it changes nothing and stops, saying why. A release with no
+**Database:** line leaves the database as it is: to go back from it, start
+the release before. (0.21.0 and older releases keep no copies and remove
+none.)
+
+To go back from a release that changed the database, say from 0.22.0 to
+0.21.0 (layout 8), put the copy in the database's place and start the
+release before. Whatever was done on the newer release is lost.
+
+    docker rm -f fic-hoard
+    docker run --rm -v fic-hoard-data:/data --entrypoint sh fic-hoard -c 'ls /data'
+    docker run --rm -v fic-hoard-data:/data --entrypoint sh fic-hoard -c 'cd /data && mkdir newer && mv fic-hoard.db* newer/ && mv fic-hoard.layout-8.2026-12-12T183000Z.db fic-hoard.db'
+    git checkout v0.21.0
+    docker build -t fic-hoard .
+    docker run --name fic-hoard -p 8787:8787 -v fic-hoard-data:/data fic-hoard
+
+`fic-hoard.db-wal` and `fic-hoard.db-shm`, where they are, belong to the
+newer database and go into `newer/` with it: left beside the copy, they
+would be read into it. Remove `newer/` once you are sure, as it holds
+everyone as they were. Without Docker, the same is done in the folder of
+the file `FICHOARD_DB` names.
+
 ## Use it
 
 - **Browser script**: on the Account screen, "Track reading in your browser"
