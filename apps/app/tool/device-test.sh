@@ -13,6 +13,9 @@
 #             against a server that already serves this one to browsers (it shows the server's
 #             pages), which needs this app built for the browser (tool/build-web.sh)
 set -uo pipefail
+# (A grep at the end of a pipe reads all it is given: `grep ... > /dev/null`, never `grep -q`. With
+# pipefail, a grep that stops at its first match cuts off what writes to it, a screen's dump
+# included, and the pipe fails although the grep found what it looked for.)
 cd "$(dirname "$0")/.." || exit 1
 OUT="${1:-build/device-test}"
 mkdir -p "$OUT"
@@ -73,9 +76,9 @@ screen() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1 && adb she
 #   there is), Android says once how to bring them back ("Viewing full screen"): "Got it".
 calm() {
   local at answer
-  if printf '%s' "$1" | grep -q 't responding'; then
+  if printf '%s' "$1" | grep 't responding' > /dev/null; then
     answer='text="Wait"'
-  elif printf '%s' "$1" | grep -q -F 'Viewing full screen'; then
+  elif printf '%s' "$1" | grep -F 'Viewing full screen' > /dev/null; then
     answer='text="Got it"'
   else
     return 1
@@ -93,7 +96,7 @@ on_screen() {
   local _
   for _ in $(seq 1 "$1"); do
     NOW="$(screen || true)"
-    if printf '%s' "$NOW" | grep -q -F "$2"; then return 0; fi
+    if printf '%s' "$NOW" | grep -F "$2" > /dev/null; then return 0; fi
     calm "$NOW" || true
     sleep 1
   done
@@ -119,10 +122,10 @@ press_to() {
   press "$1" || return 1
   for _ in $(seq 1 "$2"); do
     NOW="$(screen || true)"
-    if printf '%s' "$NOW" | grep -q -F "$3"; then return 0; fi
+    if printf '%s' "$NOW" | grep -F "$3" > /dev/null; then return 0; fi
     calm "$NOW" || true
     waited=$((waited + 1))
-    if [ "$waited" -ge 20 ] && [ "$presses" -lt 3 ] && printf '%s' "$NOW" | grep -q -F "$1"; then
+    if [ "$waited" -ge 20 ] && [ "$presses" -lt 3 ] && printf '%s' "$NOW" | grep -F "$1" > /dev/null; then
       press "$1" || true
       presses=$((presses + 1))
       waited=0
@@ -133,7 +136,7 @@ press_to() {
 }
 
 # True while the app is what the phone shows.
-in_front() { adb shell dumpsys activity activities 2>/dev/null | grep 'ResumedActivity' | grep -q -F "$APP/"; }
+in_front() { adb shell dumpsys activity activities 2>/dev/null | grep 'ResumedActivity' | grep -F "$APP/" > /dev/null; }
 # Waits until it is not.
 behind() {
   local _
@@ -172,7 +175,7 @@ device_back() {
 never_began() {
   grep -q -F 'Failed to start Dart Development Service' "$1" && return 0
   grep -q -E '✅|⏭' "$1" && return 1
-  grep -F '❌' "$1" | grep -q -v -F '❌ loading ' && return 1
+  grep -F '❌' "$1" | grep -v -F '❌ loading ' > /dev/null && return 1
   return 0
 }
 
@@ -243,11 +246,11 @@ for _ in $(seq 1 90); do
     sleep 1
     continue
   fi
-  if printf '%s' "$NOW" | grep -q -e 'android.webkit.WebView' -e "$HOST:8787" -e 'Update Android System WebView'; then
+  if printf '%s' "$NOW" | grep -e 'android.webkit.WebView' -e "$HOST:8787" -e 'Update Android System WebView' > /dev/null; then
     HAS_SERVER=yes
     break
   fi
-  if printf '%s' "$NOW" | grep -q 'android.widget.EditText'; then break; fi
+  if printf '%s' "$NOW" | grep 'android.widget.EditText' > /dev/null; then break; fi
   sleep 1
 done
 [ -n "$HAS_SERVER" ] || failed update "the app before this one did not take the settings written for it"
@@ -261,7 +264,7 @@ if ! { [ "${WEB_VIEW:-0}" -gt 0 ] && [ "${WEB_VIEW:-0}" -lt 105 ]; }; then
   KEPT=
   for _ in $(seq 1 120); do
     # (The web view writes what it keeps to the phone a little after it is given it.)
-    if adb shell "run-as $APP sh -c 'grep -r -l stand_in_reader app_webview 2>/dev/null'" 2>/dev/null | grep -q .; then
+    if adb shell "run-as $APP sh -c 'grep -r -l stand_in_reader app_webview 2>/dev/null'" 2>/dev/null | grep . > /dev/null; then
       KEPT=yes
       break
     fi
@@ -383,7 +386,7 @@ TOKEN="$(curl -sf -X POST "$API/sessions" -H 'content-type: application/json' -d
 adb shell am start -W -n "$APP/.MainActivity" --es server "http://$HOST:8787" --es token "$TOKEN" || failed old-shell "the app before this one did not start"
 TOLD=
 for _ in $(seq 1 180); do
-  if adb shell "run-as $APP cat shared_prefs/fichoard.xml" 2>/dev/null | grep -q -F "name=\"session\">$TOKEN<"; then
+  if adb shell "run-as $APP cat shared_prefs/fichoard.xml" 2>/dev/null | grep -F "name=\"session\">$TOKEN<" > /dev/null; then
     TOLD=yes
     break
   fi
@@ -397,7 +400,7 @@ done
 DRAWN=
 for _ in $(seq 1 90); do
   NOW="$(screen || true)"
-  if printf '%s' "$NOW" | grep -q -F 'Continue at chapter 3'; then
+  if printf '%s' "$NOW" | grep -F 'Continue at chapter 3' > /dev/null; then
     DRAWN=yes
     break
   fi
