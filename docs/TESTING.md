@@ -171,6 +171,18 @@ app).
   itself): then it goes in `tests/mutation/equivalent.json`, with why, and
   is set apart. The reports, `tests/mutation/reports/server.html` and
   `app.html`, show every mutant where it stands.
+- **The whole codebase** is mutated by the Mutation workflow
+  (`.github/workflows/mutation.yml`), started by hand (Actions, Mutation,
+  Run workflow) about once a month and after large changes: every mutant
+  of the server, the shared code and the app, shared out between GitHub's
+  machines (`tests/mutation/full-run.ts`): the app's files in groups of
+  about the same work, each group run in parts by dart_mutant
+  (`--shard`), and the files of the server and the shared code in parts
+  for StrykerJS. Its last job puts the parts together into one report, the
+  artifact `mutation`: `mutation.html`, the page, and `survivors.md`,
+  every mutant no test failed on, by file. A part that is missing, or a
+  file a part could not test, is named there and fails that job; the
+  survivors do not, because finding them is what the run is for.
 
 ## Not automatic
 

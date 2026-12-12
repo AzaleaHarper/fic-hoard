@@ -16,20 +16,15 @@
 // asked about survived. A survivor is a test to write, unless no test could ever tell it from the
 // code (it is the same program): then it goes in equivalent.json, with why.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { nearestTests } from './app-tests.ts';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { changedLines, rangesOf } from './changed.ts';
+import { app, appCode, isApp, isServer, packageTexts, root, server, targetsOf } from './code.ts';
 import { judge, said } from './judge.ts';
 import type { Equivalent, Report } from './judge.ts';
 
-const root = new URL('../../', import.meta.url).pathname;
 const reports = `${root}tests/mutation/reports`;
 const stryker = `${root}tests/mutation/node_modules/.bin/stryker`;
-const app = `${root}apps/app/`;
 const DART_MUTANT = '0.2.2';
-/** What is mutated: the code the tap runner's test files run (stryker.config.json), and the app's. */
-const server = ['apps/server/src', 'packages/core/src', 'apps/server/tool/base-images.ts'];
-const appCode = 'apps/app/lib';
 
 const all = process.argv.slice(2);
 const split = all.indexOf('--');
@@ -47,9 +42,6 @@ const git = (...a: string[]) => {
   if (run.status !== 0) throw new Error(`git ${a.join(' ')}: ${run.stderr}`);
   return run.stdout;
 };
-const isServer = (file: string) => file.endsWith('.ts') && !file.endsWith('.test.ts') && server.some((c) => file === c || file.startsWith(`${c}/`));
-// (Not what a generator writes: lib/generated, *.g.dart, *.freezed.dart.)
-const isApp = (file: string) => file.startsWith(`${appCode}/`) && file.endsWith('.dart') && !/\.(g|freezed)\.dart$/.test(file) && !file.startsWith(`${appCode}/generated/`);
 
 const fileOf = (spec: string) => spec.replace(/:\d+-\d+$/, '');
 
@@ -95,17 +87,7 @@ if (serverSpecs.length) {
 if (appSpecs.length) {
   const installed = spawnSync('dart', ['pub', 'global', 'list'], { cwd: app, encoding: 'utf8' });
   if (!installed.stdout?.split('\n').includes(`dart_mutant ${DART_MUTANT}`)) throw new Error(`dart_mutant ${DART_MUTANT} is not installed: dart pub global activate dart_mutant ${DART_MUTANT}`);
-  const texts = new Map<string, string>();
-  for (const dir of ['lib', 'test']) {
-    for (const name of readdirSync(`${app}${dir}`, { recursive: true, encoding: 'utf8' })) {
-      if (name.endsWith('.dart')) texts.set(`${dir}/${name}`, readFileSync(`${app}${dir}/${name}`, 'utf8'));
-    }
-  }
-  const files = [...new Set(appSpecs.map(fileOf))];
-  const targets = files.map((file) => {
-    const inApp = file.slice('apps/app/'.length);
-    return { file: inApp, tests: nearestTests(inApp, texts) };
-  });
+  const targets = targetsOf([...new Set(appSpecs.map(fileOf))], packageTexts());
   const untested = targets.filter((t) => !t.tests.length);
   for (const { file } of untested) told.push(`apps/app/${file}: no test file reaches it (only the app's own start does), so nothing here judges its mutants`);
   const plan = targets.filter((t) => t.tests.length);

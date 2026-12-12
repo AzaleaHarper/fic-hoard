@@ -1,0 +1,193 @@
+name: Mutation
+
+# Every mutant of the whole codebase, each tried with the tests that run its code: what
+# `npm run mutate` does for the lines a change touches (docs/TESTING.md, "Would the tests
+# notice?"), done for all of them. It is many hours of work, so it is shared out between machines
+# (tests/mutation/full-run.ts): the app's files in groups of about the same work, each group run in
+# parts by dart_mutant (--shard), and the files of the server and the shared code in parts for
+# StrykerJS. The last job puts the parts together into one report: the artifact "mutation"
+# (mutation.html, the page; survivors.md, every survivor by file). Started by hand, about once a
+# month and after large changes; never by a push, whose own lines are tried before it is made.
+on:
+  workflow_dispatch:
+    inputs:
+      groups:
+        description: The app's files are shared out into this many groups
+        default: '6'
+      shards:
+        description: Each group is run in this many parts
+        default: '6'
+      server-parts:
+        description: The files of the server and the shared code are run in this many parts
+        default: '3'
+
+# One run at a time: a second waits until the first has ended.
+concurrency:
+  group: mutation
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: 3.50.1 # the same as apps/app/mise.toml
+  DART_MUTANT: 0.2.2 # the same as tests/mutation/mutate.ts
+
+jobs:
+  divide:
+    name: how the work is shared out
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      groups: ${{ steps.lists.outputs.groups }}
+      shards: ${{ steps.lists.outputs.shards }}
+      server: ${{ steps.lists.outputs.server }}
+    steps:
+      - id: lists
+        env:
+          APP_GROUPS: ${{ inputs.groups }}
+          APP_SHARDS: ${{ inputs.shards }}
+          SERVER_PARTS: ${{ inputs.server-parts }}
+        run: |
+          for n in "$APP_GROUPS" "$APP_SHARDS" "$SERVER_PARTS"; do
+            [[ "$n" =~ ^[1-9][0-9]?$ ]] || { echo "Each is a number from 1 to 99: $n"; exit 1; }
+          done
+          # (A workflow's matrix holds at most 256 jobs.)
+          (( APP_GROUPS * APP_SHARDS <= 256 )) || { echo "$APP_GROUPS groups of $APP_SHARDS parts are more than 256 jobs"; exit 1; }
+          list() { echo "[$(seq -s, 1 "$1")]"; }
+          { echo "groups=$(list "$APP_GROUPS")"; echo "shards=$(list "$APP_SHARDS")"; echo "server=$(list "$SERVER_PARTS")"; } >> "$GITHUB_OUTPUT"
+
+  app:
+    name: app group ${{ matrix.group }}/${{ inputs.groups }}, part ${{ matrix.shard }}/${{ inputs.shards }}
+    needs: divide
+    runs-on: ubuntu-latest
+    # (Guessed at 2 to 2.5 hours a part for 6 groups of 6 parts, before the first run; GitHub ends
+    # a job at 6. A part that is ended is missing from the report, and the report says so.)
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      # (An account runs 20 jobs at a time: room is left for the server's parts and for a push.)
+      max-parallel: 12
+      matrix:
+        group: ${{ fromJSON(needs.divide.outputs.groups) }}
+        shard: ${{ fromJSON(needs.divide.outputs.shards) }}
+    defaults:
+      run:
+        working-directory: apps/app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The contract tests start the real server (apps/server), which runs on Node; the group's
+      # files and their tests are worked out on Node too.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+        working-directory: .
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: dart pub global activate dart_mutant "$DART_MUTANT"
+      - name: The group's files and their tests
+        working-directory: .
+        env:
+          APP_GROUP: ${{ matrix.group }}
+          APP_GROUPS: ${{ inputs.groups }}
+        run: node tests/mutation/full-run.ts app-plan "$APP_GROUP/$APP_GROUPS"
+      # Exit code 1 is a survivor of this part, or a file it could not test, which the report
+      # names; a part that writes no report is missing from it, and named too. (Two at a time:
+      # a test run keeps more than one processor busy, and the machine has four.)
+      - name: This part's mutants
+        env:
+          APP_SHARD: ${{ matrix.shard }}
+          APP_SHARDS: ${{ inputs.shards }}
+        run: dart pub global run dart_mutant run --plan ../../tests/mutation/reports/app-plan.json --force --shard "$APP_SHARD/$APP_SHARDS" --jobs 2 --report "$RUNNER_TEMP/part.json" || test $? -eq 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-${{ matrix.group }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/part.json
+          if-no-files-found: error
+          retention-days: 7
+
+  server:
+    name: server part ${{ matrix.part }}/${{ inputs.server-parts }}
+    needs: divide
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.divide.outputs.server) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund --prefix tests/mutation
+      # (More parts than files leaves a part with none: its report is empty, and says so.)
+      - name: This part's mutants
+        env:
+          SERVER_PART: ${{ matrix.part }}
+          SERVER_PARTS: ${{ inputs.server-parts }}
+        run: |
+          files="$(node tests/mutation/full-run.ts server-files "$SERVER_PART/$SERVER_PARTS")"
+          if [ -n "$files" ]; then
+            tests/mutation/node_modules/.bin/stryker run tests/mutation/stryker.config.json --mutate "$files"
+          else
+            mkdir -p tests/mutation/reports
+            echo '{"files": {}, "config": {"mutate": []}}' > tests/mutation/reports/server.json
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server-${{ matrix.part }}
+          path: tests/mutation/reports/server.json
+          if-no-files-found: error
+          retention-days: 7
+
+  report:
+    name: the report of the whole codebase
+    needs: [divide, app, server]
+    # (Also when parts failed: what the others found is put together, and what is missing is named.)
+    if: ${{ !cancelled() && needs.divide.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: parts
+        # (When every part failed there is nothing to download: the next step says what is missing.)
+        continue-on-error: true
+      # Fails when the run is not whole, after writing what the rest found. Survivors do not fail
+      # it: finding them is what the run is for, and each is a test to write (or, when no test
+      # could ever tell it from the code, a line of tests/mutation/equivalent.json).
+      - name: The parts put together
+        env:
+          APP_GROUPS: ${{ inputs.groups }}
+          APP_SHARDS: ${{ inputs.shards }}
+          SERVER_PARTS: ${{ inputs.server-parts }}
+        run: node tests/mutation/full-run.ts report parts "$APP_GROUPS" "$APP_SHARDS" "$SERVER_PARTS"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mutation
+          path: |
+            tests/mutation/reports/mutation.html
+            tests/mutation/reports/mutation.json
+            tests/mutation/reports/survivors.md
+          if-no-files-found: warn
+          retention-days: 90

@@ -49,6 +49,16 @@ test('an action is held at one commit wherever it is used: one release of it to 
   );
 });
 
+test('every workflow builds the app with the Flutter the app names (apps/app/mise.toml)', () => {
+  const named = /^flutter = "([^"]+)"$/m.exec(readFileSync(new URL('../../app/mise.toml', import.meta.url), 'utf8'))?.[1];
+  assert.ok(named, 'mise.toml names a Flutter');
+  const held = readdirSync(folder)
+    .filter((name) => /\.ya?ml$/.test(name))
+    .flatMap((name) => [...readFileSync(new URL(name, folder), 'utf8').matchAll(/^\s*FLUTTER_VERSION:\s*(\S+)/gm)].map(([, version]) => `${name} ${version}`));
+  assert.ok(held.length >= 2, `${held.length} found`);
+  assert.deepEqual(held.filter((one) => !one.endsWith(` ${named}`)), [], `not ${named}`);
+});
+
 test('no pipe a workflow or a script runs ends in a grep that stops at its first match', () => {
   // A workflow's shell has pipefail, and the scripts set it. A grep that stops at its first match
   // (-q, -l, -L, -m) cuts off what writes to it, which SIGPIPE ends: the pipe fails although the
