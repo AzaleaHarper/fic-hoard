@@ -811,13 +811,13 @@ abstract class AppLocalizations {
   /// No description provided for @manage.
   ///
   /// In en, this message translates to:
-  /// **'mark read, shelf, chapter, rating, note, unhoard'**
+  /// **'mark read, summary, shelf, chapter, rating, note, tags, unhoard'**
   String get manage;
 
   /// No description provided for @manageOnPhone.
   ///
   /// In en, this message translates to:
-  /// **'mark read, shelf, chapter, download, rating, note, unhoard'**
+  /// **'mark read, summary, shelf, chapter, download, rating, note, tags, unhoard'**
   String get manageOnPhone;
 
   /// No description provided for @cardMore.

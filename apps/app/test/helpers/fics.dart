@@ -350,3 +350,39 @@ Future<MemoryStore> realShapedPhone(FakeHoard hoard) async {
   hoard.observe(treatise);
   return MemoryStore({StoreKey.server: phoneServer, StoreKey.token: token});
 }
+
+/// A phone signed in as a reader who keeps a dozen fics, tidy ones and
+/// ones shaped like real ones, most of them begun: a hoard to scroll.
+Future<MemoryStore> wellStockedPhone(FakeHoard hoard) async {
+  final token = hoard.join('reader');
+  final api = hoard.client(token: token);
+  // Each with the chapter its reader is at (none: not begun), the one
+  // read last first.
+  final kept = <(Map<String, dynamic>, int?)>[
+    (heroHome, 37),
+    (longWay, 3),
+    (barricadeDays, 5),
+    (paperBoats, 2),
+    (studyInRain, null),
+    (lighthouse, 19),
+    (threeRooms, 3),
+    (kites, null),
+    (treatise, 12),
+    (oldRoads, 6),
+    (elsewhere, null),
+    (barest, null),
+  ];
+  final today = hoard.now;
+  for (final (n, (fic, chapter)) in kept.reversed.indexed) {
+    hoard.now = today.subtract(Duration(days: kept.length - n));
+    await api.observe([fic]);
+    if (chapter == null) {
+      await api.hoard(idOf(fic));
+    } else {
+      await api.progress(idOf(fic), chapter: chapter);
+    }
+  }
+  hoard.now = today;
+  api.close();
+  return MemoryStore({StoreKey.server: phoneServer, StoreKey.token: token});
+}

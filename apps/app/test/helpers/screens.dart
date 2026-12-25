@@ -343,6 +343,20 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
       location: '/hoard',
     );
   },
+  'the hoard, further down among a dozen fics': (tester) async {
+    final hoard = FakeHoard();
+    await pumpApp(
+      tester,
+      hoard: hoard,
+      store: await wellStockedPhone(hoard),
+      location: '/hoard',
+    );
+    // (From the third card on: nothing but cards between the bars.)
+    final third = cardOf('Barricade Days');
+    await reveal(tester, third);
+    await Scrollable.ensureVisible(tester.element(third));
+    await tester.pumpAndSettle();
+  },
   'the hoard, filters open and nothing matching': (tester) async {
     final hoard = FakeHoard();
     await pumpApp(
@@ -961,9 +975,11 @@ final screenSays = <String, String>{
       'Archive Warnings: Creator Chose Not To Use Archive Warnings',
   // (What comes up beside the app's name, with the keyboard on it.)
   'the hoard, the keyboard on the app’s name': 'Go to Home',
-  'home with a hoard': 'In progress · updated 2 weeks ago (Jun 1, 2026)',
+  'home with a hoard': 'In progress · updated 2 weeks ago',
   'home, further down': 'Just finished: want more like it?',
   'the hoard': 'You finished it Jun 13, 2026 · 3 chapters · 9,800 words',
+  'the hoard, further down among a dozen fics':
+      'Chapter 5 of 9 · 4 chapters to read',
   'the hoard, filters open and nothing matching':
       'No fics match your search and filters.',
   'a finished fic being managed':

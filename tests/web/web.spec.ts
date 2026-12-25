@@ -88,7 +88,7 @@ test('a screen reader is told of a fic being read: its title, how far the reader
   const told = await toldToScreenReaders(page);
 
   // Each a thing of its own, as the browser has it: nothing folded into another, nothing left out.
-  for (const thing of ['link: Continue at chapter 3: An Invented Title', 'button: More for An Invented Title: mark read, shelf, chapter, rating, note, unhoard']) expect(told.filter((one) => one === thing), thing).toHaveLength(1);
+  for (const thing of ['link: Continue at chapter 3: An Invented Title', 'button: More for An Invented Title: mark read, summary, shelf, chapter, rating, note, tags, unhoard']) expect(told.filter((one) => one === thing), thing).toHaveLength(1);
   // The rest of what can be done is folded under More, not said until it is opened.
   expect(told.filter((one) => one.includes('Mark chapter'))).toEqual([]);
   expect(told.filter((one) => one.startsWith('heading:') && one.includes('An Invented Title'))).toHaveLength(1);
@@ -345,7 +345,7 @@ test('coming back to the tab shows what was read somewhere else meanwhile', asyn
   await page.clock.install();
   await page.goto(`${hoard.origin}/hoard`);
   await signIn(page);
-  await page.getByRole('button', { name: /^More for .*: mark read, shelf, chapter, rating, note, unhoard$/ }).first().click();
+  await page.getByRole('button', { name: /^More for .*: mark read, summary, shelf, chapter, rating, note, tags, unhoard$/ }).first().click();
   await expect(button(page, 'Mark chapter 1 read')).toBeVisible();
 
   // Read in another tab, or on a phone; then this tab is looked at again.
@@ -931,7 +931,7 @@ test('a fic’s card is told to a screen reader from its title on: what its squa
     bothTitles: true,
     beforeTheFirstTitle: [],
     ofTheFirstFic: ['Rated: General Audiences; Work in progress'],
-    pressedOnTheFirst: ['link: Open fic: Письма из ниоткуда', 'button: More for Письма из ниоткуда: mark read, shelf, chapter, rating, note, unhoard'],
+    pressedOnTheFirst: ['link: Open fic: Письма из ниоткуда', 'button: More for Письма из ниоткуда: mark read, summary, shelf, chapter, rating, note, tags, unhoard'],
   });
 });
 
@@ -948,6 +948,9 @@ test('the title and the summary of a fic in another language are marked as writt
       const named = thing.closest('[lang]');
       return named && `${named === document.documentElement ? 'the page' : 'a part of it'}: ${named.getAttribute('lang')}`;
     });
+  // (A summary is under its fic's More.)
+  const more = (title: string) => page.getByRole('button', { name: new RegExp(`^More for ${title}`) });
+  await more('転生したら図書館の竜だった件').click();
   await expect.poll(() => languageOf('図書館に住む竜と、毎日本を借りに来る公子の話。')).toBe('a part of it: ja');
   // Its title: the heading and the link in it as they were, called by the fic's name, and the
   // language told from outside the heading. (So what pressing the link does lies in what is
@@ -957,8 +960,9 @@ test('the title and the summary of a fic in another language are marked as writt
   await expect(title.getByRole('link', { name: '転生したら図書館の竜だった件', exact: true })).toHaveAccessibleDescription('Open the fic on its site');
   expect(await title.evaluate((heading) => [heading.getAttribute('lang'), heading.parentElement?.getAttribute('lang')])).toEqual([null, 'ja']);
   // (The same card: what the app says on it.)
-  expect(await languageOf('More for 転生したら図書館の竜だった件')).toBe('the page: en');
-  expect(await languageOf('Izuku comes to the house with one bag')).toBe('the page: en');
+  expect(await languageOf('Less for 転生したら図書館の竜だった件')).toBe('the page: en');
+  await more('the kettle is always on').click();
+  await expect.poll(() => languageOf('Izuku comes to the house with one bag')).toBe('the page: en');
 
   // A fic in Russian whose summary is in English: its title is marked, its summary is not.
   const onCardOf = (name: string, summary: string) =>
@@ -977,7 +981,8 @@ test('the title and the summary of a fic in another language are marked as writt
       },
       { name, summary },
     );
-  expect(await onCardOf('Письма из ниоткуда', 'A summary of ordinary length')).toEqual({ title: 'a part of it: ru', summary: 'the page: en' });
+  await more('Письма из ниоткуда').click();
+  await expect.poll(() => onCardOf('Письма из ниоткуда', 'A summary of ordinary length')).toEqual({ title: 'a part of it: ru', summary: 'the page: en' });
 });
 
 test('a box that was typed in leaves nothing behind in the page: no form of the framework\'s, with a "Submit" and a copy of the box for a screen reader to find', async ({ page, hoard }) => {

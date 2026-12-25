@@ -94,12 +94,11 @@ void main() {
       );
       // No update for over a year: flagged, not hidden.
       expect(find.textContaining('may be abandoned'), findsOneWidget);
-      for (final line in [
-        'Anonymous',
-        'Sherlock Holmes - Arthur Conan Doyle',
-      ]) {
-        expect(onCard('Old Roads', line), findsOneWidget, reason: line);
-      }
+      // Who wrote it and its fandom: one line of its card.
+      expect(
+        onCard('Old Roads', 'Anonymous · Sherlock Holmes - Arthur Conan Doyle'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('the shelf chosen is the one shown at the next start', (
@@ -160,12 +159,10 @@ void main() {
 
       await reveal(tester, cardOf(title));
 
-      for (final line in [
-        'by <script>alert(2)</script>',
-        '<i>Fandom</i> &amp; Co',
-      ]) {
-        expect(onCard(title, line), findsOneWidget, reason: line);
-      }
+      expect(
+        onCard(title, 'by <script>alert(2)</script> · <i>Fandom</i> &amp; Co'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a fic not begun says so, with how long it is', (tester) async {
@@ -373,8 +370,8 @@ void main() {
         tester.getSemantics(onCard('Paper Boats', 'More')),
         isSemantics(
           label:
-              'More for Paper Boats: mark read, shelf, chapter, rating, '
-              'note, unhoard',
+              'More for Paper Boats: mark read, summary, shelf, chapter, '
+              'rating, note, tags, unhoard',
           isButton: true,
           hasExpandedState: true,
           isExpanded: false,
@@ -399,8 +396,8 @@ void main() {
         more,
         isSemantics(
           label:
-              'More for Paper Boats: mark read, shelf, chapter, rating, '
-              'note, unhoard',
+              'More for Paper Boats: mark read, summary, shelf, chapter, '
+              'rating, note, tags, unhoard',
           isButton: true,
           hasTapAction: true,
           isFocusable: true,
@@ -418,8 +415,8 @@ void main() {
         tester.getSemantics(less),
         isSemantics(
           label:
-              'Less for Paper Boats: mark read, shelf, chapter, rating, '
-              'note, unhoard',
+              'Less for Paper Boats: mark read, summary, shelf, chapter, '
+              'rating, note, tags, unhoard',
           isButton: true,
           hasTapAction: true,
           isExpanded: true,
@@ -455,10 +452,9 @@ void main() {
           matching: find.byType(Card),
         ),
       );
-      expect(told(tester, of: card).take(8), [
+      expect(told(tester, of: card).take(7), [
         'The Long Way Round',
-        'by quillfeather',
-        'Sherlock Holmes - Arthur Conan Doyle',
+        'by quillfeather · Sherlock Holmes - Arthur Conan Doyle',
         'Work in progress',
         '2 new chapters · 14,650 words',
         'Stop showing this as new. The fic stays in your hoard.',
@@ -479,8 +475,8 @@ void main() {
       await open(tester);
 
       const more =
-          'More for The Long Way Round: mark read, shelf, chapter, rating, '
-          'note, unhoard';
+          'More for The Long Way Round: mark read, summary, shelf, chapter, '
+          'rating, note, tags, unhoard';
       for (final name in [
         'Mark as seen: The Long Way Round',
         'Continue at chapter 4: The Long Way Round',
@@ -509,8 +505,8 @@ void main() {
 
     // (A screen reader reads words out in the voice of the language it is
     // told they are in.)
-    testWidgets('the summary of a fic in another language than the app’s is '
-        'told to a screen reader in that language, folded and under More; '
+    testWidgets('the summary of a fic in another language than the app’s, '
+        'which is under More, is told to a screen reader in that language; '
         'what the app says on the card is not, and on the card of a fic in '
         'the app’s language no language is told. A summary that has none of '
         'the letters of its fic’s language (one in English, of a fic in '
@@ -555,10 +551,13 @@ void main() {
           .getSemantics(onCard('Письма из ниоткуда', words))
           .getSemanticsData()
           .locale;
-      expect(toldIn('Она писала ему каждый день.'), const Locale('ru'));
+      // (The card itself has no summary: it is under More.)
+      expect(
+        onCard('Письма из ниоткуда', 'Она писала ему каждый день.'),
+        findsNothing,
+      );
       for (final words in [
-        'by quillfeather',
-        'Sherlock Holmes - Arthur Conan Doyle',
+        'by quillfeather · Sherlock Holmes - Arthur Conan Doyle',
         'More',
       ]) {
         expect(toldIn(words), isNull, reason: words);
@@ -570,17 +569,18 @@ void main() {
       expect(toldIn('Unhoard'), isNull);
 
       // The fic in Russian that is summed up in English: its summary is
-      // told as the app's own words are, folded and under More.
+      // told as the app's own words are.
       await reveal(tester, cardOf('Бумажные письма'));
-      Locale? ofTheOther() => tester
-          .getSemantics(
-            onCard('Бумажные письма', 'She wrote to him every day.'),
-          )
-          .getSemanticsData()
-          .locale;
-      expect(ofTheOther(), isNull);
       await openMore(tester, 'Бумажные письма');
-      expect(ofTheOther(), isNull);
+      expect(
+        tester
+            .getSemantics(
+              onCard('Бумажные письма', 'She wrote to him every day.'),
+            )
+            .getSemanticsData()
+            .locale,
+        isNull,
+      );
 
       // On the card of a fic in the app's own language (its site says
       // so), nothing is told of any language.
@@ -631,6 +631,7 @@ void main() {
       );
       expect(title.getSemanticsData().locale, isNull);
       expect(title.getSemanticsData().attributedHint.attributes, isEmpty);
+      await openMore(tester, 'Paper Letters');
       expect(
         tester
             .getSemantics(
@@ -1064,31 +1065,67 @@ void main() {
       expect(find.text('pairing'), findsNothing);
     });
 
-    testWidgets('its summary and tags are on its card, the start of them; '
-        'under More, whole', (tester) async {
+    // (The hoard is for finding a fic kept: as many cards as fit, each
+    // saying what its fic is called. What it is about is one press away.)
+    testWidgets('its summary and tags are not on its card: they are under '
+        'More, whole, the summary first of what is read there, with '
+        'everyone who wrote it, every fandom of it and the day it was last '
+        'updated', (tester) async {
       await open(tester);
 
       await reveal(tester, find.text('The Long Way Round'));
-      final summary = tester.widget<Text>(
-        onCard('The Long Way Round', 'A case that will not stay closed.'),
-      );
-      expect(summary.maxLines, 2);
-      expect(
-        find.descendant(
-          of: cardOf('The Long Way Round'),
-          matching: find.textContaining(
-            'Sherlock Holmes/John Watson',
-            findRichText: true,
+      for (final under in [
+        'A case that will not stay closed.',
+        'Sherlock Holmes/John Watson',
+        'Slow Burn',
+      ]) {
+        expect(
+          find.descendant(
+            of: cardOf('The Long Way Round'),
+            matching: find.textContaining(under, findRichText: true),
           ),
-        ),
+          findsNothing,
+          reason: under,
+        );
+      }
+      // (How long ago it was updated is on the card; the day, under More.)
+      expect(
+        onCard('The Long Way Round', 'In progress · updated 3 days ago'),
         findsOneWidget,
       );
 
       await openMore(tester, 'The Long Way Round');
+
+      // The summary is the first thing to read under More: over the shelf.
+      final summary = onCard(
+        'The Long Way Round',
+        'A case that will not stay closed.',
+      );
+      expect(tester.widget<Text>(summary).maxLines, isNull);
+      expect(
+        tester.getRect(summary).bottom,
+        lessThanOrEqualTo(
+          tester.getRect(onCard('The Long Way Round', 'Shelf')).top,
+        ),
+      );
       await reveal(tester, find.text('Slow Burn'));
 
       expect(find.text('A case that will not stay closed.'), findsOneWidget);
       expect(find.text('Sherlock Holmes/John Watson'), findsOneWidget);
+      expect(
+        onCard(
+          'The Long Way Round',
+          'By quillfeather. Fandoms: Sherlock Holmes - Arthur Conan Doyle.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: cardOf('The Long Way Round'),
+          matching: find.textContaining('Jun 12, 2026', findRichText: true),
+        ),
+        findsOneWidget,
+      );
       // Said to be tags, in words on the screen; a screen reader is told
       // once, by the group they are in.
       expect(find.text('Tags:'), findsOneWidget);

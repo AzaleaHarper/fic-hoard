@@ -21,9 +21,10 @@ import 'package:fic_hoard/presentation/shell/app_shell.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// One fic of the reader's hoard, compact: what it is (with the start of
-/// its summary and its tags), where they are in it, the one thing to do
-/// next, and one "More" row with everything else folded under it.
+/// One fic of the reader's hoard, compact, for finding it among the rest:
+/// what it is called and who wrote it, where they are in it, the one thing
+/// to do next, and one "More" row with everything else folded under it
+/// (what it is about and its tags first).
 class FicCard extends StatefulWidget {
   const new(
     this.entry, {
@@ -72,10 +73,6 @@ class _FicCardState extends State<FicCard> {
     final read = posted > 0
         ? (e.lastChapter / posted).clamp(0, 1).toDouble()
         : 0.0;
-    final summary = known ? work.summary : null;
-    // Its tags in its site's order, as many as fit on a line: the fic is
-    // recognised by them without opening anything.
-    final (:spans, left: _) = tagLine(work.details);
     final shown = _open ? words.cardLess : words.cardMore;
     final manage = context.read<OfflineDevice?>() == null
         ? words.manage
@@ -96,7 +93,7 @@ class _FicCardState extends State<FicCard> {
         : words.cardOpen;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 6),
       // To a screen reader the card is a group, and each thing on it a
       // thing of its own (its title, each line, its bar, each thing to
       // press). Left to be folded together, the card took the title's
@@ -108,7 +105,7 @@ class _FicCardState extends State<FicCard> {
           // (That group is the one above, not another inside it.)
           semanticContainer: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -121,6 +118,7 @@ class _FicCardState extends State<FicCard> {
                 // it and its fandoms.
                 SiteHead(
                   work: work.listed,
+                  compact: true,
                   title: FicTitle(
                     title: title,
                     url: work.url,
@@ -141,9 +139,12 @@ class _FicCardState extends State<FicCard> {
                           child: Pill(shelfName(words, e.status)),
                         ),
                       if (known)
+                        // (How long ago, which fits beside the shelf:
+                        // the day itself is under More.)
                         StateLine(
                           complete: work.complete,
                           updatedAt: work.updatedAt,
+                          brief: true,
                           saysUnfinished: !isStoryForum(work.site),
                         ),
                     ],
@@ -155,7 +156,7 @@ class _FicCardState extends State<FicCard> {
                   ),
                 if (posted > 0)
                   Padding(
-                    padding: const EdgeInsets.only(top: 6, bottom: 2),
+                    padding: const EdgeInsets.only(top: 4, bottom: 2),
                     child: LinearProgressIndicator(
                       value: read,
                       minHeight: 6,
@@ -165,31 +166,8 @@ class _FicCardState extends State<FicCard> {
                       semanticsValue: '${(read * 100).round()}%',
                     ),
                   ),
-                // Under More it is there whole.
-                if (summary != null && !_open)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: InItsLanguage(
-                      language: work.details.language,
-                      words: summary,
-                      child: Text(
-                        summary,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ),
-                if (known && spans.isNotEmpty && !_open)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text.rich(
-                      TextSpan(children: spans),
-                      style: muted,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                const SizedBox(height: 8),
+                // (What it is about, and its tags, are under More.)
+                const SizedBox(height: 2),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -449,6 +427,7 @@ class _More extends StatelessWidget {
     final tags = [...work.relationships, ...work.tags];
     final details = work.details;
     final rating = details.rating;
+    final updated = work.updatedAt;
     final label = theme.textTheme.bodyMedium?.copyWith(
       fontWeight: FontWeight.w600,
     );
@@ -493,6 +472,17 @@ class _More extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 4, bottom: 10),
             child: _SteerChoice(e),
+          ),
+        // What the fic is about, whole: the card itself says only what
+        // it is called, and this is where a reader looks to remember it.
+        if (known && summary != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 2, bottom: 12),
+            child: InItsLanguage(
+              language: work.details.language,
+              words: summary,
+              child: Text(summary),
+            ),
           ),
         Choice<Shelf>(
           label: words.manageShelf,
@@ -616,13 +606,10 @@ class _More extends StatelessWidget {
                 ),
               ),
           ],
-          if (summary != null) ...[
-            const SizedBox(height: 12),
-            InItsLanguage(
-              language: work.details.language,
-              words: summary,
-              child: Text(summary),
-            ),
+          // The day it was last updated: the card says how long ago.
+          if (!work.complete && updated != null) ...[
+            const SizedBox(height: 6),
+            Fact(words.factLastUpdated, [longDate(context, updated)]),
           ],
           // What the squares at the card's head show, in words and by
           // its site's names for them: a square is a letter and a colour,
@@ -646,13 +633,15 @@ class _More extends StatelessWidget {
                 details.categories,
               ),
           ],
-          if (work.authors.length > 2 || work.fandoms.length > 2) ...[
+          // Everyone who wrote it and every fandom of it: the card's
+          // own line of them is cut where the line ends.
+          if (work.authors.isNotEmpty || work.fandoms.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
               [
-                if (work.authors.length > 2)
+                if (work.authors.isNotEmpty)
                   words.factBy(work.authors.join(', ')),
-                if (work.fandoms.length > 2)
+                if (work.fandoms.isNotEmpty)
                   words.factFandoms(work.fandoms.join(' · ')),
               ].join(' '),
               style: muted,

@@ -47,16 +47,9 @@ void main() {
       onCard('The Long Way Round', 'Chapter 3 of 7 · 4 chapters to read'),
       findsOneWidget,
     );
-    expect(
-      onCard(
-        'The Long Way Round',
-        'In progress · updated 3 days ago (Jun 12, 2026)',
-      ),
-      findsOneWidget,
-    );
     for (final line in [
-      'by quillfeather',
-      'Sherlock Holmes - Arthur Conan Doyle',
+      'In progress · updated 3 days ago',
+      'by quillfeather · Sherlock Holmes - Arthur Conan Doyle',
     ]) {
       expect(onCard('The Long Way Round', line), findsOneWidget, reason: line);
     }

@@ -440,7 +440,13 @@ List<(String, int)> readerCounts(
 /// A fic's head, as its site's listing starts: the squares, then its
 /// title (with [beside] it, where it fits), who wrote it and its fandoms.
 class SiteHead extends StatelessWidget {
-  const new({required this.work, required this.title, this.beside, super.key});
+  const new({
+    required this.work,
+    required this.title,
+    this.beside,
+    this.compact = false,
+    super.key,
+  });
 
   final ListedFic work;
 
@@ -450,6 +456,11 @@ class SiteHead extends StatelessWidget {
   /// What goes at the far edge of the title: the way to hoard it.
   final Widget? beside;
 
+  /// Whether who wrote it and its fandoms share one line, cut where the
+  /// line ends: the hoard's card, which is for finding a fic kept, among
+  /// as many as fit on the screen. (All of both is under its "More".)
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     final words = AppLocalizations.of(context);
@@ -458,6 +469,9 @@ class SiteHead extends StatelessWidget {
     final details = work.details;
     final authors = details.authors;
     final fandoms = details.fandoms;
+    final by = authors.isEmpty
+        ? words.cardAnonymous
+        : words.cardBy(_some(words, authors, 3));
     // To a screen reader the fic's name comes first, and what is said
     // with it: then the squares, which are drawn before it.
     final named = ToldInTurn(
@@ -475,13 +489,18 @@ class SiteHead extends StatelessWidget {
               children: [title, ?beside],
             ),
           ),
-          if (work.known) ...[
+          if (work.known && compact)
             Text(
-              authors.isEmpty
-                  ? words.cardAnonymous
-                  : words.cardBy(_some(words, authors, 3)),
+              [
+                by,
+                if (fandoms.isNotEmpty) _some(words, fandoms, 2),
+              ].join(' · '),
               style: muted,
-            ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            )
+          else if (work.known) ...[
+            Text(by, style: muted),
             if (fandoms.isNotEmpty)
               Text(_some(words, fandoms, 2), style: muted),
           ],

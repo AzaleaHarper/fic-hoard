@@ -430,19 +430,20 @@ void main() {
     ) async {
       tester.platformDispatcher.localeTestValue = const Locale('en', 'GB');
       addTearDown(tester.platformDispatcher.clearLocaleTestValue);
-      await pumpApp(tester, hoard: hoard, store: phone);
+      // (The hoard: its first card is of a fic finished, and says when.)
+      await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
 
-      expect(find.textContaining('(12 Jun 2026)'), findsWidgets);
-      expect(find.textContaining('Jun 12, 2026'), findsNothing);
+      expect(find.textContaining('13 Jun 2026'), findsWidgets);
+      expect(find.textContaining('Jun 13, 2026'), findsNothing);
     });
 
     testWidgets("stay in the app's language where the region writes "
         'another', (tester) async {
       tester.platformDispatcher.localeTestValue = const Locale('de', 'DE');
       addTearDown(tester.platformDispatcher.clearLocaleTestValue);
-      await pumpApp(tester, hoard: hoard, store: phone);
+      await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
 
-      expect(find.textContaining('(Jun 12, 2026)'), findsWidgets);
+      expect(find.textContaining('Jun 13, 2026'), findsWidgets);
     });
   });
 

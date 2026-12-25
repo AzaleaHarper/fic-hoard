@@ -589,11 +589,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get steerNotedUsual => 'Noted: back to learning from it as usual.';
 
   @override
-  String get manage => 'mark read, shelf, chapter, rating, note, unhoard';
+  String get manage =>
+      'mark read, summary, shelf, chapter, rating, note, tags, unhoard';
 
   @override
   String get manageOnPhone =>
-      'mark read, shelf, chapter, download, rating, note, unhoard';
+      'mark read, summary, shelf, chapter, download, rating, note, tags, unhoard';
 
   @override
   String get cardMore => 'More';
