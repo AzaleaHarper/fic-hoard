@@ -156,7 +156,7 @@ void main() {
   group('a chapter of a fic in the hoard', () {
     test('is read out of its page and shown, and the line says where the '
         'reader is in the fic', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
 
       expect(reader.showsChapter, isTrue);
       expect(reader.chapter?.title, 'The Long Way Round');
@@ -171,12 +171,59 @@ void main() {
     test('tells the catalogue what its page says', () async {
       await read(fic(chapters: 9, updatedAt: '2026-07-01'), 4);
 
-      expect((await kept(longWay)).work.chaptersPosted, 9);
+      expect((await kept(longWayNow)).work.chaptersPosted, 9);
+    });
+
+    test('how many chapters are out is the most that the page and the '
+        'hoard have heard of: a chapter read on to, posted since the hoard '
+        'last heard, counts before the hoard has answered', () async {
+      await read(longWayNow, 7);
+      expect(reader.out, 7);
+
+      // (Two were posted while the fic was open: the next page says nine,
+      // and the hoard, asked, has not answered yet.)
+      final newer = {
+        ...longWayNow,
+        'chaptersPosted': 9,
+        'updatedAt': '2026-06-14',
+      };
+      final at = ao3Chapter(newer, 8);
+      site.put(at, storyPage(newer, here: 8), chapter: chapterOf(newer, 8));
+      await reader.open(at);
+      server.holding = Completer();
+      final looking = reader.look();
+      await pumpEventQueue();
+
+      expect(reader.line, isA<LookingLine>());
+      expect(reader.chapter?.here, 8);
+      expect(reader.out, 9);
+
+      server.holding!.complete();
+      server.holding = null;
+      await looking;
+      expect(reader.out, 9);
+      expect((await kept(longWayNow)).work.chaptersPosted, 9);
+    });
+
+    test('a page older than what the hoard holds (a copy its site kept from '
+        'before two chapters were posted) takes nothing from how many are '
+        'out', () async {
+      server.oldCopiesMeant = true;
+
+      await read(longWay, 4);
+
+      expect(reader.chapter?.of, 5);
+      expect(reader.out, 7);
+      expect((await kept(longWay)).work.chaptersPosted, 7);
     });
 
     test('says it is looking while the hoard is asked', () async {
-      final at = ao3Chapter(longWay, 4);
-      site.put(at, storyPage(longWay, here: 4), chapter: chapterOf(longWay, 4));
+      final at = ao3Chapter(longWayNow, 4);
+      site.put(
+        at,
+        storyPage(longWayNow, here: 4),
+        chapter: chapterOf(longWayNow, 4),
+      );
       await reader.open(at);
       server.holding = Completer();
 
@@ -197,17 +244,17 @@ void main() {
 
     test('counts as read once its end has been on screen, four seconds or '
         'more after it was drawn', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       reader.laidOut();
 
       screen.atEnd = true;
       await wait(3);
-      expect((await kept(longWay)).lastChapter, 3);
+      expect((await kept(longWayNow)).lastChapter, 3);
       expect(reader.line, isA<HoardedLine>());
 
       await wait(1);
 
-      expect((await kept(longWay)).lastChapter, 4);
+      expect((await kept(longWayNow)).lastChapter, 4);
       final line = reader.line! as MarkedLine;
       expect(line.chapter, 4);
       expect(line.of, 7);
@@ -216,21 +263,21 @@ void main() {
 
     test('is read at the first look that finds its end on screen, when it '
         'has been open a while', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       reader.laidOut();
       await wait(30);
-      expect((await kept(longWay)).lastChapter, 3);
+      expect((await kept(longWayNow)).lastChapter, 3);
 
       screen.atEnd = true;
       await wait(1);
 
-      expect((await kept(longWay)).lastChapter, 4);
+      expect((await kept(longWayNow)).lastChapter, 4);
     });
 
     test('drawn again (the text made larger, the site’s page looked at '
         'and left) has still been open as long as it has: its end counts '
         'at once', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       reader.laidOut();
       await wait(30);
 
@@ -238,26 +285,26 @@ void main() {
       screen.atEnd = true;
       await wait(1);
 
-      expect((await kept(longWay)).lastChapter, 4);
+      expect((await kept(longWayNow)).lastChapter, 4);
     });
 
     test('the next chapter has to be there its own few seconds', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       reader.laidOut();
       await wait(30);
-      await read(longWay, 5);
+      await read(longWayNow, 5);
 
       reader.laidOut();
       screen.atEnd = true;
       await wait(2);
-      expect((await kept(longWay)).lastChapter, 3);
+      expect((await kept(longWayNow)).lastChapter, 3);
 
       await wait(3);
-      expect((await kept(longWay)).lastChapter, 5);
+      expect((await kept(longWayNow)).lastChapter, 5);
     });
 
     test('is not read by a flick to its end and away', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       reader.laidOut();
 
       screen.atEnd = true;
@@ -265,58 +312,58 @@ void main() {
       screen.atEnd = false;
       await wait(5);
 
-      expect((await kept(longWay)).lastChapter, 3);
+      expect((await kept(longWayNow)).lastChapter, 3);
       expect(reader.line, isA<HoardedLine>());
     });
 
     test('is not read before it has been drawn', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       screen
         ..ready = false
         ..atEnd = true;
 
       await wait(6);
-      expect((await kept(longWay)).lastChapter, 3);
+      expect((await kept(longWayNow)).lastChapter, 3);
 
       screen.ready = true;
       reader.laidOut();
       await wait(3);
-      expect((await kept(longWay)).lastChapter, 3);
+      expect((await kept(longWayNow)).lastChapter, 3);
       await wait(1);
-      expect((await kept(longWay)).lastChapter, 4);
+      expect((await kept(longWayNow)).lastChapter, 4);
     });
 
     test('is marked once: the server is not told again and again', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       screen.atEnd = true;
       await wait(5);
-      final told = (await kept(longWay)).progressAt;
+      final told = (await kept(longWayNow)).progressAt;
 
       await wait(5);
 
-      expect((await kept(longWay)).progressAt, told);
+      expect((await kept(longWayNow)).progressAt, told);
       expect(reader.line, isA<MarkedLine>());
     });
 
     test('that was read before changes nothing and says nothing', () async {
-      await read(longWay, 2);
-      final before = await kept(longWay);
+      await read(longWayNow, 2);
+      final before = await kept(longWayNow);
       screen.atEnd = true;
 
       await wait(6);
 
-      expect(await kept(longWay), before);
+      expect(await kept(longWayNow), before);
       expect(reader.line, isA<HoardedLine>());
     });
 
     test('marked read can be undone, and is then left alone', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       screen.atEnd = true;
       await wait(5);
 
       await reader.undo();
 
-      expect((await kept(longWay)).lastChapter, 3);
+      expect((await kept(longWayNow)).lastChapter, 3);
       final line = reader.line! as UndoneLine;
       expect(line.chapter, 3);
       expect(line.of, 7);
@@ -326,8 +373,8 @@ void main() {
       await wait(10);
       reader.leaving();
       await pumpEventQueue();
-      expect((await kept(longWay)).lastChapter, 3);
-      expect((await kept(longWay)).place, isNull);
+      expect((await kept(longWayNow)).lastChapter, 3);
+      expect((await kept(longWayNow)).place, isNull);
       expect(reader.line, isA<UndoneLine>());
     });
 
@@ -345,15 +392,15 @@ void main() {
 
     test('a whole fic on one page is all read at its end, and no place is '
         'kept in it', () async {
-      await read(longWay, 7, whole: true);
+      await read(longWayNow, 7, whole: true);
       screen.through = 0.4;
       await wait(5);
-      expect((await kept(longWay)).place, isNull);
+      expect((await kept(longWayNow)).place, isNull);
 
       screen.atEnd = true;
       await wait(4);
 
-      expect((await kept(longWay)).lastChapter, 7);
+      expect((await kept(longWayNow)).lastChapter, 7);
     });
   });
 
@@ -419,11 +466,11 @@ void main() {
 
   group('a fic taken out of the hoard while it is read', () {
     test('leaves the hoard, and the line says it is not hoarded', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
 
       await reader.unhoard();
 
-      expect(await api!.lookup([idOf(longWay)]), isEmpty);
+      expect(await api!.lookup([idOf(longWayNow)]), isEmpty);
       expect(reader.line, isA<NotHoardedLine>());
       expect(reader.entry, isNull);
       expect(reader.busy, isFalse);
@@ -433,7 +480,7 @@ void main() {
 
     test('has nothing kept of it after that: not the chapter read to its '
         'end, not the place in it', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       reader.laidOut();
       await reader.unhoard();
 
@@ -442,23 +489,23 @@ void main() {
         ..atEnd = true;
       await wait(20);
 
-      expect(await api!.lookup([idOf(longWay)]), isEmpty);
+      expect(await api!.lookup([idOf(longWayNow)]), isEmpty);
       expect(reader.line, isA<NotHoardedLine>());
     });
 
     test('can be hoarded again, from the chapter before this one', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       await reader.unhoard();
 
       await reader.hoardIt();
 
-      expect((await kept(longWay)).lastChapter, 3);
+      expect((await kept(longWayNow)).lastChapter, 3);
       expect((reader.line! as HoardedLine).entry.lastChapter, 3);
     });
 
     test('after a chapter was marked read, there is no marking left to '
         'undo', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       reader.laidOut();
       screen.atEnd = true;
       await wait(5);
@@ -467,13 +514,13 @@ void main() {
       await reader.unhoard();
       await reader.undo();
 
-      expect(await api!.lookup([idOf(longWay)]), isEmpty);
+      expect(await api!.lookup([idOf(longWayNow)]), isEmpty);
       expect(reader.line, isA<NotHoardedLine>());
     });
 
     test('that the server could not be asked to take out stays hoarded, '
         'and the line says what went wrong', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       server.unreachable = true;
 
       await reader.unhoard();
@@ -481,7 +528,7 @@ void main() {
       expect(reader.line, isA<FailedLine>());
       expect(reader.entry, isNotNull);
       server.unreachable = false;
-      expect((await kept(longWay)).lastChapter, 3);
+      expect((await kept(longWayNow)).lastChapter, 3);
     });
 
     test('is nothing to do for a fic that is not hoarded', () async {
@@ -499,46 +546,46 @@ void main() {
     test(
       'is told to the server once the page has rested two seconds',
       () async {
-        await read(longWay, 4);
+        await read(longWayNow, 4);
         await wait(1);
 
         screen.through = 0.3;
         await wait(1);
         screen.through = 0.4237;
         await wait(1);
-        expect((await kept(longWay)).place, isNull);
+        expect((await kept(longWayNow)).place, isNull);
         await wait(1);
-        expect((await kept(longWay)).place, isNull);
+        expect((await kept(longWayNow)).place, isNull);
 
         await wait(1);
 
-        final place = (await kept(longWay)).place!;
+        final place = (await kept(longWayNow)).place!;
         expect(place.chapter, 4);
         expect(place.fraction, 0.424);
-        expect((await kept(longWay)).lastChapter, 3);
+        expect((await kept(longWayNow)).lastChapter, 3);
       },
     );
 
     test('is not told again while it has barely changed', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       await wait(1);
       screen.through = 0.4;
       await wait(4);
-      final at = (await kept(longWay)).place!.at;
+      final at = (await kept(longWayNow)).place!.at;
 
       server.now = server.now.add(const Duration(minutes: 1));
       screen.through = 0.405;
       await wait(5);
 
-      expect((await kept(longWay)).place!.at, at);
-      expect((await kept(longWay)).place!.fraction, 0.4);
+      expect((await kept(longWayNow)).place!.at, at);
+      expect((await kept(longWayNow)).place!.fraction, 0.4);
     });
 
     test('is where the chapter opens next time, and the line offers its '
         'start', () async {
-      await api!.keepPlace(idOf(longWay), chapter: 4, fraction: 0.425);
+      await api!.keepPlace(idOf(longWayNow), chapter: 4, fraction: 0.425);
 
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       await wait(1);
 
       expect(screen.went, [0.425]);
@@ -553,8 +600,8 @@ void main() {
     });
 
     test('is not gone back to when the reader has already moved', () async {
-      await api!.keepPlace(idOf(longWay), chapter: 4, fraction: 0.425);
-      await read(longWay, 4);
+      await api!.keepPlace(idOf(longWayNow), chapter: 4, fraction: 0.425);
+      await read(longWayNow, 4);
       screen.through = 0.1;
 
       await wait(1);
@@ -564,28 +611,28 @@ void main() {
     });
 
     test('kept for another chapter is not this chapter’s', () async {
-      await api!.keepPlace(idOf(longWay), chapter: 5, fraction: 0.5);
+      await api!.keepPlace(idOf(longWayNow), chapter: 5, fraction: 0.5);
 
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       await wait(2);
 
       expect(screen.went, isEmpty);
     });
 
     test('is told at once when the reader leaves', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       await wait(1);
       screen.through = 0.25;
 
       reader.leaving();
       await pumpEventQueue();
 
-      expect((await kept(longWay)).place?.fraction, 0.25);
+      expect((await kept(longWayNow)).place?.fraction, 0.25);
     });
 
     test('that could not be told is told at the next rest, and the reader '
         'is not bothered with it', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       await wait(1);
       screen.through = 0.4;
       server.unreachable = true;
@@ -595,28 +642,28 @@ void main() {
       server.unreachable = false;
       await wait(1);
 
-      expect((await kept(longWay)).place?.fraction, 0.4);
+      expect((await kept(longWayNow)).place?.fraction, 0.4);
       expect(reader.line, isA<HoardedLine>());
     });
 
     test('is not kept in a chapter already read, nor once it is marked '
         'read', () async {
-      await read(longWay, 2);
+      await read(longWayNow, 2);
       await wait(1);
       screen.through = 0.5;
       await wait(4);
       reader.leaving();
       await pumpEventQueue();
-      expect((await kept(longWay)).place, isNull);
+      expect((await kept(longWayNow)).place, isNull);
 
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       screen.atEnd = true;
       await wait(5);
       screen.through = 0.5;
       await wait(4);
       reader.leaving();
       await pumpEventQueue();
-      expect((await kept(longWay)).place, isNull);
+      expect((await kept(longWayNow)).place, isNull);
     });
   });
 
@@ -624,27 +671,27 @@ void main() {
     test('the site’s own page shows where the reader would rather have '
         'it, and the chapter is read and kept from there', () async {
       settings.prefersReaderView = false;
-      await read(longWay, 4);
+      await read(longWayNow, 4);
 
       expect(reader.showsChapter, isFalse);
       expect(reader.canSwitch, isTrue);
       // What the drawn chapter says counts for nothing while it is hidden.
       screen.atEnd = true;
       await wait(6);
-      expect((await kept(longWay)).lastChapter, 3);
+      expect((await kept(longWayNow)).lastChapter, 3);
 
       site.scroll(through: 0.6);
       await wait(4);
-      expect((await kept(longWay)).place?.fraction, 0.6);
+      expect((await kept(longWayNow)).place?.fraction, 0.6);
 
       site.scroll(through: 1, atEnd: true);
       await wait(1);
-      expect((await kept(longWay)).lastChapter, 4);
+      expect((await kept(longWayNow)).lastChapter, 4);
     });
 
     test('switching keeps the choice for next time, and the reader’s '
         'place', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       await wait(1);
       screen.through = 0.5;
 
@@ -667,7 +714,7 @@ void main() {
 
     test('a whole fic on one page: the site’s page looked at and left, '
         'the chapter drawn is where it was left', () async {
-      await read(longWay, 7, whole: true);
+      await read(longWayNow, 7, whole: true);
       await wait(1);
       screen.through = 0.62;
 
@@ -687,9 +734,9 @@ void main() {
 
     test('a kept place is gone back to in the site’s page too', () async {
       settings.prefersReaderView = false;
-      await api!.keepPlace(idOf(longWay), chapter: 4, fraction: 0.3);
+      await api!.keepPlace(idOf(longWayNow), chapter: 4, fraction: 0.3);
 
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       await wait(1);
 
       expect(site.wentTo, 0.3);
@@ -699,7 +746,7 @@ void main() {
 
     test('a page with no chapter to be read out of it is shown as its '
         'site has it, and the choice of view is left alone', () async {
-      await read(longWay, 4, chapter: false);
+      await read(longWayNow, 4, chapter: false);
 
       expect(reader.showsChapter, isFalse);
       expect(reader.canSwitch, isFalse);
@@ -708,13 +755,13 @@ void main() {
 
       site.scroll(through: 1, atEnd: true);
       await wait(4);
-      expect((await kept(longWay)).lastChapter, 4);
+      expect((await kept(longWayNow)).lastChapter, 4);
     });
 
     test('a page that is no chapter, come to from a chapter, is shown as its '
         'site has it after two looks, and the next chapter is back in the '
         'reader view', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       // (A link in the chapter, to somewhere else on the site.)
       await reader.follow(_front);
       expect(reader.showsChapter, isTrue);
@@ -728,7 +775,7 @@ void main() {
       expect(reader.line, isNull);
       expect(settings.prefersReaderView, isTrue);
 
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       expect(reader.showsChapter, isTrue);
     });
 
@@ -749,15 +796,19 @@ void main() {
 
       // A fic opened from there is back in the reader view.
       site.slow = false;
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       expect(reader.showsChapter, isTrue);
     });
 
     test('a chapter still loading is waited for, and after eight seconds '
         'the reader is told it is, once, until it comes', () async {
-      final at = ao3Chapter(longWay, 4);
+      final at = ao3Chapter(longWayNow, 4);
       site
-        ..put(at, storyPage(longWay, here: 4), chapter: chapterOf(longWay, 4))
+        ..put(
+          at,
+          storyPage(longWayNow, here: 4),
+          chapter: chapterOf(longWayNow, 4),
+        )
         ..slow = true
         ..blank = true;
       await reader.open(at);
@@ -787,7 +838,7 @@ void main() {
 
     test('a page that is no chapter and still loading is waited for too, '
         'and shown as its site has it once it has come', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       site.slow = true;
       await reader.follow(_front);
 
@@ -804,7 +855,7 @@ void main() {
 
     test('a fic’s address that shows something else first says the site '
         'is asking for something', () async {
-      final at = ao3Chapter(longWay, 4);
+      final at = ao3Chapter(longWayNow, 4);
       site.put(at, const OtherPage(ofFic: true));
       await reader.open(at);
 
@@ -814,7 +865,11 @@ void main() {
       expect(reader.line, isA<SiteAsksLine>());
 
       // Answered: the same address is now the chapter.
-      site.put(at, storyPage(longWay, here: 4), chapter: chapterOf(longWay, 4));
+      site.put(
+        at,
+        storyPage(longWayNow, here: 4),
+        chapter: chapterOf(longWayNow, 4),
+      );
       await reader.open(at);
       await wait(1);
 
@@ -826,7 +881,7 @@ void main() {
         'too often: the site’s own page is shown, which says so, with '
         'nothing said over it (the site is not asking the reader for '
         'anything)', () async {
-      final at = ao3Chapter(longWay, 4);
+      final at = ao3Chapter(longWayNow, 4);
       site.put(at, const TooOften());
       await reader.open(at);
 
@@ -836,7 +891,11 @@ void main() {
       expect(reader.line, isNull);
 
       // Later, the same address is the chapter.
-      site.put(at, storyPage(longWay, here: 4), chapter: chapterOf(longWay, 4));
+      site.put(
+        at,
+        storyPage(longWayNow, here: 4),
+        chapter: chapterOf(longWayNow, 4),
+      );
       await reader.open(at);
       await wait(1);
 
@@ -846,7 +905,7 @@ void main() {
 
     test('a page that cannot be looked at yet changes nothing', () async {
       site.blank = true;
-      await reader.open(ao3Chapter(longWay, 4));
+      await reader.open(ao3Chapter(longWayNow, 4));
 
       await wait(5);
 
@@ -862,13 +921,13 @@ void main() {
 
     test('sends the reader on to it, and is not something to go back '
         'to', () async {
-      final chapter = ao3Chapter(longWay, 4);
+      final chapter = ao3Chapter(longWayNow, 4);
       site
         ..put(list, OtherPage(forward: chapter))
         ..put(
           chapter,
-          storyPage(longWay, here: 4),
-          chapter: chapterOf(longWay, 4),
+          storyPage(longWayNow, here: 4),
+          chapter: chapterOf(longWayNow, 4),
         );
       await reader.open(_front);
       await reader.open(list);
@@ -882,7 +941,7 @@ void main() {
 
     test('is waited on for eight seconds before the site’s page is '
         'shown instead', () async {
-      final chapter = ao3Chapter(longWay, 4);
+      final chapter = ao3Chapter(longWayNow, 4);
       site
         ..put(list, OtherPage(forward: chapter))
         ..put(chapter, const OtherPage(ofFic: true));
@@ -916,7 +975,7 @@ void main() {
 
     test('is told so on a fic’s page that cannot be told which fic it '
         'is, too', () async {
-      final at = ao3Chapter(longWay, 4);
+      final at = ao3Chapter(longWayNow, 4);
       site.put(
         at,
         const StoryPage(
@@ -927,7 +986,7 @@ void main() {
           atEnd: false,
           through: 0,
         ),
-        chapter: chapterOf(longWay, 4),
+        chapter: chapterOf(longWayNow, 4),
       );
       await reader.open(at);
       await wait(2);
@@ -937,7 +996,7 @@ void main() {
     });
 
     test('still reads, and is told nothing is kept', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       screen.atEnd = true;
 
       await wait(6);
@@ -945,11 +1004,11 @@ void main() {
       expect(reader.chapter, isNotNull);
       expect(reader.line, isA<SignInLine>());
       api = server.client(token: await store.read(StoreKey.token));
-      expect((await kept(longWay)).lastChapter, 3);
+      expect((await kept(longWayNow)).lastChapter, 3);
     });
 
     test('is asked about once they have signed in', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
 
       api = server.client(token: await store.read(StoreKey.token));
       await wait(1);
@@ -963,7 +1022,7 @@ void main() {
         'to sign in', () async {
       api = server.client(token: 'not-a-sign-in');
 
-      await read(longWay, 4);
+      await read(longWayNow, 4);
 
       expect(signedOut, 1);
       expect(reader.line, isA<SignInLine>());
@@ -972,7 +1031,7 @@ void main() {
     test('cannot be reached, the line says so, and asks again when '
         'told to', () async {
       server.unreachable = true;
-      await read(longWay, 4);
+      await read(longWayNow, 4);
 
       expect((reader.line! as FailedLine).failure, isA<Unreachable>());
       expect(reader.busy, isFalse);
@@ -990,7 +1049,7 @@ void main() {
 
     test('cannot be reached to mark a chapter, it is marked on trying '
         'again', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       server.unreachable = true;
       screen.atEnd = true;
       await wait(5);
@@ -1000,14 +1059,18 @@ void main() {
       reader.tryAgain();
       await wait(2);
 
-      expect((await kept(longWay)).lastChapter, 4);
+      expect((await kept(longWayNow)).lastChapter, 4);
       expect(reader.line, isA<MarkedLine>());
     });
 
     test('answers about a page the reader has left, the answer is '
         'dropped', () async {
-      final at = ao3Chapter(longWay, 4);
-      site.put(at, storyPage(longWay, here: 4), chapter: chapterOf(longWay, 4));
+      final at = ao3Chapter(longWayNow, 4);
+      site.put(
+        at,
+        storyPage(longWayNow, here: 4),
+        chapter: chapterOf(longWayNow, 4),
+      );
       await reader.open(at);
       server.holding = Completer();
       final looking = reader.look();
@@ -1027,7 +1090,7 @@ void main() {
   group('a page that lies', () {
     test('about which fic it is shows its chapter, and nothing is kept '
         'or asked', () async {
-      final at = ao3Chapter(longWay, 4);
+      final at = ao3Chapter(longWayNow, 4);
       // What the reading of a page makes of one whose words and address
       // disagree: a story of no fic.
       site.put(
@@ -1040,20 +1103,20 @@ void main() {
           atEnd: true,
           through: 0.5,
         ),
-        chapter: chapterOf(longWay, 4),
+        chapter: chapterOf(longWayNow, 4),
       );
       await reader.open(at);
-      final before = await kept(longWay);
+      final before = await kept(longWayNow);
 
       await wait(8);
 
       expect(reader.chapter, isNotNull);
       expect(reader.line, isNull);
-      expect(await kept(longWay), before);
+      expect(await kept(longWayNow), before);
     });
 
     test('cannot send the reader to a browser: only a touch can', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
 
       site.leaveFor(Uri.parse('https://example.org/win-a-prize'));
       expect(outside, isEmpty);
@@ -1066,7 +1129,7 @@ void main() {
     test('where the device says whether a link was pressed, that is what '
         'counts: a touch just before lets nothing out, and a pressed link '
         'needs none', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
 
       reader.touched();
       site.leaveFor(
@@ -1090,7 +1153,7 @@ void main() {
     });
 
     test('says when the page is gone for good, once', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       var said = 0;
       reader.addListener(() => said++);
       expect(reader.died, isFalse);
@@ -1105,7 +1168,7 @@ void main() {
 
     test('a touch is good for one outside link, for six seconds, and '
         'never for an app link', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       reader.touched();
       site
         ..leaveFor(Uri.parse('mailto:writer@example.org'))
@@ -1124,7 +1187,7 @@ void main() {
 
   group('links in the chapter', () {
     test('to the fic’s site open in the reader', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       final link = Uri.parse('https://archiveofourown.org/works/777');
 
       await reader.follow(link);
@@ -1135,7 +1198,7 @@ void main() {
 
     test('to anywhere else open outside the app, and nothing that is '
         'not a web page opens at all', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       final at = site.showing;
 
       await reader.follow(Uri.parse('https://example.org/art'));
@@ -1150,19 +1213,19 @@ void main() {
     });
 
     test('the next and the previous chapter open in the reader', () async {
-      await read(longWay, 4);
+      await read(longWayNow, 4);
 
       await reader.next();
-      expect(site.showing, ao3Chapter(longWay, 5));
+      expect(site.showing, ao3Chapter(longWayNow, 5));
 
-      await read(longWay, 4);
+      await read(longWayNow, 4);
       await reader.previous();
-      expect(site.showing, ao3Chapter(longWay, 3));
+      expect(site.showing, ao3Chapter(longWayNow, 3));
     });
 
     test('going back goes back a page, until there is none', () async {
       await reader.open(_front);
-      await read(longWay, 4);
+      await read(longWayNow, 4);
 
       expect(await reader.back(), isTrue);
       expect(site.showing, _front);
@@ -1178,7 +1241,13 @@ void main() {
   });
 
   group('a list of fics', () {
-    final listed = [longWay, studyInRain, oldRoads, elsewhere, barricadeDays];
+    final listed = [
+      longWayNow,
+      studyInRain,
+      oldRoads,
+      elsewhere,
+      barricadeDays,
+    ];
     final second = Uri.parse(
       'https://archiveofourown.org/works/search?page=2&q=rain',
     );
@@ -1207,7 +1276,7 @@ void main() {
       // (A page can fill in after it has loaded.)
       site.put(
         _search,
-        ListingPage(site: 'ao3', fics: [Listed(idOf(longWay), longWay)]),
+        ListingPage(site: 'ao3', fics: [Listed(idOf(longWayNow), longWayNow)]),
       );
       await wait(2);
 
@@ -1249,7 +1318,7 @@ void main() {
     test('of hundreds is asked about in pieces the server takes', () async {
       await list(
         fics: [
-          longWay,
+          longWayNow,
           for (var at = 0; at < 449; at++)
             fic(id: '${50000 + at}', title: 'Fic $at'),
         ],
@@ -1269,8 +1338,8 @@ void main() {
       await wait(1);
 
       expect((await kept(studyInRain)).status, Shelf.toRead);
-      expect((await kept(longWay)).status, Shelf.reading);
-      expect((await kept(longWay)).lastChapter, 3);
+      expect((await kept(longWayNow)).status, Shelf.reading);
+      expect((await kept(longWayNow)).lastChapter, 3);
       expect(site.marks!.keys, contains(studyInRain['siteWorkId']));
       expect((reader.line! as ListingLine).hoarded, 3);
     });
@@ -1309,7 +1378,7 @@ void main() {
       expect((await kept(studyInRain)).status, Shelf.waiting);
       expect((await kept(elsewhere)).status, Shelf.waiting);
       expect((await kept(barricadeDays)).status, Shelf.waiting);
-      expect((await kept(longWay)).status, Shelf.reading);
+      expect((await kept(longWayNow)).status, Shelf.reading);
       final line = reader.line! as ListingLine;
       expect(line.hoarded, 5);
       expect(reader.unhoarded, 0);
@@ -1359,7 +1428,7 @@ void main() {
 
     /// Three pages: on the first a fic of the hoard (being read) and two
     /// that are not hoarded, then two on each page.
-    final first = [longWay, read(1, 1), read(1, 2)];
+    final first = [longWayNow, read(1, 1), read(1, 2)];
     final second = [read(2, 1), read(2, 2)];
     final third = [read(3, 1), read(3, 2)];
 
@@ -1443,7 +1512,7 @@ void main() {
       expect(reader.goesOn, isFalse);
       expect(await shelfOf(first[1]), Shelf.waiting);
       expect(await shelfOf(first[2]), Shelf.waiting);
-      expect((await kept(longWay)).status, Shelf.reading);
+      expect((await kept(longWayNow)).status, Shelf.reading);
       expect(site.showing, at(1));
       expect(waiting(), [Reader.turnGap]);
       await wait(3);
@@ -1616,13 +1685,13 @@ void main() {
         'back to says only what is on it', () async {
       await open();
       await reader.hoardAll(Shelf.waiting, everyPage: true);
-      final chapter = ao3Chapter(longWay, 4);
+      final chapter = ao3Chapter(longWayNow, 4);
       // (Its title in the site's own page, pressed.)
       site
         ..put(
           chapter,
-          storyPage(longWay, here: 4),
-          chapter: chapterOf(longWay, 4),
+          storyPage(longWayNow, here: 4),
+          chapter: chapterOf(longWayNow, 4),
         )
         ..leaveFor(chapter);
       expect(waiting(), isEmpty);
@@ -1812,8 +1881,12 @@ void main() {
   });
 
   test('nothing is said to a screen that has gone', () async {
-    final at = ao3Chapter(longWay, 4);
-    site.put(at, storyPage(longWay, here: 4), chapter: chapterOf(longWay, 4));
+    final at = ao3Chapter(longWayNow, 4);
+    site.put(
+      at,
+      storyPage(longWayNow, here: 4),
+      chapter: chapterOf(longWayNow, 4),
+    );
     final gone = Reader(
       site: site,
       screen: screen,

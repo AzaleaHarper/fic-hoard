@@ -136,6 +136,20 @@ waits by the clock show that something does *not* happen (a chapter is not
 marked read before its end is reached), and are marked as such where they
 stand.
 
+## What the invented pages say
+
+An invented page of a fic says what the invented hoard has heard of that
+fic: as many chapters out, the same date. Where the two differ, what a
+screen says depends on which of them it asked, and a test passes or fails
+by that and not by what it is about. So the app's stand-in server notes
+every report of a page older than what it holds, and each of the app's
+tests ends by failing if one came that the test had not said it meant
+(`apps/app/test/flutter_test_config.dart`; a test about an old copy says so
+with `oldCopiesMeant`). The fic the tests on a phone read is held to the
+same: the test environment's own tests read its invented page with the
+project's reader of Archive of Our Own pages and compare the chapters it
+gives with the hoard's (`tests/env/env.test.ts`).
+
 ## Would the tests notice?
 
 A test that passes says little until it is known to fail when the code is

@@ -42,8 +42,8 @@ void main() {
     page = ao3Chapter(longWay, 4);
     phone.site.put(
       page,
-      storyPage(longWay, here: 4),
-      chapter: chapterOf(longWay, 4),
+      storyPage(longWayNow, here: 4),
+      chapter: chapterOf(longWayNow, 4),
     );
   });
 

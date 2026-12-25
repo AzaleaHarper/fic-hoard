@@ -1658,6 +1658,7 @@ void _contract(HoardApi Function() connect) {
     });
 
     test('an older copy of its page does not undo a newer one', () async {
+      FakeHoard.meanOldCopies();
       await api.hoard(id);
       await api.observe([fic(chapters: 7, updatedAt: '2026-03-20')]);
 

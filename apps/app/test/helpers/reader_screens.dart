@@ -218,7 +218,7 @@ Future<void> showReader(
       version: webView,
     );
   }
-  final fic = hoarded ? longWay : studyInRain;
+  final fic = hoarded ? longWayNow : studyInRain;
   final Uri page;
   if (history) {
     // A list its reader keeps on the site, three pages long.
@@ -235,7 +235,7 @@ Future<void> showReader(
         site: 'ao3',
         fics: [
           for (final fic in [
-            longWay,
+            longWayNow,
             studyInRain,
             oldRoads,
             elsewhere,

@@ -31,7 +31,9 @@ class FakeHoard {
     this.admins = const {},
     this.invitesPerUser = 0,
     DateTime? now,
-  }) : now = now ?? DateTime.utc(2026, 6, 15, 12);
+  }) : now = now ?? DateTime.utc(2026, 6, 15, 12) {
+    _everyHoard.add(this);
+  }
 
   /// How this server lets people in. Whoever runs one can change it.
   Signup signup;
@@ -70,6 +72,49 @@ class FakeHoard {
   /// Every search of the catalogue this server worked out an answer to,
   /// in the order they came: the words and filters of each, as one line.
   final searches = <String>[];
+
+  /// The fics of which a report older than what is held came in (a site's
+  /// cached copy, which says nothing; see [observe]) without the test
+  /// having said it means one, one line for each.
+  ///
+  /// A made-up page that is behind its made-up hoard without the test
+  /// meaning it is found by these: the page says five chapters are out,
+  /// the hoard has heard of seven, and what the screen then says depends
+  /// on which of the two it asked. Every test ends with none of them
+  /// ([noOldCopiesUnmeant]).
+  final oldCopies = <String>[];
+
+  /// Set by a test (or by what stocks its hoard) while a report older
+  /// than what the hoard holds is what it means to make.
+  bool oldCopiesMeant = false;
+
+  /// The same, said by a test that reaches its hoard only through what it
+  /// is asked with: of every stand-in made in the test.
+  static void meanOldCopies() {
+    for (final hoard in _everyHoard) {
+      hoard.oldCopiesMeant = true;
+    }
+  }
+
+  static final _everyHoard = <FakeHoard>[];
+
+  /// Fails the test that is ending if a page older than what its hoard
+  /// held was reported in it, and the test had not said it meant one. Run
+  /// after every test (`test/flutter_test_config.dart`).
+  static void noOldCopiesUnmeant() {
+    final unmeant = {for (final hoard in _everyHoard) ...hoard.oldCopies};
+    _everyHoard.clear();
+    if (unmeant.isEmpty) return;
+    throw StateError(
+      'A made-up page says less than its made-up hoard holds: '
+      '${unmeant.join('; ')}. '
+      'The hoard takes such a page for a cached copy and what it says for '
+      'nothing, so the screen can say one number and the page another. '
+      'Build the page from the fic as the hoard last heard of it (for The '
+      'Long Way Round: longWayNow), or, in a test that is about an old '
+      'copy, set oldCopiesMeant on its hoard before the page is read.',
+    );
+  }
 
   final _users = <String, _User>{};
   final _tokens = <String, _Token>{};
@@ -185,7 +230,14 @@ class FakeHoard {
     final before = held['updatedAt'] as String?;
     final after = meta['updatedAt'] as String?;
     // A page older than what is held (a site's cached copy) says nothing.
-    if (before != null && after != null && after.compareTo(before) < 0) return;
+    if (before != null && after != null && after.compareTo(before) < 0) {
+      if (oldCopiesMeant) return;
+      oldCopies.add(
+        '${meta['title'] ?? key} (the page: ${meta['chaptersPosted']} '
+        'chapters, of $after; the hoard: ${known.posted}, of $before)',
+      );
+      return;
+    }
     final first = known.observedAt == null;
     final was = (known.posted, held['words'], known.complete);
     // What a report leaves out is kept as it was.

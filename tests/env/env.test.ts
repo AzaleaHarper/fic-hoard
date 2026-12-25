@@ -168,6 +168,22 @@ test('the invented lists a reader keeps on Archive of Our Own are lists as the s
   }
 });
 
+test('the fic in the hoard and its invented page give one number of chapters: what the app says of the fic does not depend on which of the two it asked', async () => {
+  const sites = await startSites();
+  try {
+    const answer = await fetch(`${sites.origins['archiveofourown.org']}/works/${sampleFic.siteWorkId}/chapters/333`);
+    const { document } = parseHTML(await answer.text());
+    const page = ao3.parseWorkPage(document, `https://archiveofourown.org/works/${sampleFic.siteWorkId}/chapters/333`);
+    assert.ok(page, 'the invented page is a fic\'s');
+    assert.deepEqual(
+      { posted: page.work.chaptersPosted, planned: page.work.chaptersPlanned ?? null, complete: page.work.complete },
+      { posted: sampleFic.chaptersPosted, planned: sampleFic.chaptersPlanned, complete: sampleFic.complete },
+    );
+  } finally {
+    await sites.close();
+  }
+});
+
 test('the fic the invented pages are of can be put in the hoard, two chapters read', async () => {
   const hoard = await startHoard();
   try {

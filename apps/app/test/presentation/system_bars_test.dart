@@ -100,8 +100,8 @@ void main() {
     final at = ao3Chapter(longWay, 4);
     phone.site.put(
       at,
-      storyPage(longWay, here: 4),
-      chapter: chapterOf(longWay, 4),
+      storyPage(longWayNow, here: 4),
+      chapter: chapterOf(longWayNow, 4),
     );
 
     await pumpApp(
@@ -163,8 +163,8 @@ void main() {
     final at = ao3Chapter(longWay, 4);
     phone.site.put(
       at,
-      storyPage(longWay, here: 4),
-      chapter: chapterOf(longWay, 4, paragraphs: 40),
+      storyPage(longWayNow, here: 4),
+      chapter: chapterOf(longWayNow, 4, paragraphs: 40),
     );
 
     await pumpApp(

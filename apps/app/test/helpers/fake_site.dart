@@ -463,7 +463,7 @@ void putHistory(FakeSite site, {int pages = 3, Set<int> without = const {}}) {
         site: 'ao3',
         fics: [
           for (final fic in [
-            if (page == 1) longWay,
+            if (page == 1) longWayNow,
             historyFic(page, 1),
             historyFic(page, 2),
           ])

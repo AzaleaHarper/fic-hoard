@@ -494,7 +494,7 @@ void main() {
         'their own hoard stays as it was', (tester) async {
       // (Someone with the same fic in their hoard, at its start.)
       final other = hoard.client(token: hoard.join('someone-else'));
-      await other.observe([longWay]);
+      await other.observe([longWayNow]);
       await other.hoard(idOf(longWay));
       await readAwayThenSignedOut(tester);
 

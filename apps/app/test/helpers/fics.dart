@@ -46,8 +46,18 @@ WorkId idOf(Map<String, dynamic> fic) => WorkId(
   siteWorkId: fic['siteWorkId'] as String,
 );
 
-/// Being read, and two chapters have been posted since.
+/// Being read: as it was when it was hoarded, five chapters out. Two have
+/// been posted since ([longWayNow]).
 final Map<String, dynamic> longWay = fic();
+
+/// [longWay] as its site has it today, seven chapters out: what the hoard
+/// of [stockedPhone] last heard of it, and so what a page of it opened
+/// there says.
+final Map<String, dynamic> longWayNow = fic(
+  chapters: 7,
+  words: 55900,
+  updatedAt: '2026-06-12',
+);
 
 /// Complete, and finished two days ago.
 final Map<String, dynamic> threeRooms = fic(
@@ -102,7 +112,12 @@ Future<MemoryStore> stockedPhone(FakeHoard hoard) async {
   final api = hoard.client(token: token);
   final today = hoard.now;
   hoard.now = today.subtract(const Duration(days: 20));
+  // (A second phone stocked from one hoard tells it again what it heard
+  // first: older than what it holds by then, and meant.)
+  final meant = hoard.oldCopiesMeant;
+  hoard.oldCopiesMeant = true;
   await api.observe([longWay, threeRooms, paperBoats, oldRoads]);
+  hoard.oldCopiesMeant = meant;
   await api.hoard(unopened);
   await api.progress(idOf(oldRoads), chapter: 6);
   await api.move(idOf(oldRoads), Shelf.dropped);
@@ -112,7 +127,7 @@ Future<MemoryStore> stockedPhone(FakeHoard hoard) async {
   await api.progress(idOf(longWay), chapter: 3);
   hoard.now = today.subtract(const Duration(days: 2));
   await api.progress(idOf(threeRooms), chapter: 3);
-  await api.observe([fic(chapters: 7, words: 55900, updatedAt: '2026-06-12')]);
+  await api.observe([longWayNow]);
   hoard.now = today;
   api.close();
   return MemoryStore({StoreKey.server: phoneServer, StoreKey.token: token});
