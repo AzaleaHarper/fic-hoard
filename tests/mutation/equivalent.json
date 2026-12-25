@@ -61,5 +61,75 @@
     "mutator": "StringLiteral",
     "replacement": "\"\"",
     "why": "Both strings on this line. momentsIn(''): every moment in the post, and only the first is taken: the header's, written before the post's text and its 'Last edited' note (so on every post of SpaceBattles' and Sufficient Velocity's reader pages, 20 measured 12-11). closest(''): matches nothing in the tests' DOM (linkedom): the filter left out, the entry above. (In a browser it throws.)"
+  },
+  {
+    "file": "packages/core/src/safe-html.ts",
+    "line": "const VOID = new Set(['br', 'hr', 'img']);",
+    "mutator": "StringLiteral",
+    "replacement": "\"\"",
+    "why": "A picture is answered a few lines above where this list is asked, in the same function: 'img' is never looked up in it."
+  },
+  {
+    "file": "packages/core/src/safe-html.ts",
+    "line": "} catch {",
+    "mutator": "BlockStatement",
+    "replacement": "{}",
+    "why": "Without the block the function answers undefined where it answered null, and every caller only asks whether there is an address."
+  },
+  {
+    "file": "packages/core/src/safe-html.ts",
+    "line": "const v = value.trim().toLowerCase();",
+    "mutator": "MethodExpression",
+    "replacement": "value",
+    "why": "Its one caller hands the value over trimmed already (the line that takes '!important' off it)."
+  },
+  {
+    "file": "packages/core/src/safe-html.ts",
+    "line": "const v = (value ?? '').trim();",
+    "mutator": "StringLiteral",
+    "replacement": "\"Stryker was here!\"",
+    "why": "What stands in for a colour nobody gave: any words that are no colour do what no words do, and these are no colour."
+  },
+  {
+    "file": "packages/core/src/safe-html.ts",
+    "line": "const said = /^([+-]?)(\\d)$/.exec((el.getAttribute('size') ?? '').trim());",
+    "mutator": "StringLiteral",
+    "replacement": "\"Stryker was here!\"",
+    "why": "What stands in for a size nobody gave: these words are no size either."
+  },
+  {
+    "file": "packages/core/src/safe-html.ts",
+    "line": "for (const decl of (el.getAttribute('style') ?? '').split(';')) {",
+    "mutator": "StringLiteral",
+    "replacement": "\"Stryker was here!\"",
+    "why": "What stands in for a style nobody gave: these words have no colon in them, so nothing is read from them."
+  },
+  {
+    "file": "packages/core/src/safe-html.ts",
+    "line": "if (at < 0) continue;",
+    "mutator": "EqualityOperator",
+    "replacement": "at <= 0",
+    "why": "Differs only for a part of a style that begins with its colon: it names nothing, and nothing is kept of it either way."
+  },
+  {
+    "file": "packages/core/src/safe-html.ts",
+    "line": "const said = (el.getAttribute('align') ?? /text-align\\s*:\\s*([a-z]+)/i.exec(el.getAttribute('style') ?? '')?.[1] ?? '').toLowerCase();",
+    "mutator": "StringLiteral",
+    "replacement": "\"Stryker was here!\"",
+    "why": "Both strings on this line. The first stands in for a style nobody gave, and these words say nothing of text-align; the second for no alignment at all, and these words are none of the three that are kept."
+  },
+  {
+    "file": "packages/core/src/safe-html.ts",
+    "line": "if (node.nodeType === 3) return escapeText(node.textContent ?? '');",
+    "mutator": "StringLiteral",
+    "replacement": "\"Stryker was here!\"",
+    "why": "A text node always has text: what stands in for none is never used."
+  },
+  {
+    "file": "packages/core/src/safe-html.ts",
+    "line": "const dir = /^(rtl|ltr|auto)$/i.exec(el.getAttribute('dir') ?? '')?.[0].toLowerCase();",
+    "mutator": "StringLiteral",
+    "replacement": "\"Stryker was here!\"",
+    "why": "What stands in for a direction nobody gave: these words are none of the three."
   }
 ]
