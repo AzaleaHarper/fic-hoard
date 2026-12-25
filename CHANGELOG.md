@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- **Compact cards in the hoard.** About four fics fit on a phone's screen
+  where two and a half did. A card has the fic's title, who wrote it and
+  its fandoms on one line, its shelf, how it stands, how far you are and
+  the button to read on. The summary and the tags are under More, the
+  summary first. Home shows the same card; Discover's cards keep the
+  summary and the tags, where they help to choose.
+- **A fic that arrives while you are part-way down your hoard waits.**
+  Hoarded on another device, it used to push every card down one place.
+  Now the list stays as it is, and a line at the top says "1 new fic:"
+  with "Show", which brings it in. At the top of the list it is simply
+  there, as before.
+- **Browse: one line for the sites.** After a search of the sites, one
+  line says how many fics came and how many sites had trouble or were not
+  asked ("120 fics · 3 sites had trouble"). Press it for each site's own
+  line and its buttons, which stood over every list before.
+
 ## 0.21.1
 
 The days Sufficient Velocity gives a story, and a server that keeps its
