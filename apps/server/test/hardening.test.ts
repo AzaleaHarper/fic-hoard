@@ -32,7 +32,7 @@ function setup(opts: { signup?: SignupMode; admins?: string[]; invitesPerUser?: 
     return { status: res.status, body: text ? JSON.parse(text) : undefined };
   };
   const signUp = async (username = 'reader', invite?: string) => (await call('POST', '/v1/accounts', { username, password: PW, invite })).body.token as string;
-  return { app, call, signUp, db, advance: (ms: number) => { t += ms; } };
+  return { app, call, signUp, db, advance: (ms: number) => { t += ms; }, now: () => new Date(t).toISOString() };
 }
 
 const AO3 = { site: 'ao3', siteWorkId: '1234' };
@@ -119,6 +119,135 @@ test('sign-in: guesses are counted per address across accounts, and per account 
   assert.equal(last, 429, 'one address, many usernames');
   for (let i = 0; i < 65; i++) last = (await s.call('POST', '/v1/sessions', { username: 'reader', password: 'wrong wrong wrong' }, undefined, `10.1.${i}.1`)).status;
   assert.equal(last, 429, 'many addresses, one username');
+});
+
+test('rate limits: whether a key has used its attempts up is asked without counting one', () => {
+  const l = new RateLimiter(3, 60_000);
+  assert.equal(l.spent('k', 0), false, 'nothing counted yet');
+  l.hit('k', 0);
+  l.hit('k', 1);
+  for (let i = 0; i < 5; i++) assert.equal(l.spent('k', 2), false, 'two of three, however often it is asked');
+  l.hit('k', 2);
+  assert.equal(l.spent('k', 3), true, 'three of three: one more would be refused');
+  assert.equal(l.spent('other', 3), false, 'each key by itself');
+  assert.throws(() => l.hit('k', 3), /Too many/);
+  assert.equal(l.spent('k', 59_999), true, 'to the end of its time');
+  assert.equal(l.spent('k', 60_000), false, 'and no longer');
+  const said = l.refusal();
+  assert.deepEqual([said.status, said.code, said.message], [429, 'rate_limited', 'Too many attempts. Try again later.']);
+});
+
+test('sign-in: wrong passwords sent under a name do not keep its owner out of a place they signed in from', async () => {
+  const s = setup();
+  const HOME = '203.0.113.7';
+  const signIn = async (from: string, password = PW) => (await s.call('POST', '/v1/sessions', { username: 'reader', password }, undefined, from)).status;
+  await s.signUp('reader');
+  assert.equal(await signIn(HOME), 201, 'the owner at home, before anything');
+  // Seventy wrong passwords under the owner's name, ten from each of seven addresses: no address
+  // may try a name more often, and a name has sixty tries in a quarter of an hour.
+  const answers: number[] = [];
+  for (let i = 0; i < 70; i++) answers.push(await signIn(`198.51.100.${1 + (i % 7)}`, 'wrong wrong wrong'));
+  assert.deepEqual([answers.filter((a) => a === 401).length, answers.filter((a) => a === 429).length], [59, 11], 'the name\'s tries are used up (the owner\'s own was the first of the sixty)');
+  assert.equal(await signIn(HOME), 201, 'the owner with the right password, where they signed in before');
+  // What still holds.
+  assert.equal(await signIn('192.0.2.200'), 429, 'the right password from a place never signed in from is refused unlooked at, as every try there is');
+  assert.equal(await signIn(HOME, 'wrong wrong wrong'), 401, 'at home a wrong password is looked at, and is wrong');
+  for (let i = 0; i < 7; i++) assert.equal(await signIn(HOME, 'wrong wrong wrong'), 401, `home's try ${4 + i} of ten at this name`);
+  assert.equal(await signIn(HOME), 429, 'an address has ten tries at a name, the owner\'s own too');
+  s.advance(15 * 60_000);
+  assert.equal(await signIn('192.0.2.200'), 201, 'a quarter of an hour on, the name can be tried from anywhere again');
+});
+
+test('sign-in: a name that is nobody\'s is refused like any other once its allowance is used up', async () => {
+  const s = setup();
+  const tryFrom = (from: string) => s.call('POST', '/v1/sessions', { username: 'nobody-at-all', password: 'wrong wrong wrong' }, undefined, from);
+  // Sixty tries under a name nobody has, ten from each of six addresses: the name's allowance.
+  const answers: number[] = [];
+  for (let i = 0; i < 60; i++) answers.push((await tryFrom(`198.51.100.${1 + (i % 6)}`)).status);
+  assert.deepEqual(answers, Array<number>(60).fill(401));
+  // The next one, from an address that has tried nothing yet, is refused as a try at someone's
+  // name would be: the server does not trip over there being no one whose places to look up.
+  const said = await tryFrom('198.51.100.7');
+  assert.deepEqual([said.status, said.body.error.code], [429, 'rate_limited']);
+});
+
+test('sign-in: what is kept of a place is a scrambled note, for 30 days, and it goes with the account', async () => {
+  const { PLACE_DAYS, signedInFrom } = await import('../src/places.ts');
+  const s = setup();
+  const MADE_AT = '10.0.0.1'; // where the tests' accounts are made
+  const HOME = '203.0.113.7';
+  const idOf = (name: string) => (s.db.prepare('SELECT id FROM users WHERE username = ?').get(name) as { id: number }).id;
+  const places = (name: string) => s.db.prepare('SELECT note, at FROM sign_in_places WHERE user_id = ? ORDER BY at, note').all(idOf(name)) as { note: string; at: string }[];
+  const signIn = async (name: string, from: string, password = PW) => (await s.call('POST', '/v1/sessions', { username: name, password }, undefined, from)).body;
+  const everything = () =>
+    JSON.stringify((s.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((t) => s.db.prepare(`SELECT * FROM ${t.name}`).all()));
+
+  const t = await s.signUp('reader');
+  const made = s.now();
+  assert.deepEqual(places('reader').map((p) => p.at), [made], 'a new account is signed in where it was made: its first place');
+  await signIn('reader', HOME, 'wrong wrong wrong');
+  assert.equal(places('reader').length, 1, 'a wrong password keeps nothing');
+  await signIn('reader', '', PW);
+  assert.equal(places('reader').length, 1, 'a sign-in whose address is not known keeps nothing');
+  s.advance(DAY);
+  assert.match((await signIn('reader', HOME)).token, /^fh_/);
+  s.advance(DAY);
+  await signIn('reader', HOME);
+  const later = s.now();
+  assert.deepEqual(places('reader').map((p) => p.at), [made, later], 'signed in from again, a place is the same note, known from then');
+
+  // No address is kept, only the notes: and one address is another note for another person.
+  const all = everything();
+  assert.ok(all.includes('reader'), 'everything kept is looked through');
+  for (const address of [MADE_AT, HOME]) assert.equal(all.includes(address), false, `${address} is nowhere in the database`);
+  assert.equal((await s.call('POST', '/v1/accounts', { username: 'other', password: PW }, undefined, HOME)).status, 201);
+  const [theirs] = places('other');
+  assert.ok(theirs && theirs.note.length >= 40, 'a note of some length');
+  assert.equal(places('reader').some((p) => p.note === theirs!.note), false, 'the same address is not the same note for someone else');
+
+  // "Download my data" says when, and not the note.
+  const exported = (await s.call('GET', '/v1/account/export', undefined, t)).body;
+  assert.deepEqual(exported.signedInFrom, [{ at: made }, { at: later }]);
+  for (const p of places('reader')) assert.equal(JSON.stringify(exported).includes(p.note), false, 'the note itself is not handed out');
+
+  // Known for PLACE_DAYS days from the last sign-in there, to the moment.
+  const reader = idOf('reader');
+  assert.equal(PLACE_DAYS, 30);
+  assert.equal(await signedInFrom(s.db, reader, HOME, s.now()), true);
+  assert.equal(await signedInFrom(s.db, reader, MADE_AT, s.now()), true, 'and where the account was made: the first note a server makes is found again like every later one');
+  assert.equal(await signedInFrom(s.db, reader, '198.51.100.9', s.now()), false, 'somewhere else');
+  assert.equal(await signedInFrom(s.db, idOf('other'), MADE_AT, s.now()), false, 'someone else\'s place');
+  assert.equal(await signedInFrom(s.db, undefined, HOME, s.now()), false, 'a name that is nobody\'s has no place');
+  assert.equal(await signedInFrom(s.db, reader, '', s.now()), false, 'no address is no place');
+  s.advance(DAY);
+  await signIn('other', HOME);
+  const theirsAt = s.now();
+  assert.deepEqual(places('other').map((p) => p.at), [theirsAt], 'the place their account was made at, signed in from a day later');
+  s.advance((PLACE_DAYS - 1) * DAY);
+  assert.equal(await signedInFrom(s.db, reader, HOME, s.now()), true, 'thirty days on, to the moment');
+  assert.equal(await signedInFrom(s.db, reader, MADE_AT, s.now()), false, 'the place the account was made at is two days older');
+  s.advance(1);
+  assert.equal(await signedInFrom(s.db, reader, HOME, s.now()), false, 'and a moment later no longer');
+  assert.equal(places('reader').length, 2, 'not known from that moment: the notes themselves go when the server next looks');
+  assert.equal((await s.call('GET', '/v1/health')).status, 200);
+  assert.deepEqual([places('reader'), places('other').map((p) => p.at)], [[], [theirsAt]], 'looked for as the server is used, at most hourly: what is older than thirty days is gone, and nothing younger');
+
+  // With the account.
+  await signIn('reader', HOME);
+  assert.equal(places('reader').length, 1);
+  assert.equal((await s.call('DELETE', '/v1/account', { password: PW }, t)).status, 204);
+  assert.equal((s.db.prepare('SELECT COUNT(*) AS n FROM sign_in_places WHERE user_id = ?').get(reader) as { n: number }).n, 0, 'deleting the account removes its places');
+  assert.equal(places('other').length, 1, 'and nobody else\'s');
+});
+
+test('sign-in: the days a place stays known are what the documents say', async () => {
+  const { PLACE_DAYS } = await import('../src/places.ts');
+  const read = (file: string) => readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(read('docs/API.md').includes(`a place its owner signed in from in the last ${PLACE_DAYS} days`), 'docs/API.md, on signing in');
+  const how = read('docs/HOW-IT-WORKS.md');
+  assert.ok(how.includes(`the last sign-in there, for ${PLACE_DAYS} days after it`), 'docs/HOW-IT-WORKS.md, what is stored about a person');
+  assert.ok(how.includes(`is kept for ${PLACE_DAYS} days only`), 'docs/HOW-IT-WORKS.md, on network addresses');
+  // (The app's privacy page says the days too: its own test reads them here, apps/app/test/presentation/privacy_test.dart.)
 });
 
 test('a device token works in the hoard and nowhere else; a session can do the rest', async () => {

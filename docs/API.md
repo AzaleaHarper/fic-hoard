@@ -18,7 +18,13 @@ e-reader or another tool. There is no second, private interface.
   `401 unauthorized` means the token is not (or no longer) good; a wrong
   password given to confirm something is `401 bad_credentials`, and the
   token is as good as it was. `429` means too many tries: wait and try
-  again. Besides the limits on signing in and up, each account may make
+  again. Signing in is limited for each address, for each address at one
+  name, and for each name whoever tries. When a name's tries are used up,
+  a try from a place its owner signed in from in the last 30 days is still
+  looked at, within what that address may try: wrong passwords sent under
+  a name do not keep its owner out. From anywhere else a try is refused
+  until the name can be tried again, the right password too. Besides the
+  limits on signing in and up, each account may make
   240 writes a minute (adding, progress, places, steering, imports,
   observations) and 60 searches or recommendation pages a minute. A
   request body over 256 KB is refused with `413`.

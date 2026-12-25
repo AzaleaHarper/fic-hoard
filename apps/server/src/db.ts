@@ -217,6 +217,23 @@ export const MIGRATIONS: string[] = [
     PRIMARY KEY (source, list)
   ) WITHOUT ROWID;
   `,
+  `
+  -- The places a person has signed in from, each kept for some days from the last time they did
+  -- (src/places.ts says how many, and forgets them): wrong passwords sent under their name from
+  -- elsewhere then cannot keep them out of a place they are known at. A place is the network
+  -- address a sign-in came from, and what is kept of it is a note that says whether an address
+  -- is that one, not which it is: the address scrambled as a password is, with whose place it is
+  -- and with a value this server made for itself (app_state, place_salt). The address itself is
+  -- not kept.
+  --   note:  the scrambled address
+  --   at:    when the person last signed in from it
+  CREATE TABLE sign_in_places (
+    user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    note     TEXT NOT NULL,
+    at       TEXT NOT NULL,
+    PRIMARY KEY (user_id, note)
+  ) WITHOUT ROWID;
+  `,
 ];
 
 /** The days a copy kept before a change of layout stays: time to find out whether the new release is to be kept. */

@@ -367,14 +367,26 @@ posted on two sites.
 - What they have said to steer suggestions, and their never-suggest tags.
 - Their sign-ins and device tokens: each one's name, when it was made and
   when it was last used. A sign-in unused for 90 days is removed.
+- The places they signed in from, each as a scrambled note and the time of
+  the last sign-in there, for 30 days after it. A note is made from the
+  network address a sign-in came from (or the account was made from),
+  scrambled as a password is, with a value only this server has, and it is
+  a different note for each person. It answers one question, whether a
+  later sign-in comes from the same address, and is used for nothing else:
+  when someone has used up a name's tries with wrong passwords, its owner
+  still gets in from the places they use. The address itself is not kept.
 - Who invited them, and whether the account is suspended.
 
 Never stored on the server: fic text (a fic downloaded for offline
 reading is kept on the reader's phone alone), passwords or cookies for
 any fic site, or what
-they browse outside the pages of supported fic sites. Fic Hoard does not
-store network addresses; the web server in front of it may keep its own
-logs, which is up to whoever runs it.
+they browse outside the pages of supported fic sites. Fic Hoard uses a
+network address to limit sign-in attempts and keeps none as it is, only
+the scrambled notes above. A note cannot be turned back into its address,
+but there are only so many addresses: whoever held the database could try
+them one after another, which is why a note is as slow to make as a
+password's and is kept for 30 days only. The web server in front of Fic
+Hoard may keep its own logs, which is up to whoever runs it.
 
 A reader can download everything held about them and delete their account.
 Deleting removes all of the above. Catalogue entries are about fics, not

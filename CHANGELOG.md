@@ -17,6 +17,24 @@
   line says how many fics came and how many sites had trouble or were not
   asked ("120 fics · 3 sites had trouble"). Press it for each site's own
   line and its buttons, which stood over every list before.
+- **Wrong passwords under your name do not keep you out.** A name has a
+  number of sign-in tries, whoever makes them, so that a password cannot be
+  guessed from many addresses at once. Anyone who knew a username could use
+  them up with wrong passwords, again and again, and its owner could not
+  sign in on a new device for as long as that went on. Now a try from a
+  place the owner signed in from in the last 30 days is still looked at
+  when the name's tries are used up. From anywhere else it is refused as
+  before, and what one address may try at one name is as it was.
+- **Privacy.** For that, the server keeps a scrambled note of the network
+  address a sign-in came from, for 30 days: not the address, and a
+  different note for each person. The privacy page says so, in place of
+  "does not store it", and "Download my data" lists when each place was
+  last signed in from. The notes go with the account when it is deleted.
+- **Database:** layout 9, the places a person signed in from, made on the
+  server's first start, after a copy of the database as it was has been
+  kept next to it. 0.21.1 cannot open it after that: to go back, put the
+  copy in the database's place and start 0.21.1 (README, "Upgrading and
+  going back").
 
 ## 0.21.1
 

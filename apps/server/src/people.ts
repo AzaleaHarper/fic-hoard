@@ -61,8 +61,8 @@ export function findUser(db: Db, username: string): { id: number; username: stri
 
 /**
  * Erase an account: the person, their library, reading log, signals, exclusions, saved
- * searches and tokens, and any invites they made that nobody has used. Fic details in the shared
- * catalogue are not about a person and stay.
+ * searches, tokens and the places they signed in from, and any invites they made that nobody
+ * has used. Fic details in the shared catalogue are not about a person and stay.
  */
 export function deleteAccount(db: Db, userId: number): void {
   // The people this account let in stay answerable to whoever let THIS account in: taking one
@@ -71,7 +71,7 @@ export function deleteAccount(db: Db, userId: number): void {
   db.prepare('DELETE FROM invites WHERE created_by = ? AND used_at IS NULL').run(userId);
   db.prepare('DELETE FROM signals WHERE user_id = ?').run(userId);
   db.prepare('DELETE FROM library WHERE user_id = ?').run(userId);
-  db.prepare('DELETE FROM users WHERE id = ?').run(userId); // tokens, reads, exclusions, saved searches go with it
+  db.prepare('DELETE FROM users WHERE id = ?').run(userId); // tokens, reads, exclusions, saved searches, places signed in from go with it
 }
 
 /** Suspend (or restore) an account. Suspending also ends every session and token it has, and withdraws its unused invites. */

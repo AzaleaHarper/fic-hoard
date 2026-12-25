@@ -2322,7 +2322,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyKeptTokensText =>
-      'Each place you are signed in, and each device token: its name, when it was made and when it was last used. A sign-in unused for 90 days is removed.';
+      'Each place you are signed in, and each device token: its name, when it was made and when it was last used. A sign-in unused for 90 days is removed. For 30 days after you sign in, a scrambled note of the network address you signed in from.';
 
   @override
   String get privacyNever => 'What is never kept';
@@ -2346,7 +2346,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyNeverTrackingText =>
-      'No adverts, no analytics, no third-party scripts. Fic Hoard uses your network address briefly to limit sign-in attempts and does not store it. The web server it runs behind may keep its own logs: that is up to whoever runs this server.';
+      'No adverts, no analytics, no third-party scripts. Fic Hoard uses your network address to limit sign-in attempts. After you sign in, it keeps a scrambled note of that address for 30 days, so someone guessing your password cannot lock you out. The web server it runs behind may keep its own logs: that is up to whoever runs this server.';
 
   @override
   String get privacyWho => 'Who can see it';

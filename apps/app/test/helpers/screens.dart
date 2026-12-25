@@ -1098,15 +1098,18 @@ final screenSays = <String, String>{
   'privacy':
       'Each place you are signed in, and each device token: its name, when '
       'it was made and when it was last used. A sign-in unused for 90 days '
-      'is removed.',
+      'is removed. For 30 days after you sign in, a scrambled note of the '
+      'network address you signed in from.',
   'privacy, who to ask':
       'Each place you are signed in, and each device token: its name, when '
       'it was made and when it was last used. A sign-in unused for 90 days '
-      'is removed.',
+      'is removed. For 30 days after you sign in, a scrambled note of the '
+      'network address you signed in from.',
   'privacy, on a server with few readers':
       'Each place you are signed in, and each device token: its name, when '
       'it was made and when it was last used. A sign-in unused for 90 days '
-      'is removed.',
+      'is removed. For 30 days after you sign in, a scrambled note of the '
+      'network address you signed in from.',
   'privacy, before signing in': 'Go back to sign in',
   'a hoard that could not be fetched':
       'Your hoard could not be fetched. The server did not answer. '

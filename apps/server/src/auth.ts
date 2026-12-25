@@ -24,7 +24,7 @@ export const SCRYPT = { N: 2 ** 14, r: 8, p: 5 } as const;
 const KEY_LEN = 64;
 
 /** scrypt, off the one thread that answers everyone (in the pool Node keeps for such work). */
-const derive = (password: string, salt: Buffer, length: number, cost: ScryptOptions) =>
+export const derive = (password: string, salt: Buffer, length: number, cost: ScryptOptions) =>
   new Promise<Buffer>((done, fail) => scrypt(password, salt, length, { ...cost, maxmem: 64 * 1024 * 1024 }, (e, key) => (e ? fail(e) : done(key))));
 
 export async function hashPassword(password: string): Promise<string> {

@@ -234,12 +234,17 @@ class FakeHoard {
 
 /// Someone with an account.
 class _User {
-  new({required this.password, required this.createdAt, this.invitedBy});
+  new({required this.password, required this.createdAt, this.invitedBy})
+    : signedInAt = createdAt;
 
   String password;
   final String createdAt;
   String? invitedBy;
   bool suspended = false;
+
+  /// When they last signed in from the one place this server knows of (it
+  /// is asked from nowhere else): at first, when the account was made.
+  String signedInAt;
 }
 
 /// A sign-in, or a token made for a device.
@@ -552,6 +557,7 @@ class _FakeApi implements HoardApi {
             'server.',
       );
     }
+    user.signedInAt = _at._stamp;
     return SignedIn(
       username: username,
       token: _at._issue(username, name: device ?? 'sign-in'),
@@ -824,6 +830,9 @@ class _FakeApi implements HoardApi {
         'signals': <Object?>[],
         'exclusions': _at._never[reader] ?? <String>[],
         'savedSearches': [...?_at._kept[reader]],
+        'signedInFrom': [
+          {'at': user.signedInAt},
+        ],
       }),
     ) as Map<String, dynamic>;
   });

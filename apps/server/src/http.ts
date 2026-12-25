@@ -19,7 +19,7 @@ export interface Ctx<U> {
   params: Record<string, string>;
   /** Parsed JSON body ({} when there is none). */
   body: Record<string, unknown>;
-  /** Client address, for rate limits only. Never stored. */
+  /** Client address, for rate limits. Never stored as it is: after a sign-in, a scrambled note of it is kept for a while (places.ts). */
   ip: string;
   /** Present on routes registered with auth. */
   user: U;
@@ -146,7 +146,18 @@ export class RateLimiter {
       this.hits.set(key, { count: 1, resetAt: nowMs + this.windowMs });
       return;
     }
-    if (++cur.count > this.limit) throw new HttpError(429, 'rate_limited', this.said);
+    if (++cur.count > this.limit) throw this.refusal();
+  }
+
+  /** Whether `key` has used its attempts up: one more counted would be refused. Counts nothing. */
+  spent(key: string, nowMs: number): boolean {
+    const cur = this.hits.get(key);
+    return cur !== undefined && cur.resetAt > nowMs && cur.count >= this.limit;
+  }
+
+  /** What an attempt over the limit is refused with. */
+  refusal(): HttpError {
+    return new HttpError(429, 'rate_limited', this.said);
   }
 
   static MAX_KEYS = 50_000;

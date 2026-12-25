@@ -5,6 +5,7 @@ import type { WorkRow } from './catalogue.ts';
 import type { Db } from './db.ts';
 import { getSavedSearches } from './discover.ts';
 import { bad, notFound } from './http.ts';
+import { placesOf } from './places.ts';
 
 export const STATUSES = ['to_read', 'reading', 'finished', 'dropped', 'waiting'] as const;
 export type Status = (typeof STATUSES)[number];
@@ -383,5 +384,6 @@ export function exportAccount(db: Db, userId: number): unknown {
        FROM reads r JOIN works w ON w.id = r.work_id WHERE r.user_id = ? ORDER BY r.id`,
     )
     .all(userId);
-  return { user, tokens, invites, library: listLibrary(db, userId), reads, signals, exclusions, savedSearches: getSavedSearches(db, userId) };
+  // (When each place still known was last signed in from; its note is of no use to its person.)
+  return { user, tokens, invites, library: listLibrary(db, userId), reads, signals, exclusions, savedSearches: getSavedSearches(db, userId), signedInFrom: placesOf(db, userId) };
 }

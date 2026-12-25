@@ -1,6 +1,8 @@
 // The privacy page: what a server keeps and never keeps, readable from
 // Account and, before there is an account, from the sign-in screen.
 
+import 'dart:io';
+
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +18,18 @@ const _headings = [
   'What the people running this server can see and do',
   'Your controls',
 ];
+
+/// The days the server keeps its note of a place signed in from
+/// (apps/server/src/places.ts), read out of its source: the page names them.
+int _theServersDays() {
+  final source = File('../server/src/places.ts').readAsStringSync();
+  final found = RegExp(
+    r'^export const PLACE_DAYS = (\d+);$',
+    multiLine: true,
+  ).firstMatch(source);
+  if (found == null) fail('PLACE_DAYS is not where it was');
+  return int.parse(found[1]!);
+}
 
 void main() {
   setUp(() => useDevice('phone'));
@@ -60,6 +74,29 @@ void main() {
         'offline is kept on your phone alone, never sent here.',
       );
       await reveal(tester, find.textContaining('No adverts, no analytics'));
+    });
+
+    testWidgets('says that a scrambled note of the address signed in from '
+        'is kept, for as many days as the server keeps it', (tester) async {
+      final days = _theServersDays();
+      await open(tester);
+
+      await expectShown(
+        tester,
+        'Each place you are signed in, and each device token: its name, '
+        'when it was made and when it was last used. A sign-in unused for '
+        '90 days is removed. For $days days after you sign in, a scrambled '
+        'note of the network address you signed in from.',
+      );
+      await expectShown(
+        tester,
+        'No adverts, no analytics, no third-party scripts. Fic Hoard uses '
+        'your network address to limit sign-in attempts. After you sign '
+        'in, it keeps a scrambled note of that address for $days days, so '
+        'someone guessing your password cannot lock you out. The web '
+        'server it runs behind may keep its own logs: that is up to '
+        'whoever runs this server.',
+      );
     });
 
     testWidgets('says who can see the hoard, and what the people running '

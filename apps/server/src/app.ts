@@ -9,6 +9,7 @@ import { HttpError, RateLimiter, Router, bad, json, notFound } from './http.ts';
 import { FFN_PAGE, FFN_SECTIONS, MOST_CHOICES, MOST_LISTED_AT_ONCE, ffnFandom, keepFfnChoices, keepFfnFandoms } from './names.ts';
 import type { FfnSection } from './names.ts';
 import { deleteAccount, downstream, findUser, listPeople, setSuspended, signOutEverywhere } from './people.ts';
+import { forgetOldPlaces, rememberPlace, signedInFrom } from './places.ts';
 import { serveStatic } from './static.ts';
 import type { WebFiles } from './static.ts';
 import { STATUSES, exportAccount, getEntry, importEntries, previewImport, listLibrary, listUpdates, lookupEntries, markSeen, patchEntry, removeEntry, reportProgress, setPlace, upsertEntry } from './library.ts';
@@ -63,12 +64,15 @@ export function createApp(opts: AppOptions) {
       console.error(`could not look for the copies of the database kept before a change of its layout (${why}): ${(error as Error).message}`);
     }
   };
-  let copiesLookedFor = 0;
-  const removeOldCopies = () => {
-    copiesLookedFor = clock().getTime();
-    removeCopiesMadeBefore(new Date(copiesLookedFor - COPY_DAYS * 86_400_000), `kept ${COPY_DAYS} days`);
+  // The places a person signed in from (places.ts) are forgotten on the same rounds: a place
+  // signed in from long enough ago is not known from that moment, and its note goes on the next.
+  let lookedForWhatIsOld = 0;
+  const removeWhatIsOld = () => {
+    lookedForWhatIsOld = clock().getTime();
+    removeCopiesMadeBefore(new Date(lookedForWhatIsOld - COPY_DAYS * 86_400_000), `kept ${COPY_DAYS} days`);
+    forgetOldPlaces(db, now());
   };
-  removeOldCopies();
+  removeWhatIsOld();
   // What has run out goes when the server starts, and again before sign-ins are listed or counted.
   endIdleSessions(db, now());
   const signupLimit = new RateLimiter(10, 60 * 60_000);
@@ -140,7 +144,7 @@ export function createApp(opts: AppOptions) {
     const invited = invite === undefined ? undefined : unusedInvite(db, invite);
     if (invite !== undefined && !invited) throw new HttpError(403, 'bad_invite', 'That invite code is not valid, or has been used.');
     const hash = await hashPassword(password);
-    return tx(db, () => {
+    const made = tx(db, () => {
       if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) throw new HttpError(409, 'username_taken', 'That username is taken.');
       // A name on the admin list carries the running of the server with it. It can be taken by the
       // first account on a new server, or with an invite made from the command line: not by whoever asks first.
@@ -149,22 +153,33 @@ export function createApp(opts: AppOptions) {
       // Inside the transaction: a bad code rolls the new account back.
       if (invite !== undefined && !useInvite(db, invite, Number(r.lastInsertRowid), at)) throw new HttpError(403, 'bad_invite', 'That invite code is not valid, or has been used.');
       const { token } = issueToken(db, Number(r.lastInsertRowid), 'session', 'sign-up', at);
-      return json({ username, token }, 201);
+      return { id: Number(r.lastInsertRowid), token };
     });
+    // A new account is signed in where it was made: its first place.
+    await rememberPlace(db, made.id, ip, at);
+    return json({ username, token: made.token }, 201);
   }, { auth: false });
 
   router.on('POST', '/v1/sessions', async ({ body, ip }) => {
     const username = str(body.username, 'username', 30);
     const password = str(body.password, 'password', 200);
     const at = clock().getTime();
-    loginLimit.hit(`${ip}|${username.toLowerCase()}`, at);
+    const name = username.toLowerCase();
+    loginLimit.hit(`${ip}|${name}`, at);
     loginByAddress.hit(ip, at);
-    loginByName.hit(username.toLowerCase(), at);
     const row = db.prepare('SELECT id, username, pw_hash, disabled_at FROM users WHERE username = ?').get(username) as { id: number; username: string; pw_hash: string; disabled_at: string | null } | undefined;
+    // A name's tries are counted whoever makes them: that alone lets anyone who knows a name keep
+    // its owner out, by using them up with wrong passwords. So once they are used up, a try from
+    // a place the owner has signed in from still goes on to the password (what one address may
+    // try at one name, above, is its limit there). From anywhere else it is refused unlooked at,
+    // as before, the right password too: the name's tries are all a stranger may guess with.
+    if (!loginByName.spent(name, at)) loginByName.hit(name, at);
+    else if (!(await signedInFrom(db, row?.id, ip, now()))) throw loginByName.refusal();
     const { ok, stale } = await verifyPasswordOf(password, row?.pw_hash);
     if (!ok || !row) throw new HttpError(401, 'bad_credentials', 'Wrong username or password.');
     if (row.disabled_at) throw new HttpError(403, 'suspended', 'This account has been suspended by the people who run this server.');
     await rehashIfStale(row.id, password, row.pw_hash, stale);
+    await rememberPlace(db, row.id, ip, now());
     const { token } = issueToken(db, row.id, 'session', optStr(body.device, 'device', 100) ?? 'sign-in', now());
     return json({ username: row.username, token }, 201);
   }, { auth: false });
@@ -594,7 +609,7 @@ export function createApp(opts: AppOptions) {
 
   return {
     handle(req: Request, ip = ''): Promise<Response> {
-      if (clock().getTime() - copiesLookedFor >= 3_600_000) removeOldCopies();
+      if (clock().getTime() - lookedForWhatIsOld >= 3_600_000) removeWhatIsOld();
       const path = new URL(req.url).pathname;
       if (opts.web && !path.startsWith('/v1/') && (req.method === 'GET' || req.method === 'HEAD')) return Promise.resolve(serveStatic(opts.web, path, req.headers));
       return router.handle(req, ip);

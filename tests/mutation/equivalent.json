@@ -453,5 +453,12 @@
     "mutator": "NumberLiteral",
     "replacement": "126974",
     "why": "Only a letter is asked about, and no letter is at U+1EFFF (in Unicode as Dart has it today), the one place where this would answer otherwise."
+  },
+  {
+    "file": "apps/server/src/app.ts",
+    "line": "const name = username.toLowerCase();",
+    "mutator": "MethodExpression",
+    "replacement": "username.toUpperCase()",
+    "why": "The name is folded only so that every spelling of it is one key of the counters (the account itself is looked up by the name as given): capitals make one key of them as well as small letters do."
   }
 ]

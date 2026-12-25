@@ -507,7 +507,15 @@ void _contract(HoardApi Function() connect) {
         'signals',
         'exclusions',
         'savedSearches',
+        'signedInFrom',
       });
+      // The one place this reader has signed in from: when, and not the
+      // note the server keeps of it.
+      final place =
+          (held['signedInFrom'] as List<dynamic>).single
+              as Map<String, dynamic>;
+      expect(place.keys, ['at']);
+      expect(DateTime.tryParse(place['at'] as String), isNotNull);
       expect(held['savedSearches'], [
         {
           'name': 'Slow burns',
