@@ -7,6 +7,7 @@
 // the letters a device has (`helpers/fonts.dart`): what fits is a matter
 // of how wide words are.
 
+import 'package:fic_hoard/domain/discover/on_the_sites.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:fic_hoard/presentation/discover/found_card.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
@@ -14,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers/fake_hoard.dart';
+import '../helpers/fake_site.dart';
 import '../helpers/fics.dart';
 import '../helpers/fonts.dart';
 import '../helpers/pump_app.dart';
@@ -114,6 +116,49 @@ void main() {
       },
       hasLength(1),
       reason: 'the fandoms are one line',
+    );
+    expect(wrongOnScreen(tester), isEmpty);
+  });
+
+  // (A search of the sites: how many were found is a line that opens what
+  // each place said, with an arrow at its end.)
+  testWidgets('on a phone that searches the sites, the one line that says '
+      'how many fics came sits beside the order too, and what it opens is '
+      'under both, over the list', (tester) async {
+    useDevice('phone');
+    final sites = FakePhone()..lister = FakeLister();
+    sites.lister!.put(
+      siteListing('ao3', 'lantern'),
+      listingOf([fic(id: '911', title: 'Lantern 911')]),
+    );
+    await pumpApp(
+      tester,
+      hoard: hoard,
+      store: phone,
+      location: '/discover/browse',
+      reader: sites.reader,
+    );
+    await typeInto(tester, 'Search your server and the sites', 'lantern');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+
+    await reveal(tester, find.text('Sort by'));
+    final sort = sortBox(tester);
+    final line = tester.getRect(sitesLine());
+    expect(line.left, lessThan(sort.left), reason: 'beside it, first');
+    expect(line.bottom, greaterThan(sort.top), reason: 'on its line');
+    expect(line.top, lessThan(sort.bottom), reason: 'on its line');
+    expect(line.height, greaterThanOrEqualTo(48), reason: 'for a finger');
+    expect(wrongOnScreen(tester), isEmpty);
+
+    await openSites(tester);
+
+    final said = tester.getRect(find.textContaining('Archive of Our Own'));
+    expect(said.top, greaterThanOrEqualTo(sortBox(tester).bottom));
+    expect(
+      said.bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(FoundCard).first).top),
     );
     expect(wrongOnScreen(tester), isEmpty);
   });

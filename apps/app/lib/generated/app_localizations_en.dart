@@ -1778,6 +1778,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseNewestTitle => 'Newest updates';
 
   @override
+  String browseTrouble(int sites, String server) {
+    String _temp0 = intl.Intl.pluralLogic(
+      sites,
+      locale: localeName,
+      other: 'your server and $sites sites had trouble',
+      one: 'your server and 1 site had trouble',
+      zero: 'your server had trouble',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      sites,
+      locale: localeName,
+      other: '$sites sites had trouble',
+      one: '1 site had trouble',
+    );
+    String _temp2 = intl.Intl.selectLogic(server, {
+      'yes': '$_temp0',
+      'other': '$_temp1',
+    });
+    return '$_temp2';
+  }
+
+  @override
+  String browseNotAsked(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sites not asked',
+      one: '1 site not asked',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String browseFoundCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

@@ -24,6 +24,7 @@ import 'package:fic_hoard/presentation/shared/not_filled_in.dart';
 import 'package:fic_hoard/presentation/shared/said_as_it_changes.dart';
 import 'package:fic_hoard/presentation/shared/tab_chip.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
+import 'package:fic_hoard/presentation/shared/told_in_turn.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
 import 'package:flutter/semantics.dart';
@@ -307,7 +308,6 @@ class _DiscoverPageState extends State<DiscoverPage> {
                 ? words.browseNewestTitle
                 : words.browseFoundTitle,
           ),
-          if (list.runs.isNotEmpty) _Places(list),
         ],
         if (view == DiscoverView.browse)
           _countAndSort(context, discover)
@@ -577,16 +577,25 @@ class _DiscoverPageState extends State<DiscoverPage> {
   /// line (the order above it where they do not). Every place searched is
   /// asked for the order, and says so where it cannot list its fics that
   /// way.
+  ///
+  /// Of a search of the sites it is one line: how many fics came, and how
+  /// many of the places searched had trouble or were not asked. The line
+  /// opens what each place said, with its buttons.
   Widget _countAndSort(BuildContext context, Discover discover) {
     final words = AppLocalizations.of(context);
     final list = discover.list(DiscoverView.browse);
     final query = discover.query;
+    final folds = context.read<Folds>();
     final muted = Theme.of(context).textTheme.bodyMedium
         ?.copyWith(color: HoardColors.of(context).muted);
-    final count = !list.loaded
+    final problem = Theme.of(context).colorScheme.error;
+    final sites = list.runs.isNotEmpty;
+    final open = sites && folds.isOpen('browse sites');
+    final parts = sites ? _sitesLine(words, list) : const <(String, bool)>[];
+    final count = sites
+        ? [for (final (part, _) in parts) part].join(_between)
+        : !list.loaded
         ? ''
-        : list.runs.isNotEmpty
-        ? words.browseFoundCount(list.items.length)
         : words.discoverUnhoarded(list.total);
     final options = [
       (BrowseOrder.updated, words.sortNewest),
@@ -620,30 +629,121 @@ class _DiscoverPageState extends State<DiscoverPage> {
           ),
           onChanged: (to) => _ask(query.copyWith(sort: to)),
         );
-        final said = SaidAsItChanges(child: Text(count, style: muted));
+        // To a screen reader: the line, what it opens, and then the order
+        // (which is drawn beside the line, or over it).
+        final said = ToldInTurn(
+          0,
+          child: !sites
+              ? SaidAsItChanges(child: Text(count, style: muted))
+              : Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: SaidAsItChanges(
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(
+                        foregroundColor: HoardColors.of(context).muted,
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                      ),
+                      onPressed: () =>
+                          setState(() => folds.set('browse sites', !open)),
+                      iconAlignment: IconAlignment.end,
+                      icon: Icon(open ? Icons.expand_less : Icons.expand_more),
+                      // (Whether it is open, said with the line's own
+                      // words: as a card's "More" says it.)
+                      label: Semantics(
+                        expanded: open,
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              for (final (at, (part, trouble))
+                                  in parts.indexed) ...[
+                                if (at > 0) const TextSpan(text: _between),
+                                // (Trouble in the colour a problem is
+                                // written in, as each place's own line
+                                // says it: the words say it, the colour
+                                // is what the eye finds.)
+                                TextSpan(
+                                  text: part,
+                                  style: trouble
+                                      ? TextStyle(color: problem)
+                                      : null,
+                                ),
+                              ],
+                            ],
+                          ),
+                          textAlign: TextAlign.start,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+        );
+        final ordered = ToldInTurn(2, child: sort);
+        // (The line's button is as tall as a finger needs, and the words
+        // in it are the middle of it.)
+        final beside = countWide + (sites ? 48 : 0) + 16 + sortWide;
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
-          child: countWide + 16 + sortWide <= room.maxWidth
-              ? Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (beside <= room.maxWidth)
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Expanded(
                       child: Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
+                        padding: EdgeInsets.only(bottom: sites ? 0 : 12),
                         child: said,
                       ),
                     ),
                     const SizedBox(width: 16),
-                    SizedBox(width: sortWide, child: sort),
+                    SizedBox(width: sortWide, child: ordered),
                   ],
                 )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [sort, const SizedBox(height: 8), said],
+              else ...[
+                ordered,
+                SizedBox(height: sites ? 2 : 8),
+                said,
+              ],
+              if (open)
+                ToldInTurn(
+                  1,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: _Places(list),
+                  ),
                 ),
+            ],
+          ),
         );
       },
     );
+  }
+
+  /// What stands between the parts of the one line.
+  static const _between = ' · ';
+
+  /// The one line about a search of the sites, part by part: how many fics
+  /// came, how many of the places searched had trouble, and how many were
+  /// not asked. With each part, whether it tells of trouble.
+  static List<(String, bool)> _sitesLine(
+    AppLocalizations words,
+    FoundList list,
+  ) {
+    final troubled = list.runs.values.where((run) => run.stopped);
+    final notAsked = list.runs.values.where((run) => run.why != null).length;
+    return [
+      (words.browseFoundCount(list.items.length), false),
+      if (troubled.isNotEmpty)
+        (
+          words.browseTrouble(
+            troubled.where((run) => run.place != 'server').length,
+            troubled.any((run) => run.place == 'server') ? 'yes' : 'no',
+          ),
+          true,
+        ),
+      if (notAsked > 0) (words.browseNotAsked(notAsked), false),
+    ];
   }
 }
 

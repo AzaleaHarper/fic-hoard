@@ -178,6 +178,27 @@ Future<void> openFilters(WidgetTester tester) async {
   await pressOn(tester, find.textContaining(RegExp('^Filters')));
 }
 
+/// Browse's one line about a search of the sites: how many fics came, and
+/// how many of the places searched had trouble or were not asked. It
+/// opens what each place said.
+Finder sitesLine() => find.ancestor(
+  of: find.textContaining(
+    RegExp(r'^(Nothing shown yet|[\d,]+ fics?)( · .*)?$'),
+  ),
+  matching: find.byType(TextButton),
+);
+
+/// Opens what each place searched said, under [sitesLine], if it is not
+/// open.
+Future<void> openSites(WidgetTester tester) async {
+  await reveal(tester, sitesLine());
+  final open = find.descendant(
+    of: sitesLine(),
+    matching: find.byIcon(Icons.expand_less),
+  );
+  if (open.evaluate().isEmpty) await pressOn(tester, sitesLine());
+}
+
 /// Presses the thing that says [text], and waits for all that follows.
 Future<void> press(WidgetTester tester, String text) =>
     pressOn(tester, find.text(text));

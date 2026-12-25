@@ -251,10 +251,12 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
       showSitesSearched(tester, words: ''),
   'Browse, a site that lists nothing and one that does not answer': (tester) =>
       showSitesSearched(tester, words: 'treatise', balk: true),
+  'Browse, what each site said, opened under the one line': (tester) =>
+      showSitesSearched(tester, words: 'treatise', balk: true, opened: true),
   'Browse, a site that says it is being asked too often': (tester) =>
-      showSitesSearched(tester, words: 'lantern', tooOften: true),
+      showSitesSearched(tester, words: 'lantern', tooOften: true, opened: true),
   'Browse, a story forum searched too': (tester) =>
-      showSitesSearched(tester, words: 'lantern', forum: true),
+      showSitesSearched(tester, words: 'lantern', forum: true, opened: true),
   'Browse, searches saved, the one shown chosen': (tester) =>
       showSitesSearched(tester, words: 'lantern', saved: _savedTwo),
   'Browse, saving a search': (tester) async {
@@ -958,13 +960,14 @@ final screenSays = <String, String>{
   'the place at /discover, fics shaped like real ones':
       'AO3 · Words: 302,117 · Chapters: 64/80',
   'the place at /discover/browse, fics shaped like real ones': 'Your fandoms:',
-  'Browse, searching the sites with the catalogue':
-      'FanFiction.Net: 1 fic, all it has',
+  'Browse, searching the sites with the catalogue': '3 fics',
   'Browse, most liked first: each site by its own count':
       'Most liked (kudos, favs)',
   'Browse on a phone, nothing typed: the newest updates everywhere':
       'Your fandoms:',
   'Browse, a site that lists nothing and one that does not answer':
+      '1 fic · 1 site had trouble',
+  'Browse, what each site said, opened under the one line':
       'Open Archive of Our Own’s search',
   'Browse, a site that says it is being asked too often':
       'FanFiction.Net says it is being asked too often. Try again in a few '
@@ -1224,6 +1227,9 @@ const List<SavedSearch> _savedTwo = [
 /// search is asked for it, and FanFiction.Net's cannot be.
 ///
 /// With [saved], the reader's account keeps those searches saved.
+///
+/// With [opened], the line that counts what came is pressed: what each
+/// place said is shown under it.
 Future<void> showSitesSearched(
   WidgetTester tester, {
   required String words,
@@ -1231,6 +1237,7 @@ Future<void> showSitesSearched(
   bool forum = false,
   bool liked = false,
   bool tooOften = false,
+  bool opened = false,
   List<SavedSearch> saved = const [],
 }) async {
   final hoard = FakeHoard();
@@ -1361,6 +1368,8 @@ Future<void> showSitesSearched(
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
   }
+  // (What each place said is under the one line that counts the fics.)
+  if (opened) await openSites(tester);
 }
 
 /// The hoard on a phone that keeps downloads, the fic being read opened

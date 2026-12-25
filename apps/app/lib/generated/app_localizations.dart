@@ -2380,6 +2380,18 @@ abstract class AppLocalizations {
   /// **'Newest updates'**
   String get browseNewestTitle;
 
+  /// No description provided for @browseTrouble.
+  ///
+  /// In en, this message translates to:
+  /// **'{server, select, yes{{sites, plural, =0{your server had trouble} =1{your server and 1 site had trouble} other{your server and {sites} sites had trouble}}} other{{sites, plural, =1{1 site had trouble} other{{sites} sites had trouble}}}}'**
+  String browseTrouble(int sites, String server);
+
+  /// No description provided for @browseNotAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 site not asked} other{{count} sites not asked}}'**
+  String browseNotAsked(int count);
+
   /// No description provided for @browseFoundCount.
   ///
   /// In en, this message translates to:

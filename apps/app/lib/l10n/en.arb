@@ -1042,6 +1042,25 @@
   "placeServer": "Your server",
   "browseFoundTitle": "Found",
   "browseNewestTitle": "Newest updates",
+  "browseTrouble": "{server, select, yes{{sites, plural, =0{your server had trouble} =1{your server and 1 site had trouble} other{your server and {sites} sites had trouble}}} other{{sites, plural, =1{1 site had trouble} other{{sites} sites had trouble}}}}",
+  "@browseTrouble": {
+    "placeholders": {
+      "sites": {
+        "type": "int"
+      },
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "browseNotAsked": "{count, plural, =1{1 site not asked} other{{count} sites not asked}}",
+  "@browseNotAsked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "browseFoundCount": "{count, plural, =0{Nothing shown yet} =1{1 fic} other{{count} fics}}",
   "@browseFoundCount": {
     "placeholders": {

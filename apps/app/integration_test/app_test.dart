@@ -23,6 +23,15 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import 'on_device.dart';
 
+/// Browse's one line about a search of the sites (how many fics came, how
+/// many sites had trouble): pressed, it shows what each place said.
+final Finder _sitesLine = find.ancestor(
+  of: find.textContaining(
+    RegExp(r'^(Nothing shown yet|[\d,]+ fics?)( · .*)?$'),
+  ),
+  matching: find.byType(TextButton),
+);
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   // A press that lands on something else is a failed test, not a warning.
@@ -223,7 +232,9 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.search);
 
     // (The invented search pages list two fics each; Archive of Our Own's
-    // says it has another page.)
+    // says it has another page. What each place said is under the one
+    // line that counts the fics.)
+    await press(tester, _sitesLine);
     await shows(tester, find.text('Archive of Our Own: 2 fics so far'));
     await shows(tester, find.text('FanFiction.Net: 2 fics, all it has'));
     await shows(tester, find.text('First Listed'));
@@ -282,6 +293,10 @@ void main() {
     await tester.enterText(box, 'asked too often');
     await tester.testTextInput.receiveAction(TextInputAction.search);
 
+    // One line says that a site had trouble; which, and what it said, is
+    // under it.
+    await shows(tester, find.textContaining('1 site had trouble'));
+    await press(tester, _sitesLine);
     await shows(
       tester,
       find.text(
