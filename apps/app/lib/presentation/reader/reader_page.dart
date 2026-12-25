@@ -136,6 +136,14 @@ class _ReaderPageState extends State<ReaderPage>
   /// this device, that touching the page brings the menu.
   var _hinting = false;
 
+  /// How tall what came over the top of the chapter by itself is (the
+  /// line that says the fic is not hoarded, the hint of how the menu
+  /// comes): the chapter starts that much lower, and its title is not
+  /// under it. Kept while the chapter is open, so that nothing moves when
+  /// the line goes; a chapter that was not at its top is left as it is.
+  var _headroom = 0.0;
+  final GlobalKey<State<StatefulWidget>> _overBox = GlobalKey();
+
   /// The kind of line last said, and the kinds the reader has been shown
   /// without asking in this chapter.
   Type? _said;
@@ -271,6 +279,7 @@ class _ReaderPageState extends State<ReaderPage>
       _toldIn = chapter;
       _told.clear();
       _said = null;
+      _headroom = 0;
     }
     final line = _reader?.line;
     final news =
@@ -650,6 +659,17 @@ class _ReaderPageState extends State<ReaderPage>
             ),
           }
         : (_menu == _Menu.open ? items : null);
+    // What came over the chapter's top by itself, while the chapter is at
+    // its top: the chapter makes room for it. (Not the menu the reader
+    // asked for, which they put away again.)
+    if (alone && chapter != null && over != null && _menu != _Menu.open) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_place.atTop) return;
+        final box = _overBox.currentContext?.findRenderObject();
+        final tall = box is RenderBox && box.hasSize ? box.size.height : 0.0;
+        if (tall > _headroom) setState(() => _headroom = tall);
+      });
+    }
     final ground = showsChapter
         ? Color(0xFF000000 | paper.paper)
         : colors.brand;
@@ -751,6 +771,7 @@ class _ReaderPageState extends State<ReaderPage>
                                       child: ChapterView(
                                         chapter: chapter,
                                         out: reader.out,
+                                        headroom: _headroom,
                                         language: reader.language,
                                         look: look,
                                         place: _place,
@@ -807,7 +828,10 @@ class _ReaderPageState extends State<ReaderPage>
                                       child: Semantics(
                                         container: true,
                                         explicitChildNodes: true,
-                                        child: over,
+                                        child: KeyedSubtree(
+                                          key: _overBox,
+                                          child: over,
+                                        ),
                                       ),
                                     ),
                             ),

@@ -4,6 +4,7 @@ import 'package:fic_hoard/application/hoard/hoard.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/hoard/add_dialog.dart';
+import 'package:fic_hoard/presentation/hoard/arrived_line.dart';
 import 'package:fic_hoard/presentation/hoard/fic_card.dart';
 import 'package:fic_hoard/presentation/shared/about_app.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
@@ -17,11 +18,34 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// Home: what is new, what to carry on with, and what was just finished.
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const new({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  late final Hoard _hoard = context.read<Hoard>();
+
+  @override
+  void dispose() {
+    _hoard.partWayDownHome = false;
+    super.dispose();
+  }
+
+  bool _scrolled(Notification told) {
+    if (partWayDownIn(told) case final down?) _hoard.partWayDownHome = down;
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => NotificationListener<Notification>(
+    onNotification: _scrolled,
+    child: _lists(context),
+  );
+
+  Widget _lists(BuildContext context) {
     final words = AppLocalizations.of(context);
     final hoard = context.watch<Hoard>();
     final entries = hoard.entries;
@@ -30,11 +54,22 @@ class HomePage extends StatelessWidget {
 
     final muted = Theme.of(context).textTheme.bodyMedium
         ?.copyWith(color: HoardColors.of(context).muted);
-    final news = hoard.news;
+    final news = hoard.homeNews;
+    final arrived = hoard.homeArrived;
     final next = hoard.toContinue;
     final done = hoard.justFinished;
     return PlaceBody(
       cards: true,
+      // What came to these lists, or left them, somewhere else while their
+      // reader was part-way down: nothing has moved, and it is shown when
+      // asked for.
+      pinned: arrived == 0
+          ? null
+          : ArrivedLine(
+              words.homeArrived(arrived),
+              showSaid: words.homeArrivedShowSaid(arrived),
+              height: ArrivedLine.heightIn(context),
+            ),
       children: [
         SectionHeading(
           words.homeNewTitle,

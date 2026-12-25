@@ -567,6 +567,47 @@ void main() {
       expect(find.text('Chapter 4 of 7 marked read.'), findsOneWidget);
     });
 
+    testWidgets('of a fic not in the hoard starts below the line that says '
+        'so: the fic’s title is not under it; and when the line goes as '
+        'the reader reads on, nothing but their finger moves the page', (
+      tester,
+    ) async {
+      await read(tester, chapter(studyInRain, 3, paragraphs: 60));
+
+      final line = find.text('Unhoarded: this fic is not in your hoard.');
+      expect(line, findsOneWidget);
+      final title = find.descendant(
+        of: find.byType(ChapterView),
+        matching: find.text(studyInRain['title'] as String),
+      );
+      final over = tester.getRect(find.byKey(const ValueKey('menu')));
+      expect(over.height, greaterThan(40), reason: 'the line is over the page');
+      expect(
+        tester.getRect(title).top,
+        greaterThanOrEqualTo(over.bottom),
+        reason: 'the title starts below the line',
+      );
+
+      final before = tester.getRect(title).top;
+      await readOn(tester);
+      expect(line, findsNothing);
+      // (The finger went 60; the first 20 of them only say that it is a
+      // drag and no touch.)
+      expect(tester.getRect(title).top, closeTo(before - 40, 1));
+    });
+
+    testWidgets('of a fic in the hoard, over which nothing comes by itself, '
+        'starts at the top of the screen as it did', (tester) async {
+      await read(tester, chapter(longWayNow, 4, paragraphs: 60));
+
+      expect(find.byKey(const ValueKey('menu')), findsNothing);
+      final title = find.descendant(
+        of: find.byType(ChapterView),
+        matching: find.text(longWayNow['title'] as String),
+      );
+      expect(tester.getRect(title).top, lessThan(60));
+    });
+
     testWidgets('of a fic not in the hoard offers to hoard it', (tester) async {
       await read(tester, chapter(studyInRain, 3, paragraphs: 60));
 

@@ -13,6 +13,7 @@ import 'package:fic_hoard/domain/reader/text_look.dart';
 import 'package:fic_hoard/infrastructure/reader/chapter_reader.dart';
 import 'package:fic_hoard/presentation/reader/chapter_view.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -175,6 +176,101 @@ void main() {
       expect(find.text('by someone, someone_else'), findsOneWidget);
       expect(find.text('Chapter 3: Rain'), findsOneWidget);
       expect(says('It rained.'), findsOneWidget);
+    });
+
+    testWidgets('with a keyboard, Tab goes from link to link as they are '
+        'read (a word, a footnote’s mark, one in small capitals, a picture '
+        'that is a link), the ring is round each, and Enter opens it', (
+      tester,
+    ) async {
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(
+        () => FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.automatic,
+      );
+      const site = 'https://archiveofourown.org';
+      final shown = await _show(
+        tester,
+        _chapter(
+          previous: false,
+          next: false,
+          text:
+              '<p>It rained on <a href="$site/one">the first</a> and on '
+              '<a href="$site/two">the second</a> of them'
+              '<sup><a href="$site/note">1</a></sup>.</p>'
+              '<p><a href="$site/picture"><img src="$site/a.png" alt="A map">'
+              '</a></p>'
+              '<p>${'It rained. ' * 40}<a href="$site/far">Far down.</a></p>',
+        ),
+      );
+      await _picturesCome(tester);
+
+      final opened = <String>[];
+      final at = <Rect>[];
+      for (var press = 0; press < 5; press++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+        at.add(FocusManager.instance.primaryFocus!.rect);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(shown.links, hasLength(press + 1));
+        opened.add(shown.links.last.path);
+      }
+      expect(opened, ['/one', '/two', '/note', '/picture', '/far']);
+      // Each where its own words are, not round the whole paragraph.
+      for (final rect in [at[0], at[1], at[2], at[4]]) {
+        expect(rect.width, lessThan(120));
+        expect(rect.height, lessThan(50));
+      }
+      expect(at[0].right, lessThanOrEqualTo(at[1].left + 412));
+      expect(at.toSet(), hasLength(5));
+    });
+
+    testWidgets('a link further down than the screen comes into sight when '
+        'the keyboard comes to it', (tester) async {
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(
+        () => FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.automatic,
+      );
+      await _show(
+        tester,
+        _chapter(
+          previous: false,
+          next: false,
+          // (One paragraph of some screens, the link in the middle.)
+          text:
+              '<p>${'It rained, and it went on raining. ' * 120}'
+              '<a href="https://archiveofourown.org/far">Far down.</a> '
+              '${'It rained, and it went on raining. ' * 120}</p>',
+        ),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+
+      final on = FocusManager.instance.primaryFocus!.rect;
+      expect(on.top, greaterThanOrEqualTo(0));
+      expect(on.bottom, lessThanOrEqualTo(914));
+    });
+
+    testWidgets('its links are not told twice to a screen reader for being '
+        'stops of the keyboard', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _show(
+        tester,
+        _chapter(
+          text:
+              '<p>It <a href="https://archiveofourown.org/one">rained</a>.'
+              '</p>',
+        ),
+      );
+      expect(
+        _everythingTold(tester).where((said) => said.contains('rained')),
+        hasLength(1),
+      );
+      handle.dispose();
     });
 
     testWidgets('ends by saying which chapter it was, of how many', (

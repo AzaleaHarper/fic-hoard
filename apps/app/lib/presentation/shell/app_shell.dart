@@ -16,6 +16,7 @@ import 'package:fic_hoard/presentation/account/import_page.dart';
 import 'package:fic_hoard/presentation/hoard/add_dialog.dart';
 import 'package:fic_hoard/presentation/reader/reader_device.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
+import 'package:fic_hoard/presentation/shared/clear_of_notice.dart';
 import 'package:fic_hoard/presentation/shared/focus_ring.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
 import 'package:fic_hoard/presentation/shared/heading.dart';
@@ -33,6 +34,11 @@ import 'package:provider/provider.dart';
 /// From this width the places join the bar along the top; under it they are
 /// along the bottom, where a thumb reaches.
 const _wide = 720.0;
+
+/// In a window lower than this (a phone on its side, a browser zoomed in
+/// a lot) they are in the bar along the top however narrow it is: two bars
+/// would leave half of it for the screen itself.
+const _short = 480.0;
 
 /// Names the bar of places, wherever it is, for whoever looks for it.
 const _barKey = Key('places');
@@ -322,7 +328,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       (words.tabHoard, Icons.local_library_outlined),
       (words.tabAccount, Icons.person_outline),
     ];
-    final wide = MediaQuery.sizeOf(context).width >= _wide;
+    final window = MediaQuery.sizeOf(context);
+    final wide = window.width >= _wide;
+    final onTop = wide || window.height < _short;
+    // (A wide window has no room for them side by side in large print.)
+    final close =
+        window.width <
+        math.max(_wide, MediaQuery.textScalerOf(context).scale(16) * 40);
     final open = widget.place.currentIndex;
     return MultiProvider(
       providers: [
@@ -363,7 +375,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                   child: Column(
                     children: [
                       _TopBar(
-                        places: wide ? places : null,
+                        places: onTop ? places : null,
+                        close: close,
                         open: open,
                         news: news,
                         onOpen: _open,
@@ -390,7 +403,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     ],
                   ),
                 ),
-                bottomNavigationBar: wide
+                bottomNavigationBar: onTop
                     ? null
                     : _BottomBar(
                         key: _barKey,
@@ -515,7 +528,14 @@ class _TopBar extends StatelessWidget {
     required this.onOpen,
     required this.onHome,
     required this.first,
+    this.close = false,
   });
+
+  /// True where the places are up here in a narrow window (a low one),
+  /// or in print too large for them in this one:
+  /// each has its name under its picture, the app's name is its picture
+  /// alone, and "Hoard a fic" is a plus.
+  final bool close;
 
   /// Goes to the first screen: what pressing an app's name does on the web.
   final VoidCallback onHome;
@@ -523,7 +543,8 @@ class _TopBar extends StatelessWidget {
   /// Where the keyboard starts: on the app's name.
   final FocusNode first;
 
-  /// The places, when they are up here (a wide window). Null on a phone.
+  /// The places, when they are up here (a wide window, or a low one). Null
+  /// on a phone held upright.
   final List<_Place>? places;
   final int open;
   final int news;
@@ -534,6 +555,7 @@ class _TopBar extends StatelessWidget {
     final words = AppLocalizations.of(context);
     final colors = HoardColors.of(context);
     final places = this.places;
+    final close = this.close && places != null;
     final name = Text(
       words.appName,
       maxLines: 1,
@@ -561,6 +583,7 @@ class _TopBar extends StatelessWidget {
           container: true,
           // What comes up over it is what pressing it does: told after
           // its name, and not as the first words of the name.
+          label: close ? words.appName : null,
           hint: words.goHome,
           child: Tooltip(
             message: words.goHome,
@@ -570,9 +593,10 @@ class _TopBar extends StatelessWidget {
               onTap: onHome,
               borderRadius: BorderRadius.circular(8),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
+                constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
@@ -583,8 +607,10 @@ class _TopBar extends StatelessWidget {
                         excludeFromSemantics: true,
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Flexible(child: name),
+                    if (!close) ...[
+                      const SizedBox(width: 10),
+                      Flexible(child: name),
+                    ],
                   ],
                 ),
               ),
@@ -597,7 +623,9 @@ class _TopBar extends StatelessWidget {
       child: Material(
         color: colors.brand,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          padding: close
+              ? const EdgeInsets.symmetric(horizontal: 8, vertical: 2)
+              : const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           child: Row(
             children: [
               if (places == null)
@@ -608,44 +636,64 @@ class _TopBar extends StatelessWidget {
                 )
               else ...[
                 home,
-                const SizedBox(width: 12),
-                Semantics(
-                  role: SemanticsRole.navigation,
-                  container: true,
-                  explicitChildNodes: true,
-                  label: words.navMain,
-                  child: Row(
-                    key: _barKey,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final (index, (name, icon)) in places.indexed)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 4),
-                          child: PlaceLink(
-                            _addresses[index],
-                            child: _TopTab(
-                              name: name,
-                              icon: icon,
-                              open: index == open,
-                              news: index == 0 ? news : 0,
-                              onOpen: () => onOpen(index),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const Spacer(),
+                SizedBox(width: close ? 0 : 12),
+                if (close)
+                  Expanded(child: _tabs(words, places))
+                else ...[
+                  _tabs(words, places),
+                  const Spacer(),
+                ],
               ],
-              const SizedBox(width: 12),
-              FilledButton.icon(
-                onPressed: () => showAddDialog(context),
-                icon: const Icon(Icons.add, size: 20),
-                label: Text(words.hoardAFic),
-              ),
+              SizedBox(width: close ? 4 : 12),
+              if (close)
+                IconButton.filled(
+                  onPressed: () => showAddDialog(context),
+                  tooltip: words.hoardAFic,
+                  icon: const Icon(Icons.add),
+                )
+              else
+                FilledButton.icon(
+                  onPressed: () => showAddDialog(context),
+                  icon: const Icon(Icons.add, size: 20),
+                  label: Text(words.hoardAFic),
+                ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _tabs(AppLocalizations words, List<_Place> places) {
+    Widget tab(int index, _Place place) {
+      final (name, icon) = place;
+      final link = PlaceLink(
+        _addresses[index],
+        child: _TopTab(
+          name: name,
+          icon: icon,
+          open: index == open,
+          news: index == 0 ? news : 0,
+          onOpen: () => onOpen(index),
+          under: close,
+        ),
+      );
+      return close
+          ? Expanded(child: link)
+          : Padding(padding: const EdgeInsets.only(left: 4), child: link);
+    }
+
+    return Semantics(
+      role: SemanticsRole.navigation,
+      container: true,
+      explicitChildNodes: true,
+      label: words.navMain,
+      child: Row(
+        key: _barKey,
+        mainAxisSize: close ? MainAxisSize.max : MainAxisSize.min,
+        children: [
+          for (final (index, place) in places.indexed) tab(index, place),
+        ],
       ),
     );
   }
@@ -658,7 +706,11 @@ class _TopTab extends StatelessWidget {
     required this.open,
     required this.news,
     required this.onOpen,
+    this.under = false,
   });
+
+  /// True where the name goes under the picture, for want of width.
+  final bool under;
 
   final String name;
   final IconData icon;
@@ -673,7 +725,9 @@ class _TopTab extends StatelessWidget {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(10),
     );
-    final picture = Icon(icon, size: 20, color: colors.onBrand);
+    // (Under its name's place it is as large as in the bar along the
+    // bottom: the count of news is then beside it and not over it.)
+    final picture = Icon(icon, size: under ? 24 : 20, color: colors.onBrand);
     return Semantics(
       button: true,
       selected: open,
@@ -687,23 +741,42 @@ class _TopTab extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(
+              padding: EdgeInsets.symmetric(horizontal: under ? 1 : 14),
+              child: Flex(
+                direction: under ? Axis.vertical : Axis.horizontal,
+                mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (news > 0)
                     _NewsDot(news: news, words: words, child: picture)
                   else
                     picture,
-                  const SizedBox(width: 8),
-                  Text(
-                    name,
-                    style: TextStyle(
-                      color: colors.onBrand,
-                      fontSize: 15,
-                      fontWeight: open ? FontWeight.w700 : FontWeight.w400,
+                  if (under)
+                    // (As large as there is room for: large print does not
+                    // cut the name off.)
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: colors.onBrand,
+                          fontSize: 13,
+                          fontWeight: open ? FontWeight.w700 : FontWeight.w400,
+                        ),
+                      ),
+                    )
+                  else ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      name,
+                      style: TextStyle(
+                        color: colors.onBrand,
+                        fontSize: 15,
+                        fontWeight: open ? FontWeight.w700 : FontWeight.w400,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -842,7 +915,16 @@ class _PlaceBodyState extends State<PlaceBody> {
   }
 
   void _goToTop() {
-    if (_scroll.hasClients) _scroll.jumpTo(0);
+    if (!_scroll.hasClients) return;
+    _scroll.jumpTo(0);
+    // A list whose rows have just changed places finds out while it is
+    // drawn how far up its first row is, and moves itself by what it had
+    // guessed wrong: it is at its top once that is done.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scroll.hasClients && _scroll.offset != 0) {
+        _scroll.jumpTo(0);
+      }
+    });
   }
 
   @override
@@ -898,7 +980,14 @@ class _PlaceBodyState extends State<PlaceBody> {
               controller: _scroll,
               child: ListView.builder(
                 controller: _scroll,
-                padding: EdgeInsets.symmetric(horizontal: aside, vertical: 18),
+                padding: EdgeInsets.fromLTRB(
+                  aside,
+                  18,
+                  aside,
+                  // (And room for a notice along the bottom, while one
+                  // shows to someone on a keyboard.)
+                  18 + ClearOfNotice.roomIn(context),
+                ),
                 itemCount: rows.length,
                 // A row that is still there after a change is found where
                 // it now is, and goes on as it was: one added above it

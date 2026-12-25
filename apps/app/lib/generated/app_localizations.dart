@@ -400,6 +400,18 @@ abstract class AppLocalizations {
   /// **'Nothing new. Fics on your shelves appear here when they get new chapters or are completed.'**
   String get homeNothingNew;
 
+  /// No description provided for @homeArrived.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{News of 1 fic:} other{News of {count} fics:}}'**
+  String homeArrived(int count);
+
+  /// No description provided for @homeArrivedShowSaid.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Show the news of 1 fic} other{Show the news of {count} fics}}'**
+  String homeArrivedShowSaid(int count);
+
   /// No description provided for @homeContinueTitle.
   ///
   /// In en, this message translates to:

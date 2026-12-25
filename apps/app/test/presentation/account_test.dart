@@ -1248,6 +1248,24 @@ void main() {
       );
     });
 
+    testWidgets('opens with the cursor in the password’s box: typed at '
+        'once, the box not touched first', (tester) async {
+      await open(tester);
+
+      await press(tester, 'Delete my account');
+
+      expect(tester.testTextInput.isVisible, isTrue);
+      tester.testTextInput.enterText('not the password');
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(find.widgetWithText(TextField, 'Your password'))
+            .controller!
+            .text,
+        'not the password',
+      );
+    });
+
     testWidgets('once the question is put away, whatever fills in forms is '
         'told that the form is done with, and to keep nothing of it', (
       tester,

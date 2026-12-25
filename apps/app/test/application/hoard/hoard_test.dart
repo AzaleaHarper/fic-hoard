@@ -650,6 +650,98 @@ void main() {
     });
   });
 
+  // (Home has three lists, one under the other. A fic that gets a chapter
+  // while its reader is part-way down goes from one to another of them.)
+  group('what changes on Home while the reader is part-way down it', () {
+    late HoardApi other;
+
+    setUp(() async {
+      other = server.client(token: await store.read(StoreKey.token));
+      expect(titles(hoard.homeNews), ['The Long Way Round']);
+      expect(titles(hoard.toContinue), ['Paper Boats']);
+      expect(titles(hoard.justFinished), ['Three Rooms']);
+    });
+
+    tearDown(() => other.close());
+
+    /// Paper Boats gets a chapter on its site: news of it.
+    Future<void> boatsHaveNews() => other.observe([
+      {
+        ...paperBoats,
+        'chaptersPosted': (paperBoats['chaptersPosted'] as int) + 1,
+        'updatedAt': '2026-06-14',
+      },
+    ]);
+
+    test('waits: every list is as it was, and Home says of how many fics '
+        'there is news', () async {
+      hoard.partWayDownHome = true;
+      await boatsHaveNews();
+
+      await hoard.refresh();
+
+      expect(titles(hoard.homeNews), ['The Long Way Round']);
+      expect(titles(hoard.toContinue), ['Paper Boats']);
+      expect(hoard.homeArrived, 1);
+      // (The count on Home's place tells of both.)
+      expect(hoard.news, hasLength(2));
+
+      hoard.catchUp();
+
+      expect(titles(hoard.homeNews), contains('Paper Boats'));
+      expect(hoard.toContinue, isEmpty);
+      expect(hoard.homeArrived, 0);
+      expect(hoard.partWayDownHome, isFalse);
+    });
+
+    test('one read to its end on another device stays where it is, too, and '
+        'one that changes back waits no longer', () async {
+      hoard.partWayDownHome = true;
+      await other.move(idOf(paperBoats), Shelf.waiting);
+      await hoard.refresh();
+      expect(titles(hoard.toContinue), ['Paper Boats']);
+      expect(hoard.homeArrived, 1);
+
+      await other.move(idOf(paperBoats), Shelf.reading);
+      await hoard.refresh();
+      expect(titles(hoard.toContinue), ['Paper Boats']);
+      expect(hoard.homeArrived, 0);
+    });
+
+    test('at the top of Home comes in at once, as it always did', () async {
+      await boatsHaveNews();
+
+      await hoard.refresh();
+
+      expect(titles(hoard.homeNews), contains('Paper Boats'));
+      expect(hoard.homeArrived, 0);
+    });
+
+    test('what the reader does there is shown: a fic marked as seen leaves '
+        'the news', () async {
+      hoard.partWayDownHome = true;
+
+      await hoard.markSeen(hoard.homeNews.single);
+
+      expect(hoard.homeNews, isEmpty);
+      expect(hoard.homeArrived, 0);
+    });
+
+    test('"Mark all as seen" marks all that Home shows, and not the news '
+        'that waits: nobody has seen it', () async {
+      hoard.partWayDownHome = true;
+      await boatsHaveNews();
+      await hoard.refresh();
+
+      await hoard.markSeen();
+
+      expect(hoard.homeNews, isEmpty);
+      expect(hoard.homeArrived, 1);
+      hoard.catchUp();
+      expect(titles(hoard.homeNews), ['Paper Boats']);
+    });
+  });
+
   group('ended (the reader signed out, the shell is gone) while the server '
       'is still answering', () {
     late Hoard ended;

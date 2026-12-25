@@ -28,7 +28,7 @@ class _DeleteDialog extends StatefulWidget {
   State<_DeleteDialog> createState() => _DeleteDialogState();
 }
 
-class _DeleteDialogState extends State<_DeleteDialog> {
+class _DeleteDialogState extends State<_DeleteDialog> with CursorInBox {
   final _password = TextEditingController();
   String? _problem;
   bool _busy = false;
@@ -85,7 +85,7 @@ class _DeleteDialogState extends State<_DeleteDialog> {
             onDisposeAction: AutofillContextAction.cancel,
             child: TextField(
               controller: _password,
-              autofocus: true,
+              focusNode: box,
               obscureText: true,
               autocorrect: false,
               enableSuggestions: false,

@@ -679,11 +679,12 @@ test('a list under a filter box is told to a screen reader: how many it offers, 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('group', { name: /suggestions?$/ })).toHaveCount(0);
 
-  // The fandom box: Enter takes the first from the start, so to someone typing on a keyboard the
-  // first is the one lit, and said. The list is told straight after its box.
+  // The fandom box: Enter takes the first from the start, so the first is the one lit, and said,
+  // as soon as the box is gone into. The list is told straight after its box.
   const fandom = page.getByRole('textbox', { name: /^Fandom/ });
+  const offered = page.getByRole('group', { name: /( suggestions?|, \d+ of \d+)$/ });
   await pressInto(page, 'Fandom');
-  await expect(page.getByRole('group', { name: /suggestions?$/ })).toBeVisible();
+  await expect(offered).toHaveAccessibleName(/, 1 of \d+$/);
   await page.keyboard.type('sher');
   await lastSaid('Sherlock Holmes - Arthur Conan Doyle (2), 1 of 2');
   const told = await toldToScreenReaders(page);
@@ -703,7 +704,7 @@ test('a list under a filter box is told to a screen reader: how many it offers, 
   await lastSaid('Sherlock Holmes - Arthur Conan Doyle (2), 1 of 2');
   await page.keyboard.press('Enter');
   await expect(fandom).toHaveValue('Sherlock Holmes - Arthur Conan Doyle');
-  await expect(page.getByRole('group', { name: /suggestions?$/ })).toHaveCount(0);
+  await expect(offered).toHaveCount(0);
 });
 
 test('what is in a fold is told to a screen reader under the line that opens it, in the order it is drawn: each part of the filters a thing of its own, named by its title', async ({ page, hoard }) => {
@@ -900,11 +901,13 @@ test('a question that opens is, to a screen reader, an alert dialog called by wh
   await button(page, 'Cancel').click();
   await expect(question).toHaveCount(0);
 
-  // (One with a box in it too: the keyboard is on the dialog, and Tab goes to the box.)
+  // (One that asks for one thing to be typed: the keyboard is in its box, which is in the dialog,
+  // so the dialog's name is told on the way in.)
   await button(page, 'Hoard a fic').click();
-  await expect(page.getByRole('alertdialog', { name: 'Hoard a fic' })).toBeFocused();
-  await page.keyboard.press('Tab');
+  const asks = page.getByRole('alertdialog', { name: 'Hoard a fic' });
+  await expect(asks).toBeVisible();
   await expectKeyboardIn(page, 'Link to the fic');
+  await expect(asks.getByRole('textbox', { name: /^Link to the fic/ })).toBeFocused();
 });
 
 test('a fic’s card is told to a screen reader from its title on: what its squares show comes after the title, as one thing in the order they are drawn, and before the next fic; what is pressed on it is named for its fic', async ({ page, hoard }) => {

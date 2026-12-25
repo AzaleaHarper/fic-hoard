@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+- **Home keeps still while you read down it.** News that comes in meanwhile
+  moves no card: a line over the lists says "News of 1 fic:", with "Show".
+  "Mark all as seen" marks what Home shows, not news that still waits.
+- **A phone on its side** has the four places in the bar along the top, and
+  the rest of the height for the screen.
+- **The reader starts a chapter below its line** ("Unhoarded: this fic is
+  not in your hoard."), which lay over the fic's title. With a keyboard, Tab
+  goes from link to link of the chapter and Enter opens one.
+- **Typing.** "Hoard a fic" and "Delete my account" open with the cursor in
+  their box. The first match under the Fandom box is lit when typing on a
+  phone too: it is the one the Search key takes. A box being typed in has
+  one sign of it, its green edge, and no ring inside that.
+- With a keyboard, a notice along the bottom no longer lies over what the
+  keyboard is on. The ring round a green button shows on the light page: it
+  was white there.
+- In a wide window with very large print, the bar along the top no longer
+  runs off the screen.
+
 ## 0.23.0
 
 Nine small things in how the app looks and answers, the empty lines a writer

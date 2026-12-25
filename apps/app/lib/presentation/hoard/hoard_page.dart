@@ -1,11 +1,11 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:fic_hoard/application/hoard/hoard.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/hoard/hoard_view.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/hoard/add_dialog.dart';
+import 'package:fic_hoard/presentation/hoard/arrived_line.dart';
 import 'package:fic_hoard/presentation/hoard/fic_card.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
 import 'package:fic_hoard/presentation/shared/fold.dart';
@@ -46,17 +46,8 @@ class _HoardPageState extends State<HoardPage> {
     super.dispose();
   }
 
-  // The list has scrolled, or grown or shrunk: the hoard is told whether
-  // its reader is part-way down it. (The list itself, not a box in it.)
   bool _scrolled(Notification told) {
-    final list = switch (told) {
-      ScrollUpdateNotification(depth: 0, :final metrics) => metrics,
-      ScrollMetricsNotification(depth: 0, :final metrics) => metrics,
-      _ => null,
-    };
-    if (list != null && list.axis == Axis.vertical) {
-      _hoard.partWayDown = list.pixels > 0;
-    }
+    if (partWayDownIn(told) case final down?) _hoard.partWayDown = down;
     return false;
   }
 
@@ -93,12 +84,10 @@ class _HoardPageState extends State<HoardPage> {
         // when asked for.
         pinned: arrived == 0
             ? null
-            : _Arrived(
-                arrived,
-                height: math.max(
-                  48,
-                  MediaQuery.textScalerOf(context).scale(20) + 20,
-                ),
+            : ArrivedLine(
+                words.hoardArrived(arrived),
+                showSaid: words.hoardArrivedShowSaid(arrived),
+                height: ArrivedLine.heightIn(context),
               ),
         children: [
           ScreenHeading(
@@ -253,55 +242,6 @@ class _HoardPageState extends State<HoardPage> {
                   key: ValueKey('fic ${e.key}'),
                 ),
               ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The line over the hoard's list that says fics have arrived (hoarded
-/// on another device, say) which the list does not show yet, and shows
-/// them when asked: the list goes to its top, where they are.
-class _Arrived extends StatelessWidget implements PreferredSizeWidget {
-  const new(this.count, {required this.height});
-
-  final int count;
-  final double height;
-
-  @override
-  Size get preferredSize => Size.fromHeight(height);
-
-  @override
-  Widget build(BuildContext context) {
-    final words = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border(bottom: BorderSide(color: HoardColors.of(context).edge)),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Flexible(
-            child: SaidAsItChanges(
-              child: Text(
-                words.hoardArrived(count),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              context.read<Hoard>().catchUp();
-              PlaceBody.toTop(context);
-            },
-            child: Text(
-              words.hoardArrivedShow,
-              semanticsLabel: words.hoardArrivedShowSaid(count),
-            ),
-          ),
         ],
       ),
     );

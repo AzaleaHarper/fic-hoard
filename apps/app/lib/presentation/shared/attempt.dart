@@ -1,5 +1,6 @@
 import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
+import 'package:fic_hoard/presentation/shared/clear_of_notice.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -50,7 +51,9 @@ void say(
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(text, style: const TextStyle(color: light)),
+        content: NoticeSays(
+          child: Text(text, style: const TextStyle(color: light)),
+        ),
         behavior: SnackBarBehavior.floating,
         backgroundColor: bad
             ? const Color(0xFF7A1A14)
@@ -124,6 +127,32 @@ Future<T?> showAsked<T>(
     ),
   ),
 );
+
+/// For a question the reader answers by typing ("Hoard a fic", "Delete my
+/// account"): the cursor is in its [box] when the question opens, and on a
+/// phone the keyboard comes up with it. ([showAsked] gives the keyboard a
+/// place on the question itself; the box asks first.)
+///
+/// Not for a box that opens with something already in it: there the next
+/// thing to do is the question's button, and the keyboard stays down.
+mixin CursorInBox<T extends StatefulWidget> on State<T> {
+  /// The box's own `focusNode`.
+  final box = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) box.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    box.dispose();
+    super.dispose();
+  }
+}
 
 /// Asks before something that cannot be taken back, or that does more than
 /// its button says. True when the reader went on. Where going on [loses]

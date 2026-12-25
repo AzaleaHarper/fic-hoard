@@ -16,9 +16,13 @@ class OnBrand extends InheritedWidget {
   bool updateShouldNotify(OnBrand old) => false;
 }
 
-/// Draws a ring round whatever the keyboard is on: a button, a link, a
-/// box to type into. Material's own sign of it is a faint wash, which is
-/// hard to see and on the dark top bar cannot be seen at all.
+/// Draws a ring round whatever the keyboard is on: a button, a link.
+/// Material's own sign of it is a faint wash, which is hard to see and on
+/// the dark top bar cannot be seen at all.
+///
+/// Not round a box to type into: its own edge turns to the theme's colour
+/// when the keyboard is in it, as it does under a finger, and a ring
+/// inside that edge would be a second sign of one thing ([showsItself]).
 ///
 /// It is drawn for someone using a keyboard, not for a finger on glass
 /// (who knows what they touched). It follows what it is round as the
@@ -31,6 +35,26 @@ class FocusRing extends StatefulWidget {
   /// How thick the ring is, and how far from what it is round.
   static const width = 3.0;
   static const gap = 2.0;
+
+  /// Whether what the keyboard is on at [where] shows that by itself: a
+  /// box to type into that has an edge of its own, which is drawn in the
+  /// theme's colour while the keyboard is in it. Not a box with no edge
+  /// (one that only shows something to copy), and not one that says what
+  /// was typed is wrong: its edge is in the colour of a problem whether
+  /// the keyboard is in it or not. The ring is their sign.
+  static bool showsItself(BuildContext where) {
+    if (where.findAncestorWidgetOfExactType<EditableText>() == null) {
+      return false;
+    }
+    final box = where.findAncestorWidgetOfExactType<InputDecorator>();
+    if (box == null) return false;
+    if (box.decoration.errorText != null || box.decoration.error != null) {
+      return false;
+    }
+    final edge = box.decoration.focusedBorder ?? box.decoration.border;
+    // (No edge named: the theme's, or Material's line under the box.)
+    return edge == null || edge.borderSide != BorderSide.none;
+  }
 
   @override
   State<FocusRing> createState() => FocusRingState();
@@ -114,13 +138,14 @@ class FocusRingState extends State<FocusRing> {
         // be selected, which holds what is selected.)
         !on.skipTraversal &&
         on.hasPrimaryFocus &&
+        !FocusRing.showsItself(where) &&
         FocusManager.instance.highlightMode == FocusHighlightMode.traditional) {
       final box = where.findRenderObject();
       if (box is RenderBox && box.attached && box.hasSize) {
         at = on.rect
             .inflate(FocusRing.gap + FocusRing.width / 2)
             .shift(-origin);
-        ground = _groundOf(where);
+        ground = _groundOf(where, at.shift(origin));
         light = OnBrand.around(where);
         final list = Scrollable.maybeOf(where)?.context.findRenderObject();
         if (list is RenderBox && list.attached && list.hasSize) {
@@ -144,9 +169,10 @@ class FocusRingState extends State<FocusRing> {
     });
   }
 
-  /// The colour of the surface nearest round [where] that has one: what a
-  /// ring round it is seen against.
-  static Color? _groundOf(BuildContext where) {
+  /// The colour of the surface nearest round [where] that has one and
+  /// that a [ring] round it lies on: what the ring is seen against. (Not
+  /// the green of a button: the ring goes round that, on the page.)
+  static Color? _groundOf(BuildContext where, Rect ring) {
     Color? found;
     where.visitAncestorElements((element) {
       final widget = element.widget;
@@ -156,6 +182,14 @@ class FocusRingState extends State<FocusRing> {
         _ => null,
       };
       if (color != null && color.a == 1) {
+        final box = element.findRenderObject();
+        if (box is! RenderBox || !box.attached || !box.hasSize) return true;
+        final lies = box.localToGlobal(Offset.zero) & box.size;
+        if (!lies.contains(ring.center) ||
+            lies.width < ring.width ||
+            lies.height < ring.height) {
+          return true;
+        }
         found = color;
         return false;
       }

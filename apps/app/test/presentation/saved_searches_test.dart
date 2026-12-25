@@ -84,6 +84,24 @@ void main() {
         .selected;
   }
 
+  testWidgets('the question opens with its box filled in (the name the '
+      'search would be kept under), and the keyboard stays down', (
+    tester,
+  ) async {
+    await open(tester);
+    await search(tester, 'rain');
+
+    await press(tester, 'Save this search');
+
+    expect(find.text('Name'), findsWidgets);
+    expect(tester.testTextInput.isVisible, isFalse);
+    expect(
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<EditableText>(),
+      isNull,
+    );
+  });
+
   testWidgets('nothing searched and nothing saved: nothing is said of saved '
       'searches', (tester) async {
     await open(tester);

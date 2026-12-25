@@ -192,6 +192,36 @@ class AppLocalizationsEn extends AppLocalizations {
       'Nothing new. Fics on your shelves appear here when they get new chapters or are completed.';
 
   @override
+  String homeArrived(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'News of $countString fics:',
+      one: 'News of 1 fic:',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String homeArrivedShowSaid(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Show the news of $countString fics',
+      one: 'Show the news of 1 fic',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get homeContinueTitle => 'Continue reading';
 
   @override

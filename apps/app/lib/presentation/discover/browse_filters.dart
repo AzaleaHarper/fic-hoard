@@ -761,8 +761,8 @@ class _FandomBoxState extends State<_FandomBox> with _KeyboardWatched {
   final GlobalKey _field = GlobalKey();
   final _none = _NoneLeft();
 
-  // (Enter takes the first fandom offered from the start: for someone on
-  // a keyboard it is lit from the start.)
+  // (Enter, and a phone keyboard's Search key, take the first fandom
+  // offered from the start: it is lit from the start.)
   late final _inList = _InList(_field, fromTheStart: true);
 
   @override
@@ -1127,10 +1127,15 @@ class _Offered extends StatelessWidget {
   }
 }
 
-/// Whether the keyboard is in the list under a box: one of what is
-/// offered is then lit, the arrows move through them, and Enter takes the
-/// one that is lit. A finger on glass is never in it: nothing is lit for
-/// a finger, which presses what it wants.
+/// Whether one of what a box offers is lit: the one that Enter, or the
+/// Search key of a keyboard on the glass, takes. The arrows move it.
+///
+/// In a box where that key takes the first thing offered ([fromTheStart])
+/// the first is lit as soon as the box is typed in, for a finger as for a
+/// keyboard: what the key will take is shown before it is pressed. In a
+/// box where the key takes what is typed, nothing is lit until an arrow
+/// goes into the list, and nothing ever is for a finger, which presses
+/// what it wants.
 ///
 /// The list's own keys (the framework's) hold the first as lit from the
 /// moment there is a list, whoever is looking, and the first arrow goes
@@ -1151,9 +1156,8 @@ class _InList extends ValueNotifier<bool> {
   static bool get _onKeyboard =>
       FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
 
-  /// The box has the keyboard, or has lost it.
-  void focused({required bool has}) =>
-      value = has && fromTheStart && _onKeyboard;
+  /// The box is being typed in (by keys or on the glass), or no longer.
+  void focused({required bool has}) => value = has && fromTheStart;
 
   /// Typed into: another list. Its first is the one lit, or none is.
   void typed() {

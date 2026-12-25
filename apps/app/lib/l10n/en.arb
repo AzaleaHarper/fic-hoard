@@ -100,6 +100,24 @@
   "homeMarkAllSeen": "Mark all as seen",
   "homeAllSeen": "All marked as seen. The fics stay in your hoard.",
   "homeNothingNew": "Nothing new. Fics on your shelves appear here when they get new chapters or are completed.",
+  "homeArrived": "{count, plural, =1{News of 1 fic:} other{News of {count} fics:}}",
+  "@homeArrived": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "homeArrivedShowSaid": "{count, plural, =1{Show the news of 1 fic} other{Show the news of {count} fics}}",
+  "@homeArrivedShowSaid": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "homeContinueTitle": "Continue reading",
   "homeNothingElse": "Nothing else in progress: what you are reading is above, with its new chapters.",
   "homeCaughtUp": "You are caught up on everything you are reading.",

@@ -34,7 +34,8 @@ class _SaveDialog extends StatefulWidget {
 
 class _SaveDialogState extends State<_SaveDialog> {
   // Named by what it asks for until the reader names it: all of it chosen,
-  // so that what is typed takes its place.
+  // so that what is typed takes its place. (Open with its box filled in,
+  // the question leaves the keyboard down: its button is the next thing.)
   late final _name = TextEditingController(
     text: SavedSearch.nameFor(widget.discover.query),
   )..selection = TextSelection(baseOffset: 0, extentOffset: _nameFor.length);
@@ -89,7 +90,6 @@ class _SaveDialogState extends State<_SaveDialog> {
             final field = TextField(
               autofillHints: notFilledIn,
               controller: _name,
-              autofocus: true,
               textInputAction: TextInputAction.done,
               textCapitalization: TextCapitalization.sentences,
               onSubmitted: (_) => _submit(),

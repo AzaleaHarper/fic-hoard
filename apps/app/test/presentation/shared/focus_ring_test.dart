@@ -52,7 +52,15 @@ void main() {
         await show(
           tester,
           theme,
-          ground == null ? button() : Material(color: ground, child: button()),
+          ground == null
+              ? button()
+              : Material(
+                  color: ground,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: button(),
+                  ),
+                ),
         );
         await onButton(tester);
         final drawnOn = ring(tester).ground!;
@@ -64,6 +72,127 @@ void main() {
       }
     });
   }
+
+  // (Round a green button the ring was white on the light page: it was set
+  // against the button's own green, on which it does not lie.)
+  for (final (name, theme) in [
+    ('light', AppTheme.light()),
+    ('dark', AppTheme.dark()),
+  ]) {
+    testWidgets('$name: round a button filled with a colour, and round a chip '
+        'that is chosen, it shows on the page they are on', (tester) async {
+      for (final thing in [
+        FilledButton(onPressed: () {}, child: const Text('Hoard it')),
+        FilledButton.tonal(onPressed: () {}, child: const Text('Undo')),
+        FilterChip(
+          label: const Text('Reading'),
+          selected: true,
+          onSelected: (_) {},
+        ),
+      ]) {
+        await show(tester, theme, thing);
+        await onButton(tester);
+        expect(ring(tester).ground, theme.scaffoldBackgroundColor);
+        expect(
+          contrast(ring(tester).colour, theme.scaffoldBackgroundColor),
+          greaterThanOrEqualTo(3),
+          reason: '$thing',
+        );
+      }
+    });
+  }
+
+  for (final (name, theme) in [
+    ('light', AppTheme.light()),
+    ('dark', AppTheme.dark()),
+  ]) {
+    testWidgets('$name: a box to type into shows one sign of the keyboard, '
+        'its own edge in the theme’s colour, and no ring inside it', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        theme,
+        const SizedBox(
+          width: 240,
+          child: TextField(decoration: InputDecoration(labelText: 'Name')),
+        ),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+
+      expect(
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<EditableText>(),
+        isNotNull,
+        reason: 'the keyboard is in the box',
+      );
+      expect(ring(tester).at, isNull, reason: 'no ring inside the edge');
+      expect(
+        find.byType(InputDecorator),
+        _paintsAnEdgeIn(theme.colorScheme.primary),
+        reason: 'the box’s own edge, in the theme’s colour',
+      );
+    });
+  }
+
+  testWidgets('a box that says what was typed is wrong keeps the ring: its '
+      'edge is in the colour of a problem, with the keyboard in it or not', (
+    tester,
+  ) async {
+    final theme = AppTheme.light();
+    await show(
+      tester,
+      theme,
+      const SizedBox(
+        width: 240,
+        child: TextField(
+          decoration: InputDecoration(
+            labelText: 'New password',
+            errorText: 'Too short.',
+          ),
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+
+    expect(ring(tester).at, isNotNull);
+    expect(
+      find.byType(InputDecorator),
+      isNot(_paintsAnEdgeIn(theme.colorScheme.primary)),
+    );
+    expect(
+      find.byType(InputDecorator),
+      _paintsAnEdgeIn(theme.colorScheme.error),
+    );
+  });
+
+  testWidgets('a box that only shows something, with no edge of its own, '
+      'keeps the ring: it has no other sign', (tester) async {
+    await show(
+      tester,
+      AppTheme.light(),
+      const SizedBox(
+        width: 240,
+        child: TextField(
+          readOnly: true,
+          decoration: InputDecoration(
+            border: OutlineInputBorder(borderSide: BorderSide.none),
+            enabledBorder: OutlineInputBorder(borderSide: BorderSide.none),
+          ),
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+
+    expect(ring(tester).at, isNotNull);
+    expect(
+      find.byType(InputDecorator),
+      isNot(_paintsAnEdgeIn(AppTheme.light().colorScheme.primary)),
+    );
+  });
 
   testWidgets('on a message that says something went wrong, with its '
       'button', (tester) async {
@@ -95,3 +224,14 @@ void main() {
     );
   });
 }
+
+/// Matches what draws a line, as an edge is drawn, in [colour]: a stroke
+/// of some width in it.
+PaintPattern _paintsAnEdgeIn(Color colour) =>
+    paints..something((method, arguments) {
+      final paint = arguments.whereType<Paint>().firstOrNull;
+      return paint != null &&
+          paint.style == PaintingStyle.stroke &&
+          paint.strokeWidth > 0 &&
+          paint.color.toARGB32() == colour.toARGB32();
+    });

@@ -672,9 +672,10 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets('with a keyboard in the fandom box: the one Enter takes is '
-      'lit from the start, the arrows move it, and a screen reader is told '
-      'which it is; a finger on glass sees none lit', (tester) async {
+  testWidgets('in the fandom box the one that Enter (or a phone '
+      'keyboard’s Search key) takes is lit from the start, for a finger on '
+      'glass as for a keyboard; the arrows move it, and a screen reader is '
+      'told which it is', (tester) async {
     await browse(tester);
     await openFilters(tester);
     final box = find.widgetWithText(TextField, 'Any fandom');
@@ -682,10 +683,10 @@ void main() {
     await tester.enterText(box, 'fal');
     await tester.pumpAndSettle();
 
-    // A finger on glass: how many, and none lit.
+    // A finger on glass: the first offered is the one lit.
     var list = _offered(tester);
     expect(list.options, ['Gravity Falls (1)']);
-    expect(list.said, '1 suggestion');
+    expect(list.said, 'Gravity Falls (1), 1 of 1');
     await tester.enterText(box, 'o');
     await tester.pumpAndSettle();
     list = _offered(tester);
@@ -694,11 +695,11 @@ void main() {
       'Sherlock Holmes - Arthur Conan Doyle (2)',
       'Les Misérables - Victor Hugo (1)',
     ]);
-    expect(list.said, '3 suggestions');
-    expect(list.lit, isEmpty);
-    expect(_drawnLit(tester), isEmpty);
+    expect(list.said, 'The Owl House (Cartoon) (3), 1 of 3');
+    expect(list.lit, ['The Owl House (Cartoon) (3)']);
+    expect(_drawnLit(tester), hasLength(1));
 
-    // On a keyboard: the first is what Enter takes, and is lit.
+    // On a keyboard: the same one.
     await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
     await tester.pumpAndSettle();
     list = _offered(tester);
@@ -729,17 +730,32 @@ void main() {
     expect(line(tester), 'fandom:"Sherlock Holmes - Arthur Conan Doyle"');
   });
 
-  testWidgets('in the fandom box an arrow pressed by someone who came with '
-      'a finger lights the first, and does not step past it', (tester) async {
+  testWidgets('on a phone, with a finger: the first fandom offered is lit '
+      'as it is typed for, and the keyboard’s Search key takes that one', (
+    tester,
+  ) async {
     await browse(tester);
     await openFilters(tester);
     final box = find.widgetWithText(TextField, 'Any fandom');
     await pressOn(tester, box);
     await tester.enterText(box, 'o');
     await tester.pumpAndSettle();
-    expect(_offered(tester).lit, isEmpty);
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    expect(_offered(tester).lit, ['The Owl House (Cartoon) (3)']);
+    expect(_drawnLit(tester), hasLength(1));
+
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(line(tester), 'fandom:"The Owl House (Cartoon)"');
+  });
+
+  testWidgets('in the fandom box an arrow pressed by someone who came with '
+      'a finger goes on from the first, which was lit already', (tester) async {
+    await browse(tester);
+    await openFilters(tester);
+    final box = find.widgetWithText(TextField, 'Any fandom');
+    await pressOn(tester, box);
+    await tester.enterText(box, 'o');
     await tester.pumpAndSettle();
     expect(_offered(tester).said, 'The Owl House (Cartoon) (3), 1 of 3');
 

@@ -6,6 +6,7 @@ import 'package:fic_hoard/domain/reader/chapter.dart';
 import 'package:fic_hoard/domain/reader/readable.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
+import 'package:fic_hoard/presentation/reader/link_stops.dart';
 import 'package:fic_hoard/presentation/reader/reader_fonts.dart';
 import 'package:fic_hoard/presentation/shared/in_its_language.dart';
 import 'package:fic_hoard/presentation/shared/key_scroll.dart';
@@ -54,6 +55,10 @@ class ChapterPlace implements ChapterScreen {
   /// True while the keyboard is on the chapter.
   bool get hasKeyboard => _keys?.hasFocus ?? false;
 
+  /// True while the chapter is at its top (or not drawn yet): its title
+  /// is then the first thing on the screen.
+  bool get atTop => !_scroll.hasClients || _scroll.offset <= 0;
+
   @override
   bool get ready => _laidOut && _scroll.hasClients;
 
@@ -98,6 +103,7 @@ class ChapterView extends StatefulWidget {
     required this.place,
     required this.onLink,
     this.out,
+    this.headroom = 0,
     this.language,
     this.onPrevious,
     this.onNext,
@@ -115,6 +121,11 @@ class ChapterView extends StatefulWidget {
   /// chapter then says that number, not the number its writer plans.
   /// Null: nothing else says, and the chapter's own count is given.
   final int? out;
+
+  /// Room left empty above the fic's title: as tall as what the screen
+  /// lays over the top of the page by itself (the reader's line), so that
+  /// the chapter starts below it and nothing covers its title.
+  final double headroom;
 
   /// The language the fic is written in, as its site names it ("Русский",
   /// "Russian"): what a screen reader is told the fic's own words are in.
@@ -322,7 +333,9 @@ class _ChapterViewState extends State<ChapterView> {
                     slivers: [
                       SliverToBoxAdapter(
                         child: column([
-                          SizedBox(height: _Head.above * set.em),
+                          SizedBox(
+                            height: widget.headroom + _Head.above * set.em,
+                          ),
                           // The page's headings in their order: the
                           // fic's name, under it the chapter's, under
                           // that the writer's own.
@@ -949,6 +962,10 @@ class _LinesState extends State<_Lines> {
   /// let go of with them.
   final _presses = <TapGestureRecognizer>[];
 
+  /// Those of them that are in the text of these lines, and not in a small
+  /// line of their own set in them.
+  final _inLine = <TapGestureRecognizer>[];
+
   /// For each thing explained in these lines, the last of its pieces:
   /// what it means is said once, after that one.
   final _lastOf = <int, Words>{};
@@ -958,6 +975,7 @@ class _LinesState extends State<_Lines> {
       press.dispose();
     }
     _presses.clear();
+    _inLine.clear();
   }
 
   @override
@@ -997,7 +1015,7 @@ class _LinesState extends State<_Lines> {
     final justified =
         set.look.justified &&
         !(widget.heading || widget.loose || widget.verbatim || set.beside);
-    return Text.rich(
+    final lines = Text.rich(
       TextSpan(
         style: base,
         // (A link in the line, and the words either side of it, are told
@@ -1018,6 +1036,9 @@ class _LinesState extends State<_Lines> {
         null => null,
       },
     );
+    return _inLine.isEmpty
+        ? lines
+        : LinkStops(links: [..._inLine], child: lines);
   }
 
   /// [piece], set against [base]; [scale] times its size, for the small
@@ -1124,6 +1145,7 @@ class _LinesState extends State<_Lines> {
         if (link != null) {
           press = TapGestureRecognizer()..onTap = () => set.onLink(link);
           _presses.add(press);
+          if (!how.raised && !how.lowered) _inLine.add(press);
         }
         final means = identical(_lastOf[how.meansOf], piece) ? how.means : null;
         final pieces = <InlineSpan>[
@@ -1149,6 +1171,7 @@ class _LinesState extends State<_Lines> {
           final small = base
               .merge(style)
               .copyWith(fontSize: size * 0.75, height: 1);
+          final mark = Text.rich(TextSpan(style: small, children: pieces));
           return WidgetSpan(
             alignment: PlaceholderAlignment.baseline,
             baseline: TextBaseline.alphabetic,
@@ -1161,7 +1184,9 @@ class _LinesState extends State<_Lines> {
                   : EdgeInsets.only(bottom: 0.15 * size),
               child: Transform.translate(
                 offset: Offset(0, how.raised ? -0.4 * size : 0.15 * size),
-                child: Text.rich(TextSpan(style: small, children: pieces)),
+                child: press == null
+                    ? mark
+                    : LinkStops(links: [press], child: mark),
               ),
             ),
           );
@@ -1348,7 +1373,14 @@ class _PictureBoxState extends State<_PictureBox> {
     return MergeSemantics(
       child: Semantics(
         link: true,
-        child: GestureDetector(onTap: () => set.onLink(link), child: picture),
+        child: Focus(
+          onKeyEvent: (_, event) {
+            if (!opensLink(event)) return KeyEventResult.ignored;
+            set.onLink(link);
+            return KeyEventResult.handled;
+          },
+          child: GestureDetector(onTap: () => set.onLink(link), child: picture),
+        ),
       ),
     );
   }

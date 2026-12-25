@@ -1,5 +1,6 @@
 import 'dart:ui' show CheckedState, Tristate;
 
+import 'package:fic_hoard/presentation/reader/link_stops.dart';
 import 'package:fic_hoard/presentation/shared/chip_button.dart';
 import 'package:fic_hoard/presentation/shared/contrast.dart';
 import 'package:fic_hoard/presentation/shared/theme.dart';
@@ -648,6 +649,9 @@ List<String> _wrongAsTold(WidgetTester tester) {
     // are a stop.)
     final selected = context.findAncestorWidgetOfExactType<SelectableRegion>();
     if (selected?.focusNode == stop) continue;
+    // (Nor does it give one to a piece of a text: a link in a chapter is
+    // told as a link, and not that it has the keyboard.)
+    if (stop is LinkStop) continue;
     // What it is told as. A stop tells of itself (and what it says is told
     // where it is, or as part of what holds it), unless what is made a
     // stop says for itself where the keyboard is, as a slider does: that

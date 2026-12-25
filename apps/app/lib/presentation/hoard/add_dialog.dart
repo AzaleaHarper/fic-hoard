@@ -48,7 +48,7 @@ class _AddDialog extends StatefulWidget {
   State<_AddDialog> createState() => _AddDialogState();
 }
 
-class _AddDialogState extends State<_AddDialog> {
+class _AddDialogState extends State<_AddDialog> with CursorInBox {
   final _link = TextEditingController();
   Shelf _shelf = Shelf.toRead;
   String? _problem;
@@ -112,7 +112,7 @@ class _AddDialogState extends State<_AddDialog> {
             TextField(
               autofillHints: notFilledIn,
               controller: _link,
-              autofocus: true,
+              focusNode: box,
               autocorrect: false,
               keyboardType: TextInputType.url,
               textInputAction: TextInputAction.go,

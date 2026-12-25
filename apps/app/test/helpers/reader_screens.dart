@@ -13,6 +13,7 @@ import 'package:fic_hoard/infrastructure/reader/chapter_reader.dart';
 import 'package:fic_hoard/presentation/reader/chapter_view.dart';
 import 'package:fic_hoard/presentation/reader/reader_fonts.dart';
 import 'package:fic_hoard/presentation/reader/text_panel.dart';
+import 'package:fic_hoard/presentation/shared/focus_ring.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -122,6 +123,29 @@ Chapter writtenChapter() => Chapter(
   next: Uri.parse('https://archiveofourown.org/works/1/chapters/5'),
 );
 
+/// An invented chapter whose writer links to other pages in the text.
+Chapter linkedChapter() => Chapter(
+  site: 'ao3',
+  title: 'The Lighthouse Keeper’s Ledger',
+  authors: const ['saltmarsh'],
+  here: 2,
+  of: 12,
+  parts: [
+    ChapterPart(
+      title: 'Chapter 2: Low Water',
+      text: blocksFrom(
+        '<p>Part of <a href="/series/1">the Harbour Lights</a>, with '
+        '<a href="/works/2">the tide tables</a> drawn up by gull.</p>'
+        '<p>The lamp was already lit when she came down the stair. Nobody '
+        'had lit it.</p>',
+        base: _address,
+      ),
+    ),
+  ],
+  previous: Uri.parse('https://archiveofourown.org/works/1/chapters/1'),
+  next: Uri.parse('https://archiveofourown.org/works/1/chapters/3'),
+);
+
 /// The reader view with the text panel under it, as the reader's screen
 /// has them: [faces] with the typefaces to choose from showing.
 Future<void> showReaderView(
@@ -138,27 +162,30 @@ Future<void> showReaderView(
   var shown = look;
   await pumpInApp(
     tester,
-    StatefulBuilder(
-      builder: (context, setState) => SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: ChapterView(
-                chapter: chapter ?? _chapter,
-                look: shown,
-                place: place,
-                onLink: (_) {},
-                onNext: () {},
-                onPrevious: () {},
+    // (With the ring the app draws round what the keyboard is on.)
+    FocusRing(
+      child: StatefulBuilder(
+        builder: (context, setState) => SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: ChapterView(
+                  chapter: chapter ?? _chapter,
+                  look: shown,
+                  place: place,
+                  onLink: (_) {},
+                  onNext: () {},
+                  onPrevious: () {},
+                ),
               ),
-            ),
-            if (panel)
-              TextPanel(
-                look: shown,
-                onChanged: (to) => setState(() => shown = to),
-                onClose: () {},
-              ),
-          ],
+              if (panel)
+                TextPanel(
+                  look: shown,
+                  onChanged: (to) => setState(() => shown = to),
+                  onClose: () {},
+                ),
+            ],
+          ),
         ),
       ),
     ),

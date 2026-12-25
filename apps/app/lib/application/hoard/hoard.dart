@@ -91,6 +91,7 @@ class Hoard extends ChangeNotifier {
       _entries = await _guarded(_fics.library);
       _problem = null;
       _settle();
+      _settleHome();
     } on ApiFailure catch (e) {
       _problem = e;
     } finally {
@@ -157,10 +158,28 @@ class Hoard extends ChangeNotifier {
   /// reader asked for it, or has gone to the hoard anew.
   void catchUp() {
     partWayDown = false;
-    if (_waiting.isEmpty && !_unsettled) return;
+    partWayDownHome = false;
+    if (_waiting.isEmpty && !_unsettled && !_homeUnsettled) return;
     _settle();
+    _settleHome();
     _changed();
   }
+
+  /// The same of Home, whose lists its screen shows one under the other.
+  bool partWayDownHome = false;
+
+  // The fics that something done somewhere else (a chapter posted, a fic
+  // read on another device) would bring to Home, take from it or put in
+  // another of its lists, while the reader is part-way down it: each as
+  // Home still has it, and null for one that Home does not have.
+  Map<String, Entry?> _asHomeHas = const {};
+
+  // Whether Home's lists were left out of order, to keep still.
+  bool _homeUnsettled = false;
+
+  /// How many fics Home would show in another place, or shows nowhere
+  /// yet, and wait to be asked for.
+  int get homeArrived => _asHomeHas.length;
 
   // Whether something was fetched and left out of order, to keep still.
   bool _unsettled = false;
@@ -169,10 +188,33 @@ class Hoard extends ChangeNotifier {
   /// every fic put in its place again. Not while the reader is part-way
   /// down a list that has something in it: then every fic stays where it
   /// is, and one that was not held waits ([arrived]).
-  void _fetched(List<Entry> all, {required bool inOrder}) {
-    final held = {...?_entries?.map((e) => e.key)};
+  ///
+  /// Home keeps still in the same way ([homeArrived]), but for the fics
+  /// [acted] on: what the reader does there is shown.
+  void _fetched(
+    List<Entry> all, {
+    required bool inOrder,
+    Set<String> acted = const {},
+  }) {
+    final before = {for (final e in _entries ?? const <Entry>[]) e.key: e};
+    final held = before.keys.toSet();
     final keepStill = partWayDown && shown.isNotEmpty;
+    final homeStill = partWayDownHome && held.isNotEmpty;
     _entries = all;
+    if (homeStill) {
+      final asHomeHas = <String, Entry?>{};
+      for (final e in all) {
+        if (acted.contains(e.key)) continue;
+        final has = _asHomeHas.containsKey(e.key)
+            ? _asHomeHas[e.key]
+            : before[e.key];
+        if (_onHome(has) != _onHome(e)) asHomeHas[e.key] = has;
+      }
+      _asHomeHas = asHomeHas;
+      _homeUnsettled = true;
+    } else if (inOrder) {
+      _settleHome();
+    }
     if (keepStill) {
       _waiting = {
         for (final e in all)
@@ -198,28 +240,46 @@ class Hoard extends ChangeNotifier {
       (e.newChapters > 0 || e.newlyComplete);
 
   /// Fics with something new since the reader last looked.
-  List<Entry> get news => _some(hasNews);
+  List<Entry> get news => _entries?.where(hasNews).toList() ?? const [];
 
-  /// Fics being read with chapters left, and no news (those are in [news]:
-  /// nothing is listed twice).
-  List<Entry> get toContinue => _some(
-    (e) => e.status == Shelf.reading && e.unreadChapters > 0 && !hasNews(e),
-  );
+  /// Those of them that Home shows: all, but those that came while the
+  /// reader is part-way down it ([homeArrived]).
+  List<Entry> get homeNews => _some(hasNews);
 
-  /// True when something being read is listed under [news] instead.
+  /// Fics being read with chapters left, and no news (those are in
+  /// [homeNews]: nothing is listed twice).
+  List<Entry> get toContinue => _some(_isToContinue);
+
+  static bool _isToContinue(Entry e) =>
+      e.status == Shelf.reading && e.unreadChapters > 0 && !hasNews(e);
+
+  /// True when something being read is listed under [homeNews] instead.
   bool get readingHasNews =>
-      news.any((e) => e.status == Shelf.reading && e.unreadChapters > 0);
+      homeNews.any((e) => e.status == Shelf.reading && e.unreadChapters > 0);
 
   /// Finished within the last month with nothing said about it yet: the
   /// moment to ask "more like this?". Asked once.
-  List<Entry> get justFinished => _some((e) {
+  List<Entry> get justFinished => _some(_isJustFinished);
+
+  bool _isJustFinished(Entry e) {
     final finished = DateTime.tryParse(e.finishedAt ?? '');
     return e.status == Shelf.finished &&
         e.signal == null &&
         finished != null &&
         now.difference(finished).inDays <= 30 &&
         !_asked.contains(e.key);
-  });
+  }
+
+  // Which of Home's lists [e] is in: 0 for none of them.
+  int _onHome(Entry? e) => e == null
+      ? 0
+      : hasNews(e)
+      ? 1
+      : _isToContinue(e)
+      ? 2
+      : _isJustFinished(e)
+      ? 3
+      : 0;
 
   /// The fics the hoard screen shows: all that match, but those that have
   /// arrived and wait to be asked for ([arrived]).
@@ -266,8 +326,12 @@ class Hoard extends ChangeNotifier {
   /// Every site the hoard has fics from.
   List<String> get sites => {...?_entries?.map((e) => e.work.site)}.toList();
 
+  // Those of the fics Home has that pass [test].
   List<Entry> _some(bool Function(Entry) test) => _inPlace(
-    (_entries ?? const <Entry>[]).where(test).toList()..sort(byRecent),
+    [
+      for (final e in _entries ?? const <Entry>[])
+        ?_asHomeHas.containsKey(e.key) ? _asHomeHas[e.key] : e,
+    ].where(test).toList()..sort(byRecent),
     _recentPlaces,
   );
 
@@ -280,16 +344,22 @@ class Hoard extends ChangeNotifier {
   Map<String, int> _recentPlaces = const {};
 
   void _settle() {
-    Map<String, int> placesOf(List<Entry> ordered) => {
-      for (final (place, e) in ordered.indexed) e.key: place,
-    };
     // (Everything in its place: nothing waits to be shown.)
     _waiting = const {};
     _unsettled = false;
     final entries = _entries ?? const <Entry>[];
-    _places = placesOf(view.unfiltered.onShelf(null).apply(entries));
-    _recentPlaces = placesOf([...entries]..sort(byRecent));
+    _places = _placesOf(view.unfiltered.onShelf(null).apply(entries));
   }
+
+  void _settleHome() {
+    _asHomeHas = const {};
+    _homeUnsettled = false;
+    _recentPlaces = _placesOf([...?_entries]..sort(byRecent));
+  }
+
+  static Map<String, int> _placesOf(List<Entry> ordered) => {
+    for (final (place, e) in ordered.indexed) e.key: place,
+  };
 
   static List<Entry> _inPlace(List<Entry> ordered, Map<String, int> places) {
     // [ordered] is already in the order asked for: that decides between
@@ -307,6 +377,7 @@ class Hoard extends ChangeNotifier {
   Future<void> show(HoardView view) async {
     _view = view;
     _settle();
+    _settleHome();
     _changed();
     await _store.write(StoreKey.hoardView, view.toJson());
   }
@@ -314,6 +385,7 @@ class Hoard extends ChangeNotifier {
   void search(String query) {
     _query = query;
     _settle();
+    _settleHome();
     _changed();
   }
 
@@ -388,6 +460,7 @@ class Hoard extends ChangeNotifier {
         try {
           _entries = await _fics.library();
           _settle();
+          _settleHome();
         } on ApiFailure {
           // What is shown stays as it was.
         }
@@ -419,8 +492,15 @@ class Hoard extends ChangeNotifier {
 
   /// Stops showing [e] (or, without it, everything) as new. The fics stay.
   Future<bool> markSeen([Entry? e]) => _act(() async {
-    await _fics.markSeen(works: e == null ? null : [e.work.id]);
-    _fetched(await _fics.library(), inOrder: false);
+    // (All that Home shows: not what came since, which nobody has seen.)
+    final seen = e != null ? [e] : homeNews;
+    final all = e == null && _asHomeHas.isEmpty;
+    await _fics.markSeen(works: all ? null : [for (final e in seen) e.work.id]);
+    _fetched(
+      await _fics.library(),
+      inOrder: false,
+      acted: {for (final e in seen) e.key},
+    );
   });
 
   Future<bool> steer(Entry e, Steer? signal) =>
@@ -449,6 +529,9 @@ class Hoard extends ChangeNotifier {
     // (What the reader does to a fic here is shown: it does not wait.)
     if (_waiting.contains(entry.key)) {
       _waiting = {..._waiting}..remove(entry.key);
+    }
+    if (_asHomeHas.containsKey(entry.key)) {
+      _asHomeHas = {..._asHomeHas}..remove(entry.key);
     }
   }
 

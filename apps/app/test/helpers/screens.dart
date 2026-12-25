@@ -52,6 +52,17 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
       showReaderView(tester, panel: true),
   'the reader view, choosing a typeface': (tester) =>
       showReaderView(tester, panel: true, faces: true),
+  'the reader view, the keyboard on a link in the text': (tester) async {
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(
+      () => FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.automatic,
+    );
+    await showReaderView(tester, chapter: linkedChapter());
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+  },
   'the reader, a chapter of a fic in the hoard': showReader,
   'the reader, the first chapter read on a phone': (tester) =>
       showReader(tester, firstTime: true),
@@ -335,6 +346,25 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
       tester,
       find.widgetWithText(OutlinedButton, "Don't ask about this one"),
     );
+  },
+  'home, part-way down, news of a fic from somewhere else': (tester) async {
+    final hoard = FakeHoard();
+    await pumpApp(tester, hoard: hoard, store: await stockedPhone(hoard));
+    await reveal(tester, cardOf('Three Rooms'));
+    hoard.observe({
+      ...paperBoats,
+      'chaptersPosted': (paperBoats['chaptersPosted'] as int) + 1,
+      'updatedAt': '2026-06-14',
+    });
+    await lookAwayAndBack(tester, hoard);
+  },
+  // A phone on its side, on either device: too low for a bar along the top
+  // and another along the bottom.
+  'home in a low window': (tester) async {
+    tester.view.physicalSize =
+        const Size(640, 360) * tester.view.devicePixelRatio;
+    final hoard = FakeHoard();
+    await pumpApp(tester, hoard: hoard, store: await stockedPhone(hoard));
   },
   'the hoard': (tester) async {
     final hoard = FakeHoard();
@@ -882,6 +912,8 @@ final screenSays = <String, String>{
   'the reader view, how the text looks': 'How the text looks',
   'the reader view, choosing a typeface':
       'Heavy at the bottom; some dyslexic readers find it easier.',
+  'the reader view, the keyboard on a link in the text':
+      'Part of the Harbour Lights, with the tide tables drawn up by gull.',
   'the reader, a chapter of a fic in the hoard':
       'Paragraph 2. It went on raining over the harbour, and the '
       'ledger stayed open on the desk where it had been left.',
@@ -991,6 +1023,8 @@ final screenSays = <String, String>{
   'the hoard, the keyboard on the app’s name': 'Go to Home',
   'home with a hoard': 'In progress · updated 2 weeks ago',
   'home, further down': 'Just finished: want more like it?',
+  'home, part-way down, news of a fic from somewhere else': 'News of 1 fic:',
+  'home in a low window': 'New since you last looked',
   'the hoard': 'You finished it Jun 13, 2026 · 3 chapters · 9,800 words',
   'the hoard, further down among a dozen fics':
       'Chapter 5 of 9 · 4 chapters to read',

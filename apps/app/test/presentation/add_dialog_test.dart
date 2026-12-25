@@ -65,6 +65,45 @@ void main() {
     });
   }
 
+  testWidgets('it opens with the cursor in its box: a link is typed at once, '
+      'the box not touched first, and the keyboard is up', (tester) async {
+    await open(tester);
+
+    expect(tester.testTextInput.isVisible, isTrue);
+    expect(
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<TextField>()
+          ?.decoration
+          ?.labelText,
+      'Link to the fic',
+    );
+    tester.testTextInput.enterText(_link);
+    await tester.pumpAndSettle();
+    await press(tester, 'Hoard it');
+
+    expect(find.text('Hoarded: To read.'), findsOneWidget);
+    expect((await held(hoard, phone, _new)).status, Shelf.toRead);
+  });
+
+  testWidgets('with a keyboard, Tab goes on from the box to the rest of '
+      'the question, and Esc still closes it', (tester) async {
+    await open(tester, device: 'wide');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<TextField>(),
+      isNull,
+      reason: 'Tab leaves the box',
+    );
+    expect(find.text('Link to the fic'), findsWidgets);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Link to the fic'), findsNothing);
+  });
+
   testWidgets('Esc closes it, as its Cancel does', (tester) async {
     await open(tester, device: 'wide');
     expect(find.text('Link to the fic'), findsOneWidget);
