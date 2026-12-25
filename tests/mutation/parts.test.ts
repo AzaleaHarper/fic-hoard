@@ -136,5 +136,5 @@ test("what the run found, for a person: the counts, what is not whole, what no t
     ].join('\n'),
   );
   assert.deepEqual(said.table.slice(2), ['| apps/app/lib/a.dart | 5 | 1 |']);
-  assert.equal(said.list, ['## apps/app/lib/a.dart', '', '```', '  apps/app/lib/a.dart:1:2 BooleanLiteral (Survived)', '    - abcdef', '    + am1cdef', '```'].join('\n'));
+  assert.equal(said.list, ['## apps/app/lib/a.dart', '', '```', '  apps/app/lib/a.dart:1:2 BooleanLiteral (Survived; at 2 of the line)', '    - abcdef', '    + am1cdef', '```'].join('\n'));
 });

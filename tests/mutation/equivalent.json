@@ -2,6 +2,7 @@
   {
     "file": "apps/app/lib/application/discover/discover.dart",
     "line": "int _turn = 0;",
+    "at": 13,
     "mutator": "NumberLiteral",
     "replacement": "1",
     "why": "A turn is only ever asked whether it is still the last one taken, never what number it is: counting from 1 is the same."
@@ -9,6 +10,7 @@
   {
     "file": "apps/app/lib/application/discover/discover.dart",
     "line": "final turn = ++list._turn;",
+    "at": 14,
     "mutator": "UpdateOperator",
     "replacement": "--",
     "why": "Counting the turns down tells each from the last as well as counting them up."
@@ -16,6 +18,7 @@
   {
     "file": "apps/app/lib/application/discover/discover.dart",
     "line": "int _savedTurn = 0;",
+    "at": 18,
     "mutator": "NumberLiteral",
     "replacement": "1",
     "why": "As for _turn: a turn is only compared with the last one taken."
@@ -23,6 +26,7 @@
   {
     "file": "apps/app/lib/application/discover/discover.dart",
     "line": "final turn = ++_savedTurn;",
+    "at": 14,
     "mutator": "UpdateOperator",
     "replacement": "--",
     "why": "As for list._turn: down tells the turns apart as well as up."
@@ -30,6 +34,7 @@
   {
     "file": "apps/app/lib/application/discover/discover.dart",
     "line": "_searchInLoaded = true;",
+    "at": 19,
     "mutator": "BooleanLiteral",
     "replacement": "false",
     "why": "Where Browse searches is written to the device each time it is changed, before anything reads it: reading it again at the next visit finds what is there already. (Each of the three lines written so.)"
@@ -37,6 +42,7 @@
   {
     "file": "apps/app/lib/application/discover/ffn_fandoms.dart",
     "line": "if ((_sections[section] ??= _fandoms(read))[key] case final page?) {",
+    "at": 25,
     "mutator": "AssignmentOperator",
     "replacement": "=",
     "why": "A section's list, once read, is kept for as long as the app runs (_reading), so its fandoms are always found from that one list: finding them again from it each time gives the same, only more slowly."
@@ -44,6 +50,7 @@
   {
     "file": "packages/core/src/adapters/xenforo.ts",
     "line": "? newest(marked(doc).flatMap((post) => [...post.querySelectorAll(momentsIn('[class*=\"message-attribution\"]'))].filter((t) => !t.closest('.bbWrapper')).slice(0, 1)))",
+    "at": 40,
     "mutator": "MethodExpression",
     "replacement": "[...post.querySelectorAll(momentsIn('[class*=\"message-attribution\"]'))].filter(t => !t.closest('.bbWrapper'))",
     "why": "Every header time of a post is that post's own: the forums write it twice, once for each layout (listInline, --list2), the same moment or a second apart (measured 12-11 on SpaceBattles' and Sufficient Velocity's reader pages, 20 posts). The newest of them is the first of them."
@@ -51,6 +58,7 @@
   {
     "file": "packages/core/src/adapters/xenforo.ts",
     "line": "? newest(marked(doc).flatMap((post) => [...post.querySelectorAll(momentsIn('[class*=\"message-attribution\"]'))].filter((t) => !t.closest('.bbWrapper')).slice(0, 1)))",
+    "at": 40,
     "mutator": "MethodExpression",
     "replacement": "[...post.querySelectorAll(momentsIn('[class*=\"message-attribution\"]'))]",
     "why": "Only the first time is taken, and a post's own header comes before its text: a header time quoted in the text is never the first (none in 20 posts of the real reader pages, 12-11; the header always has its time)."
@@ -58,6 +66,15 @@
   {
     "file": "packages/core/src/adapters/xenforo.ts",
     "line": "? newest(marked(doc).flatMap((post) => [...post.querySelectorAll(momentsIn('[class*=\"message-attribution\"]'))].filter((t) => !t.closest('.bbWrapper')).slice(0, 1)))",
+    "at": 76,
+    "mutator": "StringLiteral",
+    "replacement": "\"\"",
+    "why": "Both strings on this line. momentsIn(''): every moment in the post, and only the first is taken: the header's, written before the post's text and its 'Last edited' note (so on every post of SpaceBattles' and Sufficient Velocity's reader pages, 20 measured 12-11). closest(''): matches nothing in the tests' DOM (linkedom): the filter left out, the entry above. (In a browser it throws.)"
+  },
+  {
+    "file": "packages/core/src/adapters/xenforo.ts",
+    "line": "? newest(marked(doc).flatMap((post) => [...post.querySelectorAll(momentsIn('[class*=\"message-attribution\"]'))].filter((t) => !t.closest('.bbWrapper')).slice(0, 1)))",
+    "at": 137,
     "mutator": "StringLiteral",
     "replacement": "\"\"",
     "why": "Both strings on this line. momentsIn(''): every moment in the post, and only the first is taken: the header's, written before the post's text and its 'Last edited' note (so on every post of SpaceBattles' and Sufficient Velocity's reader pages, 20 measured 12-11). closest(''): matches nothing in the tests' DOM (linkedom): the filter left out, the entry above. (In a browser it throws.)"
@@ -65,6 +82,7 @@
   {
     "file": "packages/core/src/safe-html.ts",
     "line": "} catch {",
+    "at": 9,
     "mutator": "BlockStatement",
     "replacement": "{}",
     "why": "Without the block the function answers undefined where it answered null, and every caller only asks whether there is an address."
@@ -72,6 +90,7 @@
   {
     "file": "packages/core/src/safe-html.ts",
     "line": "const v = (value ?? '').trim();",
+    "at": 21,
     "mutator": "StringLiteral",
     "replacement": "\"Stryker was here!\"",
     "why": "What stands in for a colour nobody gave: any words that are no colour do what no words do, and these are no colour."
@@ -79,6 +98,7 @@
   {
     "file": "packages/core/src/safe-html.ts",
     "line": "const said = /^([+-]?)(\\d)$/.exec((el.getAttribute('size') ?? '').trim());",
+    "at": 63,
     "mutator": "StringLiteral",
     "replacement": "\"Stryker was here!\"",
     "why": "What stands in for a size nobody gave: these words are no size either."
@@ -86,6 +106,7 @@
   {
     "file": "packages/core/src/safe-html.ts",
     "line": "for (const decl of (el.getAttribute('style') ?? '').split(';')) {",
+    "at": 49,
     "mutator": "StringLiteral",
     "replacement": "\"Stryker was here!\"",
     "why": "What stands in for a style nobody gave: these words have no colon in them, so nothing is read from them."
@@ -93,6 +114,7 @@
   {
     "file": "packages/core/src/safe-html.ts",
     "line": "if (at < 0) continue;",
+    "at": 5,
     "mutator": "EqualityOperator",
     "replacement": "at <= 0",
     "why": "Differs only for a part of a style that begins with its colon: it names nothing, and nothing is kept of it either way."
@@ -100,6 +122,15 @@
   {
     "file": "packages/core/src/safe-html.ts",
     "line": "const said = (el.getAttribute('align') ?? /text-align\\s*:\\s*([a-z]+)/i.exec(el.getAttribute('style') ?? '')?.[1] ?? '').toLowerCase();",
+    "at": 105,
+    "mutator": "StringLiteral",
+    "replacement": "\"Stryker was here!\"",
+    "why": "Both strings on this line. The first stands in for a style nobody gave, and these words say nothing of text-align; the second for no alignment at all, and these words are none of the three that are kept."
+  },
+  {
+    "file": "packages/core/src/safe-html.ts",
+    "line": "const said = (el.getAttribute('align') ?? /text-align\\s*:\\s*([a-z]+)/i.exec(el.getAttribute('style') ?? '')?.[1] ?? '').toLowerCase();",
+    "at": 117,
     "mutator": "StringLiteral",
     "replacement": "\"Stryker was here!\"",
     "why": "Both strings on this line. The first stands in for a style nobody gave, and these words say nothing of text-align; the second for no alignment at all, and these words are none of the three that are kept."
@@ -107,6 +138,7 @@
   {
     "file": "packages/core/src/safe-html.ts",
     "line": "if (node.nodeType === 3) return escapeText(node.textContent ?? '');",
+    "at": 64,
     "mutator": "StringLiteral",
     "replacement": "\"Stryker was here!\"",
     "why": "A text node always has text: what stands in for none is never used."
@@ -114,6 +146,7 @@
   {
     "file": "packages/core/src/safe-html.ts",
     "line": "const dir = /^(rtl|ltr|auto)$/i.exec(el.getAttribute('dir') ?? '')?.[0].toLowerCase();",
+    "at": 64,
     "mutator": "StringLiteral",
     "replacement": "\"Stryker was here!\"",
     "why": "What stands in for a direction nobody gave: these words are none of the three."
@@ -121,6 +154,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "return line.length > most ? line.substring(0, most) : line;",
+    "at": 20,
     "mutator": "EqualityOperator",
     "replacement": ">=",
     "why": "A line of exactly the length allowed, cut to that length, is the line itself."
@@ -128,6 +162,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "if (line.isEmpty) return null;",
+    "at": 5,
     "mutator": "ConditionalExpression",
     "replacement": "false",
     "why": "An empty line is one whose every piece is blank: the lines after this one answer null for it as well."
@@ -135,6 +170,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "return line.isEmpty ? null : line;",
+    "at": 8,
     "mutator": "ConditionalExpression",
     "replacement": "false",
     "why": "The line is never empty here: only a last piece of nothing but a space is taken off it, and a line does not begin with one."
@@ -142,6 +178,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "'script', 'style', 'iframe', 'frame', 'object', 'embed', 'form', //",
+    "at": 30,
     "mutator": "StringLiteral",
     "replacement": "''",
     "why": "The HTML reader never makes a frame inside a part of a page, so the name is never looked up."
@@ -149,6 +186,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "'math', 'source', 'track', 'link', 'meta', 'template', 'canvas', 'head',",
+    "at": 66,
     "mutator": "StringLiteral",
     "replacement": "''",
     "why": "The HTML reader never makes a head inside a part of a page, so the name is never looked up."
@@ -156,6 +194,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "final tag = node.localName ?? '';",
+    "at": 31,
     "mutator": "StringLiteral",
     "replacement": "'mutated'",
     "why": "An element always has a name: what stands in for none is never used."
@@ -163,6 +202,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": ": _howIn(element, element.localName ?? '', how));",
+    "at": 40,
     "mutator": "StringLiteral",
     "replacement": "'mutated'",
     "why": "An element always has a name: what stands in for none is never used."
@@ -170,6 +210,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "} else if (says.isNotEmpty) {",
+    "at": 12,
     "mutator": "ConditionalExpression",
     "replacement": "true",
     "why": "Saying nothing adds nothing to the line."
@@ -177,6 +218,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "_quoted++;",
+    "at": 8,
     "mutator": "UpdateOperator",
     "replacement": "--",
     "why": "Only whether the count is odd is ever asked, and it is odd in the same places whichever way it is counted."
@@ -184,6 +226,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "_quoted--;",
+    "at": 8,
     "mutator": "UpdateOperator",
     "replacement": "++",
     "why": "Only whether the count is odd is ever asked, and it is odd in the same places whichever way it is counted."
@@ -191,6 +234,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "read(inner, _howIn(child, 'rt', how), over, depth + 2);",
+    "at": 27,
     "mutator": "StringLiteral",
     "replacement": "''",
     "why": "No way of writing belongs to the name rt: no name at all gives the same."
@@ -198,6 +242,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "if (colon < 0) continue;",
+    "at": 11,
     "mutator": "EqualityOperator",
     "replacement": "<=",
     "why": "A declaration that begins with its colon names no property, and nothing is looked for under no name."
@@ -205,6 +250,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": ".firstMatch(text.length > 4000 ? text.substring(0, 4000) : text)",
+    "at": 25,
     "mutator": "EqualityOperator",
     "replacement": ">=",
     "why": "Text of exactly 4000, cut to 4000, is the text itself."
@@ -212,6 +258,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "return (at >= 0x0590 && at <= 0x08FF) ||",
+    "at": 12,
     "mutator": "EqualityOperator",
     "replacement": ">",
     "why": "Only a letter is asked about, and no letter is at U+0590 (in Unicode as Dart has it today), the one place where this would answer otherwise."
@@ -219,6 +266,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "return (at >= 0x0590 && at <= 0x08FF) ||",
+    "at": 28,
     "mutator": "EqualityOperator",
     "replacement": "<",
     "why": "Only a letter is asked about, and no letter is at U+08FF (in Unicode as Dart has it today), the one place where this would answer otherwise."
@@ -226,6 +274,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "(at >= 0xFB1D && at <= 0xFDFF) ||",
+    "at": 21,
     "mutator": "EqualityOperator",
     "replacement": "<",
     "why": "Only a letter is asked about, and no letter is at U+FDFF (in Unicode as Dart has it today), the one place where this would answer otherwise."
@@ -233,6 +282,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "(at >= 0xFE70 && at <= 0xFEFF) ||",
+    "at": 21,
     "mutator": "EqualityOperator",
     "replacement": "<",
     "why": "Only a letter is asked about, and no letter is at U+FEFF (in Unicode as Dart has it today), the one place where this would answer otherwise."
@@ -240,6 +290,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "(at >= 0x10800 && at <= 0x10FFF) ||",
+    "at": 22,
     "mutator": "EqualityOperator",
     "replacement": "<",
     "why": "Only a letter is asked about, and no letter is at U+10FFF (in Unicode as Dart has it today), the one place where this would answer otherwise."
@@ -247,6 +298,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "(at >= 0x1E800 && at <= 0x1EFFF);",
+    "at": 22,
     "mutator": "EqualityOperator",
     "replacement": "<",
     "why": "Only a letter is asked about, and no letter is at U+1EFFF (in Unicode as Dart has it today), the one place where this would answer otherwise."
@@ -254,6 +306,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "return number < least || number > most ? null : number;",
+    "at": 15,
     "mutator": "EqualityOperator",
     "replacement": "<=",
     "why": "Every caller's least is 1, and each takes 1 where it is given none: the least refused comes out as 1 as well."
@@ -261,6 +314,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "if (markup.length > _mostAnswer) {",
+    "at": 34,
     "mutator": "GuardResultSwapped",
     "replacement": "return const [];",
     "why": "Nothing reads the mark this leaves unset: a page's answer that holds markup this long is longer still and is refused whole, and blocksFrom does not say that there was too much."
@@ -268,6 +322,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "from: _whole(node.attributes['start'], 1, 100000) ?? 1,",
+    "at": 40,
     "mutator": "NumberLiteral",
     "replacement": "2",
     "why": "The least is 1, and 1 is taken where no number is: 1 refused comes out as 1 as well."
@@ -275,6 +330,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "across: _whole(cell.attributes['colspan'], 1, 50) ?? 1,",
+    "at": 44,
     "mutator": "NumberLiteral",
     "replacement": "2",
     "why": "The least is 1, and 1 is taken where no number is: 1 refused comes out as 1 as well."
@@ -282,6 +338,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "down: _whole(cell.attributes['rowspan'], 1, 50) ?? 1,",
+    "at": 42,
     "mutator": "NumberLiteral",
     "replacement": "2",
     "why": "The least is 1, and 1 is taken where no number is: 1 refused comes out as 1 as well."
@@ -289,6 +346,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "if (colon < 0) continue;",
+    "at": 13,
     "mutator": "NumberLiteral",
     "replacement": "1",
     "why": "A declaration that begins with its colon names no property, and nothing is looked for under no name."
@@ -296,6 +354,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": ".firstMatch(text.length > 4000 ? text.substring(0, 4000) : text)",
+    "at": 27,
     "mutator": "NumberLiteral",
     "replacement": "3999",
     "why": "Text of exactly 4000, cut to 4000, is the text itself."
@@ -303,6 +362,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "final at = letter.runes.first;",
+    "at": 25,
     "mutator": "MethodExpression",
     "replacement": "last",
     "why": "What was found is one letter: its first rune is its last."
@@ -310,6 +370,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "return (at >= 0x0590 && at <= 0x08FF) ||",
+    "at": 15,
     "mutator": "NumberLiteral",
     "replacement": "1425",
     "why": "Only a letter is asked about, and no letter is at U+0590 (in Unicode as Dart has it today), the one place where this would answer otherwise."
@@ -317,6 +378,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "return (at >= 0x0590 && at <= 0x08FF) ||",
+    "at": 15,
     "mutator": "NumberLiteral",
     "replacement": "1423",
     "why": "Only a letter is asked about, and no letter is at U+058F (in Unicode as Dart has it today), the one place where this would answer otherwise."
@@ -324,6 +386,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "return (at >= 0x0590 && at <= 0x08FF) ||",
+    "at": 31,
     "mutator": "NumberLiteral",
     "replacement": "2304",
     "why": "Only a letter is asked about, and no letter is at U+0900 (in Unicode as Dart has it today), the one place where this would answer otherwise."
@@ -331,6 +394,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "return (at >= 0x0590 && at <= 0x08FF) ||",
+    "at": 31,
     "mutator": "NumberLiteral",
     "replacement": "2302",
     "why": "Only a letter is asked about, and no letter is at U+08FF (in Unicode as Dart has it today), the one place where this would answer otherwise."
@@ -338,6 +402,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "(at >= 0xFB1D && at <= 0xFDFF) ||",
+    "at": 8,
     "mutator": "NumberLiteral",
     "replacement": "64284",
     "why": "Only a letter is asked about, and no letter is at U+FB1C (in Unicode as Dart has it today), the one place where this would answer otherwise."
@@ -345,6 +410,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "(at >= 0xFB1D && at <= 0xFDFF) ||",
+    "at": 24,
     "mutator": "NumberLiteral",
     "replacement": "65024",
     "why": "Only a letter is asked about, and no letter is at U+FE00 (in Unicode as Dart has it today), the one place where this would answer otherwise."
@@ -352,6 +418,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "(at >= 0xFB1D && at <= 0xFDFF) ||",
+    "at": 24,
     "mutator": "NumberLiteral",
     "replacement": "65022",
     "why": "Only a letter is asked about, and no letter is at U+FDFF (in Unicode as Dart has it today), the one place where this would answer otherwise."
@@ -359,6 +426,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "(at >= 0xFE70 && at <= 0xFEFF) ||",
+    "at": 8,
     "mutator": "NumberLiteral",
     "replacement": "65135",
     "why": "Only a letter is asked about, and no letter is at U+FE6F (in Unicode as Dart has it today), the one place where this would answer otherwise."
@@ -366,6 +434,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "(at >= 0xFE70 && at <= 0xFEFF) ||",
+    "at": 24,
     "mutator": "NumberLiteral",
     "replacement": "65280",
     "why": "Only a letter is asked about, and no letter is at U+FF00 (in Unicode as Dart has it today), the one place where this would answer otherwise."
@@ -373,6 +442,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "(at >= 0xFE70 && at <= 0xFEFF) ||",
+    "at": 24,
     "mutator": "NumberLiteral",
     "replacement": "65278",
     "why": "Only a letter is asked about, and no letter is at U+FEFF (in Unicode as Dart has it today), the one place where this would answer otherwise."
@@ -380,6 +450,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "(at >= 0x10800 && at <= 0x10FFF) ||",
+    "at": 8,
     "mutator": "NumberLiteral",
     "replacement": "67583",
     "why": "Only a letter is asked about, and no letter is at U+107FF (in Unicode as Dart has it today), the one place where this would answer otherwise."
@@ -387,6 +458,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "(at >= 0x10800 && at <= 0x10FFF) ||",
+    "at": 25,
     "mutator": "NumberLiteral",
     "replacement": "69632",
     "why": "Only a letter is asked about, and no letter is at U+11000 (in Unicode as Dart has it today), the one place where this would answer otherwise."
@@ -394,6 +466,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "(at >= 0x10800 && at <= 0x10FFF) ||",
+    "at": 25,
     "mutator": "NumberLiteral",
     "replacement": "69630",
     "why": "Only a letter is asked about, and no letter is at U+10FFF (in Unicode as Dart has it today), the one place where this would answer otherwise."
@@ -401,6 +474,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "(at >= 0x1E800 && at <= 0x1EFFF);",
+    "at": 8,
     "mutator": "NumberLiteral",
     "replacement": "124927",
     "why": "Only a letter is asked about, and no letter is at U+1E7FF (in Unicode as Dart has it today), the one place where this would answer otherwise."
@@ -408,6 +482,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "(at >= 0x1E800 && at <= 0x1EFFF);",
+    "at": 25,
     "mutator": "NumberLiteral",
     "replacement": "126976",
     "why": "Only a letter is asked about, and no letter is at U+1F000 (in Unicode as Dart has it today), the one place where this would answer otherwise."
@@ -415,6 +490,7 @@
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "(at >= 0x1E800 && at <= 0x1EFFF);",
+    "at": 25,
     "mutator": "NumberLiteral",
     "replacement": "126974",
     "why": "Only a letter is asked about, and no letter is at U+1EFFF (in Unicode as Dart has it today), the one place where this would answer otherwise."
@@ -422,6 +498,7 @@
   {
     "file": "apps/server/src/app.ts",
     "line": "const name = username.toLowerCase();",
+    "at": 14,
     "mutator": "MethodExpression",
     "replacement": "username.toUpperCase()",
     "why": "The name is folded only so that every spelling of it is one key of the counters (the account itself is looked up by the name as given): capitals make one key of them as well as small letters do."

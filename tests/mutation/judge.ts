@@ -12,12 +12,15 @@ export interface Report {
 }
 /**
  * A mutant no test could ever tell from the code (an equivalent mutant: the two are the same
- * program), and why. Named by its file, its line as written and the change, so that it is still
- * known when the lines around it move.
+ * program), and why. Named by its file, its line as written, the place in it and the change, so
+ * that it is still known when the lines around it move, and is not taken for the same change in
+ * another place of its line.
  */
 export interface Equivalent {
   file: string;
   line: string;
+  /** Where in that line the change begins: 1 is its first character, the space before it not counted. */
+  at: number;
   mutator: string;
   replacement: string;
   why: string;
@@ -28,6 +31,8 @@ export interface Found {
   /** Its line as written (without the space around it). */
   line: string;
   at: string;
+  /** Where in that line it begins, as in Equivalent. */
+  place: number;
   mutator: string;
   replacement: string;
   status: string;
@@ -49,15 +54,15 @@ export function judge(specs: string[], report: Report, prefix: string, equivalen
       .map(({ location: { start, end }, mutatorName, replacement = '', status }) => {
         const line = lines[start.line - 1] ?? '';
         const changed = start.line === end.line ? line.slice(0, start.column - 1) + replacement + line.slice(end.column - 1) : `${line.slice(0, start.column - 1)}${replacement} …`;
-        return { file, line: line.trim(), at: `${file}:${start.line}:${start.column}`, mutator: mutatorName, replacement, status, changed: changed.trim() };
+        return { file, line: line.trim(), at: `${file}:${start.line}:${start.column}`, place: start.column - line.search(/\S|$/), mutator: mutatorName, replacement, status, changed: changed.trim() };
       });
   });
-  const known = (m: Found) => equivalents.some((e) => e.file === m.file && e.line === m.line && e.mutator === m.mutator && e.replacement === m.replacement);
+  const known = (m: Found) => equivalents.some((e) => e.file === m.file && e.line === m.line && e.at === m.place && e.mutator === m.mutator && e.replacement === m.replacement);
   const unseen = asked.filter((m) => m.status === 'Survived' || m.status === 'NoCoverage');
   return { asked, survivors: unseen.filter((m) => !known(m)), equivalent: unseen.filter(known) };
 }
 
 /** A survivor as the wrapper says it: where, which change, the line before and after. */
 export function said(m: Found): string {
-  return `  ${m.at} ${m.mutator} (${m.status})\n    - ${m.line}\n    + ${m.changed}`;
+  return `  ${m.at} ${m.mutator} (${m.status}; at ${m.place} of the line)\n    - ${m.line}\n    + ${m.changed}`;
 }

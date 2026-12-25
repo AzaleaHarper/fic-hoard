@@ -188,8 +188,9 @@ app).
 - **A mutant no test failed on is a test to write.** Unless no test could
   ever tell it from the code, because the two are the same program (a
   counter that starts at 1 instead of 0, and is only ever compared with
-  itself): then it goes in `tests/mutation/equivalent.json`, with why, and
-  is set apart. The reports, `tests/mutation/reports/server.html` and
+  itself): then it goes in `tests/mutation/equivalent.json`, with where it
+  stands in its line (`at`, as the run says it) and why, and is set apart.
+  The same change elsewhere in that line is not. The reports, `tests/mutation/reports/server.html` and
   `app.html`, show every mutant where it stands.
 - **The whole codebase** is mutated by the Mutation workflow
   (`.github/workflows/mutation.yml`), started by hand (Actions, Mutation,
