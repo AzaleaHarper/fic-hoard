@@ -105,7 +105,7 @@ Invite codes can also be made from the command line:
 
 To upgrade, build the new release and start it on the same data:
 
-    git fetch --tags && git checkout v0.21.1
+    git fetch --tags && git checkout v0.22.0
     docker build -t fic-hoard .
     docker rm -f fic-hoard
     docker run --name fic-hoard -p 8787:8787 -v fic-hoard-data:/data fic-hoard

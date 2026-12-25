@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.22.0
+
+The hoard's cards are compact, about four to a phone's screen, and whoever
+knows a username can no longer keep its owner out by guessing.
 
 - **Compact cards in the hoard.** About four fics fit on a phone's screen
   where two and a half did. A card has the fic's title, who wrote it and
