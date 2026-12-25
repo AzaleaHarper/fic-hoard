@@ -915,6 +915,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hoardClear => 'Clear search and filters';
 
   @override
+  String hoardArrived(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString new fics:',
+      one: '1 new fic:',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get hoardArrivedShow => 'Show';
+
+  @override
+  String hoardArrivedShowSaid(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Show the $countString new fics',
+      one: 'Show the new fic',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get hoardNoMatch => 'No fics match your search and filters.';
 
   @override

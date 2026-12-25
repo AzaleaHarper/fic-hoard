@@ -242,6 +242,25 @@ Future<void> pumpUntil(
   await tester.pumpAndSettle();
 }
 
+/// Has the reader look away from the app and back (another app, the phone
+/// locked), with [hoard]'s clock some minutes on: it is on the way back
+/// that the app asks what happened somewhere else meanwhile.
+Future<void> lookAwayAndBack(WidgetTester tester, FakeHoard hoard) async {
+  // (Each step a phone takes on the way out of an app and back into it.)
+  const away = [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+  ];
+  away.forEach(tester.binding.handleAppLifecycleStateChanged);
+  hoard.now = hoard.now.add(const Duration(minutes: 3));
+  [
+    ...away.reversed.skip(1),
+    AppLifecycleState.resumed,
+  ].forEach(tester.binding.handleAppLifecycleStateChanged);
+  await tester.pumpAndSettle();
+}
+
 /// Scrolls the screen, as little as it takes, until all of [target] is on
 /// it: what a reader does before pressing something further up or down.
 Future<void> reveal(WidgetTester tester, Finder target) async {

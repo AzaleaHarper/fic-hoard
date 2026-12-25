@@ -357,6 +357,17 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
     await Scrollable.ensureVisible(tester.element(third));
     await tester.pumpAndSettle();
   },
+  'the hoard, part-way down, a fic hoarded somewhere else': (tester) async {
+    final hoard = FakeHoard();
+    final phone = await wellStockedPhone(hoard);
+    await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+    final third = cardOf('Barricade Days');
+    await reveal(tester, third);
+    await Scrollable.ensureVisible(tester.element(third));
+    await tester.pumpAndSettle();
+    await hoardElsewhere(hoard, phone, 'Hoarded Elsewhere');
+    await lookAwayAndBack(tester, hoard);
+  },
   'the hoard, filters open and nothing matching': (tester) async {
     final hoard = FakeHoard();
     await pumpApp(
@@ -980,6 +991,7 @@ final screenSays = <String, String>{
   'the hoard': 'You finished it Jun 13, 2026 · 3 chapters · 9,800 words',
   'the hoard, further down among a dozen fics':
       'Chapter 5 of 9 · 4 chapters to read',
+  'the hoard, part-way down, a fic hoarded somewhere else': '1 new fic:',
   'the hoard, filters open and nothing matching':
       'No fics match your search and filters.',
   'a finished fic being managed':

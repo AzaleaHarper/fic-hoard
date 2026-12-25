@@ -386,3 +386,18 @@ Future<MemoryStore> wellStockedPhone(FakeHoard hoard) async {
   api.close();
   return MemoryStore({StoreKey.server: phoneServer, StoreKey.token: token});
 }
+
+/// Hoards a fic called [title] as another device of the reader of [phone]
+/// does (or their browser script): later than anything in the hoard, so
+/// the first of it.
+Future<void> hoardElsewhere(
+  FakeHoard hoard,
+  MemoryStore phone,
+  String title,
+) async {
+  final api = hoard.client(token: await phone.read(StoreKey.token));
+  hoard.now = hoard.now.add(const Duration(minutes: 1));
+  final story = fic(id: '${title.hashCode}', title: title);
+  await api.hoard(idOf(story), meta: story);
+  api.close();
+}

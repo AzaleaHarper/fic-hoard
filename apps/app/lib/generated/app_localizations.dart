@@ -1234,6 +1234,24 @@ abstract class AppLocalizations {
   /// **'Clear search and filters'**
   String get hoardClear;
 
+  /// No description provided for @hoardArrived.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 new fic:} other{{count} new fics:}}'**
+  String hoardArrived(int count);
+
+  /// No description provided for @hoardArrivedShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get hoardArrivedShow;
+
+  /// No description provided for @hoardArrivedShowSaid.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Show the new fic} other{Show the {count} new fics}}'**
+  String hoardArrivedShowSaid(int count);
+
   /// No description provided for @hoardNoMatch.
   ///
   /// In en, this message translates to:

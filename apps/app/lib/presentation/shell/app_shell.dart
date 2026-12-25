@@ -139,7 +139,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final from = old.place.currentIndex;
     if (from == widget.place.currentIndex) return;
     // A place is gone to at its top, as in the app before this one: once
-    // it is the one showing.
+    // it is the one showing. (And the hoard with all that has arrived.)
+    _hoard.catchUp();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _toTop.ask();
     });
@@ -300,7 +301,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   void _open(int index) {
     final again = index == widget.place.currentIndex;
     widget.place.goBranch(index, initialLocation: again);
-    if (again) _toTop.ask();
+    if (again) {
+      _hoard.catchUp();
+      _toTop.ask();
+    }
   }
 
   // The app's name is the way Home; at Home, the way to its top.
@@ -788,9 +792,24 @@ class PlaceRoot extends StatelessWidget {
 /// read, in the middle of a wide window. Only what is near the screen is
 /// built: a hoard can be hundreds of fics.
 class PlaceBody extends StatefulWidget {
-  const new({required this.children, this.cards = false, super.key});
+  const new({
+    required this.children,
+    this.cards = false,
+    this.pinned,
+    super.key,
+  });
 
   final List<Widget> children;
+
+  /// A line that stays at the top of the place while its list scrolls
+  /// under it: it tells of something the list does not show yet. How tall
+  /// it is is known before it is drawn, so that when it comes or goes
+  /// while the list is scrolled, nothing of the list moves on the screen.
+  final PreferredSizeWidget? pinned;
+
+  /// Sends the list of the place that [context] is in to its top.
+  static void toTop(BuildContext context) =>
+      context.findAncestorStateOfType<_PlaceBodyState>()?._goToTop();
 
   /// Whether this place lists cards ([PlaceCard]): in a wide window it is
   /// as wide as two of them side by side. Said by the place, not read off
@@ -819,7 +838,26 @@ class _PlaceBodyState extends State<PlaceBody> {
   void _top() {
     if (!mounted || !TickerMode.valuesOf(context).enabled) return;
     if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    _goToTop();
+  }
+
+  void _goToTop() {
     if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  @override
+  void didUpdateWidget(PlaceBody old) {
+    super.didUpdateWidget(old);
+    final by =
+        (widget.pinned?.preferredSize.height ?? 0) -
+        (old.pinned?.preferredSize.height ?? 0);
+    if (by == 0 || !_scroll.hasClients) return;
+    // The list is as much shorter (or taller) at its top as the line over
+    // it is tall. Scrolled by as much, it shows what it showed, where it
+    // showed it. (At its top it starts under the line.)
+    final position = _scroll.position;
+    if (position.pixels <= 0) return;
+    position.correctBy(math.max(by, -position.pixels));
   }
 
   @override
@@ -838,21 +876,39 @@ class _PlaceBodyState extends State<PlaceBody> {
       final column = paired ? _twoColumns : placeColumn;
       final rows = _named(paired ? _paired(widget.children) : widget.children);
       final places = {for (final (index, row) in rows.indexed) row.key!: index};
-      return ScrollsWithKeys(
-        controller: _scroll,
-        child: ListView.builder(
-          controller: _scroll,
-          padding: EdgeInsets.symmetric(
-            horizontal: math.max(16, (box.maxWidth - column) / 2),
-            vertical: 18,
+      final double aside = math.max(16, (box.maxWidth - column) / 2);
+      final pinned = widget.pinned;
+      // (Always the two of them, the line and the list, though the line is
+      // mostly nothing: the list is the same list when a line comes.)
+      return Column(
+        children: [
+          if (pinned == null)
+            const SizedBox.shrink()
+          else
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: aside),
+              child: SizedBox(
+                width: double.infinity,
+                height: pinned.preferredSize.height,
+                child: pinned,
+              ),
+            ),
+          Expanded(
+            child: ScrollsWithKeys(
+              controller: _scroll,
+              child: ListView.builder(
+                controller: _scroll,
+                padding: EdgeInsets.symmetric(horizontal: aside, vertical: 18),
+                itemCount: rows.length,
+                // A row that is still there after a change is found where
+                // it now is, and goes on as it was: one added above it
+                // does not take the box being typed in from under the keys.
+                findChildIndexCallback: (key) => places[key],
+                itemBuilder: (context, index) => rows[index],
+              ),
+            ),
           ),
-          itemCount: rows.length,
-          // A row that is still there after a change is found where it now
-          // is, and goes on as it was: one added above it does not take
-          // the box being typed in from under the keys.
-          findChildIndexCallback: (key) => places[key],
-          itemBuilder: (context, index) => rows[index],
-        ),
+        ],
       );
     },
   );

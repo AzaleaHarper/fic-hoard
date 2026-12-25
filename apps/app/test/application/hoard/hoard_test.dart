@@ -456,6 +456,200 @@ void main() {
     });
   });
 
+  // (The reader is scrolled part-way down their hoard, and a fic arrives
+  // at the top of it, hoarded on another device: everything on the screen
+  // jumped down one card, and on a wide screen changed column.)
+  group('a fic that arrives while the reader is part-way down the list', () {
+    late HoardApi other;
+    late int tellings;
+
+    final arrives = fic(id: '9001', title: 'Hoarded Elsewhere');
+    final arrivesToo = fic(
+      site: 'ffn',
+      id: '9002',
+      title: 'Hoarded Elsewhere Too',
+    );
+
+    /// Hoards [story] as another device of the same reader does, later
+    /// than anything in the hoard: it is the first of it.
+    Future<void> hoardElsewhere(Map<String, dynamic> story) async {
+      server.now = server.now.add(const Duration(minutes: 1));
+      await other.hoard(idOf(story), meta: story);
+    }
+
+    setUp(() async {
+      other = server.client(token: await store.read(StoreKey.token));
+      tellings = 0;
+      hoard.addListener(() => tellings++);
+    });
+
+    tearDown(() => other.close());
+
+    test('waits: the list is as it was, every fic in its place, and the '
+        'hoard says that one has arrived', () async {
+      final before = titles(hoard.shown);
+      hoard.partWayDown = true;
+      await hoardElsewhere(arrives);
+
+      expect(await hoard.refresh(), isTrue);
+
+      expect(titles(hoard.shown), before);
+      expect(hoard.arrived, 1);
+      expect(tellings, 1);
+      // (It is in the hoard: counted on its shelf, and Home has it.)
+      expect(hoard.count(null), before.length + 1);
+      expect(titles(hoard.entries!), contains('Hoarded Elsewhere'));
+    });
+
+    test('is shown when asked for, first, with every other that has '
+        'arrived since', () async {
+      final before = titles(hoard.shown);
+      hoard.partWayDown = true;
+      await hoardElsewhere(arrives);
+      await hoard.refresh();
+      await hoardElsewhere(arrivesToo);
+      await hoard.refresh();
+      expect(hoard.arrived, 2);
+      expect(titles(hoard.shown), before);
+      tellings = 0;
+
+      hoard.catchUp();
+
+      expect(titles(hoard.shown), [
+        'Hoarded Elsewhere Too',
+        'Hoarded Elsewhere',
+        ...before,
+      ]);
+      expect(hoard.arrived, 0);
+      expect(hoard.partWayDown, isFalse);
+      expect(tellings, 1);
+    });
+
+    test('at the top of the list comes in at once, as it always did', () async {
+      final before = titles(hoard.shown);
+      await hoardElsewhere(arrives);
+
+      await hoard.refresh();
+
+      expect(titles(hoard.shown), ['Hoarded Elsewhere', ...before]);
+      expect(hoard.arrived, 0);
+    });
+
+    test('no fic changes its place either: one read somewhere else, which '
+        'would be the first of the hoard, stays where it is until the list '
+        'is asked to catch up', () async {
+      final before = titles(hoard.shown);
+      expect(before.first, isNot('Old Roads'));
+      hoard.partWayDown = true;
+      server.now = server.now.add(const Duration(minutes: 1));
+      await other.progress(idOf(oldRoads), chapter: 7);
+
+      expect(await hoard.refresh(), isTrue);
+
+      expect(titles(hoard.shown), before);
+      expect(hoard.arrived, 0);
+      // (What it says is what the server now says.)
+      expect(
+        hoard.shown.singleWhere((e) => e.work.title == 'Old Roads').lastChapter,
+        7,
+      );
+
+      hoard.catchUp();
+
+      expect(titles(hoard.shown).first, 'Old Roads');
+    });
+
+    test('is counted only where the list would show it: on another shelf '
+        'than its own nothing is said to have arrived, and it is there '
+        'when its shelf is shown', () async {
+      await hoard.show(const HoardView(shelf: Shelf.reading));
+      final reading = titles(hoard.shown);
+      hoard.partWayDown = true;
+      await hoardElsewhere(arrives);
+
+      await hoard.refresh();
+
+      expect(hoard.arrived, 0);
+      expect(titles(hoard.shown), reading);
+
+      // (Another shelf is another list: all of it, in its order.)
+      await hoard.show(const HoardView(shelf: Shelf.toRead));
+      expect(titles(hoard.shown).first, 'Hoarded Elsewhere');
+      expect(hoard.arrived, 0);
+    });
+
+    test('is shown by a search or another order too: the list is made '
+        'anew', () async {
+      hoard.partWayDown = true;
+      await hoardElsewhere(arrives);
+      await hoard.refresh();
+      expect(hoard.arrived, 1);
+
+      hoard.search('elsewhere');
+
+      expect(titles(hoard.shown), ['Hoarded Elsewhere']);
+      expect(hoard.arrived, 0);
+    });
+
+    test('waits too when it comes with the answer to something the reader '
+        'did (marking a fic as seen fetches the hoard)', () async {
+      final before = titles(hoard.shown);
+      hoard.partWayDown = true;
+      await hoardElsewhere(arrives);
+
+      expect(await hoard.markSeen(hoard.news.single), isTrue);
+
+      expect(titles(hoard.shown), before);
+      expect(hoard.arrived, 1);
+      expect(hoard.news, isEmpty);
+    });
+
+    test('does not wait once the reader does something to it here: what '
+        'they do is shown', () async {
+      hoard.partWayDown = true;
+      await hoardElsewhere(arrives);
+      await hoard.refresh();
+      expect(hoard.arrived, 1);
+      final waiting = hoard.entries!.singleWhere(
+        (e) => e.work.title == 'Hoarded Elsewhere',
+      );
+
+      await hoard.move(waiting, Shelf.reading);
+
+      expect(hoard.arrived, 0);
+      expect(titles(hoard.shown), contains('Hoarded Elsewhere'));
+    });
+
+    test('into a list that shows nothing comes in at once: there is '
+        'nothing to keep still', () async {
+      hoard
+        ..search('no fic is called this')
+        ..partWayDown = true;
+      expect(hoard.shown, isEmpty);
+      final matching = fic(id: '9003', title: 'No Fic Is Called This');
+      await hoardElsewhere(matching);
+
+      await hoard.refresh();
+
+      expect(titles(hoard.shown), ['No Fic Is Called This']);
+      expect(hoard.arrived, 0);
+    });
+
+    test('and one unhoarded somewhere else meanwhile is gone from those '
+        'that wait', () async {
+      hoard.partWayDown = true;
+      await hoardElsewhere(arrives);
+      await hoard.refresh();
+      expect(hoard.arrived, 1);
+
+      await other.unhoard(idOf(arrives));
+      await hoard.refresh();
+
+      expect(hoard.arrived, 0);
+      expect(titles(hoard.entries!), isNot(contains('Hoarded Elsewhere')));
+    });
+  });
+
   group('ended (the reader signed out, the shell is gone) while the server '
       'is still answering', () {
     late Hoard ended;

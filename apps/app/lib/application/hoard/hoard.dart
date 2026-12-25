@@ -119,8 +119,7 @@ class Hoard extends ChangeNotifier {
           listEquals(fetched, _entries)) {
         return false;
       }
-      _entries = fetched;
-      _settle();
+      _fetched(fetched, inOrder: true);
       _onChanged?.call();
       _changed();
       return true;
@@ -132,6 +131,58 @@ class Hoard extends ChangeNotifier {
   }
 
   bool _refreshing = false;
+
+  // --- what arrives while the reader is part-way down the list -------------
+
+  /// Whether the reader is part-way down the hoard's list, as its screen
+  /// says with every scroll. While they are, a fic that arrives from
+  /// somewhere else (hoarded on another device, or by the browser script)
+  /// waits until it is asked for, and no fic changes its place: the list
+  /// does not move under them.
+  bool partWayDown = false;
+
+  // The fics that have arrived and are not shown yet.
+  Set<String> _waiting = const {};
+
+  /// How many fics have arrived and wait to be shown, of those the hoard
+  /// would list the way it is shown now.
+  int get arrived => _waiting.isEmpty
+      ? 0
+      : view
+            .apply(_entries ?? const [], query: _query)
+            .where((e) => _waiting.contains(e.key))
+            .length;
+
+  /// Shows what has arrived, and puts every fic in its place again: the
+  /// reader asked for it, or has gone to the hoard anew.
+  void catchUp() {
+    partWayDown = false;
+    if (_waiting.isEmpty && !_unsettled) return;
+    _settle();
+    _changed();
+  }
+
+  // Whether something was fetched and left out of order, to keep still.
+  bool _unsettled = false;
+
+  /// Takes in the whole hoard as the server now has it; [inOrder], with
+  /// every fic put in its place again. Not while the reader is part-way
+  /// down a list that has something in it: then every fic stays where it
+  /// is, and one that was not held waits ([arrived]).
+  void _fetched(List<Entry> all, {required bool inOrder}) {
+    final held = {...?_entries?.map((e) => e.key)};
+    final keepStill = partWayDown && shown.isNotEmpty;
+    _entries = all;
+    if (keepStill) {
+      _waiting = {
+        for (final e in all)
+          if (_waiting.contains(e.key) || !held.contains(e.key)) e.key,
+      };
+      _unsettled = true;
+    } else if (inOrder) {
+      _settle();
+    }
+  }
 
   // How many times what is held has been changed here (by the reader, or
   // fetched afresh): a refresh asked for before then is out of date.
@@ -170,9 +221,17 @@ class Hoard extends ChangeNotifier {
         !_asked.contains(e.key);
   });
 
-  /// The fics the hoard screen shows.
-  List<Entry> get shown =>
-      _inPlace(view.apply(_entries ?? const [], query: _query), _places);
+  /// The fics the hoard screen shows: all that match, but those that have
+  /// arrived and wait to be asked for ([arrived]).
+  List<Entry> get shown => _inPlace(
+    view.apply(
+      _waiting.isEmpty
+          ? _entries ?? const []
+          : [...?_entries?.where((e) => !_waiting.contains(e.key))],
+      query: _query,
+    ),
+    _places,
+  );
 
   /// How many fics are on [shelf] (null: in the whole hoard).
   int count(Shelf? shelf) => (_entries ?? const [])
@@ -224,6 +283,9 @@ class Hoard extends ChangeNotifier {
     Map<String, int> placesOf(List<Entry> ordered) => {
       for (final (place, e) in ordered.indexed) e.key: place,
     };
+    // (Everything in its place: nothing waits to be shown.)
+    _waiting = const {};
+    _unsettled = false;
     final entries = _entries ?? const <Entry>[];
     _places = placesOf(view.unfiltered.onShelf(null).apply(entries));
     _recentPlaces = placesOf([...entries]..sort(byRecent));
@@ -358,7 +420,7 @@ class Hoard extends ChangeNotifier {
   /// Stops showing [e] (or, without it, everything) as new. The fics stay.
   Future<bool> markSeen([Entry? e]) => _act(() async {
     await _fics.markSeen(works: e == null ? null : [e.work.id]);
-    _entries = await _fics.library();
+    _fetched(await _fics.library(), inOrder: false);
   });
 
   Future<bool> steer(Entry e, Steer? signal) =>
@@ -384,6 +446,10 @@ class Hoard extends ChangeNotifier {
       entries[at] = entry;
     }
     _entries = entries;
+    // (What the reader does to a fic here is shown: it does not wait.)
+    if (_waiting.contains(entry.key)) {
+      _waiting = {..._waiting}..remove(entry.key);
+    }
   }
 
   /// Takes in a fic hoarded somewhere else in the app (from Discover).

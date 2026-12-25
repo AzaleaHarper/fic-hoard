@@ -551,6 +551,25 @@
     }
   },
   "hoardClear": "Clear search and filters",
+  "hoardArrived": "{count, plural, =1{1 new fic:} other{{count} new fics:}}",
+  "@hoardArrived": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "hoardArrivedShow": "Show",
+  "hoardArrivedShowSaid": "{count, plural, =1{Show the new fic} other{Show the {count} new fics}}",
+  "@hoardArrivedShowSaid": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "hoardNoMatch": "No fics match your search and filters.",
   "hoardEmpty": "Your hoard is empty. Every dragon starts with one.",
   "hoardShelfEmpty": "Nothing on the {shelf} shelf.",
