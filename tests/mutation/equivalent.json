@@ -64,24 +64,10 @@
   },
   {
     "file": "packages/core/src/safe-html.ts",
-    "line": "const VOID = new Set(['br', 'hr', 'img']);",
-    "mutator": "StringLiteral",
-    "replacement": "\"\"",
-    "why": "A picture is answered a few lines above where this list is asked, in the same function: 'img' is never looked up in it."
-  },
-  {
-    "file": "packages/core/src/safe-html.ts",
     "line": "} catch {",
     "mutator": "BlockStatement",
     "replacement": "{}",
     "why": "Without the block the function answers undefined where it answered null, and every caller only asks whether there is an address."
-  },
-  {
-    "file": "packages/core/src/safe-html.ts",
-    "line": "const v = value.trim().toLowerCase();",
-    "mutator": "MethodExpression",
-    "replacement": "value",
-    "why": "Its one caller hands the value over trimmed already (the line that takes '!important' off it)."
   },
   {
     "file": "packages/core/src/safe-html.ts",
@@ -155,13 +141,6 @@
   },
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
-    "line": "tooMuch = true;",
-    "mutator": "BooleanLiteral",
-    "replacement": "false",
-    "why": "Nothing reads the mark set here: a page's answer that holds markup this long is longer still and is refused whole, and blocksFrom does not say that there was too much."
-  },
-  {
-    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
     "line": "'script', 'style', 'iframe', 'frame', 'object', 'embed', 'form', //",
     "mutator": "StringLiteral",
     "replacement": "''",
@@ -222,13 +201,6 @@
     "mutator": "EqualityOperator",
     "replacement": "<=",
     "why": "A declaration that begins with its colon names no property, and nothing is looked for under no name."
-  },
-  {
-    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
-    "line": "if (!_boxes.contains(element.localName)) return null;",
-    "mutator": "ConditionalExpression",
-    "replacement": "false",
-    "why": "Only a box is ever asked what is behind it (each caller has looked at its name first): nothing is turned away here."
   },
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
@@ -320,13 +292,6 @@
     "mutator": "NumberLiteral",
     "replacement": "1",
     "why": "A declaration that begins with its colon names no property, and nothing is looked for under no name."
-  },
-  {
-    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
-    "line": "if (!_boxes.contains(element.localName)) return null;",
-    "mutator": "ReturnValue",
-    "replacement": "0",
-    "why": "Only a box is ever asked what is behind it (each caller has looked at its name first): this answer is never given."
   },
   {
     "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",

@@ -19,7 +19,7 @@ const DROP = new Set([
   'script', 'style', 'frame', 'object', 'embed', 'form', 'input', 'button', 'select', 'option', 'textarea', 'noscript',
   'svg', 'math', 'source', 'track', 'link', 'meta', 'template', 'canvas', 'head', 'title', 'base',
 ]);
-const VOID = new Set(['br', 'hr', 'img']);
+const VOID = new Set(['br', 'hr']);
 /** Chapter text uses h1-h6 for its own headings; in a reader view they sit under the chapter's title. */
 const HEADING: Record<string, string> = { h1: 'h3', h2: 'h3', h3: 'h3', h4: 'h4', h5: 'h5', h6: 'h6' };
 
@@ -45,7 +45,7 @@ const FONT_SIZES = ['0.63em', '0.82em', '1em', '1.13em', '1.5em', '2em', '3em'];
 
 /** A size a writer chose, kept relative to the reader's own size and within reason. */
 function size(value: string): string | null {
-  const v = value.trim().toLowerCase();
+  const v = value.toLowerCase();
   const named: Record<string, string> = { 'xx-small': '0.6em', 'x-small': '0.7em', small: '0.85em', smaller: '0.85em', medium: '1em', large: '1.2em', larger: '1.2em', 'x-large': '1.5em', 'xx-large': '2em' };
   if (named[v]) return named[v]!;
   const m = /^([\d.]+)(px|pt|em|rem|%)$/.exec(v);

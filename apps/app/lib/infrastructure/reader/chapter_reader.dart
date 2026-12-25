@@ -267,10 +267,7 @@ class _MarkupReader {
   /// The writing in [markup].
   List<Block> blocks(Object? markup) {
     if (markup is! String || markup.isEmpty) return const [];
-    if (markup.length > _mostAnswer) {
-      tooMuch = true;
-      return const [];
-    }
+    if (markup.length > _mostAnswer) return const [];
     final flow = _Flow();
     for (final node in html.parseFragment(markup).nodes) {
       read(node, const How(), flow, 0);
@@ -290,7 +287,7 @@ class _MarkupReader {
   /// Stand on lines of their own, with whatever is inside them.
   static const _apart = {
     'p', 'div', 'li', 'dt', 'figcaption', 'summary', 'caption', //
-    'thead', 'tbody', 'tfoot', 'tr', 'td', 'th', 'center', 'section',
+    'td', 'th', 'center', 'section',
     'article', 'header', 'footer', 'aside', 'nav', 'main', 'address',
   };
 
@@ -674,9 +671,10 @@ class _MarkupReader {
     }
   }
 
-  /// The colour [element] says is behind it, where it is a box.
+  /// The colour [element] says is behind it. Asked of a box only (one of
+  /// [_boxes], or a part of a table): each place that asks has looked at the
+  /// element's name.
   static int? _behind(dom.Element element) {
-    if (!_boxes.contains(element.localName)) return null;
     int? behind;
     for (final (property, value) in _said(element)) {
       if (property == 'background-color') behind = _colour(value) ?? behind;

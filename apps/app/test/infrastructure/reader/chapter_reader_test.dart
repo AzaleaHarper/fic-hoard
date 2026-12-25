@@ -1137,7 +1137,8 @@ p: {w700 u x1.5: big underlined} {= a translation: mot} {u: u} {s: s}''');
         );
 
         expect(read, startsWith('group(on#eeeeee'), reason: box);
-        expect(read, isNot(contains('{on#')), reason: box);
+        // Not behind its letters as well.
+        expect(read, isNot(contains(RegExp(r'\{[^}]*on#'))), reason: box);
       }
     });
 
