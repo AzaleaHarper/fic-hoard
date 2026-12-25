@@ -2,6 +2,8 @@ name: Release
 
 # On a version tag: build the browser script and the Android app, and attach both to the GitHub
 # release, so that ".../releases/latest/download/fic-hoard.user.js" always serves the newest one.
+# The app is one file for each kind of processor a phone can have: a phone downloads only the
+# code it can run (about a third of what all three kinds come to).
 on:
   push:
     tags: ['v*']
@@ -101,14 +103,18 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
       - run: flutter pub get --enforce-lockfile
-      - run: bash tool/fetch-retry.sh flutter build apk --release
+      # One file for each kind of processor (app-<kind>-release.apk), all with the build number
+      # the version gives: left to itself a split build adds another amount to it for each kind,
+      # and phones compare that number (tool/sign-apks.sh says more, and checks every file).
+      - run: bash tool/fetch-retry.sh flutter build apk --release --split-per-abi -P force-version-code-ignoring-abi=true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-built
           if-no-files-found: error
-          path: apps/app/build/app/outputs/flutter-apk/app-release.apk
+          path: apps/app/build/app/outputs/flutter-apk/app-*-release.apk
 
-  # The Android app, signed with the project's key, so installed copies update in place.
+  # The Android app, signed with the project's key, so installed copies update in place: every
+  # file of it, each checked after it is signed (tool/sign-apks.sh).
   # The key is in this job only, and nothing runs in it but the signing itself.
   android:
     needs: app
@@ -142,7 +148,7 @@ jobs:
           echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$ANDROID_KEYSTORE_FILE"
           version="${GITHUB_REF_NAME#v}"
           status=0
-          bash apps/app/tool/sign-apk.sh built/app-release.apk "out/fic-hoard-$version.apk" || status=$?
+          bash apps/app/tool/sign-apks.sh built out "$version" || status=$?
           rm -f "$ANDROID_KEYSTORE_FILE"
           exit "$status"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -186,8 +192,5 @@ jobs:
             gh release create "$GITHUB_REF_NAME" --title "Fic Hoard $version" --notes-file "$RUNNER_TEMP/notes.md"
           fi
           gh release upload "$GITHUB_REF_NAME" built/fic-hoard.user.js --clobber
-          if [ -f "app/fic-hoard-$version.apk" ]; then
-            gh release upload "$GITHUB_REF_NAME" "app/fic-hoard-$version.apk" --clobber
-          elif [ "$GITHUB_REPOSITORY" = AzaleaHarper/fic-hoard ]; then
-            echo "no signed app to attach"; exit 1
-          fi
+          # Every file of the app, or (in a fork, with no signing key) none.
+          bash .github/release-app.sh "$version" app

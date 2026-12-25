@@ -106,7 +106,7 @@ before a release, are listed in [TESTING.md](TESTING.md).
 5. Set the version in the four `package.json` files (the root, `apps/server`, `packages/core`, `packages/content`) and in `apps/app/pubspec.yaml` as `X.Y.Z+B`, where the build number B is X×10000 + Y×100 + Z (0.17.0+1700): phones compare it, so it must always grow. Add a `## X.Y.Z` section to `CHANGELOG.md`. A release that changes the database's layout (a new step in `MIGRATIONS`, `apps/server/src/db.ts`) says so there in a line that starts `- **Database:** layout N`, N being the number of steps: what the layout adds, that the server makes it on its first start, keeping a copy of the database as it was, and which release cannot open it after that (README, "Upgrading and going back"). `npm test` fails without the line, and so the release does. A step added between releases puts the line in a section above the last release's, `## Unreleased` until the version is set.
 6. Do the by-hand checks in [TESTING.md](TESTING.md#by-hand-before-a-release).
 7. Push to main and let CI pass (both the App and the Managers runs).
-8. Tag that commit `vX.Y.Z`. The release workflow publishes the release with that changelog section as its notes, and attaches the browser script and the signed Android app.
+8. Tag that commit `vX.Y.Z`. The release workflow publishes the release with that changelog section as its notes, and attaches the browser script and the signed Android app: one file for each kind of processor, `fic-hoard-X.Y.Z-arm64-v8a.apk` (nearly every phone), `-armeabi-v7a.apk` (older, 32-bit phones) and `-x86_64.apk` (emulators and PCs), each with only the code its kind can run.
 
 The release workflow has five jobs. `gate` comes first and stops the
 release unless this commit's App and Managers runs ended in success (it
@@ -115,11 +115,19 @@ where the monthly run, or one started by hand, came after the push's, it is
 that one that counts),
 and unless the version is the same in the tag, the app (build number
 included), the four `package.json` files and `CHANGELOG.md`. `build` runs everything that comes
-from npm, and `app` builds the Android app; neither has a secret in reach
+from npm, and `app` builds the Android app, a file for each kind of
+processor; neither has a secret in reach
 (no job's checkout keeps the token it was fetched with).
-`android` holds the signing key, builds nothing, and refuses an app whose
-signing certificate is not the project's own (by its SHA-256 fingerprint).
-`publish` is the only job that may write to the repository. Every action is
+`android` holds the signing key, builds nothing, and signs every file of the
+app (`apps/app/tool/sign-apks.sh`). It refuses a file whose signing
+certificate is not the project's own (by its SHA-256 fingerprint), one that
+holds the code of another kind of processor than its own, and one whose
+version or build number is not the release's: every file has the same build
+number, the one the version gives, because phones compare it. A kind that
+was not built, or one built that the script does not know, fails the
+release.
+`publish` is the only job that may write to the repository, and attaches
+every file of the app or fails (`.github/release-app.sh`). Every action is
 named by the commit it was read at, with its release beside it (a test
 refuses a tag alone). What a build fetches is held to what it
 was when it was written down: packages to the lock files (`npm ci`,

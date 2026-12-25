@@ -24,6 +24,13 @@
   page. Until now the app's reader view dropped the empty line and
   started the set-in line at the edge. A fic with an empty line after
   every paragraph has them in the reader view too.
+- **The Android app is less than half the size to download.** A release
+  has one file for each kind of processor a phone can have, where it had
+  one file with the code of all three:
+  `fic-hoard-<version>-arm64-v8a.apk` for nearly every phone,
+  `-armeabi-v7a.apk` for an older, 32-bit one, `-x86_64.apk` for an
+  emulator or a PC. Obtainium takes the one for your phone by itself, and
+  the app on your phone updates as before.
 
 ## 0.22.0
 

@@ -190,20 +190,22 @@ jobs:
       - name: The app's own Android code
         run: bash ../tool/fetch-retry.sh ./gradlew :app:testDebugUnitTest
         working-directory: apps/app/android
-      # The app as a release makes it: built with no key near it, then signed and checked by the
-      # script the release uses (tool/sign-apk.sh), here with a key made for this run and thrown
-      # away with it. A key other than the one named must be refused, and nothing handed back.
+      # The app as a release makes it: one file for each kind of processor, built with no key
+      # near it, then all signed and checked by the script the release uses (tool/sign-apks.sh),
+      # here with a key made for this run and thrown away with it. A key other than the one named
+      # must be refused, and nothing handed back.
       - name: The app as released, signed as the release signs it
         run: |
-          bash tool/fetch-retry.sh flutter build apk --release
-          built=build/app/outputs/flutter-apk/app-release.apk
+          bash tool/fetch-retry.sh flutter build apk --release --split-per-abi -P force-version-code-ignoring-abi=true
+          built=build/app/outputs/flutter-apk
+          version="$(sed -n 's/^version: \([0-9.]*\)+.*/\1/p' pubspec.yaml)"
           export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/run-only.keystore" ANDROID_KEYSTORE_PASSWORD=run-only ANDROID_KEY_ALIAS=fichoard ANDROID_KEY_PASSWORD=run-only
           keytool -genkeypair -keystore "$ANDROID_KEYSTORE_FILE" -storepass run-only -keypass run-only -alias fichoard -keyalg RSA -keysize 2048 -validity 2 -dname "CN=run only"
           SIGNER="$(keytool -exportcert -keystore "$ANDROID_KEYSTORE_FILE" -storepass run-only -alias fichoard | sha256sum | cut -d' ' -f1)"
           export SIGNER
-          bash tool/sign-apk.sh "$built" "$RUNNER_TEMP/signed.apk"
-          test -s "$RUNNER_TEMP/signed.apk"
-          if SIGNER=0000000000000000000000000000000000000000000000000000000000000000 bash tool/sign-apk.sh "$built" "$RUNNER_TEMP/wrong.apk"; then echo "signed with a key it was told to refuse"; exit 1; fi
+          bash tool/sign-apks.sh "$built" "$RUNNER_TEMP/signed" "$version"
+          for name in $(bash tool/sign-apks.sh --names "$version"); do test -s "$RUNNER_TEMP/signed/$name"; done
+          if SIGNER=0000000000000000000000000000000000000000000000000000000000000000 bash tool/sign-apk.sh "$built/app-arm64-v8a-release.apk" "$RUNNER_TEMP/wrong.apk"; then echo "signed with a key it was told to refuse"; exit 1; fi
           test ! -e "$RUNNER_TEMP/wrong.apk"
 
   # The server's image as anyone builds it from a checkout (Dockerfile): the app built inside it

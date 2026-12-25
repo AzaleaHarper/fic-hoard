@@ -150,14 +150,17 @@ the file `FICHOARD_DB` names.
   [examples/kobo-bridge](examples/kobo-bridge) is a working one, for a Kobo
   synced through calibre-web.
 - **Android app**: add `https://github.com/AzaleaHarper/fic-hoard` in
-  [Obtainium](https://github.com/ImranR98/Obtainium), or download
-  `fic-hoard-<version>.apk` from the latest release. On first start, enter
-  the address of your server.
+  [Obtainium](https://github.com/ImranR98/Obtainium), which takes the file
+  for your phone's kind of processor, or download that file from the latest
+  release: `fic-hoard-<version>-arm64-v8a.apk` for nearly every phone,
+  `fic-hoard-<version>-armeabi-v7a.apk` for an older, 32-bit one,
+  `fic-hoard-<version>-x86_64.apk` for an emulator or a PC. On first start,
+  enter the address of your server.
 
 ## Develop
 
-Needs Node 22.18 or newer and, for the app, Flutter (the version in
-`apps/app/mise.toml`).
+Needs Node 22.18 or newer and, for the app, Flutter and, for its Android
+build, Java (the versions in `apps/app/mise.toml`).
 
     npm install
     npm test              # the server, the site adapters, what reads a fic page
