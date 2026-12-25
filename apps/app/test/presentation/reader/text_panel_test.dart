@@ -44,6 +44,10 @@ Future<_Panel> _show(WidgetTester tester, {TextLook? look}) async {
   return panel;
 }
 
+/// The choice called [name]: the thing that is pressed.
+Finder _option(String name) =>
+    find.ancestor(of: find.text(name), matching: find.byType(InkWell)).first;
+
 /// Presses [name], scrolling the panel to it first.
 Future<void> _pick(WidgetTester tester, String name) async {
   await reveal(tester, find.text(name));
@@ -229,6 +233,121 @@ void main() {
       expect(panel.look.size, 13);
       expect(panel.changes, isEmpty);
       handle.dispose();
+    });
+
+    testWidgets('the one chosen has a check mark before its name, and the '
+        'others have none: its colour is not the only thing that tells it', (
+      tester,
+    ) async {
+      await _show(tester);
+      await reveal(tester, find.text('Regular'));
+
+      Finder mark(String name) => find.descendant(
+        of: _option(name),
+        matching: find.byIcon(Icons.check),
+      );
+      expect(mark('Regular'), findsOneWidget);
+      expect(
+        tester.getTopRight(mark('Regular')).dx,
+        lessThanOrEqualTo(tester.getTopLeft(find.text('Regular')).dx),
+        reason: 'before its name',
+      );
+      for (final other in ['Light', 'Medium', 'Bold']) {
+        expect(mark(other), findsNothing, reason: other);
+      }
+
+      await _pick(tester, 'Bold');
+
+      expect(mark('Bold'), findsOneWidget);
+      expect(mark('Regular'), findsNothing);
+      // What is done, not chosen, has none.
+      expect(mark('Choose typeface'), findsNothing);
+    });
+
+    testWidgets('each choice of colours shows them before its name: a '
+        'letter in its ink on a disc of its paper', (tester) async {
+      await _show(tester);
+
+      (Color?, Color?) shown(String name) {
+        final letter = find.descendant(
+          of: _option(name),
+          matching: find.text('A'),
+        );
+        final disc = tester.widget<Container>(
+          find.ancestor(of: letter, matching: find.byType(Container)).first,
+        );
+        return (
+          (disc.decoration! as BoxDecoration).color,
+          tester.widget<Text>(letter).style?.color,
+        );
+      }
+
+      expect(shown('Paper'), (
+        const Color(0xFFFBF7EF),
+        const Color(0xFF1D1830),
+      ));
+      expect(shown('Sepia'), (
+        const Color(0xFFF4ECD8),
+        const Color(0xFF43341F),
+      ));
+      expect(shown('Dusk'), (const Color(0xFF1B1730), const Color(0xFFE8E4F0)));
+      expect(shown('Black'), (
+        const Color(0xFF000000),
+        const Color(0xFFD0D0D0),
+      ));
+      // "Match phone" is what the phone is now: light here.
+      expect(shown('Match phone'), shown('Paper'));
+      expect(
+        tester
+            .getTopRight(
+              find.descendant(of: _option('Sepia'), matching: find.text('A')),
+            )
+            .dx,
+        lessThan(tester.getTopLeft(find.text('Sepia')).dx),
+        reason: 'before its name',
+      );
+      // A choice that is not of colours has none.
+      await reveal(tester, find.text('Regular'));
+      expect(
+        find.descendant(of: _option('Regular'), matching: find.text('A')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('on a phone that is dark, "Match phone" shows the dark '
+        'colours', (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      await _show(tester);
+
+      final letter = find.descendant(
+        of: _option('Match phone'),
+        matching: find.text('A'),
+      );
+      expect(tester.widget<Text>(letter).style?.color, const Color(0xFFE8E4F0));
+    });
+
+    testWidgets('it takes no more than two fifths of the screen: most of '
+        'the screen is still the chapter it changes', (tester) async {
+      useDevice('phone');
+      await _show(tester);
+
+      final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+      final panel = tester.getSize(find.byType(TextPanel));
+      expect(panel.height, lessThanOrEqualTo(screen.height * 0.4));
+      // (And it is not a strip too low to use: three settings show whole.)
+      expect(panel.height, greaterThan(screen.height * 0.3));
+      // What does not fit is scrolled to.
+      await reveal(tester, find.text('Coloured text'));
+      expect(find.text('Coloured text'), findsOneWidget);
+    });
+
+    testWidgets('with larger print it takes more, its own heading being '
+        'larger: up to a little over half', (tester) async {
+      expect(TextPanel.shareAt(1), 0.4);
+      expect(TextPanel.shareAt(1.2), closeTo(0.48, 1e-9));
+      expect(TextPanel.shareAt(2), 0.55);
+      expect(TextPanel.shareAt(0.85), 0.4);
     });
 
     testWidgets('Close closes it, changing nothing', (tester) async {

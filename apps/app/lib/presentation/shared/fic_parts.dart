@@ -240,12 +240,17 @@ class Pressed extends StatelessWidget {
   }
 }
 
-/// A few words in a pill. [loud] for news; quiet for a tag.
+/// A few words in a pill. [loud] for news; [warns] for something wrong
+/// with what it is on; quiet for a tag.
 class Pill extends StatelessWidget {
-  const new(this.text, {this.loud = false, super.key});
+  const new(this.text, {this.loud = false, this.warns = false, super.key});
 
   final String text;
   final bool loud;
+
+  /// In the colour a problem is written in, and not filled: news is
+  /// green, and this is not news.
+  final bool warns;
 
   @override
   Widget build(BuildContext context) {
@@ -254,7 +259,13 @@ class Pill extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: loud ? scheme.primary : null,
-        border: Border.all(color: loud ? scheme.primary : colors.line),
+        border: Border.all(
+          color: loud
+              ? scheme.primary
+              : warns
+              ? scheme.error
+              : colors.line,
+        ),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Padding(
@@ -263,8 +274,12 @@ class Pill extends StatelessWidget {
           text,
           style: TextStyle(
             fontSize: 13,
-            fontWeight: loud ? FontWeight.w600 : FontWeight.w400,
-            color: loud ? scheme.onPrimary : colors.muted,
+            fontWeight: loud || warns ? FontWeight.w600 : FontWeight.w400,
+            color: loud
+                ? scheme.onPrimary
+                : warns
+                ? scheme.error
+                : colors.muted,
           ),
         ),
       ),

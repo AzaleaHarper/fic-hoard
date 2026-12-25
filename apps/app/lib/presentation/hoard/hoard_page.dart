@@ -140,7 +140,7 @@ class _HoardPageState extends State<HoardPage> {
           Fold(
             open: folds.isOpen('hoard filters'),
             onChanged: (open) => folds.set('hoard filters', open),
-            title: Text(words.hoardFilter(view.filtersOn), style: muted),
+            title: words.hoardFilter(view.filtersOn),
             children: [
               Choice<Completion>(
                 label: words.filterCompletion,

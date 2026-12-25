@@ -1304,6 +1304,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browseNoMatch => 'Nothing unhoarded matches.';
 
   @override
+  String get browseClear => 'Clear search and filters';
+
+  @override
+  String get discoverGoBrowse => 'Go to Browse';
+
+  @override
   String get browseAllHoarded =>
       'Nothing left unhoarded: you have everything this server has seen.';
 
@@ -1562,6 +1568,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get squareInProgress => 'Work in progress';
+
+  @override
+  String get squareInProgressSign => 'WIP';
 
   @override
   String squareRating(String name) {
@@ -3148,7 +3157,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readerSignIn => 'Sign in to Fic Hoard to keep your place here.';
 
   @override
-  String get readerBackToApp => 'Go back to Fic Hoard';
+  String get readerBackToApp => 'Sign in';
 
   @override
   String get readerLooking => 'Looking in your hoard…';

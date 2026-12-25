@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fic_hoard/application/account/my_account.dart';
 import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/domain/account/account.dart';
+import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/fic_parts.dart';
@@ -68,14 +69,19 @@ class _PeoplePageState extends State<PeoplePage> with Visits {
             Quiet(words.looking)
           else if (everyone == null) ...[
             Problem(words.peopleNotLoaded(failureText(words, problem!))),
-            const SizedBox(height: 12),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FilledButton(
-                onPressed: _people.loading ? null : _people.load,
-                child: Text(words.unreachableRetry),
+            // Asking again helps where no answer came. Where the server
+            // answered that it will not (someone who does not run it),
+            // it would say so again: the way on is back to the account.
+            if (!(problem is ApiError && problem.status < 500)) ...[
+              const SizedBox(height: 12),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FilledButton(
+                  onPressed: _people.loading ? null : _people.load,
+                  child: Text(words.unreachableRetry),
+                ),
               ),
-            ),
+            ],
           ] else ...[
             Quiet(words.peopleCount(everyone.length)),
             const SizedBox(height: 12),
@@ -167,7 +173,7 @@ class _PersonCard extends StatelessWidget {
                     if (mine) Pill(words.personYou),
                     if (person.admin && !mine) Pill(words.personRuns),
                     if (person.suspended)
-                      Pill(words.personSuspended, loud: true),
+                      Pill(words.personSuspended, warns: true),
                   ],
                 ),
                 const SizedBox(height: 4),
@@ -194,12 +200,7 @@ class _PersonCard extends StatelessWidget {
                   Fold(
                     open: folds.isOpen(fold),
                     onChanged: (open) => folds.set(fold, open),
-                    title: Text(
-                      words.personManage(name),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: HoardColors.of(context).muted,
-                      ),
-                    ),
+                    title: words.personManage(name),
                     children: [
                       Wrap(
                         spacing: 8,

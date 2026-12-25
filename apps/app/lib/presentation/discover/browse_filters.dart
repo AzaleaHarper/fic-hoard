@@ -136,10 +136,7 @@ class _BrowseFiltersState extends State<BrowseFilters> {
     return Fold(
       open: folds.isOpen('filters') || !chosen.isEmpty,
       onChanged: (open) => folds.set('filters', open),
-      title: Text(
-        words.browseFilters(chosen.count),
-        style: theme.textTheme.titleSmall,
-      ),
+      title: words.browseFilters(chosen.count),
       under: 12,
       children: [
         _FilterLine(

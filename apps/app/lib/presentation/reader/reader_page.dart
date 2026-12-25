@@ -583,6 +583,7 @@ class _ReaderPageState extends State<ReaderPage>
         ? null
         : _Status(
             line: reader.line,
+            out: reader.out,
             busy: reader.busy,
             unhoarded: reader.unhoarded,
             open: _menu == _Menu.open,
@@ -749,6 +750,7 @@ class _ReaderPageState extends State<ReaderPage>
                                       onNotification: _moved,
                                       child: ChapterView(
                                         chapter: chapter,
+                                        out: reader.out,
                                         language: reader.language,
                                         look: look,
                                         place: _place,
@@ -1075,6 +1077,7 @@ const _action = Color(0xFF237A52);
 class _Status extends StatelessWidget {
   const new({
     required this.line,
+    required this.out,
     required this.busy,
     required this.unhoarded,
     required this.open,
@@ -1091,6 +1094,10 @@ class _Status extends StatelessWidget {
 
   /// Null: nothing is known of the page yet.
   final ReaderLine? line;
+
+  /// How many chapters of the fic on the page are out, as the reader has
+  /// it ([Reader.out]): the end of the chapter says the same number.
+  final int? out;
   final bool busy;
   final int unhoarded;
 
@@ -1128,7 +1135,7 @@ class _Status extends StatelessWidget {
         words.readerHoarded(
           shelfName(words, entry.status),
           entry.lastChapter,
-          of(entry.work.chaptersPosted),
+          of(out ?? entry.work.chaptersPosted),
         ),
         null,
         null,

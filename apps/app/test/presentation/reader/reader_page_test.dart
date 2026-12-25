@@ -12,6 +12,7 @@ import 'package:fic_hoard/application/reader/reader_settings.dart';
 import 'package:fic_hoard/application/reader/site_pacer.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
+import 'package:fic_hoard/domain/reader/chapter.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:fic_hoard/presentation/reader/chapter_view.dart';
@@ -492,6 +493,52 @@ void main() {
       expect((await held_(longWay)).lastChapter, 3);
     });
 
+    testWidgets('the end of the chapter gives the total the line over the '
+        'page gives, how many are out, where its writer plans more: one '
+        'total on the screen', (tester) async {
+      final at = ao3Chapter(longWay, 4);
+      final made = chapterOf(longWay, 4);
+      phone.site.put(
+        at,
+        storyPage(longWay, here: 4),
+        chapter: Chapter(
+          site: made.site,
+          title: made.title,
+          authors: made.authors,
+          here: made.here,
+          // (Seven are out; its writer plans twelve.)
+          of: 12,
+          parts: made.parts,
+          previous: made.previous,
+          next: made.next,
+        ),
+      );
+      await read(tester, at);
+      await touchPage(tester);
+
+      expect(find.text('Hoarded: Reading · chapter 3 of 7'), findsOneWidget);
+      expect(find.text('End of chapter 4 of 7'), findsOneWidget);
+      expect(find.textContaining('of 12'), findsNothing);
+    });
+
+    testWidgets('where the page says more chapters are out than the hoard '
+        'last heard, every line gives the page’s number', (tester) async {
+      // (The hoard holds it with seven out; two more have been posted.)
+      final newer = {...longWay, 'chaptersPosted': 9};
+      final at = ao3Chapter(newer, 4);
+      phone.site.put(
+        at,
+        storyPage(newer, here: 4),
+        chapter: chapterOf(newer, 4),
+      );
+      await read(tester, at);
+      await touchPage(tester);
+
+      expect(find.text('Hoarded: Reading · chapter 3 of 9'), findsOneWidget);
+      expect(find.text('End of chapter 4 of 9'), findsOneWidget);
+      expect(find.textContaining('of 7'), findsNothing);
+    });
+
     testWidgets('short enough to be all on screen is read after four '
         'seconds, not at once', (tester) async {
       await read(tester, chapter(longWay, 4));
@@ -735,7 +782,14 @@ void main() {
       expect(find.byType(ChapterView), findsOneWidget);
       // The menu gives way to the settings, to see the text change.
       expect(find.byKey(const ValueKey('menu')), findsNothing);
+      // (Under most of a screen of the chapter: the settings that do not
+      // fit in its two fifths are scrolled to.)
+      expect(
+        tester.getSize(find.byType(TextPanel)).height,
+        lessThan(tester.getSize(find.byType(ChapterView)).height),
+      );
 
+      await reveal(tester, find.bySemanticsLabel('Make text larger'));
       await tester.tap(find.bySemanticsLabel('Make text larger'));
       await tester.pumpAndSettle();
 
@@ -1366,7 +1420,8 @@ void main() {
 
   group('when nothing can be kept', () {
     testWidgets('because nobody is signed in, the chapter is still read, '
-        'and the line says so and leads back to the app', (tester) async {
+        'and the line says so and its button, named for what the line asks, '
+        'leads to where one signs in', (tester) async {
       await read(tester, chapter(longWay, 4), kept: phoneWithServer());
 
       expect(find.text('Chapter 4'), findsOneWidget);
@@ -1374,11 +1429,14 @@ void main() {
         find.text('Sign in to Fic Hoard to keep your place here.'),
         findsOneWidget,
       );
+      expect(find.text('Go back to Fic Hoard'), findsNothing);
 
-      await press(tester, 'Go back to Fic Hoard');
+      await press(tester, 'Sign in');
 
-      expect(find.text('Sign in'), findsOneWidget);
+      // The app's own screen for it: a name and a password to give.
       expect(find.byType(ChapterView), findsNothing);
+      expect(find.widgetWithText(TextField, 'Password'), findsOneWidget);
+      expect(find.text('Sign in'), findsOneWidget);
     });
 
     testWidgets('because the server does not answer, the line says so, '

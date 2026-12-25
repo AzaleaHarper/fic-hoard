@@ -83,6 +83,7 @@ Future<_Shown> _show(
   PictureOf? pictureOf,
   DrawingOf? drawingOf,
   String? language,
+  int? out,
 }) async {
   final to = shown ?? _Shown();
   if (shown == null) addTearDown(to.place.dispose);
@@ -90,6 +91,7 @@ Future<_Shown> _show(
     tester,
     ChapterView(
       chapter: chapter,
+      out: out,
       language: language,
       look: look,
       place: to.place,
@@ -183,6 +185,21 @@ void main() {
 
       await _show(tester, _chapter(of: null));
       expect(find.text('End of chapter 3 of ?'), findsOneWidget);
+    });
+
+    testWidgets('where the screen it is on says how many chapters are out, '
+        'its end says that number: one total on a screen, not two', (
+      tester,
+    ) async {
+      await _show(tester, _chapter(), out: 7);
+      expect(find.text('End of chapter 3 of 7'), findsOneWidget);
+      expect(find.textContaining('of 12'), findsNothing);
+
+      await _show(tester, _chapter(next: false), out: 3);
+      expect(
+        find.text('End of chapter 3 of 3. That is the newest one.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('with none after it says it is the newest, and offers no '

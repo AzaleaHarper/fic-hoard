@@ -759,6 +759,14 @@
   "discoverAll": "That is all of them.",
   "discoverEmptyNoHoard": "Hoard a few fics you like first: suggestions are built from your shelves.",
   "browseNoMatch": "Nothing unhoarded matches.",
+  "browseClear": "Clear search and filters",
+  "@browseClear": {
+    "description": "Button under 'Nothing unhoarded matches.' in Browse: empties the search box and takes every filter off. The same words as the hoard's own button for the same thing."
+  },
+  "discoverGoBrowse": "Go to Browse",
+  "@discoverGoBrowse": {
+    "description": "Button under the words of an empty 'For you': goes to the Browse tab of Discover, where the reader looks for fics themselves. 'Browse' is that tab's name."
+  },
   "browseAllHoarded": "Nothing left unhoarded: you have everything this server has seen.",
   "browseNothingSeen": "This server has not seen any fics yet.",
   "browseSearch": "Search the catalogue",
@@ -870,6 +878,10 @@
   "factRating": "Rating",
   "squareComplete": "Complete work",
   "squareInProgress": "Work in progress",
+  "squareInProgressSign": "WIP",
+  "@squareInProgressSign": {
+    "description": "The letters on the square at the head of a fic that is still being written: short for 'work in progress', as readers of fanfiction write it. Three letters at most: it is drawn in a small square."
+  },
   "squareRating": "Rating: {name}",
   "@squareRating": {
     "placeholders": {
@@ -1959,7 +1971,7 @@
   "readerSlow": "Still waiting for the site’s page.",
   "readerSitePage": "The page as its site shows it",
   "readerSignIn": "Sign in to Fic Hoard to keep your place here.",
-  "readerBackToApp": "Go back to Fic Hoard",
+  "readerBackToApp": "Sign in",
   "readerLooking": "Looking in your hoard…",
   "readerNotHoarded": "Unhoarded: this fic is not in your hoard.",
   "readerHoardIt": "Hoard it",

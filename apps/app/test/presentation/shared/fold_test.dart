@@ -1,4 +1,5 @@
 import 'package:fic_hoard/presentation/shared/fold.dart';
+import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,13 +14,16 @@ void main() {
     WidgetTester tester, {
     required bool open,
     ValueChanged<bool>? onChanged,
+    String? said,
   }) => tester.pumpWidget(
     MaterialApp(
+      theme: AppTheme.light(),
       home: Scaffold(
         body: ListView(
           children: [
             Fold(
-              title: const Text('What steers your suggestions'),
+              title: 'What steers your suggestions',
+              said: said,
               open: open,
               onChanged: onChanged ?? (_) {},
               children: [
@@ -73,5 +77,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('A Study in Rain'), findsNothing);
     expect(went, [true, false]);
+  });
+
+  testWidgets('its line is written by the fold, quiet, the same for every '
+      'fold: no screen sets its own', (tester) async {
+    await show(tester, open: false);
+
+    final line = tester.widget<Text>(find.text('What steers your suggestions'));
+    final context = tester.element(find.byType(Fold));
+    expect(line.style?.color, HoardColors.of(context).muted);
+    expect(
+      line.style?.fontWeight,
+      Theme.of(context).textTheme.bodyMedium?.fontWeight,
+    );
+    expect(
+      line.style?.fontSize,
+      Theme.of(context).textTheme.bodyMedium?.fontSize,
+    );
+  });
+
+  testWidgets('a line that is one of many down a list is told to a screen '
+      'reader with what it belongs to', (tester) async {
+    final handle = tester.ensureSemantics();
+    await show(tester, open: false, said: 'Show details of A Study in Rain');
+
+    expect(told(tester), ['Collapsed', 'Show details of A Study in Rain']);
+    handle.dispose();
   });
 }

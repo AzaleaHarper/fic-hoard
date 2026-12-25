@@ -226,6 +226,10 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('keeper'), findsNothing);
+      // The server would refuse again: asking again is not offered, and
+      // the way back to the account is.
+      expect(find.text('Try again'), findsNothing);
+      expect(find.text('Go back to Account'), findsOneWidget);
     });
   });
 
@@ -304,6 +308,11 @@ void main() {
 
       expect(find.text('wren is suspended.'), findsOneWidget);
       expect(_on('wren', 'Suspended'), findsOneWidget);
+      // In the colour a problem is written in: green is for news.
+      expect(
+        tester.widget<Text>(_on('wren', 'Suspended')).style?.color,
+        Theme.of(tester.element(_on('wren', 'Suspended'))).colorScheme.error,
+      );
       await expectLater(signedInAs('wren'), throwsA(anything));
       // What can be done to them is still open, and now offers the way
       // back.

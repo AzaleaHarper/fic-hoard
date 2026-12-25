@@ -1,8 +1,13 @@
 import 'package:fic_hoard/presentation/shared/heading.dart';
+import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A part of a screen under a line of its own, which opens and closes it:
 /// the line, an arrow at its end, and nothing drawn around either.
+///
+/// The line is written here, the same for every fold: quiet, as a line
+/// that says less than what is around it. (Each screen wrote its own, and
+/// "Filters" was bold over a grey "Show search tips".)
 ///
 /// What is in it is told to a screen reader piece by piece, after that
 /// line. Left to itself, what is only said in a fold is told as the name
@@ -16,12 +21,17 @@ class Fold extends StatelessWidget {
     required this.open,
     required this.onChanged,
     required this.children,
+    this.said,
     this.under = 8,
     super.key,
   });
 
   /// The line that opens and closes it.
-  final Widget title;
+  final String title;
+
+  /// What a screen reader is told in place of [title], where the line
+  /// alone does not say what it opens (one of many down a list).
+  final String? said;
 
   /// Whether it is open when it is first shown. (To have it follow
   /// something afterwards, give it a key that changes with that.)
@@ -40,7 +50,12 @@ class Fold extends StatelessWidget {
     child: ExpansionTile(
       initiallyExpanded: open,
       onExpansionChanged: onChanged,
-      title: title,
+      title: Text(
+        title,
+        semanticsLabel: said,
+        style: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(color: HoardColors.of(context).muted),
+      ),
       tilePadding: EdgeInsets.zero,
       childrenPadding: EdgeInsets.only(bottom: under),
       shape: const Border(),

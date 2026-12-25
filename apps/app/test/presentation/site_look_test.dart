@@ -33,7 +33,6 @@ ListedFic _fic({
 /// What each square shows, in the site's order.
 String _sign(SiteSquare square) {
   if (square.icon == Icons.check) return '✓';
-  if (square.icon == Icons.more_horiz) return '…';
   return square.sign;
 }
 
@@ -53,7 +52,7 @@ void main() {
           },
         ),
       ),
-      ['T', 'F/M', '!', '…'],
+      ['T', 'F/M', '!', 'WIP'],
     );
     expect(
       _signs(
@@ -78,9 +77,9 @@ void main() {
           },
         ),
       ),
-      ['', '…'],
+      ['', 'WIP'],
     );
-    expect(_signs(_fic()), ['…']);
+    expect(_signs(_fic()), ['WIP']);
     expect(
       [for (final square in siteSquares(_words, _fic())) square.said],
       ['Work in progress'],
@@ -439,9 +438,12 @@ void main() {
       ('T', 'T'),
       ('M', 'M'),
     ]) {
-      expect(_signs(_fic(site: 'ffn', meta: {'rating': rating})), [sign, '…']);
+      expect(_signs(_fic(site: 'ffn', meta: {'rating': rating})), [
+        sign,
+        'WIP',
+      ]);
     }
-    expect(_signs(_fic(site: 'ffn')), ['…']);
+    expect(_signs(_fic(site: 'ffn')), ['WIP']);
     expect(
       siteSquares(_words, _fic(site: 'ffn', meta: {'rating': 'K+'})).first.said,
       'Rated: K+',

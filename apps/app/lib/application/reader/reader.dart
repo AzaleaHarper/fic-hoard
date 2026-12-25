@@ -302,6 +302,24 @@ class Reader extends ChangeNotifier implements SiteEvents {
   /// known yet.
   Entry? get entry => _entry;
 
+  /// How many chapters of the fic on the page are out: the most that the
+  /// page and the hoard have heard of (a page read now knows of chapters
+  /// the hoard has not heard of yet; the hoard, checking for updates,
+  /// may know of ones a page kept from before does not show). Null:
+  /// neither says. Everything on the reader's screen that says "of so
+  /// many" says this number, the line over the page ("chapter 4 of 7")
+  /// and the end of the chapter alike: a screen that gave two totals (how
+  /// many are out, and how many its writer plans; or what the hoard last
+  /// heard, and what the page says) gave one too many.
+  int? get out => _most(_story?.posted, _entry?.work.chaptersPosted);
+
+  /// The larger of two counts, or the one there is.
+  static int? _most(int? one, int? other) => one == null
+      ? other
+      : other == null || one > other
+      ? one
+      : other;
+
   /// The language the fic on the page is written in, as its site names it
   /// ("Русский", "Russian"): what the page says, or else what the hoard
   /// holds of the fic. Null: neither says, and nothing is guessed.
@@ -710,7 +728,7 @@ class Reader extends ChangeNotifier implements SiteEvents {
   });
 
   int? _posted(Entry entry, StoryPage seen) =>
-      entry.work.chaptersPosted ?? seen.posted;
+      _most(seen.posted, entry.work.chaptersPosted);
 
   void _sayHoarded() {
     final entry = _entry;

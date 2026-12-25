@@ -447,6 +447,25 @@ void main() {
         findsOneWidget,
       );
       await expectShown(tester, '0 suggestions');
+
+      // And what to do about it is under the words: the way to hoard a
+      // fic, and the way to where fics are looked for.
+      final under = find
+          .ancestor(
+            of: find.textContaining('Hoard a few fics you like first'),
+            matching: find.byType(Column),
+          )
+          .first;
+      await pressOn(
+        tester,
+        find.descendant(of: under, matching: find.text('Hoard a fic')),
+      );
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await press(tester, 'Cancel');
+
+      await press(tester, 'Go to Browse');
+
+      await expectShown(tester, '4 unhoarded fics');
     });
 
     testWidgets('a hoard nothing is like is told how many fics there are '
@@ -465,6 +484,25 @@ void main() {
         ),
         findsOneWidget,
       );
+      // The way to where fics are looked for is under the words. (The way
+      // to hoard a fic is not, here: the hoard has fics.)
+      expect(
+        find.descendant(
+          of: find
+              .ancestor(
+                of: find.textContaining('Nothing to suggest yet.'),
+                matching: find.byType(Column),
+              )
+              .first,
+          matching: find.text('Hoard a fic'),
+        ),
+        findsNothing,
+      );
+
+      await press(tester, 'Go to Browse');
+
+      expect(find.textContaining('Nothing to suggest yet.'), findsNothing);
+      expect(find.text('Filters'), findsOneWidget);
     });
 
     // (A screen reader reads words out in the voice of the language it is
@@ -1313,6 +1351,39 @@ void main() {
       expect(find.text('Nothing unhoarded matches.'), findsOneWidget);
       await expectShown(tester, '0 unhoarded fics');
       expect(find.textContaining('already in your hoard'), findsNothing);
+    });
+
+    testWidgets('nothing matching offers the way back to everything: the '
+        'box emptied and every filter off', (tester) async {
+      await browse(tester);
+      await openFilters(tester);
+      await typeInto(tester, 'Filter string', 'category:gen');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      await searchCatalogue(tester, 'zeppelin');
+      await reveal(tester, find.text('Nothing unhoarded matches.'));
+      await expectShown(tester, 'Filters (1 chosen)');
+
+      await press(tester, 'Clear search and filters');
+
+      expect(find.text('Nothing unhoarded matches.'), findsNothing);
+      await expectShown(tester, '4 unhoarded fics');
+      await expectShown(tester, 'Filters');
+      final box = find.widgetWithText(TextField, 'Search the catalogue');
+      await reveal(tester, box);
+      expect(tester.widget<TextField>(box).controller?.text, isEmpty);
+      // Where nothing narrows the list there is nothing to clear.
+      expect(find.text('Clear search and filters'), findsNothing);
+    });
+
+    testWidgets('the lines that open a part of Browse are written alike: '
+        '"Filters" as quietly as "Show search tips"', (tester) async {
+      await browse(tester);
+
+      final filters = tester.widget<Text>(find.text('Filters'));
+      final tips = tester.widget<Text>(find.text('Show search tips'));
+      expect(filters.style, isNotNull);
+      expect(filters.style, tips.style);
     });
 
     testWidgets('narrows to a fandom typed into the fandom box, offered '

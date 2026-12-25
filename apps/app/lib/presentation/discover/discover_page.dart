@@ -13,6 +13,7 @@ import 'package:fic_hoard/presentation/discover/browse_address.dart';
 import 'package:fic_hoard/presentation/discover/browse_filters.dart';
 import 'package:fic_hoard/presentation/discover/found_card.dart';
 import 'package:fic_hoard/presentation/discover/save_search_dialog.dart';
+import 'package:fic_hoard/presentation/hoard/add_dialog.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/chip_button.dart';
 import 'package:fic_hoard/presentation/shared/choice.dart';
@@ -213,8 +214,9 @@ class _DiscoverPageState extends State<DiscoverPage> {
     final narrowed = query.narrowed;
 
     final String empty;
+    final noHoard = hoard.entries?.isEmpty ?? true;
     if (view == DiscoverView.forYou) {
-      empty = (hoard.entries?.isEmpty ?? true)
+      empty = noHoard
           ? words.discoverEmptyNoHoard
           : words.discoverEmptyYou(list.catalogue);
     } else {
@@ -360,7 +362,52 @@ class _DiscoverPageState extends State<DiscoverPage> {
         if (list.loaded && list.items.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Text(empty, textAlign: TextAlign.center),
+            child: Column(
+              children: [
+                Text(empty, textAlign: TextAlign.center),
+                // What to do about it, where there is something to do: a
+                // screen that only says it is empty is a dead end.
+                if (view == DiscoverView.forYou || narrowed) ...[
+                  const SizedBox(height: 14),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (view == DiscoverView.browse)
+                        // Back to everything: nothing typed, nothing
+                        // chosen.
+                        OutlinedButton(
+                          onPressed: () {
+                            _search.clear();
+                            _ask(query.copyWith(filters: Filters.none.line));
+                          },
+                          child: Text(words.browseClear),
+                        )
+                      else ...[
+                        // Suggestions are built from the reader's
+                        // shelves: with nothing on them, the first thing
+                        // is a fic.
+                        if (noHoard)
+                          FilledButton(
+                            onPressed: () => showAddDialog(context),
+                            child: Text(words.hoardAFic),
+                          ),
+                        // And where to look for fics oneself, meanwhile.
+                        PlaceLink(
+                          DiscoverView.browse.path,
+                          child: OutlinedButton(
+                            onPressed: () =>
+                                context.go(DiscoverView.browse.path),
+                            child: Text(words.discoverGoBrowse),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ],
+            ),
           )
         else
           for (final item in list.items)
@@ -392,10 +439,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
     return Fold(
       open: folds.isOpen('steering'),
       onChanged: (open) => folds.set('steering', open),
-      title: Text(
-        words.steeringTitle(signals.length + discover.exclusions.length),
-        style: muted,
-      ),
+      title: words.steeringTitle(signals.length + discover.exclusions.length),
       children: [
         Quiet(words.steeringHelp),
         const SizedBox(height: 12),
@@ -493,10 +537,6 @@ class _DiscoverPageState extends State<DiscoverPage> {
   List<Widget> _filters(BuildContext context, Discover discover) {
     final words = AppLocalizations.of(context);
     final folds = context.read<Folds>();
-    final theme = Theme.of(context);
-    final muted = theme.textTheme.bodyMedium?.copyWith(
-      color: HoardColors.of(context).muted,
-    );
     return [
       TextField(
         autofillHints: notFilledIn,
@@ -535,10 +575,7 @@ class _DiscoverPageState extends State<DiscoverPage> {
         open: folds.isOpen('tips'),
         // (Drawn again: what it is called says which way it goes.)
         onChanged: (open) => setState(() => folds.set('tips', open)),
-        title: Text(
-          folds.isOpen('tips') ? words.browseTipsHide : words.browseTips,
-          style: muted,
-        ),
+        title: folds.isOpen('tips') ? words.browseTipsHide : words.browseTips,
         children: [
           Quiet(words.browseTipsIntro),
           for (final (example, means) in [

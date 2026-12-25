@@ -120,6 +120,54 @@ void main() {
     expect(wrongOnScreen(tester), isEmpty);
   });
 
+  testWidgets('"Hoard it" is in one place on every card: under what the '
+      'card says of the fic, at the edge its words begin at, whether the '
+      'title takes one line or three', (tester) async {
+    hoard.observe(treatise);
+    useDevice('phone');
+    await browse(tester);
+
+    const long =
+        'An Unreasonably Thorough Treatise on the Care and Feeding of One '
+        '(1) Reluctant Dark Lord, with Appendices';
+    final places = <String, (double, bool)>{};
+    for (final title in [long, 'Elsewhere']) {
+      await reveal(tester, onFound(title, 'Hoard it'));
+      final button = tester.getRect(
+        find.ancestor(
+          of: onFound(title, 'Hoard it'),
+          matching: find.bySubtype<ButtonStyleButton>(),
+        ),
+      );
+      final card = tester.getRect(foundCardOf(title));
+      final details = tester.getRect(
+        find.descendant(
+          of: foundCardOf(title),
+          matching: find.textContaining(RegExp('^Show details')),
+        ),
+      );
+      final name = tester.getRect(find.text(title));
+      places[title] = (button.left - card.left, button.top >= details.bottom);
+      expect(button.top, greaterThan(name.bottom), reason: title);
+      // (Nothing of the card is under it: it is the card's last line.)
+      expect(card.bottom - button.bottom, lessThan(40), reason: title);
+    }
+    expect(
+      tester.getSize(find.text('Elsewhere')).height,
+      lessThan(40),
+      reason: 'a title of one line',
+    );
+    await reveal(tester, find.text(long));
+    expect(
+      tester.getSize(find.text(long)).height,
+      greaterThan(60),
+      reason: 'a title of several lines',
+    );
+    expect(places[long], places['Elsewhere']);
+    expect(places[long]!.$2, isTrue, reason: 'under what the card says');
+    expect(wrongOnScreen(tester), isEmpty);
+  });
+
   // (A search of the sites: how many were found is a line that opens what
   // each place said, with an arrow at its end.)
   testWidgets('on a phone that searches the sites, the one line that says '

@@ -219,9 +219,11 @@ List<SiteSquare> siteSquares(AppLocalizations words, ListedFic work) {
           ink: _white,
           said: words.squareComplete,
         )
+      // (In letters, as a rating is: three dots in a square are what a
+      // menu's button looks like, and this is nothing to press.)
       : (
-          sign: '',
-          icon: Icons.more_horiz,
+          sign: words.squareInProgressSign,
+          icon: null,
           fill: _orange,
           ink: _dark,
           said: words.squareInProgress,
@@ -453,7 +455,10 @@ class SiteHead extends StatelessWidget {
   /// The title, already made (it is also the way to the fic's page).
   final Widget title;
 
-  /// What goes at the far edge of the title: the way to hoard it.
+  /// What goes at the far edge of the title where it fits beside it, and
+  /// under the title where it does not: a few words about the fic (that
+  /// it is hoarded). Nothing to press: a button that moved with the
+  /// length of the title was in a different place on every other card.
   final Widget? beside;
 
   /// Whether who wrote it and its fandoms share one line, cut where the

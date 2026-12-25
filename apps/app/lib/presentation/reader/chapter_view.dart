@@ -97,6 +97,7 @@ class ChapterView extends StatefulWidget {
     required this.look,
     required this.place,
     required this.onLink,
+    this.out,
     this.language,
     this.onPrevious,
     this.onNext,
@@ -108,6 +109,12 @@ class ChapterView extends StatefulWidget {
   });
 
   final Chapter chapter;
+
+  /// How many chapters are out, where the screen this is on says so
+  /// elsewhere (the reader's line: "chapter 4 of 7"): the end of the
+  /// chapter then says that number, not the number its writer plans.
+  /// Null: nothing else says, and the chapter's own count is given.
+  final int? out;
 
   /// The language the fic is written in, as its site names it ("Русский",
   /// "Russian"): what a screen reader is told the fic's own words are in.
@@ -419,12 +426,14 @@ class _ChapterViewState extends State<ChapterView> {
                                 chapter.next == null
                                     ? words.readerEndNewest(
                                         chapter.here,
-                                        chapter.of?.toString() ??
+                                        (widget.out ?? chapter.of)
+                                                ?.toString() ??
                                             words.readerUnknownCount,
                                       )
                                     : words.readerEnd(
                                         chapter.here,
-                                        chapter.of?.toString() ??
+                                        (widget.out ?? chapter.of)
+                                                ?.toString() ??
                                             words.readerUnknownCount,
                                       ),
                                 textAlign: TextAlign.center,

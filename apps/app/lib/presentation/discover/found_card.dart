@@ -55,9 +55,8 @@ class FoundCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // As its site lists it. The way to hoard it is at the far
-                // edge when it fits beside the title, and under the title
-                // when it does not.
+                // As its site lists it; that it is hoarded already, at the
+                // far edge of its title.
                 SiteHead(
                   work: work.listed,
                   title: FicTitle(
@@ -65,26 +64,9 @@ class FoundCard extends StatelessWidget {
                     url: work.url,
                     language: work.details.language,
                   ),
-                  beside: shelf != null
-                      ? Pill(words.foundHoarded(shelfName(words, shelf)))
-                      : FilledButton.icon(
-                          onPressed: () => attempt(context, () async {
-                            final entry = await discover.hoard(view, item);
-                            if (entry == null || !context.mounted) return false;
-                            say(
-                              ScaffoldMessenger.of(context),
-                              words.addHoarded(shelfName(words, entry.status)),
-                            );
-                            return true;
-                          }),
-                          icon: const Icon(Icons.add),
-                          // A screen reader going from button to button is
-                          // told which fic each one hoards.
-                          label: Text(
-                            words.foundHoardIt,
-                            semanticsLabel: words.foundHoardItFor(work.title),
-                          ),
-                        ),
+                  beside: shelf == null
+                      ? null
+                      : Pill(words.foundHoarded(shelfName(words, shelf))),
                 ),
                 const SizedBox(height: 4),
                 Text(statsLine(words, work.listed), style: muted),
@@ -107,60 +89,107 @@ class FoundCard extends StatelessWidget {
                     ),
                   ),
                 _Details(item, view: view, why: why),
-                // Steering is for suggestions: a search is not one.
-                if (view == DiscoverView.forYou)
+                // The way to hoard it: under what the card says of the
+                // fic, first of its buttons, where the hoard's card has
+                // the way to read on. (At the far edge of the title it
+                // went under a title too long to stand beside, between
+                // the title and who wrote it: on one card here, on the
+                // next there.) Then the buttons that steer, on its line
+                // where there is room for them (a wide window), and
+                // under it where there is not. Steering is for
+                // suggestions: a search is not one.
+                if (shelf == null || view == DiscoverView.forYou)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: Semantics(
-                      container: true,
-                      label: words.steerGroup,
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final (signal, name, noted) in [
-                            (Steer.more, words.steerMore, words.steerNotedMore),
-                            (Steer.less, words.steerLess, words.steerNotedLess),
-                          ])
-                            Pressed(
-                              label: name,
-                              // (As "Hoard it" above: which fic it is for.)
-                              name: words.actionFor(name, work.title),
-                              on: work.signal == signal,
-                              onPressed: () => attempt(context, () async {
-                                final said = await discover.steer(
-                                  view,
-                                  item,
-                                  signal,
-                                );
-                                if (said == null || !context.mounted) {
-                                  return false;
-                                }
-                                say(
-                                  ScaffoldMessenger.of(context),
-                                  said.signal == null
-                                      ? words.steerNotedUsual
-                                      : noted,
-                                );
-                                return true;
-                              }),
-                            ),
-                          OutlinedButton(
-                            onPressed: () => attempt(
-                              context,
-                              () => discover.hide(view, item),
-                              done: words.foundHidden,
-                            ),
-                            child: Text(
-                              words.foundNotInterested,
-                              semanticsLabel: words.actionFor(
-                                words.foundNotInterested,
-                                work.title,
-                              ),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        if (shelf == null)
+                          FilledButton.icon(
+                            onPressed: () => attempt(context, () async {
+                              final entry = await discover.hoard(view, item);
+                              if (entry == null || !context.mounted) {
+                                return false;
+                              }
+                              say(
+                                ScaffoldMessenger.of(context),
+                                words.addHoarded(
+                                  shelfName(words, entry.status),
+                                ),
+                              );
+                              return true;
+                            }),
+                            icon: const Icon(Icons.add),
+                            // A screen reader going from button to button is
+                            // told which fic each one hoards.
+                            label: Text(
+                              words.foundHoardIt,
+                              semanticsLabel: words.foundHoardItFor(work.title),
                             ),
                           ),
-                        ],
-                      ),
+                        if (view == DiscoverView.forYou)
+                          Semantics(
+                            container: true,
+                            label: words.steerGroup,
+                            child: Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final (signal, name, noted) in [
+                                  (
+                                    Steer.more,
+                                    words.steerMore,
+                                    words.steerNotedMore,
+                                  ),
+                                  (
+                                    Steer.less,
+                                    words.steerLess,
+                                    words.steerNotedLess,
+                                  ),
+                                ])
+                                  Pressed(
+                                    label: name,
+                                    // (As "Hoard it" before it: which fic it is
+                                    // for.)
+                                    name: words.actionFor(name, work.title),
+                                    on: work.signal == signal,
+                                    onPressed: () => attempt(context, () async {
+                                      final said = await discover.steer(
+                                        view,
+                                        item,
+                                        signal,
+                                      );
+                                      if (said == null || !context.mounted) {
+                                        return false;
+                                      }
+                                      say(
+                                        ScaffoldMessenger.of(context),
+                                        said.signal == null
+                                            ? words.steerNotedUsual
+                                            : noted,
+                                      );
+                                      return true;
+                                    }),
+                                  ),
+                                OutlinedButton(
+                                  onPressed: () => attempt(
+                                    context,
+                                    () => discover.hide(view, item),
+                                    done: words.foundHidden,
+                                  ),
+                                  child: Text(
+                                    words.foundNotInterested,
+                                    semanticsLabel: words.actionFor(
+                                      words.foundNotInterested,
+                                      work.title,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
                     ),
                   ),
               ],
@@ -259,12 +288,9 @@ class _DetailsState extends State<_Details> {
         _folds.set(_fold, open);
         setState(() => _open = open);
       },
-      title: Text(
-        shown,
-        // (Of which fic: down the list every card has this line.)
-        semanticsLabel: words.actionFor(shown, work.title),
-        style: muted,
-      ),
+      title: shown,
+      // (Of which fic: down the list every card has this line.)
+      said: words.actionFor(shown, work.title),
       children: [
         if (summary != null)
           InItsLanguage(

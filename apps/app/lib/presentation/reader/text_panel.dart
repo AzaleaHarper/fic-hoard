@@ -9,7 +9,8 @@ import 'package:material_ui/material_ui.dart';
 /// page above at once, and kept.
 ///
 /// It sits under the chapter, not over it, so that what is changed can be
-/// seen changing.
+/// seen changing: it takes no more than [share] of the screen's height,
+/// and what does not fit in that is scrolled to.
 class TextPanel extends StatefulWidget {
   const new({
     required this.look,
@@ -21,6 +22,19 @@ class TextPanel extends StatefulWidget {
   final TextLook look;
   final ValueChanged<TextLook> onChanged;
   final VoidCallback onClose;
+
+  /// How much of the screen's height it may take: under half, so that
+  /// most of the screen is still the chapter it changes. (At 0.55 two
+  /// lines of the chapter were left over a phone's panel.)
+  static const share = 0.4;
+
+  /// And with the largest print: its own heading takes that much more
+  /// room, and it grows with the print up to this.
+  static const shareInLargePrint = 0.55;
+
+  /// The share of the screen's height it may take at this size of print.
+  static double shareAt(double printScale) =>
+      (share * printScale).clamp(share, shareInLargePrint);
 
   @override
   State<TextPanel> createState() => _TextPanelState();
@@ -47,7 +61,9 @@ class _TextPanelState extends State<TextPanel> {
         style: TextStyle(color: colors.onBrand),
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.55,
+            maxHeight:
+                MediaQuery.sizeOf(context).height *
+                TextPanel.shareAt(MediaQuery.textScalerOf(context).scale(1)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -127,6 +143,12 @@ class _TextPanelState extends State<TextPanel> {
                 Paper.dusk => words.readerPaperDusk,
                 Paper.black => words.readerPaperBlack,
               },
+              // (What a name like "Dusk" looks like, before it is chosen.)
+              swatch: PaperColours.of(
+                paper,
+                phoneIsDark:
+                    MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+              ),
               chosen: look.paper == paper,
               onTap: () => change(look.but(paper: paper)),
             ),
@@ -325,9 +347,14 @@ class _Pick extends StatelessWidget {
     required this.onTap,
     this.says,
     this.choice = true,
+    this.swatch,
   });
 
   final String label;
+
+  /// The colours it stands for, drawn before its name; null where it is
+  /// not a choice of colours.
+  final PaperColours? swatch;
 
   /// What it is read out as, where [label] is a sign.
   final String? says;
@@ -364,20 +391,80 @@ class _Pick extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Center(
                 widthFactor: 1,
-                child: Text(
-                  label,
-                  semanticsLabel: says,
-                  style: TextStyle(
-                    color: Colors.white.withValues(
-                      alpha: onTap == null ? 0.45 : 1,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // The one chosen has a check mark before its name, as
+                    // a chosen filter has in Browse: its colour alone
+                    // says nothing to someone who does not tell the two
+                    // colours apart. (Said to a screen reader as chosen,
+                    // above.)
+                    if (choice && chosen) ...[
+                      const ExcludeSemantics(
+                        child: Icon(Icons.check, size: 18, color: Colors.white),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    if (swatch case final colours?) ...[
+                      _Swatch(colours),
+                      const SizedBox(width: 8),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        semanticsLabel: says,
+                        style: TextStyle(
+                          color: Colors.white.withValues(
+                            alpha: onTap == null ? 0.45 : 1,
+                          ),
+                          fontSize: 14,
+                          fontWeight: chosen
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                        ),
+                      ),
                     ),
-                    fontSize: 14,
-                    fontWeight: chosen ? FontWeight.w600 : FontWeight.w400,
-                  ),
+                  ],
                 ),
               ),
             ),
           ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// What a page in some colours looks like, small: a letter in its ink on a
+/// disc of its paper.
+class _Swatch extends StatelessWidget {
+  const new(this.colours);
+
+  final PaperColours colours;
+
+  /// How wide and high it is.
+  static const double size = 22;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Color(0xFF000000 | colours.paper),
+        shape: BoxShape.circle,
+        // (An edge: a dark paper on the panel's own dark is seen by it.)
+        border: Border.all(color: Colors.white.withValues(alpha: 0.75)),
+      ),
+      child: Text(
+        'A',
+        textScaler: TextScaler.noScaling,
+        style: TextStyle(
+          color: Color(0xFF000000 | colours.ink),
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          height: 1,
         ),
       ),
     ),

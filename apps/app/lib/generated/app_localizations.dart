@@ -1678,6 +1678,18 @@ abstract class AppLocalizations {
   /// **'Nothing unhoarded matches.'**
   String get browseNoMatch;
 
+  /// Button under 'Nothing unhoarded matches.' in Browse: empties the search box and takes every filter off. The same words as the hoard's own button for the same thing.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search and filters'**
+  String get browseClear;
+
+  /// Button under the words of an empty 'For you': goes to the Browse tab of Discover, where the reader looks for fics themselves. 'Browse' is that tab's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Browse'**
+  String get discoverGoBrowse;
+
   /// No description provided for @browseAllHoarded.
   ///
   /// In en, this message translates to:
@@ -2145,6 +2157,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Work in progress'**
   String get squareInProgress;
+
+  /// The letters on the square at the head of a fic that is still being written: short for 'work in progress', as readers of fanfiction write it. Three letters at most: it is drawn in a small square.
+  ///
+  /// In en, this message translates to:
+  /// **'WIP'**
+  String get squareInProgressSign;
 
   /// No description provided for @squareRating.
   ///
@@ -4297,7 +4315,7 @@ abstract class AppLocalizations {
   /// No description provided for @readerBackToApp.
   ///
   /// In en, this message translates to:
-  /// **'Go back to Fic Hoard'**
+  /// **'Sign in'**
   String get readerBackToApp;
 
   /// No description provided for @readerLooking.

@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- **Discover: "Hoard it" has one place.** On every card it is under what the
+  card says of the fic, the first of its buttons; it no longer stands beside
+  a short title and under a long one. The square of a fic still being
+  written says WIP: three dots in a square looked like a menu's button.
+- **"Adjust text" leaves the chapter in view.** The panel takes two fifths
+  of the screen, not over half (what does not fit is scrolled to). Each
+  choice of colours shows them, and the one chosen of every setting has a
+  check mark before its name.
+- **Small things, alike everywhere.** The lines that open a part of a screen
+  ("Filters", "Show search tips", "Filter and sort") are written alike. An
+  empty Browse or For you offers what to do next ("Clear search and
+  filters", "Go to Browse", "Hoard a fic"). On People, "Suspended" is no
+  longer in the green of news, and a refusal no longer offers "Try again".
+  In the reader, the end of a chapter gives the same total as the menu's
+  line (how many chapters are out), and with nobody signed in the button
+  under "Sign in to Fic Hoard…" says "Sign in".
+
 ## 0.22.0
 
 The hoard's cards are compact, about four to a phone's screen, and whoever
