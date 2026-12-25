@@ -95,7 +95,7 @@ Invite codes can also be made from the command line:
 
 To upgrade, build the new release and start it on the same data:
 
-    git fetch --tags && git checkout v0.22.0
+    git fetch --tags && git checkout v0.21.1
     docker build -t fic-hoard .
     docker rm -f fic-hoard
     docker run --name fic-hoard -p 8787:8787 -v fic-hoard-data:/data fic-hoard
@@ -113,14 +113,14 @@ full), it changes nothing and stops, saying why. A release with no
 the release before. (0.21.0 and older releases keep no copies and remove
 none.)
 
-To go back from a release that changed the database, say from 0.22.0 to
-0.21.0 (layout 8), put the copy in the database's place and start the
-release before. Whatever was done on the newer release is lost.
+To go back from a release that changed the database, put the copy in the
+database's place and start the release before: here 0.21.1, on layout 8.
+Whatever was done on the newer release is lost.
 
     docker rm -f fic-hoard
     docker run --rm -v fic-hoard-data:/data --entrypoint sh fic-hoard -c 'ls /data'
     docker run --rm -v fic-hoard-data:/data --entrypoint sh fic-hoard -c 'cd /data && mkdir newer && mv fic-hoard.db* newer/ && mv fic-hoard.layout-8.2026-12-12T183000Z.db fic-hoard.db'
-    git checkout v0.21.0
+    git checkout v0.21.1
     docker build -t fic-hoard .
     docker run --name fic-hoard -p 8787:8787 -v fic-hoard-data:/data fic-hoard
 

@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.21.1
+
+The days Sufficient Velocity gives a story, and a server that keeps its
+database as it was before a release changes it.
+
+- **Sufficient Velocity's days.** The day a story began and the day it was
+  last updated are read on Sufficient Velocity, in its story library and on
+  its threads. Neither was: that forum writes each moment another way than
+  SpaceBattles does, and only SpaceBattles' way was asked for. In the app
+  and in the browser script.
+- **A copy before the database changes.** When a release changes how the
+  database is laid out, the server first keeps a copy of it as it was,
+  next to it: the newest copy of each layout, for 30 days, and every copy
+  is removed when an account is deleted, since the account would otherwise
+  live on in it. If it cannot keep a copy, it changes nothing and stops,
+  saying why. This release leaves the database as it is: the first copy is
+  kept by the next release that changes it. The README says how to upgrade
+  and how to go back ("Upgrading and going back").
+- **What a release does to the database is in its notes**, in a line that
+  starts "Database:". A release with no such line, as this one, leaves the
+  database as it is: to go back from it, start the release before.
+- **The server's image.** The images it is built on are named as their
+  tags are today: Node 22.24.0 as before, now on Alpine 3.25.1.
+
 ## 0.21.0
 
 A search of FanFiction.Net that found nothing, and fandoms kept on the
