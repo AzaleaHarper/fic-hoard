@@ -21,6 +21,9 @@ run "format" dart format --output=none --set-exit-if-changed lib test
 run "dart fix" fix_check
 run "analyze" flutter analyze --fatal-infos
 run "test" flutter test
+# The pictures the README shows are screens of the app as it is today. (The run above has just
+# drawn every screen, but with this machine's own clock; these are drawn once more by UTC's.)
+run "the README's pictures" bash tool/readme-pictures.sh --check
 # The app's own logic once more as a browser runs it: whole numbers and dates are not the same
 # there, and a sum that is right on a phone can be wrong in a page.
 in_browser() {
