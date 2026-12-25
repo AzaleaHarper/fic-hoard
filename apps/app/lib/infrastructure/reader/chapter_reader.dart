@@ -269,7 +269,11 @@ class _MarkupReader {
     if (markup is! String || markup.isEmpty) return const [];
     if (markup.length > _mostAnswer) return const [];
     final flow = _Flow();
-    for (final node in html.parseFragment(markup).nodes) {
+    // Read as a page's body. (parseFragment moves every piece it made to
+    // another parent, looking each one up among all of them: hundreds of
+    // thousands side by side take it minutes.)
+    final page = html.parse('<!DOCTYPE html><body>$markup');
+    for (final node in page.body!.nodes) {
       read(node, const How(), flow, 0);
     }
     flow.end();

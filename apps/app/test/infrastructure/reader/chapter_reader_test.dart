@@ -1524,5 +1524,33 @@ p: {w700 u x1.5: big underlined} {= a translation: mot} {u: u} {s: s}''');
       expect(of('<p>${'<i>a</i>' * 249999}b</p>'), isNotNull);
       expect(of('<p>${'<i>a</i>' * 250000}</p>'), isNull);
     });
+
+    test('pieces side by side are read as fast as pieces inside one', () {
+      final many = '<br>' * 40000;
+      Duration taken(String markup) {
+        final watch = Stopwatch()..start();
+        expect(_read(markup), isNotEmpty);
+        return watch.elapsed;
+      }
+
+      // The quickest of three, so that a pause of the machine is not taken
+      // for the reader's. (Read with a search for each piece among all, the
+      // ones side by side took a hundred times as long.)
+      final inside = [for (var at = 0; at < 3; at++) taken('<p>$many</p>')]
+          .reduce((a, b) => a < b ? a : b);
+      expect(taken(many), lessThan(inside * 10));
+    });
+
+    test('markup is read as what stands in a page: it cannot end the page, '
+        'and a table ends the paragraph it is in', () {
+      expect(
+        _read('<p>a</p></div></body></html><p>b</p>'),
+        _read('<p>a</p><p>b</p>'),
+      );
+      expect(
+        _read('<p>a<table><tr><td>b</td></tr></table>c'),
+        _read('<p>a</p><table><tr><td>b</td></tr></table>c'),
+      );
+    });
   });
 }

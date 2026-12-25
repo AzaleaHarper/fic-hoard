@@ -31,6 +31,8 @@
   was white there.
 - In a wide window with very large print, the bar along the top no longer
   runs off the screen.
+- A chapter made of tens of thousands of small pieces side by side opens at
+  once in the reader. It could keep the app busy for a minute.
 
 ## 0.23.0
 
