@@ -131,5 +131,327 @@
     "mutator": "StringLiteral",
     "replacement": "\"Stryker was here!\"",
     "why": "What stands in for a direction nobody gave: these words are none of the three."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "return line.length > most ? line.substring(0, most) : line;",
+    "mutator": "EqualityOperator",
+    "replacement": ">=",
+    "why": "A line of exactly the length allowed, cut to that length, is the line itself."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "if (line.isEmpty) return null;",
+    "mutator": "ConditionalExpression",
+    "replacement": "false",
+    "why": "An empty line is one whose every piece is blank: the lines after this one answer null for it as well."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "return line.isEmpty ? null : line;",
+    "mutator": "ConditionalExpression",
+    "replacement": "false",
+    "why": "The line is never empty here: only a last piece of nothing but a space is taken off it, and a line does not begin with one."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "tooMuch = true;",
+    "mutator": "BooleanLiteral",
+    "replacement": "false",
+    "why": "Nothing reads the mark set here: a page's answer that holds markup this long is longer still and is refused whole, and blocksFrom does not say that there was too much."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "'script', 'style', 'iframe', 'frame', 'object', 'embed', 'form', //",
+    "mutator": "StringLiteral",
+    "replacement": "''",
+    "why": "The HTML reader never makes a frame inside a part of a page, so the name is never looked up."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "'math', 'source', 'track', 'link', 'meta', 'template', 'canvas', 'head',",
+    "mutator": "StringLiteral",
+    "replacement": "''",
+    "why": "The HTML reader never makes a head inside a part of a page, so the name is never looked up."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "final tag = node.localName ?? '';",
+    "mutator": "StringLiteral",
+    "replacement": "'mutated'",
+    "why": "An element always has a name: what stands in for none is never used."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": ": _howIn(element, element.localName ?? '', how));",
+    "mutator": "StringLiteral",
+    "replacement": "'mutated'",
+    "why": "An element always has a name: what stands in for none is never used."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "} else if (says.isNotEmpty) {",
+    "mutator": "ConditionalExpression",
+    "replacement": "true",
+    "why": "Saying nothing adds nothing to the line."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "_quoted++;",
+    "mutator": "UpdateOperator",
+    "replacement": "--",
+    "why": "Only whether the count is odd is ever asked, and it is odd in the same places whichever way it is counted."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "_quoted--;",
+    "mutator": "UpdateOperator",
+    "replacement": "++",
+    "why": "Only whether the count is odd is ever asked, and it is odd in the same places whichever way it is counted."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "read(inner, _howIn(child, 'rt', how), over, depth + 2);",
+    "mutator": "StringLiteral",
+    "replacement": "''",
+    "why": "No way of writing belongs to the name rt: no name at all gives the same."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "if (colon < 0) continue;",
+    "mutator": "EqualityOperator",
+    "replacement": "<=",
+    "why": "A declaration that begins with its colon names no property, and nothing is looked for under no name."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "if (!_boxes.contains(element.localName)) return null;",
+    "mutator": "ConditionalExpression",
+    "replacement": "false",
+    "why": "Only a box is ever asked what is behind it (each caller has looked at its name first): nothing is turned away here."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": ".firstMatch(text.length > 4000 ? text.substring(0, 4000) : text)",
+    "mutator": "EqualityOperator",
+    "replacement": ">=",
+    "why": "Text of exactly 4000, cut to 4000, is the text itself."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "return (at >= 0x0590 && at <= 0x08FF) ||",
+    "mutator": "EqualityOperator",
+    "replacement": ">",
+    "why": "Only a letter is asked about, and no letter is at U+0590 (in Unicode as Dart has it today), the one place where this would answer otherwise."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "return (at >= 0x0590 && at <= 0x08FF) ||",
+    "mutator": "EqualityOperator",
+    "replacement": "<",
+    "why": "Only a letter is asked about, and no letter is at U+08FF (in Unicode as Dart has it today), the one place where this would answer otherwise."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "(at >= 0xFB1D && at <= 0xFDFF) ||",
+    "mutator": "EqualityOperator",
+    "replacement": "<",
+    "why": "Only a letter is asked about, and no letter is at U+FDFF (in Unicode as Dart has it today), the one place where this would answer otherwise."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "(at >= 0xFE70 && at <= 0xFEFF) ||",
+    "mutator": "EqualityOperator",
+    "replacement": "<",
+    "why": "Only a letter is asked about, and no letter is at U+FEFF (in Unicode as Dart has it today), the one place where this would answer otherwise."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "(at >= 0x10800 && at <= 0x10FFF) ||",
+    "mutator": "EqualityOperator",
+    "replacement": "<",
+    "why": "Only a letter is asked about, and no letter is at U+10FFF (in Unicode as Dart has it today), the one place where this would answer otherwise."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "(at >= 0x1E800 && at <= 0x1EFFF);",
+    "mutator": "EqualityOperator",
+    "replacement": "<",
+    "why": "Only a letter is asked about, and no letter is at U+1EFFF (in Unicode as Dart has it today), the one place where this would answer otherwise."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "return number < least || number > most ? null : number;",
+    "mutator": "EqualityOperator",
+    "replacement": "<=",
+    "why": "Every caller's least is 1, and each takes 1 where it is given none: the least refused comes out as 1 as well."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "if (markup.length > _mostAnswer) {",
+    "mutator": "GuardResultSwapped",
+    "replacement": "return const [];",
+    "why": "Nothing reads the mark this leaves unset: a page's answer that holds markup this long is longer still and is refused whole, and blocksFrom does not say that there was too much."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "from: _whole(node.attributes['start'], 1, 100000) ?? 1,",
+    "mutator": "NumberLiteral",
+    "replacement": "2",
+    "why": "The least is 1, and 1 is taken where no number is: 1 refused comes out as 1 as well."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "across: _whole(cell.attributes['colspan'], 1, 50) ?? 1,",
+    "mutator": "NumberLiteral",
+    "replacement": "2",
+    "why": "The least is 1, and 1 is taken where no number is: 1 refused comes out as 1 as well."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "down: _whole(cell.attributes['rowspan'], 1, 50) ?? 1,",
+    "mutator": "NumberLiteral",
+    "replacement": "2",
+    "why": "The least is 1, and 1 is taken where no number is: 1 refused comes out as 1 as well."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "if (colon < 0) continue;",
+    "mutator": "NumberLiteral",
+    "replacement": "1",
+    "why": "A declaration that begins with its colon names no property, and nothing is looked for under no name."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "if (!_boxes.contains(element.localName)) return null;",
+    "mutator": "ReturnValue",
+    "replacement": "0",
+    "why": "Only a box is ever asked what is behind it (each caller has looked at its name first): this answer is never given."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": ".firstMatch(text.length > 4000 ? text.substring(0, 4000) : text)",
+    "mutator": "NumberLiteral",
+    "replacement": "3999",
+    "why": "Text of exactly 4000, cut to 4000, is the text itself."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "final at = letter.runes.first;",
+    "mutator": "MethodExpression",
+    "replacement": "last",
+    "why": "What was found is one letter: its first rune is its last."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "return (at >= 0x0590 && at <= 0x08FF) ||",
+    "mutator": "NumberLiteral",
+    "replacement": "1425",
+    "why": "Only a letter is asked about, and no letter is at U+0590 (in Unicode as Dart has it today), the one place where this would answer otherwise."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "return (at >= 0x0590 && at <= 0x08FF) ||",
+    "mutator": "NumberLiteral",
+    "replacement": "1423",
+    "why": "Only a letter is asked about, and no letter is at U+058F (in Unicode as Dart has it today), the one place where this would answer otherwise."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "return (at >= 0x0590 && at <= 0x08FF) ||",
+    "mutator": "NumberLiteral",
+    "replacement": "2304",
+    "why": "Only a letter is asked about, and no letter is at U+0900 (in Unicode as Dart has it today), the one place where this would answer otherwise."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "return (at >= 0x0590 && at <= 0x08FF) ||",
+    "mutator": "NumberLiteral",
+    "replacement": "2302",
+    "why": "Only a letter is asked about, and no letter is at U+08FF (in Unicode as Dart has it today), the one place where this would answer otherwise."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "(at >= 0xFB1D && at <= 0xFDFF) ||",
+    "mutator": "NumberLiteral",
+    "replacement": "64284",
+    "why": "Only a letter is asked about, and no letter is at U+FB1C (in Unicode as Dart has it today), the one place where this would answer otherwise."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "(at >= 0xFB1D && at <= 0xFDFF) ||",
+    "mutator": "NumberLiteral",
+    "replacement": "65024",
+    "why": "Only a letter is asked about, and no letter is at U+FE00 (in Unicode as Dart has it today), the one place where this would answer otherwise."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "(at >= 0xFB1D && at <= 0xFDFF) ||",
+    "mutator": "NumberLiteral",
+    "replacement": "65022",
+    "why": "Only a letter is asked about, and no letter is at U+FDFF (in Unicode as Dart has it today), the one place where this would answer otherwise."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "(at >= 0xFE70 && at <= 0xFEFF) ||",
+    "mutator": "NumberLiteral",
+    "replacement": "65135",
+    "why": "Only a letter is asked about, and no letter is at U+FE6F (in Unicode as Dart has it today), the one place where this would answer otherwise."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "(at >= 0xFE70 && at <= 0xFEFF) ||",
+    "mutator": "NumberLiteral",
+    "replacement": "65280",
+    "why": "Only a letter is asked about, and no letter is at U+FF00 (in Unicode as Dart has it today), the one place where this would answer otherwise."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "(at >= 0xFE70 && at <= 0xFEFF) ||",
+    "mutator": "NumberLiteral",
+    "replacement": "65278",
+    "why": "Only a letter is asked about, and no letter is at U+FEFF (in Unicode as Dart has it today), the one place where this would answer otherwise."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "(at >= 0x10800 && at <= 0x10FFF) ||",
+    "mutator": "NumberLiteral",
+    "replacement": "67583",
+    "why": "Only a letter is asked about, and no letter is at U+107FF (in Unicode as Dart has it today), the one place where this would answer otherwise."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "(at >= 0x10800 && at <= 0x10FFF) ||",
+    "mutator": "NumberLiteral",
+    "replacement": "69632",
+    "why": "Only a letter is asked about, and no letter is at U+11000 (in Unicode as Dart has it today), the one place where this would answer otherwise."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "(at >= 0x10800 && at <= 0x10FFF) ||",
+    "mutator": "NumberLiteral",
+    "replacement": "69630",
+    "why": "Only a letter is asked about, and no letter is at U+10FFF (in Unicode as Dart has it today), the one place where this would answer otherwise."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "(at >= 0x1E800 && at <= 0x1EFFF);",
+    "mutator": "NumberLiteral",
+    "replacement": "124927",
+    "why": "Only a letter is asked about, and no letter is at U+1E7FF (in Unicode as Dart has it today), the one place where this would answer otherwise."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "(at >= 0x1E800 && at <= 0x1EFFF);",
+    "mutator": "NumberLiteral",
+    "replacement": "126976",
+    "why": "Only a letter is asked about, and no letter is at U+1F000 (in Unicode as Dart has it today), the one place where this would answer otherwise."
+  },
+  {
+    "file": "apps/app/lib/infrastructure/reader/chapter_reader.dart",
+    "line": "(at >= 0x1E800 && at <= 0x1EFFF);",
+    "mutator": "NumberLiteral",
+    "replacement": "126974",
+    "why": "Only a letter is asked about, and no letter is at U+1EFFF (in Unicode as Dart has it today), the one place where this would answer otherwise."
   }
 ]

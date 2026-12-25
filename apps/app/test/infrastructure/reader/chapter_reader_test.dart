@@ -19,6 +19,19 @@ final Uri _chapter = Uri.parse(
 String _read(String markup) =>
     outline(blocksFrom(markup, base: _chapter)).trimRight();
 
+/// The words of the only line in [markup], as one string.
+String _words(String markup) =>
+    (blocksFrom(markup, base: _chapter).single as Paragraph).text
+        .map((piece) => (piece as Words).text)
+        .join();
+
+/// [inside], with [around] opened and closed about it [times] over.
+String _nested(String around, int times, String inside) =>
+    '${'<$around>' * times}$inside${'</$around>' * times}';
+
+/// Something [length] characters long, that shows where it was cut.
+String _long(int length) => 'T${'x' * (length - 1)}';
+
 String _answer({
   Object? site = 'ao3',
   Object? title = 'A Study in Rain',
@@ -808,6 +821,675 @@ p: {w700 u x1.5: big underlined} {= a translation: mot} {u: u} {s: s}''');
       expect(chapter.title, '');
       expect(chapter.authors, ['one', 'two']);
       expect(chapter.of, isNull);
+    });
+  });
+
+  group('the writing in a chapter, line by line', () {
+    test('a line starts after a line end, and after a mark of which way '
+        'words run: a space there is none', () {
+      expect(_read('<p>a<br> b</p>'), 'p: a⏎b');
+      expect(_words('<p>a <span dir="rtl"> b</span></p>'), 'a \u2067b\u2069');
+      expect(_words('<p><span dir="rtl"> b</span></p>'), '\u2067b\u2069');
+    });
+
+    test('the space a line ends with is no part of it, however its last '
+        'words are set; a space its writer kept there is', () {
+      expect(_read('<p>a <i>b </i></p>'), 'p: a {i: b}');
+      expect(
+        outline(blocksFrom('<p>a&nbsp;</p>', base: _chapter)),
+        'p: a\u00A0\n',
+      );
+      expect(
+        outline(blocksFrom('<p>&#x2067;&nbsp;</p>', base: _chapter)),
+        'p: \u2067\u00A0\n',
+      );
+    });
+
+    test('words set the same way are one piece, whatever was between '
+        'them', () {
+      expect(_read('<p><i>a<span>b</span>c</i></p>'), 'p: {i: abc}');
+    });
+
+    test('in text set as typed a line end is one line end, however the page '
+        'wrote it', () {
+      expect(_read('<pre>a&#13;&#10;b&#13;c</pre>'), 'verbatim: {code: a⏎b⏎c}');
+    });
+
+    test('loose words at the very end are a line too', () {
+      expect(_read('<p>a</p>loose'), 'p: a\nline: loose');
+    });
+
+    test('whatever stands apart starts on a line of its own', () {
+      for (final (apart, read) in [
+        ('<pre>x</pre>', 'verbatim: {code: x}'),
+        ('<blockquote>x</blockquote>', 'quote\n  line: x'),
+        ('<dd>x</dd>', 'inset\n  line: x'),
+        ('<dl><dt>x</dt></dl>', 'group(apart)\n  line: x'),
+        ('<figure>x</figure>', 'group(apart)\n  line: x'),
+        ('<h3>x</h3>', 'h3: x'),
+        ('<h5>x</h5>', 'h5: x'),
+        ('<ul><li>x</li></ul>', '•\n  line: x'),
+        (
+          '<table><tr><td>x</td></tr></table>',
+          'grid\n  row\n    cell\n      line: x',
+        ),
+        ('<details><summary>x</summary></details>', 'fold: x'),
+        (
+          '<p class="embed"><a href="https://example.org/v">v</a></p>',
+          'elsewhere https://example.org/v',
+        ),
+        ('<hr>', 'rule'),
+      ]) {
+        expect(_read('before$apart'), 'line: before\n$read', reason: apart);
+      }
+    });
+
+    test('the parts a page is divided into are on lines of their own', () {
+      for (final tag in [
+        'section', 'article', 'header', 'footer', 'aside', 'nav', 'main', //
+        'address', 'summary', 'dt',
+      ]) {
+        expect(
+          _read('x<$tag>a</$tag>y'),
+          'line: x\nline: a\nline: y',
+          reason: tag,
+        );
+      }
+    });
+
+    test('a box with nothing in it is nothing', () {
+      for (final empty in [
+        '<dl></dl>',
+        '<figure></figure>',
+        '<div style="background-color:#eee"></div>',
+        '<blockquote></blockquote>',
+        '<dd></dd>',
+        '<ul><li></li><li> </li></ul>',
+        '<details></details>',
+        '<table></table>',
+        '<table><tr></tr></table>',
+      ]) {
+        expect(_read('<p>a</p>$empty<p>b</p>'), 'p: a\np: b', reason: empty);
+      }
+    });
+
+    test('a list as a page writes it, with line ends between its items; '
+        'what follows its last item; where it says its lines sit', () {
+      expect(
+        _read('<ul>\n<li>one</li>\n<li>two</li>\n</ul>'),
+        '•\n  line: one\n•\n  line: two',
+      );
+      expect(
+        _read('<ul><li>a</li>after</ul>'),
+        '•\n  line: a\n-\n  line: after',
+      );
+      expect(
+        _read(
+          '<ul class="ta-center"><li>x</li></ul>'
+          '<ol class="ta-right"><li>y</li>z</ol>',
+        ),
+        '•\n  line(centre): x\n1.\n  line(right): y\n-\n  line(right): z',
+      );
+    });
+
+    test('a numbered list starts where it says, from 1 to 100000, or at '
+        '1', () {
+      for (final (start, first) in [
+        ('1', 1),
+        ('7', 7),
+        ('100000', 100000),
+        ('0', 1),
+        ('100001', 1),
+        ('1000000', 1),
+        ('four', 1),
+        ('2.5', 1),
+        ('', 1),
+      ]) {
+        final list =
+            blocksFrom(
+                  '<ol start="$start"><li>x</li></ol>',
+                  base: _chapter,
+                ).single
+                as Items;
+
+        expect(list.from, first, reason: start);
+      }
+    });
+
+    test('which way a heading, an item or a paragraph runs is said of it, '
+        'and not once more of a box around it', () {
+      expect(_read('<h3 dir="rtl">שלום</h3>'), 'h3(rtl): שלום');
+      expect(_read('<ul><li dir="rtl">שלום</li></ul>'), '•\n  line(rtl): שלום');
+      expect(
+        _read('<p dir="rtl" style="background-color:#eee">שלום</p>'),
+        'group(on#eeeeee)\n  p(rtl): שלום',
+      );
+    });
+
+    test('what a box says of its words is said once', () {
+      expect(
+        _read('<blockquote style="font-size:1.5em">x</blockquote>'),
+        'quote\n  line: {x1.5: x}',
+      );
+    });
+
+    test('something folded away opens with its first line that opens it; '
+        'one with only that line is still there; where it says its lines '
+        'sit and run', () {
+      expect(
+        _read('<details><summary>a</summary><summary>b</summary>x</details>'),
+        'fold: a\n  line: b\n  line: x',
+      );
+      expect(_read('<details><summary>only</summary></details>'), 'fold: only');
+      expect(
+        _read('<details class="ta-center"><summary>s</summary>x</details>'),
+        'fold: s\n  line(centre): x',
+      );
+      expect(
+        _read('<details dir="rtl"><summary>s</summary>שלום</details>'),
+        'group(rtl)\n  fold: s\n    line(rtl): שלום',
+      );
+    });
+
+    test('something from elsewhere is where its first link leads; what is '
+        'no link leads nowhere', () {
+      expect(
+        _read(
+          '<p class="embed"><a href="https://a.example/1">a</a>'
+          '<a href="https://b.example/2">b</a></p>',
+        ),
+        'elsewhere https://a.example/1',
+      );
+      expect(
+        _read(
+          '<p class="embed"><span href="https://example.org/x">x</span></p>',
+        ),
+        '',
+      );
+    });
+
+    test('a box inside text set as typed keeps what was typed', () {
+      expect(
+        _read('<pre>one\n<div>two\n  three</div></pre>'),
+        'verbatim: {code: one}\nverbatim: {code: two⏎  three}',
+      );
+    });
+
+    test('a word with nothing written over it is the word, with its line '
+        'ends and pictures; one with nothing to see over it, too', () {
+      expect(
+        _read(
+          '<p><ruby>a<br>b<img src="https://example.org/i.png" alt="i">'
+          '</ruby><ruby>word<rt> </rt></ruby></p>',
+        ),
+        'p: a⏎b[picture https://example.org/i.png "i"]word',
+      );
+    });
+
+    test("what is behind a table's heading rows, its body, its foot or a "
+        'heading cell is behind their cells; behind its title, nothing '
+        'is', () {
+      expect(
+        _read(
+          '<table><caption style="background-color:#ff0">Stats</caption>'
+          '<thead style="background-color:#111"><tr><th>h</th></tr></thead>'
+          '<tbody style="background-color:#222"><tr><td>b</td></tr></tbody>'
+          '<tfoot style="background-color:#333"><tr><td>f</td>'
+          '<th style="background-color:#444">g</th></tr></tfoot></table>',
+        ),
+        'grid: Stats\n'
+        '  row\n    heading cell on#111111\n'
+        '      line(centre): {w700: h}\n'
+        '  row\n    cell on#222222\n      line: b\n'
+        '  row\n    cell on#333333\n      line: f\n'
+        '    heading cell on#444444\n      line(centre): {w700: g}',
+      );
+    });
+
+    test('a row is its cells and nothing else; one with no cell is no row; '
+        'a table is there while any cell has something in it', () {
+      expect(
+        _read(
+          '<table><tr></tr><tr><td></td></tr>'
+          '<tr><script>x()</script><td></td><td>a</td></tr></table>',
+        ),
+        'grid\n  row\n    cell\n  row\n    cell\n    cell\n      line: a',
+      );
+    });
+
+    test('a cell reaches across 1 to 50 columns and down 1 to 50 rows, as '
+        'it says, or 1', () {
+      for (final (said, across, down) in [
+        ('', 1, 1),
+        ('colspan="1" rowspan="1"', 1, 1),
+        ('colspan="50" rowspan="50"', 50, 50),
+        ('colspan="0" rowspan="0"', 1, 1),
+        ('colspan="51" rowspan="51"', 1, 1),
+        ('colspan="2.5" rowspan="two"', 1, 1),
+      ]) {
+        final grid =
+            blocksFrom(
+                  '<table><tr><td $said>c</td></tr></table>',
+                  base: _chapter,
+                ).single
+                as Grid;
+        final cell = grid.rows.single.single;
+
+        expect((cell.across, cell.down), (across, down), reason: said);
+      }
+    });
+
+    test('a box of any kind has what is said to be behind it behind all of '
+        'it', () {
+      for (final (box, inside) in [
+        ('p', 'x'),
+        ('div', 'x'),
+        ('blockquote', 'x'),
+        ('dd', 'x'),
+        ('dl', '<dt>x</dt>'),
+        ('figure', 'x'),
+        ('pre', 'x'),
+        ('ul', '<li>x</li>'),
+        ('ol', '<li>x</li>'),
+        ('table', '<tr><td>x</td></tr>'),
+        ('details', 'x'),
+        ('h1', 'x'),
+        ('h2', 'x'),
+        ('h3', 'x'),
+        ('h4', 'x'),
+        ('h5', 'x'),
+        ('h6', 'x'),
+      ]) {
+        final read = _read(
+          '<$box style="background-color:#eee">$inside</$box>',
+        );
+
+        expect(read, startsWith('group(on#eeeeee'), reason: box);
+        expect(read, isNot(contains('{on#')), reason: box);
+      }
+    });
+
+    test('a style is read a thing at a time, forty things at most, however '
+        'they are spaced; what says nothing of anything is passed over', () {
+      final thirtyNine = 'top:0;' * 39;
+      expect(
+        _read(
+          '<p><span style="${thirtyNine}color:red">a</span>'
+          '<span style="${thirtyNine}top:0;color:red">b</span></p>',
+        ),
+        'p: {#ff0000: a}b',
+      );
+      expect(
+        _read(
+          '<p><span style="font-weight:bold; color:red;">a</span>'
+          '<span style="bold">b</span><span style=":red;;">c</span>'
+          '<span style="text-decoration:underline x:y">d</span></p>',
+        ),
+        'p: {w700 #ff0000: a}bc{u: d}',
+      );
+    });
+
+    test('slanted is slanted by either word for it, and any other word '
+        'leaves it as it was; a line by either name for it; no line under '
+        'what is no link is nothing; capitals are small only where it says '
+        'so', () {
+      expect(
+        _read(
+          '<p><span style="font-style:oblique">a</span>'
+          '<i><span style="font-style:fancy">b</span></i>'
+          '<span style="text-decoration-line:underline">c</span>'
+          '<a style="text-decoration:none">d</a>'
+          '<span style="font-variant:normal">e</span></p>',
+        ),
+        'p: {i: a}{i: b}{u: c}de',
+      );
+    });
+
+    test('a size is kept to two places, the nearest', () {
+      expect(
+        _read(
+          '<p><big><big><big>x</big></big></big>'
+          '<small><small>y</small></small></p>',
+        ),
+        'p: {x1.73: x}{x0.72: y}',
+      );
+    });
+
+    test('a colour is the one a browser shows for the same words', () {
+      String colour(String said) =>
+          _read('<p><span style="color:$said">x</span></p>');
+
+      for (final (said, shown) in [
+        ('rgb(255, 0, 0)', 'ff0000'),
+        ('rgb(100%, 40%, 20%)', 'ff6633'),
+        ('rgb(0.4, 127.5, 300)', '0080ff'),
+        ('hsl(0, 100%, 50%)', 'ff0000'),
+        ('hsl(15, 100%, 50%)', 'ff4000'),
+        ('hsl(75, 100%, 50%)', 'bfff00'),
+        ('hsl(210, 100%, 50%)', '0080ff'),
+        ('hsl(0, 0%, 33%)', '545454'),
+        ('hsl(0, 0%, 50%)', '808080'),
+        ('hsl(0, 50%, 50%)', 'bf4040'),
+        ('hsl(0, 100%, 75%)', 'ff8080'),
+        ('hsl(0, 100%, 0%)', '000000'),
+        ('hsl(0, 100%, 100%)', 'ffffff'),
+        // More than all of a colour is all of it.
+        ('hsl(0, 200%, 50%)', 'ff0000'),
+        ('hsl(0, 100%, 150%)', 'ffffff'),
+      ]) {
+        expect(colour(said), 'p: {#$shown: x}', reason: said);
+      }
+      // A number that is not one: no colour, and nothing goes wrong.
+      for (final not in [
+        'rgb(1.2.3, 5, 5)',
+        'rgb(5, 1.2.3, 5)',
+        'rgb(5, 5, 1.2.3)',
+        'hsl(1.2.3, 50%, 50%)',
+        'hsl(1, 5.5.5%, 50%)',
+        'hsl(1, 50%, 5.5.5%)',
+      ]) {
+        expect(colour(not), 'p: x', reason: not);
+      }
+    });
+
+    test('each thing explained has its number, in the order they come; '
+        'only what is made to explain does', () {
+      final words =
+          (blocksFrom(
+                    '<p><span>plain</span><abbr title="one">a</abbr>'
+                    '<acronym title="two">b</acronym>'
+                    '<span title="three">c</span><i title="no">d</i>'
+                    '<a href="https://example.org/" title="no">e</a>'
+                    '<b title="no">f</b></p>',
+                    base: _chapter,
+                  ).single
+                  as Paragraph)
+              .text
+              .cast<Words>();
+
+      expect(
+        [
+          for (final piece in words)
+            (piece.text, piece.how.means, piece.how.meansOf),
+        ],
+        [
+          ('plain', null, null),
+          ('a', 'one', 1),
+          ('b', 'two', 2),
+          ('c', 'three', 3),
+          ('d', null, null),
+          ('e', null, null),
+          ('f', null, null),
+        ],
+      );
+    });
+  });
+
+  group('a page that is not to be trusted, to the letter', () {
+    test('each thing that runs, asks, frames or tracks is left out by '
+        'itself, with what is inside it', () {
+      // (A frame or a head among a chapter's words is not made into
+      // anything by what reads the markup: there is never one to leave out.)
+      for (final tag in [
+        'script', 'style', 'iframe', 'object', 'form', 'button', 'select', //
+        'option', 'textarea', 'noscript', 'svg', 'math', 'template',
+        'canvas', 'title', 'video', 'audio', 'rp',
+      ]) {
+        expect(_words('x<$tag dir="rtl">inside</$tag>y'), 'xy', reason: tag);
+      }
+      // These hold nothing: what follows one is words like any others.
+      for (final tag in [
+        'embed', 'input', 'source', 'track', 'link', 'meta', 'base', //
+      ]) {
+        expect(_words('x<$tag dir="rtl">after y'), 'xafter y', reason: tag);
+      }
+    });
+
+    test('a note left in the markup is no part of the writing', () {
+      expect(_read('<p>a<!-- not shown -->b</p><!-- nor this -->'), 'p: ab');
+    });
+
+    test('what a picture is of, what a word stands for and where a link '
+        'leads are as long as they may be, and no longer', () {
+      Picture picture(int length) =>
+          blocksFrom(
+                '<p><img src="https://example.org/a.png" '
+                'alt="${_long(length)}"></p>',
+                base: _chapter,
+              ).single
+              as Picture;
+      expect(picture(500).says, _long(500));
+      expect(picture(501).says, _long(500));
+
+      String? means(int length) =>
+          ((blocksFrom(
+                            '<p><abbr title="${_long(length)}">x</abbr></p>',
+                            base: _chapter,
+                          ).single
+                          as Paragraph)
+                      .text
+                      .single
+                  as Words)
+              .how
+              .means;
+      expect(means(300), _long(300));
+      expect(means(301), _long(300));
+
+      String link(int length) => _read(
+        '<p><a href="https://example.org/${'x' * (length - 20)}">w</a></p>',
+      );
+      expect(link(4000), startsWith('p: {-> https://example.org/xxx'));
+      expect(link(4001), 'p: w');
+    });
+
+    test('markup nested 81 deep is read as it is set, and anything deeper '
+        'as plain words: whatever it is nested in', () {
+      for (final around in ['span', 'blockquote', 'ul', 'details', 'ruby']) {
+        expect(
+          outline(blocksFrom(_nested(around, 80, '<b>x</b>'), base: _chapter)),
+          contains('{b: x}'),
+          reason: around,
+        );
+        expect(
+          outline(blocksFrom(_nested(around, 81, '<b>x</b>'), base: _chapter)),
+          allOf(contains(': x'), isNot(contains('{b:'))),
+          reason: around,
+        );
+      }
+      // What is written over a word is two deeper than the word.
+      String over(String around) =>
+          '${'<ruby><rt>' * 40}<b>x</b>${'</rt></ruby>' * 40}'
+          '${around.isEmpty ? '' : '</$around>'}';
+      expect(_read(over('')), 'line: {b: x}');
+      expect(_read('<span>${over('span')}'), 'line: x');
+    });
+
+    test('left to its words, a line runs as its first letter does: right to '
+        'left for the scripts written so, wherever Unicode has them; and '
+        'the letter is looked for in the first 4000 characters', () {
+      String runs(String text) =>
+          _read('<p dir="auto">$text</p>').split(':').first;
+
+      for (final letter in [0x05D0, 0xFB1D, 0xFE70, 0x10800, 0x1E800]) {
+        expect(
+          runs(String.fromCharCode(letter)),
+          'p(rtl)',
+          reason: letter.toRadixString(16),
+        );
+      }
+      for (final letter in [0x0041, 0xFF21, 0x11005, 0x20000]) {
+        expect(
+          runs(String.fromCharCode(letter)),
+          'p(ltr)',
+          reason: letter.toRadixString(16),
+        );
+      }
+      expect(runs('${'1' * 3999}ש1'), 'p(rtl)');
+      expect(runs('${'1' * 4000}ש'), 'p');
+      expect(runs('ש${'a' * 4000}'), 'p(rtl)');
+    });
+
+    test('markup as long as the longest answer is read, and not a character '
+        'longer', () {
+      const most = 12 * 1024 * 1024;
+
+      expect(
+        blocksFrom('<p>${'a' * (most - 7)}</p>', base: _chapter),
+        hasLength(1),
+      );
+      expect(blocksFrom('<p>${'a' * (most - 6)}</p>', base: _chapter), isEmpty);
+    });
+  });
+
+  group("a page's account of its chapter, to the number", () {
+    test('the first chapter and the hundred-thousandth are chapters, of as '
+        'many; of one more, of nobody knows how many', () {
+      for (final (here, of) in [(1, 1), (100000, 100000)]) {
+        final chapter = chapterFrom(
+          _answer(here: here, of: of),
+          address: _chapter,
+        )!;
+
+        expect((chapter.here, chapter.of), (here, of));
+      }
+      expect(chapterFrom(_answer(of: 100001), address: _chapter)!.of, isNull);
+    });
+
+    test('a title, a name and the title of a part are cut where they are '
+        'too long, and no sooner; of names, the first fifty are kept', () {
+      final chapter = chapterFrom(
+        _answer(
+          title: _long(501),
+          authors: [
+            _long(101),
+            _long(100),
+            for (var more = 0; more < 49; more++) 'name $more',
+          ],
+          parts: [
+            {'title': _long(301)},
+            {'title': _long(300)},
+          ],
+        ),
+        address: _chapter,
+      )!;
+
+      expect(chapter.title, _long(500));
+      expect(chapter.authors, [
+        _long(100),
+        _long(100),
+        for (var more = 0; more < 48; more++) 'name $more',
+      ]);
+      expect(chapter.parts.map((part) => part.title), [_long(300), _long(300)]);
+      expect(
+        chapterFrom(_answer(title: _long(500)), address: _chapter)!.title,
+        _long(500),
+      );
+    });
+
+    test('what is no note among the notes is passed over', () {
+      final chapter = chapterFrom(
+        _answer(
+          parts: [
+            {
+              'title': 'One',
+              'before': [
+                'not a note',
+                7,
+                null,
+                {'label': 'Notes', 'html': '<p>n</p>'},
+              ],
+            },
+          ],
+        ),
+        address: _chapter,
+      )!;
+
+      expect(outline(chapter.parts.single.before.single.text), 'p: n\n');
+    });
+
+    test('a chapter either side whose address is no address at all is '
+        'none', () {
+      final chapter = chapterFrom(
+        _answer(prev: 'https://[bad', next: ':'),
+        address: _chapter,
+      )!;
+
+      expect((chapter.previous, chapter.next), (null, null));
+    });
+
+    test('twenty notes before a part and after it are read; one more, on '
+        'either side of any part, and there is no chapter', () {
+      List<Map<String, String>> notes(int count) => [
+        for (var note = 0; note < count; note++)
+          {'label': 'Notes', 'html': '<p>n</p>'},
+      ];
+      final part = chapterFrom(
+        _answer(
+          parts: [
+            {'title': 'One', 'before': notes(20), 'after': notes(20)},
+          ],
+        ),
+        address: _chapter,
+      )!.parts.single;
+
+      expect((part.before.length, part.after.length), (20, 20));
+      for (final side in ['before', 'after']) {
+        for (final others in ['first', 'last']) {
+          final good = {'title': 'Good', 'html': '<p>1</p>'};
+          final bad = {'title': 'Bad', 'html': '<p>2</p>', side: notes(21)};
+
+          expect(
+            chapterFrom(
+              _answer(parts: others == 'first' ? [good, bad] : [bad, good]),
+              address: _chapter,
+            ),
+            isNull,
+            reason: '$side, the others $others',
+          );
+        }
+      }
+    });
+
+    test('an answer is read to the last character allowed, and not one '
+        'more', () {
+      const most = 12 * 1024 * 1024;
+      expect(
+        chapterFrom(_answer().padRight(most), address: _chapter),
+        isNotNull,
+      );
+      expect(
+        chapterFrom(_answer().padRight(most + 1), address: _chapter),
+        isNull,
+      );
+    });
+
+    test('an answer with five thousand parts has every one of them', () {
+      expect(
+        chapterFrom(
+          _answer(
+            parts: [
+              for (var part = 0; part < 5000; part++) {'title': 'One'},
+            ],
+          ),
+          address: _chapter,
+        )!.parts,
+        hasLength(5000),
+      );
+    });
+
+    test('a part is read to the last piece allowed, and not one more', () {
+      Chapter? of(String markup) => chapterFrom(
+        _answer(
+          parts: [
+            {'title': 'One', 'html': markup},
+          ],
+        ),
+        address: _chapter,
+      );
+      // 500,000 pieces: the paragraph, 249,999 slanted letters with what
+      // slants each, and one letter more. Then one piece more.
+      expect(of('<p>${'<i>a</i>' * 249999}b</p>'), isNotNull);
+      expect(of('<p>${'<i>a</i>' * 250000}</p>'), isNull);
     });
   });
 }
