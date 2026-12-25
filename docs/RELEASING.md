@@ -110,7 +110,9 @@ before a release, are listed in [TESTING.md](TESTING.md).
 
 The release workflow has five jobs. `gate` comes first and stops the
 release unless this commit's App and Managers runs ended in success (it
-waits for runs still going; a run cancelled by a later push is not a pass),
+waits for runs still going; a run cancelled by a later push is not a pass;
+where the monthly run, or one started by hand, came after the push's, it is
+that one that counts),
 and unless the version is the same in the tag, the app (build number
 included), the four `package.json` files and `CHANGELOG.md`. `build` runs everything that comes
 from npm, and `app` builds the Android app; neither has a secret in reach

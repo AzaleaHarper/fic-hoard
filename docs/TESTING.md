@@ -25,6 +25,12 @@ server that people use, and no test signs in to a real account.
 
 ## What runs on every push
 
+Everything in this table also runs once a month on `main` as it is, with
+nothing pushed (the 9th), and whenever it is started by hand (Actions, the
+workflow, "Run workflow"). What a run fetches from elsewhere can be
+withdrawn, or stop working, while nothing is pushed here: the monthly run
+finds out before a release does (`.github/workflows/app.yml` says more).
+
 | Suite | Command | Where | What it drives |
 |---|---|---|---|
 | App | `bash apps/app/tool/check.sh` | Flutter | The app (one codebase for Android and the browser): its state against the real server, every screen against a stand-in for it that is held to the real server's answers, its own copies of the server's rules against the server's (how a name is folded, by the same cases; what a rating and a language are called on each site, by the server's own lists read out of its source), each screen through the accessibility guidelines, for what a reader would see wrong (stray words, words that do not fit) and for what a screen reader would be told wrong (things folded into one another, a heading told with more than its own words, words told before what they are drawn under, something on a card told before the card's title, the same name on things to press on two cards, a button it cannot press, somewhere the keyboard stops that it is not told of), that a fic's own words in another language than the app's are told in that language, and the app's words among them, or a title that has none of that language's letters, are not, for a box that is no name or password handed to whatever fills in forms, at phone and wide size, light and dark; that Browse's search and its address say the same thing whichever changed, and what the browser is told of it (a new address in place of the last, never a step for Back); and Tab pressed all the way round each screen in a wide window (it comes round, and goes through all of one card before the next). A picture of every screen is kept, and the pictures the README shows are held to them: a screen that has changed fails the run until its new picture is taken (`bash apps/app/tool/readme-pictures.sh`). Also what the tests on a phone ask the server with from outside the app, against the real server: however long they wait for it, they sign in once (the server refuses a name that signs in too often). |

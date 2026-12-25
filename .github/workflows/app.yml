@@ -28,10 +28,25 @@ on:
       - Dockerfile
       - .dockerignore
       - .github/workflows/app.yml
+  # And once a month with nothing pushed (the 9th, 04:23 UTC), on main as it is. What a run
+  # fetches is other people's: the actions named below, the images the server's image is built
+  # on, Flutter, Gradle and what it fetches, the fonts, the emulators. Any of it can be withdrawn
+  # or stop working while nothing is pushed here, and the first to find out is then a release, on
+  # the day it is wanted. This run finds out sooner: when it fails, GitHub writes to whoever last
+  # set the time below. (GitHub drops what a run has kept for the next once nothing has used it
+  # for 7 days, so after a quiet month all of it is fetched again. And it stops the monthly runs
+  # of a public repository in which nothing has happened for 60 days, saying so by mail: "Enable
+  # workflow", on the Actions page, starts them again.)
+  schedule:
+    - cron: '23 4 9 * *'
+  # And when someone starts it by hand (Actions, App, "Run workflow").
+  workflow_dispatch:
 
-# Only the newest commit of a branch matters: a newer push stops the run of an older one.
+# Only the newest commit of a branch matters: a newer push stops the run of an older one. The
+# monthly run and one started by hand are no push: each is a group of its own, so it stops no
+# push's run and no push stops it.
 concurrency:
-  group: app-${{ github.ref }}
+  group: app-${{ github.event_name == 'push' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 permissions:

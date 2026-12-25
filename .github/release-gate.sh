@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Refuses a release of a commit that has not passed CI: waits for this commit's App and Managers
 # runs (pushed to main) and goes on only if each ended in success. A run cancelled by a later push
-# is not a pass. Needs GH_TOKEN with actions: read, GITHUB_REPOSITORY and GITHUB_SHA.
+# is not a pass. The newest run of each is the one asked about: where the monthly run, or one
+# started by hand, came after the push's, it is that one, and a commit whose newest run failed
+# is not released until a run of it passes (run its failed jobs again).
+# Needs GH_TOKEN with actions: read, GITHUB_REPOSITORY and GITHUB_SHA.
 #
 #   release-gate.sh [minutes to wait for the runs, 100] [minutes before "no run at all", 10]
 set -u

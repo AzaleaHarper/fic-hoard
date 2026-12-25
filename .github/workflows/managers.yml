@@ -7,9 +7,18 @@ name: Managers
 on:
   push:
     branches: [main]
+  # And once a month with nothing pushed (the 9th, 04:23 UTC), on main as it is, for the reason
+  # app.yml gives: the manager's release, the browsers and their drivers are fetched from
+  # elsewhere, and a release should not be the first to find one of them gone.
+  schedule:
+    - cron: '23 4 9 * *'
+  # And when someone starts it by hand (Actions, Managers, "Run workflow").
+  workflow_dispatch:
 
+# A newer push stops the run of an older one. The monthly run and one started by hand are no
+# push: each is a group of its own, so it stops no push's run and no push stops it.
 concurrency:
-  group: managers-${{ github.ref }}
+  group: managers-${{ github.event_name == 'push' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 permissions:
