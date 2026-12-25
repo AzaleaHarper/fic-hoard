@@ -861,7 +861,7 @@ int? _colour(String value) {
     int? part(int at) {
       final number = double.tryParse(rgb.group(at)!);
       if (number == null) return null;
-      final of255 = rgb.group(at + 1) == '%' ? number * 2.55 : number;
+      final of255 = rgb.group(at + 1) == '%' ? number * 255 / 100 : number;
       return of255.clamp(0, 255).round();
     }
 

@@ -1195,6 +1195,12 @@ p: {w700 u x1.5: big underlined} {= a translation: mot} {u: u} {s: s}''');
       for (final (said, shown) in [
         ('rgb(255, 0, 0)', 'ff0000'),
         ('rgb(100%, 40%, 20%)', 'ff6633'),
+        // Half of all there is, and nine tenths: a part that falls between
+        // two whole numbers goes up, as a browser has it.
+        ('rgb(100%, 50%, 0%)', 'ff8000'),
+        ('rgb(90%, 10%, 30%)', 'e61a4d'),
+        ('rgb(70%, 50%, 90%)', 'b380e6'),
+        ('rgb(49.8%, 50.2%, 0.2%)', '7f8001'),
         ('rgb(0.4, 127.5, 300)', '0080ff'),
         ('hsl(0, 100%, 50%)', 'ff0000'),
         ('hsl(15, 100%, 50%)', 'ff4000'),
