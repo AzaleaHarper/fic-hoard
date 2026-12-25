@@ -845,6 +845,38 @@ p: {w700 u x1.5: big underlined} {= a translation: mot} {u: u} {s: s}''');
       );
     });
 
+    test('a space its writer kept at the start of a line is there: a line '
+        'of nothing else is the empty line it was meant as, and words set '
+        'in from the edge stay set in', () {
+      expect(
+        outline(
+          blocksFrom('<p>one</p><p>&nbsp;</p><p>two</p>', base: _chapter),
+        ),
+        'p: one\np: \u00A0\np: two\n',
+      );
+      expect(
+        outline(blocksFrom('<p>&nbsp; </p>', base: _chapter)),
+        'p: \u00A0\n',
+      );
+      expect(
+        outline(blocksFrom('<div>&nbsp;</div>', base: _chapter)),
+        'line: \u00A0\n',
+      );
+      expect(
+        _read('<p>&nbsp;&nbsp;&nbsp;Set in</p>'),
+        'p: \u00A0\u00A0\u00A0Set in',
+      );
+      expect(_read('<p>\u3000\u3000全角</p>'), 'p: \u3000\u3000全角');
+      expect(_read('<p>a<br>&nbsp;b</p>'), 'p: a⏎\u00A0b');
+      expect(_read('<p>a <i>&nbsp;b</i></p>'), 'p: a {i: \u00A0b}');
+      expect(
+        outline(blocksFrom('<p>a\u2003 </p>', base: _chapter)),
+        'p: a\u2003\n',
+      );
+      // The spaces a page's markup runs together are still no part of it.
+      expect(_read('<p> \n\t one \n</p><p> \n </p>'), 'p: one');
+    });
+
     test('words set the same way are one piece, whatever was between '
         'them', () {
       expect(_read('<p><i>a<span>b</span>c</i></p>'), 'p: {i: abc}');

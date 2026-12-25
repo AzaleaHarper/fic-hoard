@@ -18,6 +18,12 @@
   In the reader, the end of a chapter gives the same total as the menu's
   line (how many chapters are out), and with nobody signed in the button
   under "Sign in to Fic Hoard…" says "Sign in".
+- **The reader view keeps the empty lines and the set-in lines a writer
+  left.** An empty line between two scenes, and a line set in from the
+  edge, are in the chapter as its writer made them, as on the site's
+  page. Until now the app's reader view dropped the empty line and
+  started the set-in line at the edge. A fic with an empty line after
+  every paragraph has them in the reader view too.
 
 ## 0.22.0
 

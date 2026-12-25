@@ -165,7 +165,9 @@ class _Flow {
     var text = keeps
         ? given.replaceAll('\r\n', '\n').replaceAll('\r', '\n')
         : given.replaceAll(_spaces, ' ');
-    if (!keeps && _atStart) text = text.trimLeft();
+    // (Only the one space the markup's own spaces ran together into: a
+    // space its writer kept there, a no-break one or a wide one, stays.)
+    if (!keeps && _atStart && text.startsWith(' ')) text = text.substring(1);
     if (text.isEmpty) return;
     if (_line.lastOrNull case Words(text: final before, how: final same)
         when identical(same, how)) {
@@ -239,7 +241,7 @@ class _Flow {
     if (line.last is LineEnd) line.removeLast();
     if (line.last case Words(:final text, :final how) when text.endsWith(' ')) {
       line.removeLast();
-      final trimmed = text.trimRight();
+      final trimmed = text.substring(0, text.length - 1);
       if (trimmed.isNotEmpty) line.add(Words(trimmed, how));
     }
     return line.isEmpty ? null : line;
