@@ -24,6 +24,9 @@ class FakeChecks implements CheckDevice {
   /// check just then).
   void Function()? beforeNotice;
 
+  /// The open app has made a check.
+  void Function() checked = () {};
+
   List<String>? _tapped;
   void Function()? _onTapped;
 
@@ -46,7 +49,9 @@ class FakeChecks implements CheckDevice {
   Future<String?> told() async => kept;
 
   @override
-  Future<void> remember(String told) async => kept = told;
+  Future<void> remember(String told, {required String? after}) async {
+    if (kept == after) kept = told;
+  }
 
   @override
   Future<void> tell({
@@ -80,5 +85,11 @@ class FakeChecks implements CheckDevice {
   }
 
   @override
-  void listen(void Function() onTapped) => _onTapped = onTapped;
+  void listen({
+    required void Function() onTapped,
+    required void Function() onChecked,
+  }) {
+    _onTapped = onTapped;
+    checked = onChecked;
+  }
 }

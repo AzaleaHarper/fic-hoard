@@ -104,13 +104,12 @@ class FicCheck {
   Future<CheckEnd> _run() async {
     final before = await _fics.library();
     if (_cut) return CheckEnd.cut;
-    var told = Told.fromJson(await _device.told());
-    if (told == null) {
+    final kept = await _device.told();
+    if (Told.fromJson(kept) == null) {
       // The first check there is. What was new before it is on Home, and
       // no news of this check's. (Kept at once: cut off, the next one
       // tells what this one finds.)
-      told = Told.of(before);
-      await _device.remember(told.toJson());
+      await _device.remember(Told.of(before).toJson(), after: kept);
     }
     final memory = CheckMemory.fromJson(await _store.read(StoreKey.checkMemory))
       ..keepOnly({for (final e in before.where(isWatched)) e.key});
@@ -184,10 +183,15 @@ class FicCheck {
 
     final after = await _fics.library();
     if (_cut) return CheckEnd.cut;
+    // (Asked again: the open app may have shown some of it on Home since. And
+    // where nothing is kept any more, checking has been turned off.)
+    final last = await _device.told();
+    final told = Told.fromJson(last);
+    if (told == null) return CheckEnd.done;
     final news = told.untold([...after]..sort(byRecent));
     final all = Told.of(after).toJson();
     if (news.isEmpty) {
-      await _device.remember(all);
+      await _device.remember(all, after: last);
     } else {
       final said = _words(news);
       await _device.tell(

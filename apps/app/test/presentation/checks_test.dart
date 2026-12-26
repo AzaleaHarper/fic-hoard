@@ -212,4 +212,47 @@ void main() {
     expect(titles(tester), ['Three Rooms']);
     expect(find.text('Show my usual list'), findsNothing);
   });
+
+  group('news that Home has shown', () {
+    Future<void> posted(int chapters) =>
+        hoard.client(token: hoard.join('writer')).observe([
+          {...paperBoats, 'chaptersPosted': chapters},
+        ]);
+
+    testWidgets('counts as told, once checking is on', (tester) async {
+      await posted(11);
+      await open(tester, '/');
+      expect(checks.kept, isNull);
+
+      await store.write(StoreKey.checkFics, 'on');
+      await open(tester, '/account');
+      expect(checks.kept, isNull, reason: 'Home has not been open');
+      await open(tester, '/');
+      expect(checks.kept, contains('[11,false]'));
+    });
+
+    testWidgets('never undoes what a check has told since', (tester) async {
+      await store.write(StoreKey.checkFics, 'on');
+      await posted(11);
+      final key = idOf(paperBoats);
+      checks.kept = '{"${key.site}:${key.siteWorkId}":[12,true]}';
+      await open(tester, '/');
+      expect(checks.kept, contains('[12,true]'));
+    });
+  });
+
+  testWidgets('a check the open app has made is shown: the last check, and '
+      'the hoard', (tester) async {
+    await store.write(StoreKey.checkFics, 'on');
+    await open(tester, '/account');
+    await reveal(tester, find.text(_mobile));
+    expect(find.textContaining('Last check'), findsNothing);
+    await store.write(
+      StoreKey.lastCheck,
+      CheckRecord(at: DateTime(2026, 6, 15, 7, 40), read: 3, news: 0).toJson(),
+    );
+    checks.checked();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Last check'), findsOneWidget);
+  });
 }

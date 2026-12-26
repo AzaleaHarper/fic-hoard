@@ -4,4 +4,6 @@
     <string name="share_label">Add to Fic Hoard</string>
     <!-- What the app is called when a link to a fic's page asks what to open it with. -->
     <string name="read_label">Read with Fic Hoard</string>
+    <!-- What the phone calls the app's notifications in its settings. -->
+    <string name="news_channel">New chapters</string>
 </resources>

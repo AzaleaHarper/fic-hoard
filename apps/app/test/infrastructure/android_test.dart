@@ -275,4 +275,42 @@ void main() {
       ]),
     );
   });
+
+  test('only the phone itself can have a check made, it goes on after a '
+      'restart, and the reader is asked about notifications', () {
+    final service = RegExp(
+      r'<service\s[^>]*?android:name="\.Checks"[^>]*?/>',
+      dotAll: true,
+    ).firstMatch(manifest)!.group(0)!;
+    expect(
+      service,
+      contains('android:permission="android.permission.BIND_JOB_SERVICE"'),
+    );
+    for (final asked in ['POST_NOTIFICATIONS', 'RECEIVE_BOOT_COMPLETED']) {
+      expect(
+        manifest,
+        contains(
+          '<uses-permission android:name="android.permission.$asked" />',
+        ),
+      );
+    }
+  });
+
+  test('a check is started by the name it has here, and says nothing on a '
+      'locked phone', () {
+    String kotlin(String file) =>
+        File('android/app/src/main/kotlin/app/fichoard/$file.kt')
+            .readAsStringSync();
+    expect(kotlin('Checks'), contains('"checkWhileClosed"'));
+    expect(
+      File('lib/main.dart').readAsStringSync(),
+      contains(
+        "@pragma('vm:entry-point')\nFuture<void> checkWhileClosed() async {",
+      ),
+    );
+    expect(
+      kotlin('News'),
+      contains('.setVisibility(Notification.VISIBILITY_SECRET)'),
+    );
+  });
 }

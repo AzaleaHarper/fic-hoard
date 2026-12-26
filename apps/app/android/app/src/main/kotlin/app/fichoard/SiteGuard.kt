@@ -17,7 +17,7 @@ import android.webkit.WebViewClient
 
 /**
  * Stands between a web view showing a fic site's page and what the app shows it with ([inner],
- * which is asked everything exactly as before), for two things that would otherwise be lost:
+ * which is asked everything exactly as before), for three things that would otherwise be lost:
  *
  * - the page's own process died (the phone needed its memory, or the page brought it down).
  *   Nobody answering for that ends the whole app; here it is answered, and [died] is told, so
@@ -25,6 +25,9 @@ import android.webkit.WebViewClient
  * - whether somewhere the page asks to go is somewhere the reader pressed a link to go to
  *   ([asked], before [inner] is asked whether it may): a page cannot send the reader to a
  *   browser by itself.
+ *
+ * - how long a site that will not give the page, being asked too often, says to wait
+ *   ([refused]): what shows the page passes on the refusal, and not that.
  *
  * And for one thing [inner] would otherwise undo. Asked whether a page may go on, it stops the
  * page and fetches the other one itself: a page that put another in its own place (a chapter
@@ -37,6 +40,7 @@ class SiteGuard(
     private val inner: WebViewClient,
     private val allowed: Set<String>,
     private val asked: (url: String, pressed: Boolean) -> Unit,
+    private val refused: (url: String, after: String) -> Unit,
     private val died: () -> Unit,
 ) : WebViewClient() {
     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -50,6 +54,10 @@ class SiteGuard(
     }
 
     companion object {
+        /** What [headers] say of when to ask again, whichever way they write its name. */
+        fun retryAfter(headers: Map<String, String>?): String? =
+            headers?.entries?.firstOrNull { it.key.equals("Retry-After", ignoreCase = true) }?.value
+
         /**
          * Whose page an address is: `https://archiveofourown.org`, with the port only where it
          * is not the usual one ([port] is -1 where the address names none). Null: nobody's.
@@ -108,7 +116,12 @@ class SiteGuard(
         view: WebView?,
         request: WebResourceRequest?,
         errorResponse: WebResourceResponse?,
-    ) = inner.onReceivedHttpError(view, request, errorResponse)
+    ) {
+        if (request != null && request.isForMainFrame && errorResponse?.statusCode == 429) {
+            retryAfter(errorResponse.responseHeaders)?.let { refused(request.url.toString(), it) }
+        }
+        inner.onReceivedHttpError(view, request, errorResponse)
+    }
 
     override fun onFormResubmission(view: WebView?, dontResend: Message?, resend: Message?) =
         inner.onFormResubmission(view, dontResend, resend)

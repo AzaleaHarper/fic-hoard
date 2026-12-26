@@ -23,7 +23,9 @@ abstract interface class CheckDevice {
   /// it. Null: nothing has been kept since checking was turned on.
   Future<String?> told();
 
-  Future<void> remember(String told);
+  /// Keeps [told], where what is kept is still [after]: a check and the
+  /// open app never undo what the other has just kept.
+  Future<void> remember(String told, {required String? after});
 
   /// Shows the notification (in place of the last one, if it is still
   /// there) and keeps [told] in one go: neither is done without the other
@@ -41,6 +43,10 @@ abstract interface class CheckDevice {
   Future<List<String>?> takeTapped();
 
   /// Has [onTapped] called each time one is pressed while the app is
-  /// open; [takeTapped] then has it.
-  void listen(void Function() onTapped);
+  /// open ([takeTapped] then has it), and [onChecked] each time a check
+  /// made by the open app has ended.
+  void listen({
+    required void Function() onTapped,
+    required void Function() onChecked,
+  });
 }

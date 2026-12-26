@@ -5,15 +5,24 @@ import 'package:fic_hoard/application/account/old_android_app.dart';
 import 'package:fic_hoard/application/account/old_shell.dart';
 import 'package:fic_hoard/application/account/old_web_app.dart';
 import 'package:fic_hoard/application/account/session.dart';
+import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/discover/site_lister.dart';
+import 'package:fic_hoard/application/hoard_api.dart';
 import 'package:fic_hoard/application/reader/site_pacer.dart';
+import 'package:fic_hoard/application/reader/site_view.dart';
+import 'package:fic_hoard/application/updates/fic_check.dart';
+import 'package:fic_hoard/application/updates/fic_reader.dart';
+import 'package:fic_hoard/application/updates/update_checks.dart';
+import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/infrastructure/api_client.dart';
 import 'package:fic_hoard/infrastructure/browser_kept_stub.dart'
     if (dart.library.js_interop) 'package:fic_hoard/infrastructure/browser_kept_web.dart';
+import 'package:fic_hoard/infrastructure/device_checks.dart';
 import 'package:fic_hoard/infrastructure/device_links.dart';
 import 'package:fic_hoard/infrastructure/device_old_app.dart';
 import 'package:fic_hoard/infrastructure/device_shares.dart';
 import 'package:fic_hoard/infrastructure/device_store.dart';
+import 'package:fic_hoard/infrastructure/offline/device_files.dart';
 import 'package:fic_hoard/infrastructure/offline/offline_here.dart'
     if (dart.library.io) 'package:fic_hoard/infrastructure/offline/offline_here_io.dart';
 import 'package:fic_hoard/infrastructure/old_shell_stub.dart'
@@ -26,6 +35,7 @@ import 'package:fic_hoard/infrastructure/reader/web_view_part_here.dart';
 import 'package:fic_hoard/infrastructure/real_links.dart';
 import 'package:fic_hoard/infrastructure/save_file.dart';
 import 'package:fic_hoard/presentation/reader/reader_device.dart';
+import 'package:fic_hoard/presentation/updates/news_notice.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -103,10 +113,27 @@ Future<void> main() async {
     window: site == null ? null : () => site().view,
     pacer: pacer,
   );
+  // On Android the phone can check the reader's fics for new chapters while
+  // the app is closed. It asks the app itself while that is open: what it
+  // reads is then kept apart from whatever else the app asks the sites.
+  final checks = site == null ? null : checksHere();
+  checks?.checkWith(() {
+    final api = session.stage == SessionStage.signedIn ? session.api : null;
+    return api == null
+        ? null
+        : _check(
+            api,
+            store: store,
+            device: checks,
+            window: () => site!().view,
+            pacer: pacer,
+          );
+  });
   // Fics downloaded are one reader's own: they go whenever that reader is
   // signed out, however it is found out, a cold start included. So this is
   // in place before the session first asks the server anything.
   offline?.belongsTo(session);
+  if (checks != null) UpdateChecks.belongTo(session, checks);
   unawaited(session.start());
   final links = openedLinksHere();
   runApp(
@@ -138,6 +165,7 @@ Future<void> main() async {
               ),
               offline: offline,
               pacer: pacer,
+              checks: checks,
             ),
       openedLinks: links,
       pickFile: pickListFile,
@@ -148,4 +176,64 @@ Future<void> main() async {
       sharedLinks: sharedLinksHere(),
     ),
   );
+}
+
+/// One check of the reader's fics on [server] for new chapters.
+FicCheck _check(
+  HoardApi server, {
+  required AppStore store,
+  required DeviceChecks device,
+  required SiteView Function() window,
+  required SitePacer pacer,
+}) => FicCheck(
+  fics: server,
+  catalogue: server,
+  store: store,
+  device: device,
+  reader: HiddenFicReader(window, pacer: pacer, webView: webViewPartHere),
+  online: onlineHere,
+  // (In the phone's language, where the app has it.)
+  words: (news) => newsNotice(
+    lookupAppLocalizations(
+      basicLocaleListResolution(
+        PlatformDispatcher.instance.locales,
+        AppLocalizations.supportedLocales,
+      ),
+    ),
+    news,
+  ),
+);
+
+/// What the phone runs when a check is due and the app is not open: the
+/// check, with nothing shown. (Started by `Checks.kt`, by this name.)
+@pragma('vm:entry-point')
+Future<void> checkWhileClosed() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  CheckEnd? how;
+  try {
+    how = await _checkNow();
+  } finally {
+    await DeviceChecks.ended(how);
+  }
+}
+
+Future<CheckEnd?> _checkNow() async {
+  final store = DeviceStore();
+  final kept = await store.read(StoreKey.server);
+  final server = kept == null ? null : Uri.tryParse(kept);
+  final token = await store.read(StoreKey.token);
+  if (server == null || token == null) return CheckEnd.signedOut;
+  final site = await siteWindowHere(
+    standIns: kReleaseMode
+        ? null
+        : StandIns.from(const String.fromEnvironment('STAND_INS')),
+  );
+  if (site == null) return null;
+  return await _check(
+    ApiClient(server: server, token: token, readingIn: readingInHere()),
+    store: store,
+    device: DeviceChecks(),
+    window: () => site().view,
+    pacer: SitePacer(),
+  ).run();
 }

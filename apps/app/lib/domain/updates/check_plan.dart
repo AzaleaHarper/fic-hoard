@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/updates/fic_news.dart';
@@ -65,6 +66,19 @@ class Told {
           chapters: e.work.chaptersPosted ?? 0,
           complete: e.newlyComplete,
         ),
+  });
+
+  /// What was told here and in [other].
+  Told and(Told other) => Told({
+    ..._fics,
+    for (final MapEntry(:key, :value) in other._fics.entries)
+      key: switch (_fics[key]) {
+        null => value,
+        final here => (
+          chapters: math.max(here.chapters, value.chapters),
+          complete: here.complete || value.complete,
+        ),
+      },
   });
 
   /// Reads what [toJson] wrote. Null: nothing was, or nothing readable.

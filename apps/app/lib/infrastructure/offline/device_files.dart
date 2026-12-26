@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 const _files = MethodChannel('app.fichoard/files');
 
 /// The app's own folder on the phone, which nothing else on it can read
-/// (the app's Android code, `MainActivity.kt`). Null: it could not be
+/// (the app's Android code, `Phone.kt`). Null: it could not be
 /// told.
 Future<String?> appFolderHere() async {
   try {

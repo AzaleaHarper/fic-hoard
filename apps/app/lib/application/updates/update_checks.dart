@@ -1,6 +1,8 @@
 import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/updates/check_device.dart';
+import 'package:fic_hoard/domain/hoard/entry.dart';
+import 'package:fic_hoard/domain/updates/check_plan.dart';
 import 'package:fic_hoard/domain/updates/check_record.dart';
 import 'package:flutter/foundation.dart';
 
@@ -59,6 +61,7 @@ class UpdateChecks extends ChangeNotifier {
     _on = on;
     _changed();
     await _store.write(StoreKey.checkFics, on ? 'on' : null);
+    _shown = null;
     if (!on) return await _device.stop();
     await _device.keep(mobile: _overMobile);
     _mayNotify = await _device.askToNotify();
@@ -71,6 +74,19 @@ class UpdateChecks extends ChangeNotifier {
     await _store.write(StoreKey.checkOverMobile, on ? 'on' : null);
     if (_on) await _device.keep(mobile: on);
   }
+
+  /// Home shows the reader the news in [entries]: they have been told, and
+  /// no notification tells them again.
+  Future<void> shown(List<Entry> entries) async {
+    if (!_on || identical(entries, _shown)) return;
+    _shown = entries;
+    final kept = await _device.told();
+    final now = Told.of(entries);
+    final all = (Told.fromJson(kept)?.and(now) ?? now).toJson();
+    if (all != kept) await _device.remember(all, after: kept);
+  }
+
+  List<Entry>? _shown;
 
   Future<void> openNotifySettings() => _device.openNotifySettings();
 

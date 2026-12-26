@@ -232,7 +232,15 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _checks = checks;
       unawaited(checks.load());
       void tapped() => unawaited(_takeTapped(device));
-      device.listen(tapped);
+      device.listen(
+        onTapped: tapped,
+        // (Made by the app itself, being open: what it found is shown.)
+        onChecked: () {
+          if (!mounted) return;
+          unawaited(checks.look());
+          unawaited(_hoard.refresh());
+        },
+      );
       WidgetsBinding.instance.addPostFrameCallback((_) => tapped());
     }
     // What was read in downloaded fics with no connection is told the

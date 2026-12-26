@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/updates/check_memory.dart';
 import 'package:fic_hoard/domain/updates/check_plan.dart';
@@ -159,6 +161,27 @@ void main() {
     test('a chapter its writer took down is not news, nor is what is left', () {
       final told = Told.of([_entry('1', posted: 7, fresh: 2)]);
       expect(untold(told, [_entry('1', posted: 6, fresh: 1)]), isEmpty);
+    });
+
+    test('told here and told there is told: the most of each', () {
+      final one = Told.of([
+        _entry('1', posted: 7, fresh: 2),
+        _entry('2', fresh: 1, newlyComplete: true),
+      ]);
+      final other = Told.of([
+        _entry('1', posted: 6, fresh: 1, newlyComplete: true),
+        _entry('3', fresh: 1),
+      ]);
+      expect(jsonDecode(one.and(other).toJson()), {
+        'ao3:1': [7, true],
+        'ao3:2': [5, true],
+        'ao3:3': [5, false],
+      });
+      expect(jsonDecode(other.and(one).toJson()), {
+        'ao3:1': [7, true],
+        'ao3:2': [5, true],
+        'ao3:3': [5, false],
+      });
     });
 
     test('nothing kept, or nothing readable, is not "all was told"', () {

@@ -28,4 +28,12 @@ class SiteGuardTest {
         assertNull(SiteGuard.originOf("https", null, -1))
         assertNull(SiteGuard.originOf("https", "", -1))
     }
+
+    @Test
+    fun whenToAskAgainIsReadHoweverItsNameIsWritten() {
+        assertEquals("120", SiteGuard.retryAfter(mapOf("Content-Type" to "text/html", "retry-after" to "120")))
+        assertEquals("120", SiteGuard.retryAfter(mapOf("Retry-After" to "120")))
+        assertNull(SiteGuard.retryAfter(mapOf("Content-Type" to "text/html")))
+        assertNull(SiteGuard.retryAfter(null))
+    }
 }

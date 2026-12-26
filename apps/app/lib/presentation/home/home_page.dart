@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/hoard/hoard.dart';
+import 'package:fic_hoard/application/updates/update_checks.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/hoard/add_dialog.dart';
@@ -58,6 +61,8 @@ class _HomePageState extends State<HomePage> {
         ?.copyWith(color: HoardColors.of(context).muted);
     final news = hoard.homeNews;
     final arrived = hoard.homeArrived;
+    // (With some held back, all of it is not shown.)
+    if (arrived == 0) unawaited(context.watch<UpdateChecks?>()?.shown(entries));
     final next = hoard.toContinue;
     final series = hoard.nextParts;
     final done = hoard.justFinished;

@@ -2,6 +2,7 @@ import 'package:fic_hoard/application/reader/site_pacer.dart';
 import 'package:fic_hoard/application/updates/fic_reader.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/reader/story_site.dart';
+import 'package:fic_hoard/domain/reader/web_view_part.dart';
 import 'package:fic_hoard/domain/work/work.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -106,6 +107,17 @@ void main() {
 
   test('not wanted any more: not asked for', () async {
     expect(await reader.read(id, still: () => false), isNull);
+    expect(site.asked, isEmpty);
+  });
+
+  test('what shows a page here is too old to read one: none is asked '
+      'for', () async {
+    reader = HiddenFicReader(
+      () => site,
+      pacer: pacer,
+      webView: () async => const WebViewPart(package: 'part', version: 60),
+    );
+    expect(await read(), isNull);
     expect(site.asked, isEmpty);
   });
 

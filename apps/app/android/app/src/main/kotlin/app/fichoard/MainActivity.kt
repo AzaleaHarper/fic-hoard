@@ -1,23 +1,23 @@
 package app.fichoard
 
+import android.Manifest
 import android.content.ActivityNotFoundException
-import android.content.Context
 import android.content.Intent
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
-import android.webkit.WebView
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
-import io.flutter.plugins.webviewflutter.WebViewFlutterAndroidExternalApi
 
 /**
  * The app is drawn by Flutter. What is here is the little that only Android can do for it:
  * taking what another app shares to it, taking a link the reader opens with it, opening a page in
  * the phone's browser, saving a file where the reader chooses, handing over what the app
- * before this one kept, and standing guard over a fic site's page (see [SiteGuard]).
+ * before this one kept, standing guard over a fic site's page (see [SiteGuard]), and having the
+ * phone check for new chapters while the app is closed (see [Checks]).
  */
 class MainActivity : FlutterActivity() {
     /** What was shared and the app has not taken yet. */
@@ -28,6 +28,13 @@ class MainActivity : FlutterActivity() {
     private var opened: String? = null
     private var opens: MethodChannel? = null
 
+    /** The fics of a pressed notification that the app has not taken yet. */
+    private var tapped: List<String>? = null
+    private var checks: MethodChannel? = null
+
+    /** Who is to be told whether the reader lets the app notify them. */
+    private var asking: MethodChannel.Result? = null
+
     /** A save the reader is being asked about: what to write, and who to tell. */
     private var saving: MethodChannel.Result? = null
     private var toSave: ByteArray? = null
@@ -37,6 +44,7 @@ class MainActivity : FlutterActivity() {
             (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
         shared = take(intent, again)
         opened = link(intent, again)
+        tapped = tapped(intent, again)
         super.onCreate(savedInstanceState)
     }
 
@@ -89,74 +97,34 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        // "guard": stands a [SiteGuard] over the web view of that number ("allowed": whose pages
-        // its page may go on to by itself), which then says here
-        // when its page's process has died ("died") and, each time its page asks to go somewhere,
-        // whether the reader pressed a link for it ("asked").
-        // "webView": the part of the phone that shows a web page inside an app, as the phone's
-        // store knows it, and its version as the phone gives it ("124.0.6367.123"). It is updated
-        // apart from Android, and a phone can have an old one.
-        MethodChannel(messenger, "app.fichoard/site").also { channel ->
+        // What the app asks about the web views that show the fic sites' pages (Sites.kt).
+        guardSites(flutterEngine)
+
+        // The checks for new chapters made while the app is closed (Checks.kt): what the app asks
+        // about them, and the fics of a pressed notification ("take", "tapped").
+        checks = MethodChannel(messenger, Checks.CHANNEL).also { channel ->
             channel.setMethodCallHandler { call, result ->
-                if (call.method == "webView") {
-                    val part = WebView.getCurrentWebViewPackage()
-                    result.success(part?.let { mapOf("package" to it.packageName, "version" to it.versionName) })
-                    return@setMethodCallHandler
-                }
-                val number = call.argument<Number>("view")?.toLong()
-                @Suppress("DEPRECATION") // (the other way to ask needs a plugin's binding: an app has none)
-                val view = number?.let { WebViewFlutterAndroidExternalApi.getWebView(flutterEngine, it) }
-                when {
-                    call.method != "guard" -> result.notImplemented()
-                    view == null -> result.success(false)
-                    else -> {
-                        val shows = view.webViewClient
-                        if (shows !is SiteGuard) {
-                            view.webViewClient = SiteGuard(
-                                inner = shows,
-                                allowed = call.argument<List<String>>("allowed").orEmpty().toSet(),
-                                asked = { url, pressed ->
-                                    channel.invokeMethod("asked", mapOf("view" to number, "url" to url, "pressed" to pressed))
-                                },
-                                died = { channel.invokeMethod("died", mapOf("view" to number)) },
-                            )
-                        }
-                        result.success(true)
+                when (call.method) {
+                    "take" -> {
+                        result.success(tapped)
+                        tapped = null
                     }
+                    "askToNotify" -> askToNotify(result)
+                    "settings" -> {
+                        startActivity(
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
+                        )
+                        result.success(null)
+                    }
+                    else -> if (!Checks.answers(applicationContext, call, result)) result.notImplemented()
                 }
             }
+            Checks.appOpened(channel)
         }
 
         MethodChannel(messenger, "app.fichoard/files").setMethodCallHandler { call, result ->
             when (call.method) {
-                // The app's own folder on the phone, which nothing else can read: where downloaded
-                // fics are kept.
-                "home" -> result.success(filesDir.absolutePath)
-                // Whether the phone is on a connection that reaches the sites (see Connection).
-                "online" -> {
-                    val now = connectionNow()
-                    result.success(
-                        now != null && Connection.online(
-                            internet = now.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
-                            validated = now.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
-                            captivePortal = now.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
-                            vpn = now.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
-                        ),
-                    )
-                }
-                // Whether it is also one that costs nothing to use (Wi-Fi, as a rule).
-                "unmetered" -> {
-                    val now = connectionNow()
-                    result.success(
-                        now != null && Connection.unmetered(
-                            internet = now.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
-                            validated = now.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
-                            captivePortal = now.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
-                            vpn = now.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
-                            notMetered = now.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
-                        ),
-                    )
-                }
                 "save" -> {
                     val name = call.argument<String>("name")
                     val text = call.argument<String>("text")
@@ -179,9 +147,35 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                 }
-                else -> result.notImplemented()
+                else -> if (!Phone.answers(applicationContext, call, result)) result.notImplemented()
             }
         }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        checks?.let { Checks.appClosed(it) }
+        checks = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    /** Has the phone ask the reader whether the app may notify them, where it asks at all. */
+    private fun askToNotify(result: MethodChannel.Result) {
+        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (granted || asking != null) {
+            result.success(News.allowed(this))
+            return
+        }
+        asking = result
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFY)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != NOTIFY) return
+        // (As the phone has it now, whatever was pressed: an answer can come empty.)
+        asking?.success(News.allowed(this))
+        asking = null
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -195,14 +189,21 @@ class MainActivity : FlutterActivity() {
             opened = it
             opens?.invokeMethod("opened", null)
         }
+        tapped(intent, again = false)?.let {
+            tapped = it
+            checks?.invokeMethod("tapped", null)
+        }
+    }
+
+    /** The fics of the notification [intent] is a press of, taken out of it. */
+    private fun tapped(intent: Intent?, again: Boolean): List<String>? {
+        if (intent == null) return null
+        val fics = News.ficsOf(intent.action, intent.getStringArrayExtra(News.FICS), again)
+        intent.removeExtra(News.FICS)
+        return fics
     }
 
     /** The link [intent] opens with the app, taken out of it: a link is opened once. */
-    private fun connectionNow(): NetworkCapabilities? {
-        val connections = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        return connections.getNetworkCapabilities(connections.activeNetwork)
-    }
-
     private fun link(intent: Intent?, again: Boolean): String? {
         if (intent == null) return null
         val address = Opened.linkOf(intent.action, intent.dataString, again)
@@ -271,5 +272,6 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         const val SAVE = 4101
+        const val NOTIFY = 4102
     }
 }

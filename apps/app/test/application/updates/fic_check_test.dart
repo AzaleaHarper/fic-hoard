@@ -96,9 +96,9 @@ class _Phone extends FakeChecks {
   final _Steps _steps;
 
   @override
-  Future<void> remember(String told) async {
+  Future<void> remember(String told, {required String? after}) async {
     _steps.step();
-    await super.remember(told);
+    await super.remember(told, after: after);
   }
 
   @override
@@ -244,6 +244,26 @@ void main() {
     expect(await device.check(), CheckEnd.done);
     expect(sites.asked.map((id) => id.siteWorkId), ['2', '3']);
     expect(device.phone.notices, isEmpty);
+  });
+
+  test('checking turned off while it runs: nothing is told, and nothing '
+      'kept of it', () async {
+    posted(_wip('1', chapters: 7));
+    sites.meanwhile = (_) => device.phone.kept = null;
+    expect(await device.check(), CheckEnd.done);
+    expect(device.phone.notices, isEmpty);
+    expect(device.phone.kept, isNull);
+  });
+
+  test('what Home has shown while it runs is not told', () async {
+    posted(_wip('1', chapters: 7));
+    posted(_wip('2', chapters: 6));
+    sites.meanwhile = (fic) {
+      // (The first fic's news is with the server by now, and on Home.)
+      if (fic.siteWorkId == '2') device.phone.kept = '{"ao3:1":[7,false]}';
+    };
+    await device.check();
+    expect(device.lines, ['Fic 2: 1 new chapter']);
   });
 
   test('news somebody else found is told all the same', () async {
