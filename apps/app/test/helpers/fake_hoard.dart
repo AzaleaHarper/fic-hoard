@@ -10,6 +10,7 @@ import 'package:fic_hoard/domain/discover/filters.dart';
 import 'package:fic_hoard/domain/discover/saved_search.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/hoard/import_work.dart';
+import 'package:fic_hoard/domain/hoard/reading_log.dart';
 import 'package:fic_hoard/domain/reader/site_names_repository.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/work/names.dart';
@@ -121,6 +122,7 @@ class FakeHoard {
   final _tokens = <String, _Token>{};
   final _invites = <_Invite>[];
   final _hoards = <String, Map<String, _Held>>{};
+  final _moves = <String, List<Move>>{};
   final _catalogue = <String, _Known>{};
   final _said = <String, Map<String, _Said>>{};
   final _never = <String, List<String>>{};
@@ -217,6 +219,7 @@ class FakeHoard {
     }
     _tokens.removeWhere((_, token) => token.username == username);
     _hoards.remove(username);
+    _moves.remove(username);
     _said.remove(username);
     _never.remove(username);
     _kept.remove(username);
@@ -1009,7 +1012,15 @@ class _FakeApi implements HoardApi {
   Future<void> unhoard(WorkId work) => _answer(() {
     _held(work);
     _hoard.remove(_key(work));
+    _log.removeWhere((move) => move.key == _key(work));
   });
+
+  List<Move> get _log => _at._moves[_reader] ??= [];
+
+  @override
+  Future<ReadingLog> readingLog() => _answer(
+    () => ReadingLog(since: _at._users[_reader]!.createdAt, moves: [..._log]),
+  );
 
   @override
   Future<Entry> progress(
@@ -1096,7 +1107,13 @@ class _FakeApi implements HoardApi {
     return meta;
   }
 
-  _Held _reach(String key, int chapter, {bool reread = false, String? at}) {
+  _Held _reach(
+    String key,
+    int chapter, {
+    bool reread = false,
+    String? at,
+    String client = 'app',
+  }) {
     final when = at ?? _at._stamp;
     final known = _at._catalogue[key];
     final posted = known?.posted;
@@ -1111,6 +1128,17 @@ class _FakeApi implements HoardApi {
         reread &&
         !(since != null && when.compareTo(since) < 0);
     if (forward || back) {
+      final [site, id] = key.split(':');
+      _log.add(
+        Move(
+          site: site,
+          siteWorkId: id,
+          at: when,
+          fromChapter: held.lastChapter,
+          toChapter: chapter,
+          client: client,
+        ),
+      );
       held
         ..lastChapter = chapter
         ..progressAt = since != null && since.compareTo(when) > 0 ? since : when
@@ -2007,7 +2035,7 @@ class _FakeApi implements HoardApi {
           _shelve(key, onto);
           final chapter = item.chapter ?? 0;
           if (chapter > 0) {
-            _reach(key, chapter);
+            _reach(key, chapter, client: 'import');
             // Reaching a chapter moves a fic between shelves by itself;
             // the shelf it came with has the last word.
             if (status != null) _shelve(key, status);

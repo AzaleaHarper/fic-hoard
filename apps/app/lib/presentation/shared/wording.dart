@@ -79,6 +79,10 @@ String longDate(BuildContext context, String iso) {
       .format(DateTime(day.year, day.month, day.day));
 }
 
+/// "June 2026": the month [day] is in.
+String monthOf(BuildContext context, DateTime day) =>
+    DateFormat.yMMMM(_formats(context)).format(day);
+
 /// Whose way of writing dates and numbers is used: the reader's own
 /// region's when it writes the language the app is in ("4 Mar 2026" in
 /// Britain, "Mar 4, 2026" in the United States), and the app's language's

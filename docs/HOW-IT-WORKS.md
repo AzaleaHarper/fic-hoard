@@ -364,6 +364,8 @@ posted on two sites.
   number and how far through it, as a fraction. It is replaced each time
   and removed once the chapter is read.
 - A reading log: when their position moved, and which client reported it.
+  "Your reading" in the app is counted from it, on their device; nothing
+  more is kept for that.
 - What they have said to steer suggestions, and their never-suggest tags.
 - Their sign-ins and device tokens: each one's name, when it was made and
   when it was last used. A sign-in unused for 90 days is removed.
@@ -437,7 +439,6 @@ is in [TESTING.md](TESTING.md).
 
 - The server checking sites for updates by itself, and notifications.
 - The browser script packaged as a browser extension.
-- Reading statistics.
 - Suggestions drawn from what other readers finished, and sharing between
   servers.
 - Reading positions taken over from a site's own history: "Hoard all" on

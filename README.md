@@ -37,8 +37,8 @@ What there is today:
   devices. "Share" from a browser adds a fic. Download a fic to read it
   with no connection, or save it as an EPUB for another reader.
 
-Not built yet: the server checking sites for updates by itself, the browser
-extension, and reading statistics. See
+Not built yet: the server checking sites for updates by itself, and the
+browser extension. See
 [CHANGELOG.md](CHANGELOG.md) and [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
 
 Fic Hoard is unofficial. It is not connected to, or endorsed by, Archive of

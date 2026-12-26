@@ -16,6 +16,7 @@ import 'package:fic_hoard/presentation/account/account_page.dart';
 import 'package:fic_hoard/presentation/account/import_page.dart';
 import 'package:fic_hoard/presentation/account/people_page.dart';
 import 'package:fic_hoard/presentation/account/privacy_page.dart';
+import 'package:fic_hoard/presentation/account/reading_page.dart';
 import 'package:fic_hoard/presentation/discover/discover_page.dart';
 import 'package:fic_hoard/presentation/hoard/hoard_page.dart';
 import 'package:fic_hoard/presentation/hoard/share_page.dart';
@@ -221,6 +222,7 @@ GoRouter buildRouter(
               GoRoute(path: 'import', builder: (_, _) => const ImportPage()),
               GoRoute(path: 'people', builder: (_, _) => const PeoplePage()),
               GoRoute(path: 'privacy', builder: (_, _) => const PrivacyPage()),
+              GoRoute(path: 'reading', builder: (_, _) => const ReadingPage()),
             ],
           ),
         ],
@@ -319,6 +321,9 @@ const importPath = '/account/import';
 const sharePath = '/share';
 const peoplePath = '/account/people';
 const privacyPath = '/account/privacy';
+
+/// The reader's reading in numbers.
+const readingPath = '/account/reading';
 
 /// Fic Hoard: the same app on Android, on iOS and in a browser.
 class FicHoardApp extends StatefulWidget {

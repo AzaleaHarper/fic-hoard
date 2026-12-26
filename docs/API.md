@@ -115,6 +115,7 @@ The reader's own fics. The apps call this the reader's hoard.
 | `POST /v1/library/lookup` `{works}` | The entries, if any, for up to 200 works: for marking a listing page. |
 | `PATCH /v1/library/:site/:id` `{status?, rating?, note?}` | Change status, private 1–5 rating (`null` clears), private note. |
 | `DELETE /v1/library/:site/:id` | Remove the entry and its reading log. |
+| `GET /v1/reads` | The reader's own reading log: `since` (when the account was made) and `moves`, in the order told, each `site`, `siteWorkId`, `at`, `fromChapter`, `toChapter`, `client` (`import` for a chapter that came with an import: `at` is then the time of the import, not of the reading). Putting a work on Finished by hand moves nothing here. |
 | `POST /v1/library/import` `{works, status?, dryRun?}` | Bring many fics in at once: see below. |
 | `PUT /v1/library/:site/:id/place` `{chapter, fraction, at?}` | Remember where the reader stopped inside a chapter: see below. |
 

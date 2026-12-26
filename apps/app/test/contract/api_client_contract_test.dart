@@ -12,6 +12,7 @@ import 'package:fic_hoard/domain/discover/catalogue.dart';
 import 'package:fic_hoard/domain/discover/saved_search.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/hoard/import_work.dart';
+import 'package:fic_hoard/domain/hoard/reading_log.dart';
 import 'package:fic_hoard/domain/reader/site_names_repository.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
@@ -1781,6 +1782,44 @@ void _contract(HoardApi Function() connect) {
       expect(end.finishedAt, isNotNull);
       expect(end.unreadChapters, 0);
     });
+
+    test(
+      'leaves each move in the reading log, until it is unhoarded',
+      () async {
+        final before = await api.readingLog();
+        expect(before.moves, isEmpty);
+        await api.progress(id, chapter: 2);
+        await api.progress(id, chapter: 2);
+        await api.progress(id, chapter: 1, reread: true);
+        await api.move(id, Shelf.finished);
+        await api.importWorks([
+          const ImportWork(
+            work: WorkId(site: 'ao3', siteWorkId: '888'),
+            chapter: 4,
+          ),
+        ]);
+
+        final log = await api.readingLog();
+        expect(
+          log.moves.map(
+            (move) => (move.key, move.fromChapter, move.toChapter, move.client),
+          ),
+          [
+            ('ao3:777', 0, 2, 'app'),
+            ('ao3:777', 2, 1, 'app'),
+            ('ao3:888', 0, 4, 'import'),
+          ],
+        );
+        expect(
+          DateTime.parse(log.since).isAfter(DateTime.parse(log.moves.first.at)),
+          isFalse,
+        );
+
+        await api.unhoard(id);
+
+        expect((await api.readingLog()).moves.single.key, 'ao3:888');
+      },
+    );
 
     test('is being read again once the reader goes back in it', () async {
       await api.progress(id, chapter: 3);

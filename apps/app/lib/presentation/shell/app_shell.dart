@@ -7,6 +7,7 @@ import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/discover/discover.dart';
 import 'package:fic_hoard/application/discover/site_lister.dart';
 import 'package:fic_hoard/application/hoard/hoard.dart';
+import 'package:fic_hoard/application/hoard/my_reading.dart';
 import 'package:fic_hoard/application/offline/offline_device.dart';
 import 'package:fic_hoard/application/offline/outbox.dart';
 import 'package:fic_hoard/application/offline/shelf_keeper.dart';
@@ -96,6 +97,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   late final Discover _discover;
   late final MyAccount _mine;
   late final People _people;
+  late final MyReading _reading;
   final _folds = Folds();
   final _importing = ImportDraft();
 
@@ -198,6 +200,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
     _mine = MyAccount(account: server, server: server.server, session: session);
     _people = People(people: server, session: session);
+    _reading = MyReading(
+      log: server,
+      fics: server,
+      session: session,
+      now: context.read<Now>(),
+    );
     // On a phone that keeps fics for reading offline: the Reading shelf
     // kept downloaded, where the reader chose that, each time the hoard
     // is fetched.
@@ -293,6 +301,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _read.removeListener(_afterReading);
     _mine.dispose();
     _people.dispose();
+    _reading.dispose();
     _first.dispose();
     _selecting.dispose();
     _discover.dispose();
@@ -343,6 +352,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         ChangeNotifierProvider<Discover>.value(value: _discover),
         ChangeNotifierProvider<MyAccount>.value(value: _mine),
         ChangeNotifierProvider<People>.value(value: _people),
+        ChangeNotifierProvider<MyReading>.value(value: _reading),
         Provider<Folds>.value(value: _folds),
         if (_keeper case final keeper?)
           ChangeNotifierProvider<ShelfKeeper>.value(value: keeper),
@@ -361,6 +371,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             importPath => words.importTitle,
             peoplePath => words.titlePeople,
             privacyPath => words.privacyTitle,
+            readingPath => words.readingTitle,
             _ => words.tabHome,
           };
           return Title(

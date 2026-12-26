@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Your reading, in numbers.** On Account, "See your reading in numbers":
+  fics finished and chapters read, by month, fandom, pairing and tag, and
+  the words of the fics you finished. It counts only what your server has
+  written down since your account was made, says what that leaves out, and
+  nobody else can see it. It needs the server of this release.
+
 ## 0.24.0
 
 Series, a way to a fic's kudos button, and an app that keeps still while you

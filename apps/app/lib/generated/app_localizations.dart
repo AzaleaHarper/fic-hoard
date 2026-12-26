@@ -2656,6 +2656,204 @@ abstract class AppLocalizations {
   /// **'Sign out everywhere else'**
   String get accountSignOutElsewhere;
 
+  /// No description provided for @readingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your reading'**
+  String get readingTitle;
+
+  /// No description provided for @readingHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Fics finished, chapters and words: by month, fandom, pairing and tag.'**
+  String get readingHelp;
+
+  /// No description provided for @readingOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'See your reading in numbers'**
+  String get readingOpen;
+
+  /// No description provided for @readingSince.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted from what this server has written down since {date}, when your account was made. Only you can see it.'**
+  String readingSince(String date);
+
+  /// No description provided for @readingNotLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not count your reading: {why}'**
+  String readingNotLoaded(String why);
+
+  /// No description provided for @readingServerTooOld.
+  ///
+  /// In en, this message translates to:
+  /// **'Your server cannot do this yet: it needs a newer version of Fic Hoard.'**
+  String get readingServerTooOld;
+
+  /// No description provided for @readingNothingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing read yet'**
+  String get readingNothingTitle;
+
+  /// No description provided for @readingNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark a chapter read, here, in your browser or on your e-reader, and it is counted from then on.'**
+  String get readingNothing;
+
+  /// No description provided for @readingGoToHoard.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to your hoard'**
+  String get readingGoToHoard;
+
+  /// No description provided for @readingInAll.
+  ///
+  /// In en, this message translates to:
+  /// **'In all'**
+  String get readingInAll;
+
+  /// No description provided for @readingFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No fic finished yet} =1{1 fic finished} other{{count} fics finished}}'**
+  String readingFinished(int count);
+
+  /// No description provided for @readingFinishedWords.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 fic finished ({words} words)} other{{count} fics finished ({words} words)}}'**
+  String readingFinishedWords(int count, int words);
+
+  /// No description provided for @readingChapters.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No chapter marked read} =1{1 chapter read} other{{count} chapters read}}'**
+  String readingChapters(int count);
+
+  /// No description provided for @readingWords.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} words in the fics finished'**
+  String readingWords(int count);
+
+  /// No description provided for @readingLongest.
+  ///
+  /// In en, this message translates to:
+  /// **'The longest: {title}, {words} words'**
+  String readingLongest(String title, int words);
+
+  /// No description provided for @readingByMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'By month'**
+  String get readingByMonth;
+
+  /// No description provided for @readingMonths.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} to {last}'**
+  String readingMonths(String first, String last);
+
+  /// No description provided for @readingNoMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Month not known'**
+  String get readingNoMonth;
+
+  /// No description provided for @readingNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing marked read'**
+  String get readingNone;
+
+  /// No description provided for @readingByFandom.
+  ///
+  /// In en, this message translates to:
+  /// **'By fandom'**
+  String get readingByFandom;
+
+  /// No description provided for @readingByFandomHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'A fic with more than one is counted under each. So with pairings and tags.'**
+  String get readingByFandomHelp;
+
+  /// No description provided for @readingByPairing.
+  ///
+  /// In en, this message translates to:
+  /// **'By pairing'**
+  String get readingByPairing;
+
+  /// No description provided for @readingByTag.
+  ///
+  /// In en, this message translates to:
+  /// **'By tag'**
+  String get readingByTag;
+
+  /// No description provided for @readingShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind, select, month{Show every month} fandom{Show all {count} fandoms} pairing{Show all {count} pairings} other{Show all {count} tags}}'**
+  String readingShowAll(String kind, int count);
+
+  /// No description provided for @readingShowFewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Show fewer {kind, select, month{months} fandom{fandoms} pairing{pairings} other{tags}}'**
+  String readingShowFewer(String kind);
+
+  /// No description provided for @readingLeftOut.
+  ///
+  /// In en, this message translates to:
+  /// **'How it is counted'**
+  String get readingLeftOut;
+
+  /// No description provided for @readingWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'A chapter counts in the month it was marked read. A chapter read again counts again.'**
+  String get readingWhen;
+
+  /// No description provided for @readingWordsHow.
+  ///
+  /// In en, this message translates to:
+  /// **'Words are those of finished fics only. While you read, chapters are written down, not words.'**
+  String get readingWordsHow;
+
+  /// No description provided for @readingByHand.
+  ///
+  /// In en, this message translates to:
+  /// **'A fic you move to Finished yourself counts as finished. Chapters of it that were never marked read are not counted.'**
+  String get readingByHand;
+
+  /// No description provided for @readingUnhoarded.
+  ///
+  /// In en, this message translates to:
+  /// **'A fic you unhoard is no longer counted. One you go back to is not counted as finished until you finish it again.'**
+  String get readingUnhoarded;
+
+  /// No description provided for @readingUndated.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 fic was already finished when you hoarded it. When you read it is not known, so it stands under \"Month not known\".} other{{count} fics were already finished when you hoarded them. When you read them is not known, so they stand under \"Month not known\".}}'**
+  String readingUndated(int count);
+
+  /// No description provided for @readingImported.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 chapter you had read before an import is not counted.} other{{count} chapters you had read before an import are not counted.}}'**
+  String readingImported(int count);
+
+  /// No description provided for @readingUnmeasured.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{The length of 1 finished fic is not known, so its words are missing.} other{The length of {count} finished fics is not known, so their words are missing.}}'**
+  String readingUnmeasured(int count);
+
   /// No description provided for @runningTitle.
   ///
   /// In en, this message translates to:

@@ -12,7 +12,7 @@ import { deleteAccount, downstream, findUser, listPeople, setSuspended, signOutE
 import { forgetOldPlaces, rememberPlace, signedInFrom } from './places.ts';
 import { serveStatic } from './static.ts';
 import type { WebFiles } from './static.ts';
-import { STATUSES, exportAccount, getEntry, importEntries, previewImport, listLibrary, listUpdates, lookupEntries, markSeen, patchEntry, removeEntry, reportProgress, setPlace, upsertEntry } from './library.ts';
+import { STATUSES, exportAccount, getEntry, importEntries, previewImport, listLibrary, listUpdates, lookupEntries, markSeen, patchEntry, readingLog, removeEntry, reportProgress, setPlace, upsertEntry } from './library.ts';
 import type { ImportItem } from './library.ts';
 import { choiceList, eventTime, isObj, oneOf, optInt, optStr, str, workMeta, workRef } from './validate.ts';
 
@@ -397,6 +397,9 @@ export function createApp(opts: AppOptions) {
     if (!Array.isArray(body.works) || body.works.length > 200) throw bad('"works" must be a list of at most 200 works.');
     return { entries: lookupEntries(db, user.id, body.works.map((w, i) => workRef(w, `works[${i}]`))) };
   });
+
+  // (Whose moves they are is told to nobody else: there is no way to ask for another reader's.)
+  router.on('GET', '/v1/reads', ({ user }) => readingLog(db, user.id));
 
   router.on('GET', '/v1/library/:site/:id', ({ user, params }) => getEntry(db, user.id, refFromParams(params)));
 

@@ -472,6 +472,31 @@ test('observations: only known fields are kept; the summary is one of them, fic 
   assert.equal((await s.call('POST', '/v1/observations', { works: [{ ...meta(), title: '' }] }, t)).status, 400);
 });
 
+test('reading log: a reader’s own moves in the order told, and since when; gone with the fic, and nobody else’s', async () => {
+  const s = setup();
+  const t = await s.signUp();
+  const other = await s.signUp('second');
+  assert.deepEqual((await s.call('GET', '/v1/reads', undefined, t)).body, { since: '2026-01-10T00:00:00.000Z', moves: [] });
+
+  await s.call('POST', '/v1/progress', { work: AO3, chapter: 2, meta: meta(), client: 'browser' }, t);
+  s.advance(60_000);
+  await s.call('POST', '/v1/progress', { work: AO3, chapter: 1, reread: true }, t);
+  await s.call('POST', '/v1/library/import', { works: [{ work: { site: 'ao3', siteWorkId: '77' }, chapter: 4 }] }, t);
+  // A shelf chosen by hand is not a move.
+  await s.call('PATCH', '/v1/library/ao3/1234', { status: 'finished' }, t);
+
+  assert.deepEqual((await s.call('GET', '/v1/reads', undefined, t)).body.moves, [
+    { ...AO3, at: '2026-01-10T00:00:00.000Z', fromChapter: 0, toChapter: 2, client: 'browser' },
+    { ...AO3, at: '2026-01-10T00:01:00.000Z', fromChapter: 2, toChapter: 1, client: null },
+    { site: 'ao3', siteWorkId: '77', at: '2026-01-10T00:01:00.000Z', fromChapter: 0, toChapter: 4, client: 'import' },
+  ]);
+  assert.deepEqual((await s.call('GET', '/v1/reads', undefined, other)).body.moves, []);
+  assert.equal((await s.call('GET', '/v1/reads')).status, 401);
+
+  await s.call('DELETE', '/v1/library/ao3/1234', undefined, t);
+  assert.deepEqual((await s.call('GET', '/v1/reads', undefined, t)).body.moves.map((m: { siteWorkId: string }) => m.siteWorkId), ['77']);
+});
+
 test('account: export holds everything; deletion removes the person and keeps the shared catalogue', async () => {
   const s = setup();
   const t = await s.signUp();

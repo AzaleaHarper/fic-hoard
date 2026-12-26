@@ -369,6 +369,21 @@ export function markSeen(db: Db, userId: number, refs?: WorkRef[]): void {
   for (const r of refs) one.run(userId, r.site, r.siteWorkId);
 }
 
+/**
+ * The reader's own reading log: every move of their place in a fic they keep, in the order told,
+ * and since when there has been one (the day their account was made).
+ */
+export function readingLog(db: Db, userId: number): { since: string; moves: unknown[] } {
+  const { since } = db.prepare('SELECT created_at AS since FROM users WHERE id = ?').get(userId) as { since: string };
+  const moves = db
+    .prepare(
+      `SELECT w.site, w.site_work_id AS siteWorkId, r.at, r.from_chapter AS fromChapter, r.to_chapter AS toChapter, r.client
+       FROM reads r JOIN works w ON w.id = r.work_id WHERE r.user_id = ? ORDER BY r.id`,
+    )
+    .all(userId);
+  return { since, moves };
+}
+
 /** Everything held about one person, for export. */
 export function exportAccount(db: Db, userId: number): unknown {
   const user = db.prepare('SELECT u.username, u.email, u.rec_opt_in AS recOptIn, u.created_at AS createdAt, i.username AS invitedBy FROM users u LEFT JOIN users i ON i.id = u.invited_by WHERE u.id = ?').get(userId);
@@ -378,12 +393,7 @@ export function exportAccount(db: Db, userId: number): unknown {
     .prepare('SELECT w.site, w.site_work_id AS siteWorkId, s.signal, s.aspects, s.hidden, s.updated_at AS updatedAt FROM signals s JOIN works w ON w.id = s.work_id WHERE s.user_id = ?')
     .all(userId);
   const exclusions = (db.prepare('SELECT tag FROM exclusions WHERE user_id = ?').all(userId) as { tag: string }[]).map((r) => r.tag);
-  const reads = db
-    .prepare(
-      `SELECT w.site, w.site_work_id AS siteWorkId, r.at, r.from_chapter AS fromChapter, r.to_chapter AS toChapter, r.client
-       FROM reads r JOIN works w ON w.id = r.work_id WHERE r.user_id = ? ORDER BY r.id`,
-    )
-    .all(userId);
+  const reads = readingLog(db, userId).moves;
   // (When each place still known was last signed in from; its note is of no use to its person.)
   return { user, tokens, invites, library: listLibrary(db, userId), reads, signals, exclusions, savedSearches: getSavedSearches(db, userId), signedInFrom: placesOf(db, userId) };
 }

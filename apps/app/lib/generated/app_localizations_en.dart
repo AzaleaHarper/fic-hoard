@@ -2079,6 +2079,231 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountSignOutElsewhere => 'Sign out everywhere else';
 
   @override
+  String get readingTitle => 'Your reading';
+
+  @override
+  String get readingHelp =>
+      'Fics finished, chapters and words: by month, fandom, pairing and tag.';
+
+  @override
+  String get readingOpen => 'See your reading in numbers';
+
+  @override
+  String readingSince(String date) {
+    return 'Counted from what this server has written down since $date, when your account was made. Only you can see it.';
+  }
+
+  @override
+  String readingNotLoaded(String why) {
+    return 'Could not count your reading: $why';
+  }
+
+  @override
+  String get readingServerTooOld =>
+      'Your server cannot do this yet: it needs a newer version of Fic Hoard.';
+
+  @override
+  String get readingNothingTitle => 'Nothing read yet';
+
+  @override
+  String get readingNothing =>
+      'Mark a chapter read, here, in your browser or on your e-reader, and it is counted from then on.';
+
+  @override
+  String get readingGoToHoard => 'Go to your hoard';
+
+  @override
+  String get readingInAll => 'In all';
+
+  @override
+  String readingFinished(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString fics finished',
+      one: '1 fic finished',
+      zero: 'No fic finished yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String readingFinishedWords(int count, int words) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+    final intl.NumberFormat wordsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String wordsString = wordsNumberFormat.format(words);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString fics finished ($wordsString words)',
+      one: '1 fic finished ($wordsString words)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String readingChapters(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString chapters read',
+      one: '1 chapter read',
+      zero: 'No chapter marked read',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String readingWords(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString words in the fics finished';
+  }
+
+  @override
+  String readingLongest(String title, int words) {
+    final intl.NumberFormat wordsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String wordsString = wordsNumberFormat.format(words);
+
+    return 'The longest: $title, $wordsString words';
+  }
+
+  @override
+  String get readingByMonth => 'By month';
+
+  @override
+  String readingMonths(String first, String last) {
+    return '$first to $last';
+  }
+
+  @override
+  String get readingNoMonth => 'Month not known';
+
+  @override
+  String get readingNone => 'Nothing marked read';
+
+  @override
+  String get readingByFandom => 'By fandom';
+
+  @override
+  String get readingByFandomHelp =>
+      'A fic with more than one is counted under each. So with pairings and tags.';
+
+  @override
+  String get readingByPairing => 'By pairing';
+
+  @override
+  String get readingByTag => 'By tag';
+
+  @override
+  String readingShowAll(String kind, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'month': 'Show every month',
+      'fandom': 'Show all $countString fandoms',
+      'pairing': 'Show all $countString pairings',
+      'other': 'Show all $countString tags',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String readingShowFewer(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'month': 'months',
+      'fandom': 'fandoms',
+      'pairing': 'pairings',
+      'other': 'tags',
+    });
+    return 'Show fewer $_temp0';
+  }
+
+  @override
+  String get readingLeftOut => 'How it is counted';
+
+  @override
+  String get readingWhen =>
+      'A chapter counts in the month it was marked read. A chapter read again counts again.';
+
+  @override
+  String get readingWordsHow =>
+      'Words are those of finished fics only. While you read, chapters are written down, not words.';
+
+  @override
+  String get readingByHand =>
+      'A fic you move to Finished yourself counts as finished. Chapters of it that were never marked read are not counted.';
+
+  @override
+  String get readingUnhoarded =>
+      'A fic you unhoard is no longer counted. One you go back to is not counted as finished until you finish it again.';
+
+  @override
+  String readingUndated(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$countString fics were already finished when you hoarded them. When you read them is not known, so they stand under \"Month not known\".',
+      one: '1 fic was already finished when you hoarded it. When you read it is not known, so it stands under \"Month not known\".',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String readingImported(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$countString chapters you had read before an import are not counted.',
+      one: '1 chapter you had read before an import is not counted.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String readingUnmeasured(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'The length of $countString finished fics is not known, so their words are missing.',
+      one: 'The length of 1 finished fic is not known, so its words are missing.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get runningTitle => 'Running this server';
 
   @override

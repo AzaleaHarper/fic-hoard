@@ -2,9 +2,12 @@ import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/hoard_api.dart';
 import 'package:fic_hoard/domain/account/account.dart';
+import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/domain/discover/catalogue.dart';
 import 'package:fic_hoard/domain/discover/on_the_sites.dart';
 import 'package:fic_hoard/domain/discover/saved_search.dart';
+import 'package:fic_hoard/domain/hoard/entry.dart';
+import 'package:fic_hoard/domain/hoard/import_work.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
@@ -928,6 +931,20 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
   'people, refused': (tester) async {
     await _account(tester, at: '/account/people');
   },
+  'your reading': (tester) => showReading(tester, readForMonths),
+  'your reading, by fandom, pairing and tag': (tester) async {
+    await showReading(tester, readForMonths);
+    await reveal(tester, find.text('By tag'));
+  },
+  'your reading, how it is counted': (tester) async {
+    await showReading(tester, readForMonths);
+    await reveal(tester, find.textContaining('before an import'));
+  },
+  'your reading, the first chapters': (tester) =>
+      showReading(tester, readALittle),
+  'your reading, nothing read yet': (tester) => showReading(tester, null),
+  'your reading, on a server that cannot say': (tester) =>
+      showReading(tester, null, failing: serverWithoutReads),
   'privacy': (tester) => _account(tester, at: '/account/privacy'),
   'privacy, who to ask': (tester) async {
     await _account(tester, at: '/account/privacy');
@@ -1211,6 +1228,15 @@ final screenSays = <String, String>{
   'people, refused':
       'Could not load the list: Only the people who run this server '
       'can do that.',
+  'your reading': '4 fics finished',
+  'your reading, by fandom, pairing and tag': 'By tag',
+  'your reading, how it is counted':
+      '2 chapters you had read before an import are not counted.',
+  'your reading, the first chapters': 'No fic finished yet',
+  'your reading, nothing read yet': 'Go to your hoard',
+  'your reading, on a server that cannot say':
+      'Your server cannot do this yet: it needs a newer version of Fic '
+      'Hoard.',
   'privacy':
       'Each place you are signed in, and each device token: its name, when '
       'it was made and when it was last used. A sign-in unused for 90 days '
@@ -1283,6 +1309,108 @@ Future<void> _account(
     inBrowser: inBrowser,
     saveFile: inBrowser ? ({required name, required text}) async => true : null,
   );
+}
+
+/// What a server from before it could be asked for the reading log answers.
+const serverWithoutReads = ApiError(
+  status: 404,
+  code: 'not_found',
+  message: 'Nothing here.',
+);
+
+/// "Your reading", of someone whose account was made in January (or
+/// [since]) and who has done [read] from then on.
+Future<FakeHoard> showReading(
+  WidgetTester tester,
+  Future<void> Function(FakeHoard hoard, HoardApi api)? read, {
+  ApiFailure? failing,
+  DateTime? since,
+}) async {
+  final hoard = FakeHoard();
+  final today = hoard.now;
+  hoard.now = since ?? DateTime.utc(2026, 1, 9, 12);
+  final phone = signedInPhone(hoard);
+  final api = hoard.client(token: await phone.read(StoreKey.token));
+  await read?.call(hoard, api);
+  api.close();
+  hoard.now = today;
+  await pumpApp(
+    tester,
+    hoard: hoard,
+    store: phone,
+    location: '/account/reading',
+    whenStarted: () => hoard.failing = failing,
+  );
+  return hoard;
+}
+
+/// Some months of reading: fics finished, one of them on a day in March,
+/// one brought in finished, one moved to Finished by hand; two months with
+/// nothing; and names as long as sites have them.
+Future<void> readForMonths(FakeHoard hoard, HoardApi api) async {
+  final lighthouse = fic(
+    id: '9001',
+    title: 'The Lighthouse Keeper Counts the Ships',
+    tags: ['Slow Burn', 'Lighthouses', 'Letters', 'Epistolary', 'Winter'],
+    chapters: 24,
+    planned: 24,
+    complete: true,
+    words: 118400,
+  );
+  final embers = fic(
+    site: 'ffn',
+    id: '9002',
+    title: 'Embers Under Snow',
+    fandoms: ['Avatar: The Last Airbender'],
+    relationships: ['Katara/Zuko'],
+    tags: ['Hurt/Comfort'],
+    chapters: 12,
+    complete: true,
+    words: 52300,
+  );
+  final brought = fic(
+    id: '9003',
+    title: 'Tea for the Dragon',
+    fandoms: ['Original Work'],
+    relationships: [],
+    tags: ['Slow Burn', 'Dragons'],
+    chapters: 3,
+    planned: 3,
+    complete: true,
+    words: 8100,
+  );
+  await api.observe([
+    lighthouse,
+    embers,
+    brought,
+    threeRooms,
+    longWay,
+    paperBoats,
+  ]);
+  await api.importWorks([
+    ImportWork(work: idOf(brought), status: Shelf.finished, chapter: 3),
+    ImportWork(work: idOf(paperBoats), status: Shelf.reading, chapter: 2),
+  ]);
+  hoard.now = DateTime.utc(2026, 1, 20, 20);
+  await api.progress(idOf(lighthouse), chapter: 9);
+  hoard.now = DateTime.utc(2026, 2, 3, 20);
+  await api.progress(idOf(lighthouse), chapter: 24);
+  hoard.now = DateTime.utc(2026, 5, 11, 20);
+  await api.progress(idOf(embers), chapter: 12);
+  await api.progress(idOf(longWay), chapter: 4);
+  hoard.now = DateTime.utc(2026, 6, 13, 20);
+  await api.hoard(idOf(threeRooms));
+  hoard.now = DateTime.utc(2026, 6, 14, 20);
+  await api.move(idOf(threeRooms), Shelf.finished);
+  await api.progress(idOf(longWay), chapter: 5);
+}
+
+/// The first days with the app: chapters of two fics, and none finished.
+Future<void> readALittle(FakeHoard hoard, HoardApi api) async {
+  await api.observe([longWay, paperBoats]);
+  hoard.now = DateTime.utc(2026, 6, 12, 20);
+  await api.progress(idOf(longWay), chapter: 3);
+  await api.progress(idOf(paperBoats), chapter: 2);
 }
 
 /// The people on a server, for whoever runs it: some let in by others,

@@ -4,6 +4,7 @@ import 'package:fic_hoard/domain/discover/catalogue_repository.dart';
 import 'package:fic_hoard/domain/discover/saved_search_repository.dart';
 import 'package:fic_hoard/domain/discover/steering_repository.dart';
 import 'package:fic_hoard/domain/hoard/hoard_repository.dart';
+import 'package:fic_hoard/domain/hoard/reading_log.dart';
 import 'package:fic_hoard/domain/reader/site_names_repository.dart';
 
 /// One Fic Hoard server, as someone signed in to it (or about to be):
@@ -13,6 +14,7 @@ abstract interface class HoardApi
         AccountRepository,
         PeopleRepository,
         HoardRepository,
+        ReadingLogRepository,
         SteeringRepository,
         SavedSearchRepository,
         SiteNamesRepository,

@@ -8,6 +8,7 @@ import 'package:fic_hoard/domain/discover/catalogue.dart';
 import 'package:fic_hoard/domain/discover/saved_search.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/hoard/import_work.dart';
+import 'package:fic_hoard/domain/hoard/reading_log.dart';
 import 'package:fic_hoard/domain/reader/site_names_repository.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
@@ -337,6 +338,10 @@ class ApiClient implements HoardApi {
       ),
     ),
   );
+
+  @override
+  Future<ReadingLog> readingLog() =>
+      _shaped(() async => ReadingLog.fromJson(await _object('GET', '/reads')));
 
   @override
   Future<Entry> entry(WorkId work) => _shaped(

@@ -265,6 +265,20 @@ class _AccountPageState extends State<AccountPage> with Visits {
             ),
           ],
         ),
+        Section(
+          title: words.readingTitle,
+          children: [
+            Quiet(words.readingHelp),
+            const SizedBox(height: 10),
+            PlaceLink(
+              readingPath,
+              child: OutlinedButton(
+                onPressed: () => context.go(readingPath),
+                child: Text(words.readingOpen),
+              ),
+            ),
+          ],
+        ),
         if (admin)
           Section(
             title: words.runningTitle,
