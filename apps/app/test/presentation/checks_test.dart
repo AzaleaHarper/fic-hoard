@@ -14,7 +14,7 @@ import '../helpers/fics.dart';
 import '../helpers/pump_app.dart';
 
 const _check = 'Check my fics for new chapters';
-const _mobile = 'Check for updates over mobile data';
+const _mobile = 'Check for new chapters over mobile data';
 
 void main() {
   late FakeHoard hoard;

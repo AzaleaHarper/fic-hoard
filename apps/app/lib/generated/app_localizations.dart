@@ -4183,7 +4183,7 @@ abstract class AppLocalizations {
   /// No description provided for @checksMobile.
   ///
   /// In en, this message translates to:
-  /// **'Check for updates over mobile data'**
+  /// **'Check for new chapters over mobile data'**
   String get checksMobile;
 
   /// No description provided for @checksMobileHelp.

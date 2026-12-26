@@ -2064,7 +2064,7 @@
   "checksTitle": "New chapters",
   "checksOn": "Check my fics for new chapters",
   "checksOnHelp": "Your phone looks by itself, with the app closed, and notifies you of what is new. It reads the page of each unfinished fic on Reading and To read about once a day, or once a week for a fic with nothing new in six months.",
-  "checksMobile": "Check for updates over mobile data",
+  "checksMobile": "Check for new chapters over mobile data",
   "checksMobileHelp": "When this is off, fics are checked on Wi-Fi only.",
   "checksNone": "No check yet. Android chooses the moment, usually within a day.",
   "checksLast": "Last check: {date}, {time}. {read, plural, =0{No fic was read} =1{1 fic read} other{{read} fics read}}{news, plural, =0{, nothing new} =1{; 1 fic has news} other{; {news} fics have news}}.",

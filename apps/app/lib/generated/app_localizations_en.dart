@@ -3254,7 +3254,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your phone looks by itself, with the app closed, and notifies you of what is new. It reads the page of each unfinished fic on Reading and To read about once a day, or once a week for a fic with nothing new in six months.';
 
   @override
-  String get checksMobile => 'Check for updates over mobile data';
+  String get checksMobile => 'Check for new chapters over mobile data';
 
   @override
   String get checksMobileHelp =>

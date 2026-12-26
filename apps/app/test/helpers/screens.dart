@@ -674,7 +674,7 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
   },
   'account, checks not turned on': (tester) async {
     await showChecks(tester, on: false);
-    await reveal(tester, find.text('Check for updates over mobile data'));
+    await reveal(tester, find.text('Check for new chapters over mobile data'));
   },
   'account, checks where notifications are off': (tester) async {
     await showChecks(tester, allowed: false, asks: false);
