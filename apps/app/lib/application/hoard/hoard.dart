@@ -575,9 +575,9 @@ class Hoard extends ChangeNotifier {
     _changed();
   }
 
-  /// Does not ask "more like this?" about the fics now in [justFinished].
-  Future<void> stopAsking() async {
-    _asked = {..._asked, ...justFinished.map((e) => e.key)};
+  /// Does not ask "more like this?" about [fics] of [justFinished] again.
+  Future<void> stopAsking(Iterable<Entry> fics) async {
+    _asked = {..._asked, ...fics.map((e) => e.key)};
     _changed();
     await _keep(StoreKey.asked, _asked);
   }

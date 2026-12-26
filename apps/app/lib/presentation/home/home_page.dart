@@ -159,14 +159,16 @@ class _HomePageState extends State<HomePage> {
                 key: ValueKey('done ${e.key}'),
               ),
             ),
-          // After the cards it is about, and saying what it does.
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: OutlinedButton(
-              onPressed: hoard.stopAsking,
-              child: Text(words.homeStopAsking(done.length)),
+          // Each card has a button of its own for this; here, after all of
+          // them, the one that answers for them together.
+          if (done.length > 1)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton(
+                onPressed: () => hoard.stopAsking(done),
+                child: Text(words.homeStopAsking(done.length)),
+              ),
             ),
-          ),
         ],
       ],
     );

@@ -2,6 +2,7 @@
 
 import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/app_store.dart';
+import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -231,7 +232,7 @@ void main() {
   ) async {
     await pumpApp(tester, hoard: hoard, store: phone);
 
-    await press(tester, "Don't ask about this one");
+    await pressOn(tester, onCard('Three Rooms', "Don't ask about this one"));
 
     expect(find.text('Just finished: want more like it?'), findsNothing);
     expect(await phone.read(StoreKey.asked), contains('ao3:777'));
@@ -239,6 +240,65 @@ void main() {
     await pumpApp(tester, hoard: hoard, store: phone);
 
     expect(find.text('New since you last looked'), findsOneWidget);
+    expect(find.text('Just finished: want more like it?'), findsNothing);
+  });
+
+  group('with several fics just finished', () {
+    setUp(() async {
+      hoard = FakeHoard();
+      phone = await seriesPhone(hoard, finished: [threeRooms, studyInRain]);
+    });
+
+    testWidgets('"don\'t ask" on a card is about that fic alone, and is '
+        'called by its name', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, hoard: hoard, store: phone);
+      final stop = onCard('Three Rooms', "Don't ask about this one");
+      await reveal(tester, stop);
+      expect(
+        tester.getSemantics(stop),
+        isSemantics(
+          label: "Don't ask about this one: Three Rooms",
+          isButton: true,
+        ),
+      );
+
+      await pressOn(tester, stop);
+
+      expect(cardOf('Three Rooms'), findsNothing);
+      await reveal(tester, cardOf('A Study in Rain'));
+      expect(find.text('Just finished: want more like it?'), findsOneWidget);
+      expect(await phone.read(StoreKey.asked), '["ao3:777"]');
+      // (Of one fic, its own card asks: nothing is left to answer for.)
+      expect(find.text("Don't ask about these"), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('one press after them answers for all', (tester) async {
+      await pumpApp(tester, hoard: hoard, store: phone);
+
+      await press(tester, "Don't ask about these");
+
+      expect(find.text('Just finished: want more like it?'), findsNothing);
+      expect(
+        await phone.read(StoreKey.asked),
+        allOf(contains('ao3:777'), contains('ao3:2')),
+      );
+    });
+  });
+
+  testWidgets('a finished fic known only by its link can be left unasked '
+      'too: nothing else is asked about it', (tester) async {
+    final bare = FakeHoard();
+    phone = signedInPhone(bare);
+    final api = bare.client(token: await phone.read(StoreKey.token));
+    await api.hoard(unopened, shelf: Shelf.finished);
+    await pumpApp(tester, hoard: bare, store: phone);
+    await reveal(tester, find.text("Don't ask about this one"));
+    expect(find.text('More like this'), findsNothing);
+
+    await press(tester, "Don't ask about this one");
+
     expect(find.text('Just finished: want more like it?'), findsNothing);
   });
 

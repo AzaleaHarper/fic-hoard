@@ -38,7 +38,8 @@ class FicCard extends StatefulWidget {
   final Entry entry;
 
   /// Whether "More like this" and "Less like this" are on the card itself,
-  /// not under More: where the screen asks about the fics just finished.
+  /// not under More, with "Don't ask about this one" beside them: where the
+  /// screen asks about the fics just finished.
   final bool asksSteer;
 
   /// Whether the card says which shelf the fic is on: where fics from every
@@ -226,10 +227,10 @@ class _FicCardState extends State<FicCard> {
                     ),
                   ],
                 ),
-                if (widget.asksSteer && known && over)
+                if (widget.asksSteer && over)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: _SteerChoice(e),
+                    child: _SteerChoice(e, asked: true),
                   ),
                 if (widget.asksSteer && known) _LeaveKudos(e),
                 if (_open) _More(e, steers: !widget.asksSteer),
@@ -334,9 +335,13 @@ Future<void> _steer(BuildContext context, Entry e, Steer? signal) {
 /// "More like this" and "Less like this" for a fic read (or given up on):
 /// the moment to say what to suggest next. Each stays pressed.
 class _SteerChoice extends StatelessWidget {
-  const new(this.entry);
+  const new(this.entry, {this.asked = false});
 
   final Entry entry;
+
+  /// Whether the screen asks this about the fic: then not to be asked is an
+  /// answer too, and the only one about a fic nothing is known of yet.
+  final bool asked;
 
   @override
   Widget build(BuildContext context) {
@@ -349,13 +354,25 @@ class _SteerChoice extends StatelessWidget {
         spacing: 8,
         runSpacing: 8,
         children: [
-          for (final signal in [Steer.more, Steer.less])
-            Pressed(
-              label: _steerName(words, signal),
-              name: words.actionFor(_steerName(words, signal), e.work.title),
-              on: e.signal == signal,
-              onPressed: () =>
-                  _steer(context, e, e.signal == signal ? null : signal),
+          if (e.work.known)
+            for (final signal in [Steer.more, Steer.less])
+              Pressed(
+                label: _steerName(words, signal),
+                name: words.actionFor(_steerName(words, signal), e.work.title),
+                on: e.signal == signal,
+                onPressed: () =>
+                    _steer(context, e, e.signal == signal ? null : signal),
+              ),
+          if (asked)
+            OutlinedButton(
+              onPressed: () => context.read<Hoard>().stopAsking([e]),
+              child: Text(
+                words.homeStopAsking(1),
+                semanticsLabel: words.actionFor(
+                  words.homeStopAsking(1),
+                  _called(e.work),
+                ),
+              ),
             ),
         ],
       ),

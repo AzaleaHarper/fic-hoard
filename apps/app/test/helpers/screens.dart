@@ -476,6 +476,12 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
       find.widgetWithText(OutlinedButton, "Don't ask about this one"),
     );
   },
+  'home, several fics just finished': (tester) async {
+    final hoard = FakeHoard();
+    final phone = await seriesPhone(hoard, finished: [threeRooms, studyInRain]);
+    await pumpApp(tester, hoard: hoard, store: phone);
+    await reveal(tester, find.text("Don't ask about these"));
+  },
   'home, part-way down, news of a fic from somewhere else': (tester) async {
     final hoard = FakeHoard();
     await pumpApp(tester, hoard: hoard, store: await stockedPhone(hoard));
@@ -1204,6 +1210,7 @@ final screenSays = <String, String>{
   'the hoard, the parts of a series': 'Part 1 of The Baker Street Lamps',
   'the hoard, a fic of two series, its More open': 'Series:',
   'home, further down': 'Just finished: want more like it?',
+  'home, several fics just finished': "Don't ask about these",
   'home, part-way down, news of a fic from somewhere else': 'News of 1 fic:',
   'home in a low window': 'New since you last looked',
   'the hoard': 'You finished it Jun 13, 2026 · 3 chapters · 9,800 words',
