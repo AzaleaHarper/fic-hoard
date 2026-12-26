@@ -466,12 +466,59 @@ class Reader extends ChangeNotifier implements SiteEvents {
     // A page that is no fic's (a site's search, a list of fics, its front
     // page) has no chapter to wait for: it shows as its site has it from
     // the start, however long it takes to come.
-    if (!chapterOnly && _showsChapter && ficAt(address) == null) {
+    // So does a fic's page gone to for its kudos button, which is the
+    // site's own.
+    _forKudos = !chapterOnly && isKudosAddress(address) ? ficAt(address) : null;
+    if (!chapterOnly &&
+        _showsChapter &&
+        (ficAt(address) == null || _forKudos != null)) {
       _showsChapter = false;
       _changed();
     }
     _askedAt = _now();
     await _site.open(address);
+  }
+
+  /// The fic whose page was gone to for its kudos button, until that page
+  /// has come.
+  WorkId? _forKudos;
+
+  /// True at the end of a whole fic on a site that has kudos: the moment
+  /// to offer the way to its button.
+  bool get offersKudos {
+    final seen = _story;
+    final fic = seen?.fic;
+    final chapter = _chapter;
+    return !chapterOnly &&
+        seen != null &&
+        fic != null &&
+        kudosAddress(fic) != null &&
+        seen.meta['complete'] == true &&
+        chapter != null &&
+        chapter.next == null;
+  }
+
+  /// Shows the site's own page of the fic, at its kudos button: the reader
+  /// presses it themselves, and nothing here ever does. (The choice of
+  /// view is as it was, for the next page.)
+  Future<void> goToKudos() async {
+    final fic = _story?.fic;
+    final button = fic == null ? null : kudosAddress(fic);
+    if (button == null) return;
+    // The page that is open has the button too, after its chapter.
+    final at = await _site.address();
+    final to = at != null && ficAt(at) == fic
+        ? at.replace(fragment: button.fragment)
+        : button;
+    if (to != at) {
+      await open(to);
+      return;
+    }
+    // (Its address already, from the last time: the page is as it was
+    // left, and is put where the chapter ends, which the button follows.)
+    _showsChapter = false;
+    _changed();
+    await _site.goTo(1);
   }
 
   /// Looks at the page, and does what follows from what it is now. Once a
@@ -612,18 +659,28 @@ class Reader extends ChangeNotifier implements SiteEvents {
       _askedChapter = true;
       final chapter = await _site.chapter();
       if (_gone(page)) return;
+      final forKudos = _forKudos != null && _forKudos == seen.fic;
+      _forKudos = null;
       if (chapter == null) {
         // A fic's page with no chapter to be read out of it: as its site
         // shows it. Its place and its end are still kept from there.
         _showsChapter = false;
       } else {
         _chapter = chapter;
-        _showsChapter = chapterOnly || _settings.prefersReaderView;
+        _showsChapter =
+            chapterOnly || (_settings.prefersReaderView && !forKudos);
         // The time a chapter has to be there to count as read runs from
         // when it can be read.
         _end.restart(_now());
       }
       _changed();
+      // The site asked something first (is the reader old enough, say) and
+      // led on without the "#": down to where the chapter ends, which the
+      // button follows.
+      if (forKudos && !(_lookedAt?.hasFragment ?? false)) {
+        await _site.goTo(1);
+        if (_gone(page)) return;
+      }
     }
     // (Nobody signed in is told so on any fic's page, whatever it is.)
     final fics = _fics();

@@ -784,6 +784,10 @@ class _ReaderPageState extends State<ReaderPage>
                                             ? null
                                             : () =>
                                                   unawaited(reader.previous()),
+                                        onKudos: reader.offersKudos
+                                            ? () =>
+                                                  unawaited(reader.goToKudos())
+                                            : null,
                                         onLaidOut: reader.laidOut,
                                         onTap: _touched,
                                       ),

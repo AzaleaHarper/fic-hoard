@@ -8,6 +8,7 @@ final class StorySite {
     required this.hosts,
     required this.fic,
     required this.first,
+    this.kudos,
   });
 
   /// The site's short name, as the server knows it: `ao3`, `ffn`, `sb`...
@@ -21,6 +22,11 @@ final class StorySite {
 
   /// A fic's first page, from its id alone.
   final String Function(String id) first;
+
+  /// The part of a fic's page that its kudos button is in (what follows
+  /// the "#" in an address). Null: the site has no kudos, or no address
+  /// leads to where a reader says as much there.
+  final String? kudos;
 
   String get host => hosts.first;
 }
@@ -37,6 +43,7 @@ final storySites = <StorySite>[
     hosts: ['archiveofourown.org'],
     fic: RegExp(r'/works/(\d{1,12})(?:/|$)'),
     first: (id) => '/works/$id',
+    kudos: 'feedback',
   ),
   StorySite(
     id: 'ffn',
@@ -106,6 +113,22 @@ WorkId? ficAt(Uri address) {
 Uri ficAddress(WorkId fic) {
   final site = storySite(fic.site) ?? storySites.first;
   return Uri.https(site.host, site.first(fic.siteWorkId));
+}
+
+/// Where [fic]'s page has its kudos button, for the reader to press it
+/// themselves: the app opens the page there and never presses anything on
+/// it. Null on a site with no such place.
+Uri? kudosAddress(WorkId fic) {
+  final site = storySite(fic.site);
+  final kudos = site?.kudos;
+  return kudos == null ? null : ficAddress(fic).replace(fragment: kudos);
+}
+
+/// True when [address] is that of a fic's kudos button ([kudosAddress]):
+/// its site's own page is what the reader wants to see there.
+bool isKudosAddress(Uri address) {
+  final kudos = ficAt(address) == null ? null : _siteAt(address)?.kudos;
+  return kudos != null && address.fragment == kudos;
 }
 
 /// A list a reader keeps on Archive of Our Own: what they have read there

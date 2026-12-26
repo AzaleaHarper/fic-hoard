@@ -445,7 +445,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeFinishedText.
   ///
   /// In en, this message translates to:
-  /// **'Your answer shapes what Discover suggests. Only you can see it.'**
+  /// **'More or less like this shapes what Discover suggests, and only you can see it.'**
   String get homeFinishedText;
 
   /// No description provided for @homeStopAsking.
@@ -783,6 +783,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Less like this'**
   String get steerLess;
+
+  /// No description provided for @leaveKudos.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave kudos on its site'**
+  String get leaveKudos;
 
   /// No description provided for @steerExclude.
   ///

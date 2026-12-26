@@ -187,6 +187,34 @@ void main() {
     expect(find.text('Mark all as seen'), findsNothing);
   });
 
+  testWidgets('a fic just finished offers the way to its kudos button: its '
+      'page on its site is opened there, and nothing else is done', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pumpApp(tester, hoard: hoard, store: phone);
+    final leave = onCard('Three Rooms', 'Leave kudos on its site');
+    await reveal(tester, leave);
+    expect(find.text('Leave kudos on its site'), findsOneWidget);
+    expect(
+      tester.getSemantics(leave),
+      isSemantics(
+        label: 'Leave kudos on its site: Three Rooms',
+        isButton: true,
+      ),
+    );
+
+    await pressOn(tester, leave);
+
+    expect(opened, ['https://archiveofourown.org/works/777#feedback']);
+    // (Whether they did is between them and the site: the card stays.)
+    expect(leave, findsOneWidget);
+    // Under More it is not there a second time.
+    await openMore(tester, 'Three Rooms');
+    expect(leave, findsOneWidget);
+    handle.dispose();
+  });
+
   testWidgets('"more like this" about a fic just finished is noted, and not '
       'asked again', (tester) async {
     await pumpApp(tester, hoard: hoard, store: phone);

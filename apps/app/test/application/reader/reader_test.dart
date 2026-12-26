@@ -153,6 +153,138 @@ void main() {
     await wait(1);
   }
 
+  group('the kudos button of a fic, which is on its site’s page and which '
+      'the reader presses themselves', () {
+    final first = Uri.parse('https://archiveofourown.org/works/777');
+    final button = kudosAddress(idOf(threeRooms))!;
+
+    /// Opens [at], the fic's first page as its site shows it.
+    Future<void> open(Uri at) async {
+      site.put(
+        at,
+        storyPage(threeRooms, here: 1),
+        chapter: chapterOf(threeRooms, 1),
+      );
+      await reader.open(at);
+      await wait(2);
+    }
+
+    test('is gone to on the site’s page, not in the reader view; the next '
+        'page is in the view the reader chose', () async {
+      await open(button);
+
+      expect(site.asked, [button]);
+      expect(reader.showsChapter, isFalse);
+      expect(settings.prefersReaderView, isTrue);
+      // (The page's own "#" is what goes down to it.)
+      expect(site.wentTo, isNull);
+      expect(reader.canSwitch, isTrue);
+
+      // (By a link on the site's page, which the app only sees come.)
+      final next = ao3Chapter(threeRooms, 2);
+      site.put(
+        next,
+        storyPage(threeRooms, here: 2),
+        chapter: chapterOf(threeRooms, 2),
+      );
+      await site.open(next);
+      await wait(2);
+      expect(reader.showsChapter, isTrue);
+      expect(site.wentTo, isNull);
+    });
+
+    test('is found where the site asked something first, and led on without '
+        'the "#"', () async {
+      // (Archive of Our Own asks whether the reader wants to see it.)
+      await reader.open(button);
+      await wait(3);
+      expect(reader.showsChapter, isFalse);
+
+      site.put(
+        first,
+        storyPage(threeRooms, here: 1),
+        chapter: chapterOf(threeRooms, 1),
+      );
+      await site.open(first);
+      await wait(2);
+
+      expect(reader.showsChapter, isFalse);
+      expect(site.wentTo, 1);
+    });
+
+    test(
+      'is not waited for once the reader is on another fic’s page',
+      () async {
+        await reader.open(button);
+        await wait(1);
+
+        await site.open(ao3Chapter(longWayNow, 4));
+        site.put(
+          ao3Chapter(longWayNow, 4),
+          storyPage(longWayNow, here: 4),
+          chapter: chapterOf(longWayNow, 4),
+        );
+        await wait(2);
+
+        expect(reader.showsChapter, isTrue);
+        expect(site.wentTo, isNull);
+      },
+    );
+
+    test('from the end of the fic is on the page that is open: the site is '
+        'asked for nothing', () async {
+      await read(threeRooms, 3);
+      expect(reader.offersKudos, isTrue);
+      final asked = [...site.asked];
+      final there = ao3Chapter(threeRooms, 3).replace(fragment: 'feedback');
+      site.put(
+        there,
+        storyPage(threeRooms, here: 3),
+        chapter: chapterOf(threeRooms, 3),
+      );
+
+      await reader.goToKudos();
+      await wait(2);
+
+      expect(site.showing, there);
+      expect(site.asked, asked);
+      expect(reader.showsChapter, isFalse);
+      // Back to the chapter, and to the button again.
+      await reader.switchView();
+      expect(reader.showsChapter, isTrue);
+      await reader.goToKudos();
+      await wait(1);
+      expect(reader.showsChapter, isFalse);
+      expect(site.wentTo, 1);
+      expect(site.asked, asked);
+    });
+
+    test('is offered at the end of a whole fic only', () async {
+      await read(threeRooms, 2);
+      expect(reader.offersKudos, isFalse, reason: 'a chapter is left');
+      await read(longWayNow, 7);
+      expect(reader.offersKudos, isFalse, reason: 'its writer goes on');
+      await read(threeRooms, 3);
+      expect(reader.offersKudos, isTrue);
+      await read(threeRooms, 3, whole: true);
+      expect(reader.offersKudos, isTrue, reason: 'all on one page');
+    });
+
+    test('is offered on no site that has none', () async {
+      final done = {
+        ...paperBoats,
+        'complete': true,
+        'chaptersPlanned': paperBoats['chaptersPosted'],
+      };
+      final at = Uri.parse('https://www.fanfiction.net/s/555/10/');
+      site.put(at, storyPage(done, here: 10), chapter: chapterOf(done, 10));
+      await reader.open(at);
+      await wait(1);
+      expect(reader.chapter, isNotNull);
+      expect(reader.offersKudos, isFalse);
+    });
+  });
+
   group('a chapter of a fic in the hoard', () {
     test('is read out of its page and shown, and the line says where the '
         'reader is in the fic', () async {

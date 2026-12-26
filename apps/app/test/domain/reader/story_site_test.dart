@@ -132,4 +132,30 @@ void main() {
       );
     });
   });
+
+  test('a fic’s kudos button is on its page on Archive of Our Own, in the '
+      'part called "feedback"; the other sites have no address for theirs', () {
+    expect(
+      '${kudosAddress(const WorkId(site: 'ao3', siteWorkId: '777'))}',
+      'https://archiveofourown.org/works/777#feedback',
+    );
+    for (final site in ['ffn', 'sb', 'sv', 'elsewhere']) {
+      expect(
+        kudosAddress(WorkId(site: site, siteWorkId: '777')),
+        isNull,
+        reason: site,
+      );
+    }
+    for (final (address, isOne) in [
+      ('https://archiveofourown.org/works/777#feedback', true),
+      ('https://archiveofourown.org/works/777/chapters/9#feedback', true),
+      ('https://archiveofourown.org/works/777#comments', false),
+      ('https://archiveofourown.org/works/777', false),
+      ('https://archiveofourown.org/works/search#feedback', false),
+      ('https://www.fanfiction.net/s/777/1/#feedback', false),
+      ('https://example.org/works/777#feedback', false),
+    ]) {
+      expect(isKudosAddress(Uri.parse(address)), isOne, reason: address);
+    }
+  });
 }

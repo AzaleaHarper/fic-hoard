@@ -107,6 +107,7 @@ class ChapterView extends StatefulWidget {
     this.language,
     this.onPrevious,
     this.onNext,
+    this.onKudos,
     this.onLaidOut,
     this.onTap,
     this.pictureOf = _fromTheWeb,
@@ -142,6 +143,10 @@ class ChapterView extends StatefulWidget {
   /// none.
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
+
+  /// Shows the fic's kudos button on its site. Null: this is not the end
+  /// of a whole fic, or its site has no kudos.
+  final VoidCallback? onKudos;
 
   /// The chapter is on screen in the typeface asked for, and its place
   /// can be told.
@@ -414,6 +419,25 @@ class _ChapterViewState extends State<ChapterView> {
                                 child: FilledButton(
                                   onPressed: widget.onNext,
                                   child: Text(words.readerNext),
+                                ),
+                              ),
+                            if (widget.onKudos != null)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 6,
+                                ),
+                                child: OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: set.ink,
+                                    iconColor: set.ink,
+                                    side: BorderSide(color: set.rule),
+                                  ),
+                                  onPressed: widget.onKudos,
+                                  icon: const Icon(
+                                    Icons.favorite_border,
+                                    size: 20,
+                                  ),
+                                  label: Text(words.leaveKudos),
                                 ),
                               ),
                             if (widget.onPrevious != null)

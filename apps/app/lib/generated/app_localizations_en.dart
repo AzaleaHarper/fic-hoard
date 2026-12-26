@@ -239,7 +239,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeFinishedText =>
-      'Your answer shapes what Discover suggests. Only you can see it.';
+      'More or less like this shapes what Discover suggests, and only you can see it.';
 
   @override
   String homeStopAsking(int count) {
@@ -599,6 +599,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get steerLess => 'Less like this';
+
+  @override
+  String get leaveKudos => 'Leave kudos on its site';
 
   @override
   String get steerExclude => 'Do not learn from this one';

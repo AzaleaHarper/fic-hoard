@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Thank the writer.** A fic you have finished, on your e-reader too,
+  offers "Leave kudos on its site": on Home, under More on its card, and at
+  the end of a whole fic in the reader. It opens the fic's page on Archive
+  of Our Own at the kudos button, for you to press; the app never presses
+  it, and does not know whether you did.
 - **Home keeps still while you read down it.** News that comes in meanwhile
   moves no card: a line over the lists says "News of 1 fic:", with "Show".
   "Mark all as seen" marks what Home shows, not news that still waits.

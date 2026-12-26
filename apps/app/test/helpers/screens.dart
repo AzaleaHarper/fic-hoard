@@ -1,3 +1,4 @@
+import 'package:fic_hoard/app.dart';
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/hoard_api.dart';
 import 'package:fic_hoard/domain/account/account.dart';
@@ -68,6 +69,26 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
       showReader(tester, firstTime: true),
   'the reader, the menu over a chapter': (tester) =>
       showReader(tester, reading: true, touched: true),
+  'the reader, the end of a whole fic': (tester) async {
+    final hoard = FakeHoard();
+    final phone = FakePhone();
+    final last = ao3Chapter(threeRooms, 3);
+    phone.site.put(
+      last,
+      storyPage(threeRooms, here: 3),
+      chapter: chapterOf(threeRooms, 3, paragraphs: 5),
+    );
+    final store = await stockedPhone(hoard);
+    await store.write(StoreKey.menuHint, 'shown');
+    await pumpApp(
+      tester,
+      hoard: hoard,
+      store: store,
+      location: readAddress(last),
+      reader: phone.reader,
+    );
+    await passSeconds(tester, hoard, 1);
+  },
   'the reader, a chapter marked read': (tester) =>
       showReader(tester, paragraphs: 2, seconds: 6, touched: true),
   'the reader, a chapter slow to come': (tester) =>
@@ -921,6 +942,7 @@ final screenSays = <String, String>{
       "Touch the page for the menu: text, the site's page, closing the "
       'reader and more.',
   'the reader, the menu over a chapter': 'View site page',
+  'the reader, the end of a whole fic': 'Leave kudos on its site',
   'the reader, a chapter marked read': 'Chapter 4 of 7 marked read.',
   'the reader, a chapter slow to come': 'Still waiting for the site’s page.',
   'the reader, on a phone whose web view is too old':

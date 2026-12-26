@@ -1182,4 +1182,35 @@ void main() {
       expect((await server(oldRoads)).signal, isNull);
     });
   });
+
+  testWidgets('a finished fic has the way to its kudos button under More; '
+      'one being read, or given up on, or on a site with no kudos, has '
+      'not', (tester) async {
+    useDevice('phone');
+    final hoard = FakeHoard();
+    final phone = await stockedPhone(hoard);
+    final api = hoard.client(token: await phone.read(StoreKey.token));
+    await api.progress(idOf(paperBoats), chapter: 10);
+    await api.move(idOf(paperBoats), Shelf.finished);
+    api.close();
+    await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+
+    for (final (title, offers) in [
+      ('Three Rooms', true),
+      ('The Long Way Round', false),
+      ('Old Roads', false),
+      ('Paper Boats', false),
+    ]) {
+      await openMore(tester, title);
+      expect(
+        onCard(title, 'Leave kudos on its site'),
+        offers ? findsOneWidget : findsNothing,
+        reason: title,
+      );
+      if (offers) {
+        await pressOn(tester, onCard(title, 'Leave kudos on its site'));
+        expect(opened, ['https://archiveofourown.org/works/777#feedback']);
+      }
+    }
+  });
 }

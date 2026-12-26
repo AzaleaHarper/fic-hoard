@@ -123,7 +123,7 @@
   "homeCaughtUp": "You are caught up on everything you are reading.",
   "homePickToRead": "Pick something from To read",
   "homeFinishedTitle": "Just finished: want more like it?",
-  "homeFinishedText": "Your answer shapes what Discover suggests. Only you can see it.",
+  "homeFinishedText": "More or less like this shapes what Discover suggests, and only you can see it.",
   "homeStopAsking": "{count, plural, =1{Don't ask about this one} other{Don't ask about these}}",
   "@homeStopAsking": {
     "placeholders": {
@@ -371,6 +371,7 @@
   "steerGroup": "Steer your suggestions",
   "steerMore": "More like this",
   "steerLess": "Less like this",
+  "leaveKudos": "Leave kudos on its site",
   "steerExclude": "Do not learn from this one",
   "steerUsual": "Learn from this fic as usual",
   "steerNotedMore": "Noted: more like this.",

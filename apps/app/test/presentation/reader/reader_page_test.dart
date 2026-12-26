@@ -14,6 +14,7 @@ import 'package:fic_hoard/domain/api_failure.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/reader/chapter.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
+import 'package:fic_hoard/domain/reader/story_site.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:fic_hoard/presentation/reader/chapter_view.dart';
 import 'package:fic_hoard/presentation/reader/reader_page.dart';
@@ -606,6 +607,47 @@ void main() {
         matching: find.text(longWayNow['title'] as String),
       );
       expect(tester.getRect(title).top, lessThan(60));
+    });
+
+    testWidgets('that ends a whole fic offers its kudos button, on the site’s '
+        'own page; any other chapter does not', (tester) async {
+      await read(tester, chapter(threeRooms, 2));
+      expect(find.text('Go to next chapter'), findsOneWidget);
+      expect(find.text('Leave kudos on its site'), findsNothing);
+
+      final last = chapter(threeRooms, 3);
+      phone.site.put(
+        last.replace(fragment: 'feedback'),
+        storyPage(threeRooms, here: 3),
+        chapter: chapterOf(threeRooms, 3),
+      );
+      await read(tester, last);
+      expect(find.text('Go to next chapter'), findsNothing);
+
+      await press(tester, 'Leave kudos on its site');
+      await seconds(tester, 2);
+
+      expect(find.byType(ChapterView), findsNothing);
+      expect(phone.site.showing, last.replace(fragment: 'feedback'));
+      expect(phone.outside, isEmpty);
+      expect(find.text('Use reader view'), findsOneWidget);
+    });
+
+    testWidgets('gone to for its kudos button from Home shows the site’s '
+        'page there, in the app', (tester) async {
+      final button = kudosAddress(idOf(threeRooms))!;
+      phone.site.put(
+        button,
+        storyPage(threeRooms, here: 1),
+        chapter: chapterOf(threeRooms, 1),
+      );
+      await pumpApp(tester, hoard: hoard, store: store, reader: phone.reader);
+      await pressOn(tester, onCard('Three Rooms', 'Leave kudos on its site'));
+      await seconds(tester, 2);
+
+      expect(phone.site.asked, [button]);
+      expect(find.byType(ChapterView), findsNothing);
+      expect(find.byType(FakeWindow), findsOneWidget);
     });
 
     testWidgets('of a fic not in the hoard offers to hoard it', (tester) async {

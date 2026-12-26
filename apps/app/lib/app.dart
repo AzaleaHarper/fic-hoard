@@ -420,6 +420,7 @@ class _FicHoardAppState extends State<FicHoardApp> {
       final copy =
           offline != null &&
           fic != null &&
+          !isKudosAddress(address) &&
           (offline.downloads.copyOf(fic)?.count ?? 0) > 0 &&
           !await offline.online();
       unawaited(_router.push<void>(readAddress(address, copy: copy)));

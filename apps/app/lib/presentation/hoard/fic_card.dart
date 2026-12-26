@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fic_hoard/application/hoard/hoard.dart';
 import 'package:fic_hoard/application/offline/offline_device.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
+import 'package:fic_hoard/domain/reader/story_site.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/domain/work/work.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
@@ -224,6 +225,7 @@ class _FicCardState extends State<FicCard> {
                     padding: const EdgeInsets.only(top: 8),
                     child: _SteerChoice(e),
                   ),
+                if (widget.asksSteer && known) _LeaveKudos(e),
                 if (_open) _More(e, steers: !widget.asksSteer),
               ],
             ),
@@ -355,6 +357,42 @@ class _SteerChoice extends StatelessWidget {
   }
 }
 
+/// The way to the kudos button of a fic that has been finished, wherever
+/// it was read: its site's own page opens there, and the reader presses it
+/// (or does not) themselves. Nothing for a fic not finished, or on a site
+/// with no kudos.
+class _LeaveKudos extends StatelessWidget {
+  const new(this.entry);
+
+  final Entry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = AppLocalizations.of(context);
+    final button = kudosAddress(entry.work.id);
+    if (entry.status != Shelf.finished || button == null) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 6),
+      child: OutsideLink(
+        button,
+        builder: (context, open) => OutlinedButton.icon(
+          onPressed: open,
+          icon: const Icon(Icons.favorite_border, size: 20),
+          label: Text(
+            words.leaveKudos,
+            semanticsLabel: words.actionFor(
+              words.leaveKudos,
+              _called(entry.work),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// What is new about a fic, and the way to stop being told.
 class _News extends StatelessWidget {
   const new(this.entry);
@@ -473,6 +511,7 @@ class _More extends StatelessWidget {
             padding: const EdgeInsets.only(top: 4, bottom: 10),
             child: _SteerChoice(e),
           ),
+        if (steers && known) _LeaveKudos(e),
         // What the fic is about, whole: the card itself says only what
         // it is called, and this is where a reader looks to remember it.
         if (known && summary != null)
