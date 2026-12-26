@@ -8,6 +8,7 @@ library;
 // ignore_for_file: missing_whitespace_between_adjacent_strings
 
 import 'dart:convert';
+import 'dart:io' show HttpDate;
 
 import 'package:fic_hoard/application/reader/site_view.dart';
 import 'package:fic_hoard/domain/reader/chapter.dart';
@@ -278,6 +279,42 @@ void main() {
       ]);
     });
 
+    group('a page refused as asked for too often says how long to wait', () {
+      Future<Duration?> waited(String after, {String? url}) async {
+        web()
+          ..slow = true
+          ..answers = (_) => _story;
+        await view.open(_chapter);
+        web().refuse('$_chapter', 429);
+        await guardSays('wait', {
+          'view': 7,
+          'url': url ?? '$_chapter',
+          'after': after,
+        });
+        web().finish();
+        await pumpEventQueue();
+        return (await view.look() as TooOften?)!.wait;
+      }
+
+      test('in seconds', () async {
+        expect(await waited('7200'), const Duration(hours: 2));
+      });
+
+      test('until a moment', () async {
+        final until = DateTime.now().add(const Duration(hours: 3));
+        final left = await waited(HttpDate.format(until));
+        expect(left!.inMinutes, inInclusiveRange(178, 180));
+      });
+
+      test('until one that is past, or in no way that can be read, or for '
+          'another address: nothing', () async {
+        expect(await waited('Mon, 01 Jan 2024 00:00:00 GMT'), isNull);
+        expect(await waited('soon'), isNull);
+        expect(await waited('-5'), isNull);
+        expect(await waited('60', url: '$_search'), isNull);
+      });
+    });
+
     test('where no guard can be stood, nothing is said of presses', () async {
       stands = false;
       view = WebSiteView(script: _script, androidView: (_) => 9)
@@ -532,6 +569,21 @@ void main() {
 
       expect(await view.look(), isA<StoryPage>());
     });
+
+    for (final (number, gone) in [(404, true), (410, true), (503, false)]) {
+      test('answered with $number, says ${gone ? '' : 'not '}that there is '
+          'no such page', () async {
+        web()
+          ..slow = true
+          ..answers = (_) => jsonEncode({'kind': 'other', 'ofFic': true});
+        await view.open(_chapter);
+        web()
+          ..refuse('$_chapter', number)
+          ..finish();
+        await pumpEventQueue();
+        expect((await view.look() as OtherPage?)!.gone, gone);
+      });
+    }
 
     test('is the page’s own again at the next page, one at the same '
         'address too', () async {

@@ -19,6 +19,7 @@ class CheckRecord {
     required this.read,
     required this.news,
     this.asks = const {},
+    this.unread = 0,
   });
 
   /// Reads what [toJson] wrote. Null for anything unreadable: then no
@@ -31,6 +32,7 @@ class CheckRecord {
         at: DateTime.parse(json['at'] as String),
         read: json['read'] as int,
         news: json['news'] as int,
+        unread: json['unread'] as int? ?? 0,
         asks: {
           for (final MapEntry(key: site, :value)
               in (json['asks'] as Map<String, dynamic>).entries)
@@ -53,6 +55,10 @@ class CheckRecord {
   /// How many of those had something new.
   final int news;
 
+  /// How many fics' pages could not be read: they are gone, or the site
+  /// did not answer.
+  final int unread;
+
   /// The sites that ask the reader something, by name.
   final Map<String, SiteAsks> asks;
 
@@ -60,6 +66,7 @@ class CheckRecord {
     'at': at.toUtc().toIso8601String(),
     'read': read,
     'news': news,
+    'unread': unread,
     'asks': {
       for (final MapEntry(key: site, value: asks) in asks.entries)
         site: {'fics': asks.fics, 'url': asks.url},

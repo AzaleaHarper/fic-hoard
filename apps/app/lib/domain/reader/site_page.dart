@@ -152,11 +152,14 @@ class FandomsPage extends SitePage {
 /// Anything else: the site's front page, a sign-in, a question it asks
 /// before showing a fic, an error.
 class OtherPage extends SitePage {
-  const new({this.ofFic = false, this.forward});
+  const new({this.ofFic = false, this.forward, this.gone = false});
 
   /// True when the address is a fic's and the page still is not one: the
   /// site wants something first.
   final bool ofFic;
+
+  /// True when the site answered that there is no such page.
+  final bool gone;
 
   /// A chapter list that names the chapter meant: where to go on to.
   final Uri? forward;
@@ -166,7 +169,10 @@ class OtherPage extends SitePage {
 /// is being asked too often (it answered "429 Too Many Requests"). What
 /// such an answer shows is not read.
 class TooOften extends SitePage {
-  const new();
+  const new({this.wait});
+
+  /// How long the site says to wait. Null: it does not say.
+  final Duration? wait;
 }
 
 /// What is drawn beside a fic on a list for one that is hoarded.

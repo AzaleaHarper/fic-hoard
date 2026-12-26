@@ -16,6 +16,14 @@ class FakeChecks implements CheckDevice {
   int asked = 0;
   int settingsOpened = 0;
 
+  /// What the reader has been told of, and each notification shown.
+  String? kept;
+  final notices = <({String title, List<String> lines, List<String> fics})>[];
+
+  /// What happens as the notification is to be shown (the phone ends the
+  /// check just then).
+  void Function()? beforeNotice;
+
   List<String>? _tapped;
   void Function()? _onTapped;
 
@@ -29,7 +37,28 @@ class FakeChecks implements CheckDevice {
   Future<void> keep({required bool mobile}) async => keptOverMobile = mobile;
 
   @override
-  Future<void> stop() async => keptOverMobile = null;
+  Future<void> stop() async {
+    keptOverMobile = null;
+    kept = null;
+  }
+
+  @override
+  Future<String?> told() async => kept;
+
+  @override
+  Future<void> remember(String told) async => kept = told;
+
+  @override
+  Future<void> tell({
+    required String title,
+    required List<String> lines,
+    required List<String> fics,
+    required String told,
+  }) async {
+    beforeNotice?.call();
+    notices.add((title: title, lines: lines, fics: fics));
+    kept = told;
+  }
 
   @override
   Future<bool> mayNotify() async => allowed;

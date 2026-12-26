@@ -45,16 +45,21 @@ class WebSiteView implements SiteView {
   SiteGuard? _guard;
   late final Future<void> _setUp;
 
-  /// What the site answered "429 Too Many Requests" for since the last
-  /// page finished: the page loading may be among them. (The phone says
+  /// What the site refused since the last page finished, and with which
+  /// number: "429 Too Many Requests", or that there is no such page
+  /// ("404", "410"). The page loading may be among them. (The phone says
   /// so of everything a page loads, and of the page itself sometimes
   /// before it says the page has started.)
-  final _refused = <Uri>{};
+  final _refused = <Uri, int>{};
 
   /// The page showing, where the site answered it so. (Known from one
   /// "finished" to the next: a page that only goes to another place in
   /// itself is told as finished again, and is then read as any page.)
   Uri? _tooOften;
+  Duration? _wait;
+
+  /// The same of a page that is not there.
+  Uri? _gone;
 
   /// What a page is known by, whichever way the phone tells of it
   /// ([told]): its address on its site, without a place in the page.
@@ -79,14 +84,18 @@ class WebSiteView implements SiteView {
         onPageFinished: (address) {
           final told = Uri.tryParse(address);
           final page = told == null ? null : _page(told);
-          _tooOften = _refused.contains(page) ? page : null;
+          final refused = _refused[page];
+          _tooOften = refused == 429 ? page : null;
+          _wait = refused == 429 ? _guard?.wait(address) : null;
+          _gone = refused == 404 || refused == 410 ? page : null;
           _refused.clear();
           unawaited(_loaded());
         },
         onHttpError: (refusal) {
           final asked = refusal.request?.uri;
-          if (asked != null && refusal.response?.statusCode == 429) {
-            _refused.add(_page(asked));
+          final number = refusal.response?.statusCode;
+          if (asked != null && const {404, 410, 429}.contains(number)) {
+            _refused[_page(asked)] = number!;
           }
         },
       ),
@@ -168,14 +177,25 @@ class WebSiteView implements SiteView {
     if (at == null) return null;
     // What the site answered the page with comes before anything the
     // page says of itself.
-    if (at.removeFragment() == _tooOften) return const TooOften();
+    if (at.removeFragment() == _tooOften) return TooOften(wait: _wait);
+    final gone = at.removeFragment() == _gone;
     final answer = await _ask(
       "typeof FicHoardPage==='undefined'?'':FicHoardPage.read(${_as(at)})",
     );
     // An answer is about the page that gave it: not about one gone to
     // while it was given.
     if (answer == null || await address() != at) return null;
-    return sitePageFrom(_standIns?.realIn(answer) ?? answer, address: at);
+    return switch (sitePageFrom(
+      _standIns?.realIn(answer) ?? answer,
+      address: at,
+    )) {
+      OtherPage(:final ofFic, :final forward) when gone => OtherPage(
+        ofFic: ofFic,
+        forward: forward,
+        gone: true,
+      ),
+      final page => page,
+    };
   }
 
   @override

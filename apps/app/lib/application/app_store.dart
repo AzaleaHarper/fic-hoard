@@ -57,6 +57,9 @@ enum StoreKey {
   /// `on` when that may be over mobile data too.
   checkOverMobile,
 
+  /// What the phone remembers from one such check to the next.
+  checkMemory,
+
   /// What came of the last such check.
   lastCheck,
 

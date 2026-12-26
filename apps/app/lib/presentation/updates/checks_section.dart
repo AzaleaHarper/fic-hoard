@@ -54,6 +54,8 @@ class ChecksSection extends StatelessWidget {
                     ),
             ),
           ),
+          if (last != null && last.unread > 0)
+            Quiet(words.checksUnread(last.unread)),
           if (!checks.mayNotify)
             Notice(
               children: [

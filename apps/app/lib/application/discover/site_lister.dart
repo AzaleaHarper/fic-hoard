@@ -112,7 +112,7 @@ class HiddenSiteLister implements SiteLister {
       // The site would not give the page, saying it is asked too often:
       // it is left alone a while, by whoever asks it out of sight.
       if (seen is TooOften) {
-        _pacer?.tooOften(site);
+        _pacer?.tooOften(site, wait: seen.wait);
         return seen;
       }
       // Not a list (yet): given a moment to go on to another page.

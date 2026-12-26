@@ -2065,6 +2065,8 @@
   "checksNone": "No check yet. Android chooses the moment, usually within a day.",
   "checksLast": "Last check: {date}, {time}. {read, plural, =0{No fic was read} =1{1 fic read} other{{read} fics read}}, {news, plural, =0{nothing new} other{{news} with news}}.",
   "@checksLast": {"placeholders": {"date": {"type": "String"}, "time": {"type": "String"}, "read": {"type": "int"}, "news": {"type": "int"}}},
+  "checksUnread": "{fics, plural, =1{1 fic} other{{fics} fics}} could not be read: the page is gone, or its site did not answer.",
+  "@checksUnread": {"placeholders": {"fics": {"type": "int"}}},
   "checksMuted": "Notifications are off for Fic Hoard on this phone. Your fics are still checked: what is new is on Home.",
   "checksMutedOpen": "Open notification settings",
   "checksAsks": "{site} asks something only you can answer, such as signing in or showing you are a person. {fics, plural, =1{1 fic} other{{fics} fics}} could not be checked.",

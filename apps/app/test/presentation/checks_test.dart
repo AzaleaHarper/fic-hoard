@@ -102,6 +102,7 @@ void main() {
         at: DateTime(2026, 6, 15, 7, 40),
         read: 12,
         news: 2,
+        unread: 1,
         asks: const {
           'ffn': (fics: 1, url: 'https://www.fanfiction.net/s/555/1/'),
         },
@@ -111,6 +112,10 @@ void main() {
     await expectShown(
       tester,
       'Last check: Jun 15, 2026, 7:40 AM. 12 fics read, 2 with news.',
+    );
+    await expectShown(
+      tester,
+      '1 fic could not be read: the page is gone, or its site did not answer.',
     );
     await expectShown(
       tester,

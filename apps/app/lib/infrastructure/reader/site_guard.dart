@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 
 /// On Android, the app's own Android code (`SiteGuard.kt`) stands between
@@ -9,6 +11,9 @@ import 'package:flutter/services.dart';
 ///   with it;
 /// * whether somewhere a page is going is somewhere the reader pressed a
 ///   link to go to, or somewhere the page is going by itself.
+///
+/// And for how long a site that would not give a page says to wait before
+/// it is asked again.
 class SiteGuard {
   new _(this._onDied);
 
@@ -21,6 +26,7 @@ class SiteGuard {
   final void Function() _onDied;
   String? _asked;
   bool _pressed = false;
+  (String, String)? _wait;
 
   /// Stands guard over the web view Android knows as [view]: [onDied] is
   /// called if the process of its page dies. Null where there is nothing
@@ -70,6 +76,31 @@ class SiteGuard {
             .._asked = url
             .._pressed = pressed;
         }
+      case 'wait':
+        final url = said['url'];
+        final after = said['after'];
+        if (url is String && after is String) guard._wait = (url, after);
+    }
+  }
+
+  /// How long the site said to wait when it refused the page at [url]
+  /// ("Retry-After": a number of seconds, or the moment itself). Null: it
+  /// did not say, or not so that it can be read. (Answered once.)
+  Duration? wait(String url, {DateTime Function() now = DateTime.now}) {
+    final said = _wait;
+    if (said == null || said.$1 != url) return null;
+    _wait = null;
+    final after = said.$2.trim();
+    if (RegExp(r'^\d{1,9}$').hasMatch(after)) {
+      return Duration(seconds: int.parse(after));
+    }
+    try {
+      final left = HttpDate.parse(after).difference(now());
+      return left.isNegative ? null : left;
+    } on HttpException {
+      return null;
+    } on FormatException {
+      return null;
     }
   }
 

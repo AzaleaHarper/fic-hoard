@@ -168,6 +168,22 @@ void main() {
       expect(pacer.leftAloneUntil('ao3'), until);
     });
 
+    test('that says how long to wait is left alone for that long, where it '
+        'is longer, and for a day at most', () async {
+      Duration alone(Duration wait) =>
+          pacer.tooOften('ao3', wait: wait).difference(clock);
+      expect(alone(const Duration(minutes: 1)), fiveMinutes);
+      expect(alone(const Duration(days: 30)), const Duration(days: 1));
+      expect(alone(const Duration(hours: 1)), const Duration(hours: 1));
+
+      clock = clock.subtract(const Duration(days: 9));
+      expect(
+        pacer.leftAloneUntil('ao3'),
+        clock.add(const Duration(hours: 1)),
+        reason: 'a clock set back makes it no longer',
+      );
+    });
+
     test('a clock set back does not make it longer than five '
         'minutes', () async {
       pacer.tooOften('ao3');

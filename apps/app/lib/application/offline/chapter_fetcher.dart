@@ -145,7 +145,8 @@ class HiddenChapterFetcher implements ChapterFetcher {
       // it is left alone a while, by whoever asks it out of sight.
       if (seen is TooOften) {
         return LeftAlone(
-          _pacer?.tooOften(site) ?? DateTime.now().add(SitePacer.leftAloneFor),
+          _pacer?.tooOften(site, wait: seen.wait) ??
+              DateTime.now().add(SitePacer.leftAloneFor),
         );
       }
       final chapter = await chapterOn(seen);

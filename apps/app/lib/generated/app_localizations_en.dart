@@ -3268,6 +3268,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String checksUnread(int fics) {
+    String _temp0 = intl.Intl.pluralLogic(
+      fics,
+      locale: localeName,
+      other: '$fics fics',
+      one: '1 fic',
+    );
+    return '$_temp0 could not be read: the page is gone, or its site did not answer.';
+  }
+
+  @override
   String get checksMuted =>
       'Notifications are off for Fic Hoard on this phone. Your fics are still checked: what is new is on Home.';
 

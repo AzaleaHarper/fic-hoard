@@ -4180,6 +4180,12 @@ abstract class AppLocalizations {
   /// **'Last check: {date}, {time}. {read, plural, =0{No fic was read} =1{1 fic read} other{{read} fics read}}, {news, plural, =0{nothing new} other{{news} with news}}.'**
   String checksLast(String date, String time, int read, int news);
 
+  /// No description provided for @checksUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'{fics, plural, =1{1 fic} other{{fics} fics}} could not be read: the page is gone, or its site did not answer.'**
+  String checksUnread(int fics);
+
   /// No description provided for @checksMuted.
   ///
   /// In en, this message translates to:

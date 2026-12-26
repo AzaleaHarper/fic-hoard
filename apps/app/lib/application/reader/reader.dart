@@ -570,7 +570,9 @@ class Reader extends ChangeNotifier implements SiteEvents {
       // this stopped). Anything else is where the site sent them instead:
       // to sign in again, or to wait.
       _over();
-      if (seen is TooOften) _pacer.tooOften(siteOf(awaited));
+      if (seen is TooOften) {
+        _pacer.tooOften(siteOf(awaited), wait: seen.wait);
+      }
       if (seen is! StoryPage && seen is! ListingPage) {
         _say(TurnHaltedLine(turning.soFar, tooOften: seen is TooOften));
         return;
