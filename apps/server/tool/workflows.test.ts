@@ -59,6 +59,24 @@ test('every workflow builds the app with the Flutter the app names (apps/app/mis
   assert.deepEqual(held.filter((one) => !one.endsWith(` ${named}`)), [], `not ${named}`);
 });
 
+test('every run a release needs is started by every push to main, whatever it changes', () => {
+  // The release gate asks for these runs on the very commit that is tagged. A workflow that leaves
+  // some pushes out (paths, paths-ignore) has no run on such a commit, and it cannot be released.
+  const needed = /^WORKFLOWS=\((.+)\)$/m.exec(readFileSync(new URL('../release-gate.sh', folder), 'utf8'))?.[1]?.split(' ') ?? [];
+  assert.ok(needed.length >= 2, `the gate needs ${needed.join(', ') || 'none'}`);
+  const workflows = readdirSync(folder)
+    .filter((name) => /\.ya?ml$/.test(name))
+    .map((name) => readFileSync(new URL(name, folder), 'utf8').split('\n').filter((line) => !/^\s*(#|$)/.test(line)));
+  const started = needed.map((name) => {
+    const lines = workflows.find((one) => one.includes(`name: ${name}`)) ?? [];
+    const push = lines.indexOf('  push:', lines.indexOf('on:'));
+    const after = lines.slice(push + 1);
+    return { name, push: push < 0 ? null : after.slice(0, after.findIndex((line) => !line.startsWith('    '))).map((line) => line.trim()) };
+  });
+  // (A branch CI is worked on in may be named beside main.)
+  assert.deepEqual(started.filter(({ push }) => push?.length !== 1 || !/^branches: \[(?:.+, )?main(?:, .+)?\]$/.test(push[0]!)), []);
+});
+
 test('no pipe a workflow or a script runs ends in a grep that stops at its first match', () => {
   // A workflow's shell has pipefail, and the scripts set it. A grep that stops at its first match
   // (-q, -l, -L, -m) cuts off what writes to it, which SIGPIPE ends: the pipe fails although the

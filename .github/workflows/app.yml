@@ -9,25 +9,9 @@ on:
     # 2026-12-02). While CI itself is worked on in a branch, that branch can be named here for
     # the time it takes.
     branches: [main]
-    paths:
-      - apps/app/**
-      - apps/server/**
-      # (The app before this one: the device job builds it, to see this one installed over it.)
-      - apps/android/**
-      - packages/**
-      # (The icons: the server serves them, and its image is built with them.)
-      - assets/**
-      - tests/web/**
-      - tests/script/**
-      - tests/env/**
-      # (What `npm run mutate` is made of: its tests run with the server's.)
-      - tests/mutation/**
-      - examples/**
-      - package.json
-      - package-lock.json
-      - Dockerfile
-      - .dockerignore
-      - .github/workflows/app.yml
+    # Whatever a push changes, and no list of paths here: a release needs this run on its very
+    # commit (.github/release-gate.sh), and the checks below read the changelog, the README, docs,
+    # the workflows and tests/managers too.
   # And once a month with nothing pushed (the 9th, 04:23 UTC), on main as it is. What a run
   # fetches is other people's: the actions named below, the images the server's image is built
   # on, Flutter, Gradle and what it fetches, the fonts, the emulators. Any of it can be withdrawn
