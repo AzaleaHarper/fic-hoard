@@ -183,5 +183,5 @@ void main() {
         platform == TargetPlatform.android ? isNotNull : isNull,
       );
     }
-  });
+  }, skip: kIsWeb ? 'the app is a page in a browser' : null);
 }
