@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.24.0
+
+Series, a way to a fic's kudos button, and an app that keeps still while you
+read down it. The server's database stays as it is. Update the server first:
+until then the app works, but of a next part you do not have it can only
+show the way to the series' page.
 
 - **Series.** A fic that is part of a series on Archive of Our Own says so
   on its card: "Part 2 of …" opens the series' page, where "Hoard all" works
