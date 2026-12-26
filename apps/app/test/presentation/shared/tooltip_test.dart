@@ -107,6 +107,36 @@ void main() {
         expect(second, findsNothing);
       });
 
+      // In a browser the keyboard was lost to someone who did this: what
+      // came back while still going had the whole page moved.
+      testWidgets('back on a button just left, its words have gone before '
+          'they come up again, and no two are ever up at once', (tester) async {
+        await show(tester);
+        await tab(tester);
+        final seen = <(int, int)>[];
+        Future<void> look(int frames) async {
+          for (var i = 0; i < frames; i++) {
+            await tester.pump(const Duration(milliseconds: 10));
+            seen.add((first.evaluate().length, second.evaluate().length));
+          }
+        }
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await look(4);
+        // (On its way out, and not gone yet.)
+        expect(seen.last, (1, 0));
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shift);
+        await look(30);
+
+        expect(seen, contains((0, 0)));
+        expect(seen, isNot(contains((1, 1))));
+        expect(seen.last, (1, 0));
+        await tester.pumpAndSettle();
+        expect(first, findsOneWidget);
+      });
+
       testWidgets('it stays up as long as the keyboard is on the button: '
           'there is no hurry to read it', (tester) async {
         await show(tester);

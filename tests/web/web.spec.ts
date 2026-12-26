@@ -876,6 +876,38 @@ for (const [at, title] of [
   });
 }
 
+// The words over a button come up for the keyboard, and go when it goes on. Brought back while they
+// were still going, they had the framework's engine move the whole screen in the page, and a browser
+// takes the keyboard off what is moved. Not every time: so, ten times. (On a phone: the places along
+// the top of a wide window have no words that come up.)
+test('gone on from a place in the bar and straight back to it, the keyboard is on it, and stays', async ({ page, hoard }, { project }) => {
+  test.skip(project.name !== 'phone', 'a phone has the bar');
+  await page.goto(hoard.origin);
+  await signIn(page);
+  await expect(page).toHaveTitle('Home · Fic Hoard');
+  const account = place(page, 'Account');
+  // (What comes up over it: the tab says its name another way.)
+  const words = page.getByText('Account', { exact: true });
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Fic Hoard', exact: true })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await page.evaluate(() => {
+    const seen = window as unknown as { lost: number };
+    seen.lost = 0;
+    document.addEventListener('focusout', (left) => { if (left.relatedTarget === null) seen.lost++; });
+  });
+  for (let round = 0; round < 10; round++) {
+    await expect(words, 'its words are up').toHaveCount(1);
+    await expect(account).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(account).toBeFocused();
+  }
+  await expect(words).toHaveCount(1);
+  await expect(account).toBeFocused();
+  expect(await page.evaluate(() => (window as unknown as { lost: number }).lost), 'times the keyboard was on nothing').toBe(0);
+});
+
 test('one of the reader\'s fandoms on Browse is a button to a screen reader, called by what pressing it does, and no tick box; pressed as a screen reader presses it, Browse is narrowed to that fandom', async ({ page, hoard }) => {
   await seed(hoard);
   await page.goto(`${hoard.origin}/discover/browse`);

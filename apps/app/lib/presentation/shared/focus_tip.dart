@@ -14,6 +14,14 @@ import 'package:material_ui/material_ui.dart';
 /// nothing comes up: while words are up Escape only takes them away, and
 /// there Escape is wanted for putting the menu or the question away.
 ///
+/// One at a time, and never one brought back while it is on its way out:
+/// what was up is gone before anything comes up. Changed over any sooner,
+/// the browser's page has the two in another order for a moment, and to
+/// put them in it the framework's engine now and then moves the whole
+/// screen instead of the words. A browser takes the keyboard from
+/// whatever is moved: someone who went back to the button they had just
+/// left was then on nothing.
+///
 /// One listener here, as the ring round what the keyboard is on is one,
 /// and not the tooltips' own `showOnFocus`. With that, every tooltip puts
 /// a stop of its own for the keyboard above what it is on, and Flutter
@@ -30,9 +38,11 @@ class FocusTip extends StatefulWidget {
 }
 
 class _FocusTipState extends State<FocusTip> {
-  /// The tooltip put up for the keyboard; null while none is.
+  /// The tooltip that is up for the keyboard, or comes up once the one
+  /// before it has gone; null while none does.
   TooltipState? _up;
   bool _looking = false;
+  bool _waiting = false;
 
   /// True from a key that walks until where it took the keyboard has been
   /// looked at.
@@ -100,8 +110,26 @@ class _FocusTipState extends State<FocusTip> {
         : on.context?.findAncestorStateOfType<TooltipState>();
     if (identical(tip, _up)) return;
     if (_up != null) Tooltip.dismissAllToolTips();
+    _up = tip;
+    if (!_waiting) _putUp();
+  }
+
+  // (Asked to go, a tooltip says so for as long as any of it is there.)
+  void _putUp() {
+    final tip = _up;
+    if (tip == null) return;
+    if (Tooltip.dismissAllToolTips()) {
+      _waiting = true;
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) {
+          _waiting = false;
+          if (mounted) _putUp();
+        })
+        ..ensureVisualUpdate();
+      return;
+    }
     // (False from a tooltip with nothing to say, or one told not to show.)
-    _up = tip != null && tip.ensureTooltipVisible() ? tip : null;
+    if (!tip.mounted || !tip.ensureTooltipVisible()) _up = null;
   }
 
   @override
