@@ -7,6 +7,18 @@
   the words of the fics you finished. It counts only what your server has
   written down since your account was made, says what that leaves out, and
   nobody else can see it. It needs the server of this release.
+- **New chapters, told by your phone.** In the Android app, Account has
+  "Check my fics for new chapters", off until you turn it on. Your phone
+  then looks at the page of each unfinished fic on Reading and To read
+  about once a day (once a week for one with nothing new in six months),
+  with the app closed, and tells you of all the news in one notification.
+  Press it, and those fics are first in your hoard. It uses Wi-Fi only,
+  unless you allow mobile data, and is not shown on a locked phone. The
+  privacy page says what your phone asks and what your server learns.
+- **Offline reading over mobile data.** "Keep my Reading shelf downloaded"
+  can now use mobile data too, if you allow it in Account.
+- **A site that says how long to wait** is left alone for that long, by
+  whatever in the app reads it out of sight. Until now it was five minutes.
 
 ## 0.24.0
 

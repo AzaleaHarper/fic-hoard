@@ -15,6 +15,7 @@ const _headings = [
   'What is kept',
   'What is never kept',
   'Who can see it',
+  'When your phone checks for new chapters',
   'What the people running this server can see and do',
   'Your controls',
 ];
@@ -74,6 +75,20 @@ void main() {
         'offline is kept on your phone alone, never sent here.',
       );
       await reveal(tester, find.textContaining('No adverts, no analytics'));
+    });
+
+    testWidgets('says what a phone that checks for new chapters asks, whom, '
+        'and what the server learns', (tester) async {
+      await open(tester);
+
+      for (final said in [
+        'each about once a day, or once a week after six months',
+        'The site sees what it sees when you open the fic',
+        'so you show as active on that day',
+        'passes through nobody else',
+      ]) {
+        await reveal(tester, find.textContaining(said));
+      }
     });
 
     testWidgets('says that a scrambled note of the address signed in from '

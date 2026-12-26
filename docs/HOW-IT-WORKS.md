@@ -308,7 +308,45 @@ When the catalogue learns a fic has more chapters, or has been completed,
 everyone with it on a shelf sees that under "New since you last looked".
 
 **The server does not visit fic sites by itself.** A fic nobody's client
-has looked at since it updated will not show the update yet.
+has looked at since it updated will not show the update yet. A phone can
+look, for its reader:
+
+### A phone checking its reader's fics
+
+In the Android app a reader can have the phone check their fics (Account,
+"Check my fics for new chapters"). It is off until they turn it on, and the
+choice is that phone's alone. Android then starts a check up to twice a day,
+at a moment it chooses, with nothing on the screen; while the app is open,
+the app makes the check itself, so that two of them never ask one site at
+once. A check
+
+1. asks the server for the hoard;
+2. reads the page of each fic that is due, out of sight, one at a time, at
+   least three seconds after the last page asked of its site. Due is an unfinished
+   fic on Reading or To read that neither the server nor this phone has
+   had news of for about a day; for one last updated over six months ago,
+   about a week;
+3. tells the server what each page says, as when a fic is opened;
+4. asks for the hoard again, and shows one notification with what is new
+   in it and this phone has not told yet, whoever found it. What Home has
+   shown counts as told.
+
+What is new is worked out from the server's hoard and what the phone has
+told, never from what one check read, so a check cut off half-way (the
+connection gone, Android taking the time back) loses no news and says none
+twice. It is made again later, and asks for no page it already has.
+
+A site that answers that it is asked too often is not asked for any other
+fic, by a check, for twelve hours, or for as long as it says, where that is
+longer (a day at most for the rest of the app). A question only the reader
+can answer (a sign-in, whether they are a person) is never worked round: the
+Account screen says which site asks, and opens it. A fic whose page is gone
+is counted there, and is no news.
+
+It uses Wi-Fi only, unless mobile data is allowed. The notification names
+six fics at most, and Android shows none of it on a locked phone. The phone
+keeps what it has told and when it asked for each page; that goes when the
+reader signs out.
 
 ## Suggestions
 
@@ -438,7 +476,7 @@ is in [TESTING.md](TESTING.md).
 
 ## Not built yet
 
-- The server checking sites for updates by itself, and notifications.
+- The server checking sites for updates by itself. (A phone can: see above.)
 - The browser script packaged as a browser extension.
 - Suggestions drawn from what other readers finished, and sharing between
   servers.

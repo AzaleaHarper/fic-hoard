@@ -2677,6 +2677,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'On a server with only a few readers, the catalogue can give you away. The fics you open with the app or the browser script, and those you add by link, go into it whether you hoard them or not, and Discover can show them to the others. With few readers, they may guess which were yours. Those fics stay in the catalogue after you delete your account. Browse also tells this server which characters and languages a FanFiction.Net fandom\'s page offers when it reads that page, so the others may guess which fandoms you browsed there.';
 
   @override
+  String get privacyChecks => 'When your phone checks for new chapters';
+
+  @override
+  String get privacyChecksAsks =>
+      'In the Android app you can have your phone check your fics. It is off until you turn it on, on each phone. The phone then asks each fic\'s own site for its page: the unfinished fics on Reading and To read, each about once a day, or once a week after six months with nothing new. The site sees what it sees when you open the fic in the app: your phone\'s network address and, if you signed in there in the app, that it is you.';
+
+  @override
+  String get privacyChecksServer =>
+      'At each check your phone asks this server for your hoard and tells it what each page says: title, tags, counts and dates, as when you open a fic. It counts as using your sign-in, so you show as active on that day.';
+
+  @override
+  String get privacyChecksPhone =>
+      'What you have been told of, and when each page was asked for, is kept on your phone alone and goes when you sign out. The notification is made on your phone, passes through nobody else\'s service, and is not shown while the phone is locked.';
+
+  @override
   String get privacyRunners =>
       'What the people running this server can see and do';
 

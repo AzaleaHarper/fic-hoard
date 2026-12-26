@@ -1025,6 +1025,10 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
       find.textContaining('On a server with only a few readers'),
     );
   },
+  'privacy, a phone that checks for new chapters': (tester) async {
+    await _account(tester, at: '/account/privacy');
+    await reveal(tester, find.textContaining('passes through nobody else'));
+  },
   'privacy, before signing in': (tester) async {
     await pumpApp(
       tester,
@@ -1325,6 +1329,8 @@ final screenSays = <String, String>{
       'it was made and when it was last used. A sign-in unused for 90 days '
       'is removed. For 30 days after you sign in, a scrambled note of the '
       'network address you signed in from.',
+  'privacy, a phone that checks for new chapters':
+      'When your phone checks for new chapters',
   'privacy, before signing in': 'Go back to sign in',
   'a hoard that could not be fetched':
       'Your hoard could not be fetched. The server did not answer. '

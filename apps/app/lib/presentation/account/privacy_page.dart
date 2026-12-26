@@ -171,6 +171,16 @@ class PrivacyText extends StatelessWidget {
             ],
           ),
           Section(
+            title: words.privacyChecks,
+            children: [
+              Text(words.privacyChecksAsks),
+              const SizedBox(height: 8),
+              Text(words.privacyChecksServer),
+              const SizedBox(height: 8),
+              Text(words.privacyChecksPhone),
+            ],
+          ),
+          Section(
             title: words.privacyRunners,
             children: [
               Text(words.privacyRunnersText),

@@ -35,7 +35,8 @@ What there is today:
   reader view: the chapter alone, in colours and type you choose. Leave a
   chapter part-way and it opens there the next time, on any of your
   devices. "Share" from a browser adds a fic. Download a fic to read it
-  with no connection, or save it as an EPUB for another reader.
+  with no connection, or save it as an EPUB for another reader. If you turn
+  it on, your phone looks for new chapters by itself and notifies you.
 
 Not built yet: the server checking sites for updates by itself, and the
 browser extension. See
