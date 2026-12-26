@@ -829,7 +829,8 @@ for (const [at, title] of [
     await page.goto(`${hoard.origin}${at}`);
     await expect(page).toHaveTitle(title);
     // What the browser says the keyboard is on: its name ('' for something with none), whether
-    // that is somewhere else than when last asked, and whether it is where the round started.
+    // that is somewhere else than when last asked, whether Tab stops there at all, and whether it
+    // is where the round started.
     const on = (first: boolean) =>
       page.evaluate((first) => {
         const marked = window as unknown as { startedOn?: Element | null; lastOn?: Element | null };
@@ -838,12 +839,20 @@ for (const [at, title] of [
         const moved = first || el !== marked.lastOn;
         marked.lastOn = el;
         const name = el === null || el === document.body ? '' : (el.getAttribute('aria-label') ?? el.textContent ?? '').trim();
-        return { name, moved, round: !first && el === marked.startedOn, startIsThere: document.contains(marked.startedOn ?? null) };
+        const stop = el instanceof HTMLElement && el.tabIndex >= 0;
+        return { name, moved, stop, round: !first && el === marked.startedOn, startIsThere: document.contains(marked.startedOn ?? null) };
       }, first);
 
-    // The round starts on the app's name, which is on every screen and stays.
+    // The round starts on the app's name, which is on every screen and stays. (On its link: as a
+    // screen opens, the framework's engine puts the keyboard on the heading round that link, which
+    // says the same and which Tab never comes back to.)
     await page.keyboard.press('Tab');
-    await expect.poll(async () => (await on(true)).name, 'the first stop').toContain('Fic Hoard');
+    await expect
+      .poll(async () => {
+        const { name, stop } = await on(true);
+        return stop ? name : '';
+      }, 'the first stop')
+      .toContain('Fic Hoard');
     for (const key of ['Tab', 'Shift+Tab']) {
       const stops: string[] = [];
       for (;;) {
