@@ -80,6 +80,8 @@ export async function startSites(fixtures: string, pages: Pages): Promise<Sites>
     res.writeHead(502, { 'content-type': 'text/plain; charset=utf-8' }).end('Tests do not go to the internet.');
   });
   proxy.on('connect', (req, client) => {
+    // (Also of a name refused below: a browser that drops that connection must not end the run.)
+    client.on('error', () => client.destroy());
     const [name = '', port] = (req.url ?? '').split(':');
     if (port !== '443' || !names.includes(name)) {
       refused.push(req.url ?? '');
