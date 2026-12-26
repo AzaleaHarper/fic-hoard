@@ -17,6 +17,23 @@ set -uo pipefail
 # pipefail, a grep that stops at its first match cuts off what writes to it, a screen's dump
 # included, and the pipe fails although the grep found what it looked for.)
 cd "$(dirname "$0")/.." || exit 1
+# A machine that runs an emulator sometimes loses it for a moment. What adb was asked in that
+# moment never reached the device, and adb says so: the device is waited for, and it is asked again.
+adb() {
+  local said status attempt
+  said="$(mktemp)"
+  for attempt in 1 2 3; do
+    command adb "$@" 2> "$said"
+    status=$?
+    [ "$status" -ne 0 ] && [ "$attempt" -lt 3 ] || break
+    grep -E 'device offline|no devices/emulators found|device .* not found' "$said" > /dev/null || break
+    echo "(The device was gone for a moment: adb is asked again.)" >&2
+    timeout 60 adb wait-for-device || break
+  done
+  cat "$said" >&2
+  rm -f "$said"
+  return "$status"
+}
 OUT="${1:-build/device-test}"
 mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
@@ -393,20 +410,26 @@ notified() { adb shell dumpsys notification --noredact > "$OUT/checks-notificati
 says_notice() { grep -F "$1" "$OUT/checks-notifications.txt" > /dev/null; }
 # How the checks so far have ended, as the app's Android code logs it, one line each.
 ends() { adb logcat -d -s FicHoardChecks:I 2>/dev/null | tr -d '\r' | grep -F 'a check ended: ' | sed 's/.*a check ended: //'; }
-# Has the phone make the check now (as it would by itself, some time in a day), and waits for how
-# it ended, in END: `check_now <times one has ended before>`.
-check_now() {
-  local ran _
-  ran="$(adb shell cmd jobscheduler run -f "$APP" 1 2>&1 | tr -d '\r')"
-  # (What Android's own command says when it has set the work going; anything else is its refusal.)
-  case "$ran" in *'Running job'*) ;; *) echo "The phone would not run the check: $ran"; return 1 ;; esac
-  for _ in $(seq 1 240); do
+# Waits until one more has ended than had before, and says how in END: `check_ended <before> <seconds>`.
+check_ended() {
+  local _
+  for _ in $(seq 1 "$2"); do
     if [ "$(ends | wc -l)" -gt "$1" ]; then
       END="$(ends | tail -n 1)"
       return 0
     fi
     sleep 1
   done
+  return 1
+}
+# Has the phone make the check now (as it would by itself, some time in a day), and waits for its end.
+check_now() {
+  local ran before
+  before="$(ends | wc -l)"
+  ran="$(adb shell cmd jobscheduler run -f "$APP" 1 2>&1 | tr -d '\r')"
+  # (What Android's own command says when it has set the work going; anything else is its refusal.)
+  case "$ran" in *'Running job'*) ;; *) echo "The phone would not run the check: $ran"; return 1 ;; esac
+  check_ended "$before" 240 && return 0
   echo "The check did not end."
   return 1
 }
@@ -441,6 +464,9 @@ adb shell dumpsys jobscheduler > "$OUT/checks-jobs-before.txt" 2>&1 || true
 if grep -F "$APP/.Checks" "$OUT/checks-jobs-before.txt" > /dev/null; then problem before "the phone was asked to make checks before the reader turned them on"; fi
 press_to 'Account' 60 'Sign out' || failed checks "Account did not open"
 scroll_to 'Check my fics for new chapters' || failed checks "Account has no switch for the checks"
+# (On Wi-Fi the phone makes the first check the moment it is asked for them, with the app still
+# open. Without, it has to wait: the first is then made below, with the app closed.)
+adb shell svc wifi disable
 press 'Check my fics for new chapters' || failed checks "the switch for the checks could not be pressed"
 if [ "$SDK" -ge 33 ]; then
   on_screen 60 'permission_allow_button' || failed checks "the phone did not ask whether the app may notify"
@@ -486,7 +512,13 @@ done
 [ -n "$ENDED" ] || failed checks "the phone did not end the app while it was out of sight"
 
 # The check: the new chapter is read off the fic's page, the server is told, and so is the reader.
-check_now 0 || failed checks "no check was made with the app closed"
+# The phone has Wi-Fi again, and makes it by itself.
+[ "$(ends | wc -l)" -eq 0 ] || problem waits "a check was made without Wi-Fi, which the reader did not allow"
+adb shell svc wifi enable
+if ! check_ended 0 120; then
+  problem itself "on Wi-Fi again, the phone did not make the check by itself"
+  check_now || failed checks "no check was made with the app closed"
+fi
 [ "$END" = done ] || problem ended "with the app closed, the check ended as '$END'"
 if in_front; then problem front "the check brought the app to the front"; fi
 [ "$(posted)" = 3 ] || problem server "the server did not learn of the new chapter: $(posted)"
@@ -522,7 +554,7 @@ if notified; then problem pressed-gone "the notification is still there after it
 # the one told before.
 WAS="$(adb shell pidof "$APP" | tr -d '\r')"
 somebody_saw 4 2024-04-05 || failed checks "the server could not be told of another chapter"
-if check_now 1; then
+if check_now; then
   [ "$END" = done ] || problem open-ended "with the app open, the check ended as '$END'"
   [ "$(adb shell pidof "$APP" | tr -d '\r')" = "$WAS" ] || problem open-process "with the app open, the check was not made by it"
   if notified; then
