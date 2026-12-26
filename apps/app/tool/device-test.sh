@@ -445,6 +445,20 @@ locked() {
   return 1
 }
 
+# Whether the phone's Wi-Fi is so (`wifi enabled`: and joined), waiting a while for it: `wifi <enabled|disabled> <seconds>`.
+wifi() {
+  local _
+  for _ in $(seq 1 "$2"); do
+    if adb shell dumpsys wifi 2>/dev/null | grep -F "Wi-Fi is $1" > /dev/null; then
+      [ "$1" = enabled ] || return 0
+      # (Only the networks there are now: what the phone has written down of earlier ones stands elsewhere on a line.)
+      if adb shell dumpsys connectivity 2>/dev/null | grep -E '^ *NetworkAgentInfo' | grep -F 'WIFI' | grep -F 'VALIDATED' > /dev/null; then return 0; fi
+    fi
+    sleep 1
+  done
+  return 1
+}
+
 start_env checks --api-only --behind
 left_by_the_app_before
 if ! flutter build apk --debug "${DEFINES[@]}" --dart-define=SCREEN_DESCRIBED=true > "$OUT/checks-build.log" 2>&1; then
@@ -465,15 +479,24 @@ if grep -F "$APP/.Checks" "$OUT/checks-jobs-before.txt" > /dev/null; then proble
 press_to 'Account' 60 'Sign out' || failed checks "Account did not open"
 scroll_to 'Check my fics for new chapters' || failed checks "Account has no switch for the checks"
 # (On Wi-Fi the phone makes the first check the moment it is asked for them, with the app still
-# open. Without, it has to wait: the first is then made below, with the app closed.)
-adb shell svc wifi disable
+# open. Without, it has to wait: the first is then made below, with the app closed. Android 8 does
+# not let a test turn Wi-Fi off: there the first is made at once, and finds nothing, as nothing is
+# known yet and its web view is too old to read a page with.)
+adb shell svc wifi disable > /dev/null 2>&1 || true
+OFFLINE=
+if wifi disabled 20; then OFFLINE=yes; elif [ "$SDK" -ge 29 ]; then failed checks "the phone's Wi-Fi could not be turned off"; fi
 press 'Check my fics for new chapters' || failed checks "the switch for the checks could not be pressed"
 if [ "$SDK" -ge 33 ]; then
   on_screen 60 'permission_allow_button' || failed checks "the phone did not ask whether the app may notify"
   adb exec-out screencap -p > "$OUT/checks-1-asked.png" || true
   press 'permission_allow_button' || failed checks "the phone's question could not be answered"
 fi
-scroll_to 'No check yet' || problem turned-on "turned on, Account does not say that there has been no check yet"
+if [ -n "$OFFLINE" ]; then
+  scroll_to 'No check yet' || problem turned-on "turned on, Account does not say that there has been no check yet"
+else
+  check_ended 0 60 || problem at-once "turned on with Wi-Fi there, the phone made no check"
+  scroll_to 'Last check: ' || problem turned-on "a check made with Account open is not told of there"
+fi
 adb exec-out screencap -p > "$OUT/checks-2-turned-on.png" || true
 if printf '%s' "$NOW" | grep -F 'Open notification settings' > /dev/null; then problem allowed "allowed to notify, the app says that it is not"; fi
 adb shell dumpsys jobscheduler > "$OUT/checks-jobs.txt" 2>&1 || true
@@ -512,13 +535,26 @@ done
 [ -n "$ENDED" ] || failed checks "the phone did not end the app while it was out of sight"
 
 # The check: the new chapter is read off the fic's page, the server is told, and so is the reader.
-# The phone has Wi-Fi again, and makes it by itself.
-[ "$(ends | wc -l)" -eq 0 ] || problem waits "a check was made without Wi-Fi, which the reader did not allow"
-adb shell svc wifi enable
-if ! check_ended 0 120; then
-  problem itself "on Wi-Fi again, the phone did not make the check by itself"
-  check_now || failed checks "no check was made with the app closed"
+# The phone has Wi-Fi again, and makes it by itself. (An emulator does not always join its Wi-Fi
+# again, asked to or not. Then, and on Android 8, the phone is told to make the check.)
+MADE=
+if [ -n "$OFFLINE" ]; then
+  [ "$(ends | wc -l)" -eq 0 ] || problem waits "a check was made without Wi-Fi, which the reader did not allow"
+  adb shell svc wifi enable
+  sleep 5
+  adb shell cmd wifi connect-network AndroidWifi open > /dev/null 2>&1 || true
+  if wifi enabled 90; then
+    if check_ended 0 120; then
+      MADE=yes
+      echo "(On Wi-Fi again, the phone made the check by itself.)"
+    else
+      problem itself "on Wi-Fi again, the phone did not make the check by itself"
+    fi
+  else
+    echo "(The phone did not join its Wi-Fi again: that it then checks by itself is not seen here.)"
+  fi
 fi
+[ -n "$MADE" ] || check_now || failed checks "no check was made with the app closed"
 [ "$END" = done ] || problem ended "with the app closed, the check ended as '$END'"
 if in_front; then problem front "the check brought the app to the front"; fi
 [ "$(posted)" = 3 ] || problem server "the server did not learn of the new chapter: $(posted)"
