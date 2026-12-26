@@ -1,7 +1,7 @@
 name: fic_hoard
 description: "Fic Hoard: keep track of the fanfiction you read."
 publish_to: 'none'
-version: 0.24.0+2400
+version: 0.25.0+2500
 
 environment:
   sdk: ^3.14.0

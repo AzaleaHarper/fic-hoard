@@ -1,12 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.25.0
+
+Your phone can look for new chapters by itself, and your reading is there in
+numbers. The checks for new chapters are off until you turn them on. The
+server's database stays as it is. Update the server first: "Your reading, in
+numbers" needs the server of this release.
 
 - **Your reading, in numbers.** On Account, "See your reading in numbers":
   fics finished and chapters read, by month, fandom, pairing and tag, and
   the words of the fics you finished. It counts only what your server has
   written down since your account was made, says what that leaves out, and
-  nobody else can see it. It needs the server of this release.
+  nobody else can see it.
 - **New chapters, told by your phone.** In the Android app, Account has
   "Check my fics for new chapters", off until you turn it on. Your phone
   then looks at the page of each unfinished fic on Reading and To read
@@ -15,6 +20,9 @@
   Press it, and those fics are first in your hoard. It uses Wi-Fi only,
   unless you allow mobile data, and is not shown on a locked phone. The
   privacy page says what your phone asks and what your server learns.
+  For this the app asks two more things of Android: to show notifications
+  (from Android 13 on, your phone asks you when you turn the checks on), and
+  to go on checking after the phone was restarted.
 - **Offline reading over mobile data.** "Keep my Reading shelf downloaded"
   can now use mobile data too, if you allow it in Account.
 - **A site that says how long to wait** is left alone for that long, by
