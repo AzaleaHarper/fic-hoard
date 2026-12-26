@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.23.0
+
+Nine small things in how the app looks and answers, the empty lines a writer
+left in the reader view, and an Android app less than half the size to
+download. The server's database stays as it is.
 
 - **Discover: "Hoard it" has one place.** On every card it is under what the
   card says of the fic, the first of its buttons; it no longer stands beside
