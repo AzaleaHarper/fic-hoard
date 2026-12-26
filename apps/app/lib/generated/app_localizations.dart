@@ -4201,8 +4201,26 @@ abstract class AppLocalizations {
   /// No description provided for @checksLast.
   ///
   /// In en, this message translates to:
-  /// **'Last check: {date}, {time}. {read, plural, =0{No fic was read} =1{1 fic read} other{{read} fics read}}, {news, plural, =0{nothing new} other{{news} with news}}.'**
+  /// **'Last check: {date}, {time}. {read, plural, =0{No fic was read} =1{1 fic read} other{{read} fics read}}{news, plural, =0{, nothing new} =1{; 1 fic has news} other{; {news} fics have news}}.'**
   String checksLast(String date, String time, int read, int news);
+
+  /// No description provided for @checksLastNothingDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Last check: {date}, {time}. Nothing had to be read{news, plural, =0{, nothing new} =1{; 1 fic has news} other{; {news} fics have news}}.'**
+  String checksLastNothingDue(String date, String time, int news);
+
+  /// No description provided for @checksOldWebView.
+  ///
+  /// In en, this message translates to:
+  /// **'Fic Hoard cannot read your fics\' pages on this phone as it is. It reads a fic site\'s pages with a part of Android called Android System WebView, and this phone has version {has} of it. Version {needs} or newer is needed. Update it, and the next check reads them.'**
+  String checksOldWebView(int has, int needs);
+
+  /// No description provided for @checksOldChrome.
+  ///
+  /// In en, this message translates to:
+  /// **'Fic Hoard cannot read your fics\' pages on this phone as it is. On this phone it reads a fic site\'s pages with Chrome, and this phone has version {has} of it. Version {needs} or newer is needed. Update Chrome, and the next check reads them.'**
+  String checksOldChrome(int has, int needs);
 
   /// No description provided for @checksUnread.
   ///

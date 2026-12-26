@@ -3276,10 +3276,33 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp1 = intl.Intl.pluralLogic(
       news,
       locale: localeName,
-      other: '$news with news',
-      zero: 'nothing new',
+      other: '; $news fics have news',
+      one: '; 1 fic has news',
+      zero: ', nothing new',
     );
-    return 'Last check: $date, $time. $_temp0, $_temp1.';
+    return 'Last check: $date, $time. $_temp0$_temp1.';
+  }
+
+  @override
+  String checksLastNothingDue(String date, String time, int news) {
+    String _temp0 = intl.Intl.pluralLogic(
+      news,
+      locale: localeName,
+      other: '; $news fics have news',
+      one: '; 1 fic has news',
+      zero: ', nothing new',
+    );
+    return 'Last check: $date, $time. Nothing had to be read$_temp0.';
+  }
+
+  @override
+  String checksOldWebView(int has, int needs) {
+    return 'Fic Hoard cannot read your fics\' pages on this phone as it is. It reads a fic site\'s pages with a part of Android called Android System WebView, and this phone has version $has of it. Version $needs or newer is needed. Update it, and the next check reads them.';
+  }
+
+  @override
+  String checksOldChrome(int has, int needs) {
+    return 'Fic Hoard cannot read your fics\' pages on this phone as it is. On this phone it reads a fic site\'s pages with Chrome, and this phone has version $has of it. Version $needs or newer is needed. Update Chrome, and the next check reads them.';
   }
 
   @override

@@ -118,7 +118,11 @@ class FicCheck {
     var read = 0;
     var more = false;
     final silent = <String, int>{};
-    for (final e in dueNow(before, asked: memory.askedAt, now: _now())) {
+    final due = dueNow(before, asked: memory.askedAt, now: _now());
+    // (Where no page can be read on this phone, none is asked for: they are
+    // still due when it can.)
+    final oldWebView = due.isEmpty ? null : await _reader.tooOld();
+    for (final e in oldWebView == null ? due : const <Entry>[]) {
       if (_cut) return CheckEnd.cut;
       final site = e.work.site;
       if (memory.leftAlone(site, _now()) ||
@@ -209,6 +213,10 @@ class FicCheck {
         news: news.length,
         asks: _asks(after, memory),
         unread: _with(after, memory, Asked.nothing).length,
+        nothingDue: due.isEmpty,
+        oldWebView: oldWebView == null
+            ? null
+            : (package: oldWebView.package, version: oldWebView.version),
       ).toJson(),
     );
     return more ? CheckEnd.more : CheckEnd.done;

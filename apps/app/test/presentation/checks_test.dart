@@ -111,7 +111,7 @@ void main() {
     await open(tester, '/account');
     await expectShown(
       tester,
-      'Last check: Jun 15, 2026, 7:40 AM. 12 fics read, 2 with news.',
+      'Last check: Jun 15, 2026, 7:40 AM. 12 fics read; 2 fics have news.',
     );
     await expectShown(
       tester,
@@ -124,6 +124,86 @@ void main() {
     );
     await press(tester, 'Answer on FanFiction.Net');
     expect(phone.site.shown.value?.host, 'www.fanfiction.net');
+  });
+
+  testWidgets('what came of the last check, whatever it read and whoever '
+      'found the news', (tester) async {
+    await store.write(StoreKey.checkFics, 'on');
+    checks.allowed = true;
+    await open(tester, '/account');
+    await reveal(tester, find.text(_mobile));
+    final at = DateTime(2026, 6, 15, 7, 40);
+    const asks = {'ffn': (fics: 1, url: 'https://www.fanfiction.net/s/555/1/')};
+    for (final (last, said) in [
+      for (final (news, told) in [
+        (0, ', nothing new.'),
+        (1, '; 1 fic has news.'),
+        (2, '; 2 fics have news.'),
+      ]) ...[
+        (
+          CheckRecord(at: at, read: 0, news: news, nothingDue: true),
+          'Nothing had to be read$told',
+        ),
+        (CheckRecord(at: at, read: 0, news: news), 'No fic was read$told'),
+        (CheckRecord(at: at, read: 1, news: news), '1 fic read$told'),
+        (CheckRecord(at: at, read: 3, news: news), '3 fics read$told'),
+      ],
+      // Not where the lines below it tell of fics that were not read.
+      (
+        CheckRecord(at: at, read: 0, news: 0, unread: 1, nothingDue: true),
+        'No fic was read, nothing new.',
+      ),
+      (
+        CheckRecord(at: at, read: 0, news: 0, asks: asks, nothingDue: true),
+        'No fic was read, nothing new.',
+      ),
+    ]) {
+      await store.write(StoreKey.lastCheck, last.toJson());
+      checks.checked();
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Last check: Jun 15, 2026, 7:40 AM. $said'),
+        findsOneWidget,
+        reason: said,
+      );
+    }
+  });
+
+  testWidgets('what shows a page here too old to read any: said, with what to '
+      'update by its own name, and not that pages are gone', (tester) async {
+    await store.write(StoreKey.checkFics, 'on');
+    checks.allowed = true;
+    Future<void> came(String package) => store.write(
+      StoreKey.lastCheck,
+      CheckRecord(
+        at: DateTime(2026, 6, 15, 7, 40),
+        read: 0,
+        news: 0,
+        unread: 2,
+        oldWebView: (package: package, version: 69),
+      ).toJson(),
+    );
+    await came('com.google.android.webview');
+    await open(tester, '/account');
+    await expectShown(
+      tester,
+      "Fic Hoard cannot read your fics' pages on this phone as it is. It "
+      "reads a fic site's pages with a part of Android called Android System "
+      'WebView, and this phone has version 69 of it. Version 105 or newer is '
+      'needed. Update it, and the next check reads them.',
+    );
+    expect(find.textContaining('the page is gone'), findsNothing);
+
+    await came('com.android.chrome');
+    checks.checked();
+    await tester.pumpAndSettle();
+    await expectShown(
+      tester,
+      "Fic Hoard cannot read your fics' pages on this phone as it is. On "
+      "this phone it reads a fic site's pages with Chrome, and this phone has "
+      'version 69 of it. Version 105 or newer is needed. Update Chrome, and '
+      'the next check reads them.',
+    );
   });
 
   testWidgets('signed out, the phone checks no more, and the choice is gone', (

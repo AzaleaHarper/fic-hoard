@@ -37,6 +37,7 @@ Future<FakeChecks> showChecks(
   bool on = true,
   bool allowed = true,
   bool asks = true,
+  OldWebView? oldWebView,
 }) async {
   final hoard = FakeHoard();
   final store = await stockedPhone(hoard);
@@ -50,9 +51,10 @@ Future<FakeChecks> showChecks(
       StoreKey.lastCheck,
       CheckRecord(
         at: DateTime(2026, 6, 15, 7, 40),
-        read: 12,
+        read: oldWebView == null ? 12 : 0,
         news: 2,
         unread: asks ? 1 : 0,
+        oldWebView: oldWebView,
         asks: {
           if (asks)
             'ffn': (fics: 3, url: 'https://www.fanfiction.net/s/555/1/'),
@@ -672,6 +674,14 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
     await showChecks(tester, allowed: false, asks: false);
     await reveal(tester, find.text('Open notification settings'));
   },
+  'account, checks where the web view is too old': (tester) async {
+    await showChecks(
+      tester,
+      asks: false,
+      oldWebView: const (package: 'part', version: 69),
+    );
+    await reveal(tester, find.textContaining('or newer is needed'));
+  },
   'the hoard, opened from a notification of new chapters': (tester) async {
     final checks = await showChecks(tester, location: '/');
     checks.tap(['ffn:555', 'ao3:1234567']);
@@ -1225,9 +1235,11 @@ final screenSays = <String, String>{
       'told to the server when you sign in again.',
   'account on a phone that keeps downloads': 'Keep my Reading shelf downloaded',
   'account, checking fics for new chapters':
-      'Last check: Jun 15, 2026, 7:40 AM. 12 fics read, 2 with news.',
+      'Last check: Jun 15, 2026, 7:40 AM. 12 fics read; 2 fics have news.',
   'account, checks not turned on': 'Check my fics for new chapters',
   'account, checks where notifications are off': 'Open notification settings',
+  'account, checks where the web view is too old':
+      'Last check: Jun 15, 2026, 7:40 AM. No fic was read; 2 fics have news.',
   'the hoard, opened from a notification of new chapters': 'New in 2 fics',
   'hoarding a fic':
       'Any page of the fic on Archive of Our Own, FanFiction.Net, '

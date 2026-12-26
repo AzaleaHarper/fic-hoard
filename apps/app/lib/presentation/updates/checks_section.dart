@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:fic_hoard/application/updates/update_checks.dart';
+import 'package:fic_hoard/domain/reader/web_view_part.dart';
+import 'package:fic_hoard/domain/updates/check_record.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
@@ -20,7 +22,6 @@ class ChecksSection extends StatelessWidget {
     final words = AppLocalizations.of(context);
     final checks = context.watch<UpdateChecks>();
     final last = checks.last;
-    final at = last?.at.toLocal();
     return Section(
       title: words.checksTitle,
       children: [
@@ -44,17 +45,17 @@ class ChecksSection extends StatelessWidget {
           const SizedBox(height: 8),
           SaidAsItChanges(
             child: Quiet(
-              last == null
-                  ? words.checksNone
-                  : words.checksLast(
-                      longDate(context, last.at.toIso8601String()),
-                      TimeOfDay.fromDateTime(at!).format(context),
-                      last.read,
-                      last.news,
-                    ),
+              last == null ? words.checksNone : _came(context, words, last),
             ),
           ),
-          if (last != null && last.unread > 0)
+          if (last?.oldWebView case (:final package, :final version))
+            // Named as the phone's store names it, as the reader does.
+            Quiet(
+              WebViewPart(package: package, version: version).isChrome
+                  ? words.checksOldChrome(version, WebViewPart.oldest)
+                  : words.checksOldWebView(version, WebViewPart.oldest),
+            )
+          else if (last != null && last.unread > 0)
             Quiet(words.checksUnread(last.unread)),
           if (!checks.mayNotify)
             Notice(
@@ -83,5 +84,20 @@ class ChecksSection extends StatelessWidget {
         ],
       ],
     );
+  }
+
+  /// What came of the last check, in a sentence. That nothing had to be read
+  /// is said only where no fic is left unread for another reason, which
+  /// stands below it.
+  static String _came(
+    BuildContext context,
+    AppLocalizations words,
+    CheckRecord last,
+  ) {
+    final date = longDate(context, last.at.toIso8601String());
+    final time = TimeOfDay.fromDateTime(last.at.toLocal()).format(context);
+    return last.nothingDue && last.unread == 0 && last.asks.isEmpty
+        ? words.checksLastNothingDue(date, time, last.news)
+        : words.checksLast(date, time, last.read, last.news);
   }
 }

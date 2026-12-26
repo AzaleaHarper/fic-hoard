@@ -11,6 +11,10 @@ typedef SiteAsks = ({
   String url,
 });
 
+/// What shows a page on a phone, too old to read any with: what the phone's
+/// store knows it by, and its version.
+typedef OldWebView = ({String package, int version});
+
 /// What came of the last check of the reader's fics for new chapters.
 /// Kept on the device.
 class CheckRecord {
@@ -20,6 +24,8 @@ class CheckRecord {
     required this.news,
     this.asks = const {},
     this.unread = 0,
+    this.nothingDue = false,
+    this.oldWebView,
   });
 
   /// Reads what [toJson] wrote. Null for anything unreadable: then no
@@ -33,6 +39,14 @@ class CheckRecord {
         read: json['read'] as int,
         news: json['news'] as int,
         unread: json['unread'] as int? ?? 0,
+        nothingDue: json['nothingDue'] as bool? ?? false,
+        oldWebView: switch (json['oldWebView']) {
+          {'package': final String package, 'version': final int version} => (
+            package: package,
+            version: version,
+          ),
+          _ => null,
+        },
         asks: {
           for (final MapEntry(key: site, :value)
               in (json['asks'] as Map<String, dynamic>).entries)
@@ -52,12 +66,20 @@ class CheckRecord {
   /// How many fics' pages were read.
   final int read;
 
-  /// How many of those had something new.
+  /// How many fics had something new, whoever found it: this check, or
+  /// somebody else the server heard it from.
   final int news;
 
   /// How many fics' pages could not be read: they are gone, or the site
   /// did not answer.
   final int unread;
+
+  /// True where no fic's page was due to be read.
+  final bool nothingDue;
+
+  /// What shows a page on this phone, where it is too old for any fic's
+  /// page to be read with, and some were due.
+  final OldWebView? oldWebView;
 
   /// The sites that ask the reader something, by name.
   final Map<String, SiteAsks> asks;
@@ -67,6 +89,9 @@ class CheckRecord {
     'read': read,
     'news': news,
     'unread': unread,
+    'nothingDue': nothingDue,
+    if (oldWebView case final part?)
+      'oldWebView': {'package': part.package, 'version': part.version},
     'asks': {
       for (final MapEntry(key: site, value: asks) in asks.entries)
         site: {'fics': asks.fics, 'url': asks.url},

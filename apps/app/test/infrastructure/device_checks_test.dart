@@ -4,6 +4,7 @@
 import 'package:fic_hoard/application/updates/fic_check.dart';
 import 'package:fic_hoard/application/updates/fic_reader.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
+import 'package:fic_hoard/domain/reader/web_view_part.dart';
 import 'package:fic_hoard/domain/work/work.dart';
 import 'package:fic_hoard/infrastructure/device_checks.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
@@ -18,6 +19,9 @@ import '../helpers/fics.dart';
 
 class _Reader implements FicReader {
   void Function() meanwhile = () {};
+
+  @override
+  Future<WebViewPart?> tooOld() async => null;
 
   @override
   Future<SitePage?> read(WorkId fic, {required bool Function() still}) async {

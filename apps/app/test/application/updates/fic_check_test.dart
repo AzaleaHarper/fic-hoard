@@ -10,6 +10,7 @@ import 'package:fic_hoard/domain/discover/catalogue_repository.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/hoard/hoard_repository.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
+import 'package:fic_hoard/domain/reader/web_view_part.dart';
 import 'package:fic_hoard/domain/updates/check_record.dart';
 import 'package:fic_hoard/domain/work/work.dart';
 import 'package:fic_hoard/generated/app_localizations_en.dart';
@@ -45,6 +46,10 @@ class _Sites implements FicReader {
   /// What each fic's page is. None: the site does not answer.
   final pages = <WorkId, SitePage>{};
   final asked = <WorkId>[];
+  WebViewPart? old;
+
+  @override
+  Future<WebViewPart?> tooOld() async => old;
 
   /// What happens while a page is on its way.
   void Function(WorkId fic)? meanwhile;
@@ -275,8 +280,44 @@ void main() {
     await device.check();
     days(1);
     await api.observe([_wip('2', chapters: 6)]);
+    sites.asked.clear();
     await device.check();
     expect(device.lines, ['Fic 2: 1 new chapter']);
+    expect((await device.last())!.nothingDue, isFalse);
+  });
+
+  test('nothing due, and news somebody else found: both are kept of the '
+      'check', () async {
+    await device.check();
+    await api.observe([_wip('2', chapters: 6)]);
+    sites.asked.clear();
+    await device.check();
+    expect(sites.asked, isEmpty);
+    final last = (await device.last())!;
+    expect((last.nothingDue, last.read, last.news), (true, 0, 1));
+
+    // (Nor is anything said then of a phone that could read none.)
+    sites.old = const WebViewPart(package: 'part', version: 69);
+    await device.check();
+    expect((await device.last())!.oldWebView, isNull);
+  });
+
+  test('a phone that can read no page asks for none, says with what, and '
+      'reads them once it can', () async {
+    sites.old = const WebViewPart(package: 'part', version: 69);
+    await device.check();
+    await api.observe([_wip('2', chapters: 6)]);
+    expect(await device.check(), CheckEnd.done);
+    expect(sites.asked, isEmpty);
+    expect(device.lines, ['Fic 2: 1 new chapter']);
+    final last = (await device.last())!;
+    expect(last.oldWebView, (package: 'part', version: 69));
+    expect((last.nothingDue, last.read, last.unread), (false, 0, 0));
+
+    sites.old = null;
+    await device.check();
+    expect(sites.asked.map((id) => id.siteWorkId), ['1', '3']);
+    expect((await device.last())!.oldWebView, isNull);
   });
 
   group('cut off', () {

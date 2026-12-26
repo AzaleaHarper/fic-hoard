@@ -110,15 +110,21 @@ void main() {
     expect(site.asked, isEmpty);
   });
 
-  test('what shows a page here is too old to read one: none is asked '
-      'for', () async {
+  test('what shows a page here is said where it is too old to read one, '
+      'and only there', () async {
+    expect(await reader.tooOld(), isNull);
+    WebViewPart? part;
     reader = HiddenFicReader(
       () => site,
       pacer: pacer,
-      webView: () async => const WebViewPart(package: 'part', version: 60),
+      webView: () async => part,
     );
-    expect(await read(), isNull);
-    expect(site.asked, isEmpty);
+    part = const WebViewPart(package: 'part', version: 104);
+    expect(await reader.tooOld(), same(part));
+    part = const WebViewPart(package: 'part', version: 105);
+    expect(await reader.tooOld(), isNull);
+    part = null;
+    expect(await reader.tooOld(), isNull);
   });
 
   test('a site this app does not know is not asked', () async {

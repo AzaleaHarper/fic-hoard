@@ -8,6 +8,10 @@ import 'package:fic_hoard/domain/work/work.dart';
 
 /// Reads a fic's page on its site for what the site says of the fic now.
 abstract interface class FicReader {
+  /// What shows a site's page on this device, where it is too old to read
+  /// any page with. Null: pages can be read.
+  Future<WebViewPart?> tooOld();
+
   /// The page of [fic]: a [StoryPage] of that fic; an [OtherPage], where
   /// its site asks something first or has no such fic; or [TooOften].
   /// Null: no answer came. [still] false: it is not wanted any more, and is
@@ -31,8 +35,7 @@ class HiddenFicReader implements FicReader {
   final SitePacer _pacer;
 
   /// What shows a site's page on this device, where it is a part with a
-  /// version of its own (Android's): one too old to read a page with is
-  /// asked for none.
+  /// version of its own (Android's).
   final Future<WebViewPart?> Function()? _webView;
 
   /// How long a page has to be read.
@@ -49,10 +52,15 @@ class HiddenFicReader implements FicReader {
   final _windows = <String, HiddenWindow>{};
 
   @override
+  Future<WebViewPart?> tooOld() async {
+    final part = await _webView?.call();
+    return part != null && part.tooOld ? part : null;
+  }
+
+  @override
   Future<SitePage?> read(WorkId fic, {required bool Function() still}) async {
     // (A site this app does not know has no address here.)
     if (storySite(fic.site) == null) return null;
-    if ((await _webView?.call())?.tooOld ?? false) return null;
     final address = ficAddress(fic);
     if (!await _pacer.turn(fic.site, rest, still: still)) {
       return _pacer.leftAloneUntil(fic.site) == null ? null : const TooOften();

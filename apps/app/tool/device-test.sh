@@ -496,6 +496,9 @@ if [ -n "$OFFLINE" ]; then
 else
   check_ended 0 60 || problem at-once "turned on with Wi-Fi there, the phone made no check"
   scroll_to 'Last check: ' || problem turned-on "a check made with Account open is not told of there"
+  if [ "$WEB_VIEW" -gt 0 ] && [ "$WEB_VIEW" -lt 105 ]; then
+    scroll_to 'or newer is needed' || problem old-web-view "Account does not say that this phone's web view is too old to read fics with"
+  fi
 fi
 adb exec-out screencap -p > "$OUT/checks-2-turned-on.png" || true
 if printf '%s' "$NOW" | grep -F 'Open notification settings' > /dev/null; then problem allowed "allowed to notify, the app says that it is not"; fi
