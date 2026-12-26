@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="brand">#2A1F45</color>
+    <!-- The green of what is chosen in the app: behind the mark of its notification. -->
+    <color name="chosen">#237A52</color>
     <color name="ic_launcher_background">#2A1F45</color>
     <!-- The window while the app starts, and behind the app while it runs: the app's own dark
          purple, top to bottom, as the app has always opened. The bars at the top and bottom of

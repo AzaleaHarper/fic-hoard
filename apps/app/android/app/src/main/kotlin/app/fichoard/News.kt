@@ -67,7 +67,7 @@ object News {
         lines.forEach { style.addLine(it) }
         return Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notice)
-            .setColor(context.getColor(R.color.brand))
+            .setColor(context.getColor(R.color.chosen))
             .setContentTitle(title)
             .setContentText(lines.joinToString(", "))
             .setStyle(style)

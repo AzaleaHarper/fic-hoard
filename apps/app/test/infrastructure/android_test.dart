@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:fic_hoard/domain/reader/story_site.dart';
+import 'package:fic_hoard/presentation/shared/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -311,6 +312,34 @@ void main() {
     expect(
       kotlin('News'),
       contains('.setVisibility(Notification.VISIBILITY_SECRET)'),
+    );
+  });
+
+  test("the notification has the Hoard tab's mark, on the green of what is "
+      'chosen', () {
+    String main(String file) =>
+        File('android/app/src/main/$file').readAsStringSync();
+    final green = HoardColors.light.chosen
+        .toARGB32()
+        .toRadixString(16)
+        .substring(2)
+        .toUpperCase();
+    expect(
+      main('res/values/styles.xml'),
+      contains('<color name="chosen">#$green</color>'),
+    );
+    final notice = main('kotlin/app/fichoard/News.kt');
+    expect(notice, contains('.setSmallIcon(R.drawable.ic_notice)'));
+    expect(notice, contains('.setColor(context.getColor(R.color.chosen))'));
+    // (Icons.local_library, as Material draws it.)
+    expect(
+      main('res/drawable/ic_notice.xml'),
+      contains(
+        'android:pathData="M12,11.55C9.64,9.35 6.48,8 3,8v11c3.48,0 '
+        '6.64,1.35 9,3.55 2.36,-2.19 5.52,-3.55 9,-3.55V8c-3.48,0 -6.64,1.35 '
+        '-9,3.55zM12,8c1.66,0 3,-1.34 3,-3s-1.34,-3 -3,-3 -3,1.34 '
+        '-3,3 1.34,3 3,3z"',
+      ),
     );
   });
 }
