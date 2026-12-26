@@ -53,6 +53,49 @@ function found(db: Db, userId: number, w: WorkRow): Found {
   };
 }
 
+// --- the next part of a series ------------------------------------------------------
+
+/** A series' own number, from its address on Archive of Our Own (the one site with series). */
+const seriesId = (url: unknown): string | null => (typeof url === 'string' ? (/^[^?#]*\/series\/(\d{1,12})(?=$|[/?#])/.exec(url)?.[1] ?? null) : null);
+
+export interface NextPart {
+  /** The series' number on Archive of Our Own. */
+  series: string;
+  position: number;
+  work: Found;
+}
+
+/**
+ * The parts that come next in the series the reader has finished a part of (the 100 finished last),
+ * of those the catalogue holds and the reader does not. What it does not hold is not listed: the
+ * catalogue knows a series only from the pages of its parts.
+ */
+export function nextParts(db: Db, userId: number): NextPart[] {
+  // (Compared as numbers and names here, not in the query: a series' address is as its page wrote it.)
+  const parts = (json: string | null) => (JSON.parse(json ?? '[]') as { url?: string; position?: number }[])
+    .flatMap((s) => { const id = seriesId(s.url); return id && s.position ? [{ id, position: s.position }] : []; });
+  const finished = db
+    .prepare(`SELECT json_extract(w.meta, '$.series') AS series FROM library l JOIN works w ON w.id = l.work_id
+      WHERE l.user_id = ? AND l.status = 'finished' AND w.site = 'ao3' AND json_array_length(w.meta, '$.series') > 0
+      ORDER BY l.finished_at DESC LIMIT 100`)
+    .all(userId) as unknown as { series: string }[];
+  const wanted = new Set(finished.flatMap((f) => parts(f.series).map((p) => `${p.id} ${p.position + 1}`)));
+  if (wanted.size === 0) return [];
+  const others = db
+    .prepare(`SELECT w.id, json_extract(w.meta, '$.series') AS series FROM works w
+      WHERE w.site = 'ao3' AND w.observed_at IS NOT NULL AND w.title <> '' AND json_array_length(w.meta, '$.series') > 0
+        AND NOT EXISTS (SELECT 1 FROM library l WHERE l.user_id = ? AND l.work_id = w.id)
+      ORDER BY w.observed_at, w.id`)
+    .all(userId) as unknown as { id: number; series: string }[];
+  // Two fics said to be the same part (a series put in another order since one was seen): the one seen last.
+  const next = new Map<string, { series: string; position: number; id: number }>();
+  for (const w of others) {
+    for (const p of parts(w.series)) if (wanted.has(`${p.id} ${p.position}`)) next.set(`${p.id} ${p.position}`, { series: p.id, position: p.position, id: w.id });
+  }
+  const row = db.prepare('SELECT * FROM works WHERE id = ?');
+  return [...next.values()].map((n) => ({ series: n.series, position: n.position, work: found(db, userId, row.get(n.id) as unknown as WorkRow) }));
+}
+
 // --- signals and exclusions ---------------------------------------------------------
 
 export function setSignal(db: Db, userId: number, ref: WorkRef, change: { signal?: Signal | null; aspects?: Aspect[]; hidden?: boolean }, now: string): Found {

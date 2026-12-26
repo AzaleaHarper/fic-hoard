@@ -360,6 +360,58 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
     final hoard = FakeHoard();
     await pumpApp(tester, hoard: hoard, store: await stockedPhone(hoard));
   },
+  'home, the next part of a series, not hoarded': (tester) async {
+    final hoard = FakeHoard();
+    final phone = await seriesPhone(
+      hoard,
+      finished: [lampOne],
+      seen: [lampTwo],
+    );
+    await pumpApp(tester, hoard: hoard, store: phone);
+    await reveal(tester, find.text("Don't offer this one"));
+  },
+  'home, the next part of a series, on To read': (tester) async {
+    final hoard = FakeHoard();
+    final phone = await seriesPhone(
+      hoard,
+      finished: [lampOne],
+      kept: [lampTwo],
+    );
+    await pumpApp(tester, hoard: hoard, store: phone);
+    await reveal(tester, find.text("Don't offer this one"));
+  },
+  'home, next parts of series nobody has seen': (tester) async {
+    final hoard = FakeHoard();
+    final phone = await seriesPhone(hoard, finished: [kettleYears]);
+    await pumpApp(tester, hoard: hoard, store: phone);
+    await reveal(tester, find.text("Don't offer these"));
+  },
+  'home, a next part nobody has seen': (tester) async {
+    final hoard = FakeHoard();
+    final phone = await seriesPhone(hoard, finished: [lampOne]);
+    await pumpApp(tester, hoard: hoard, store: phone);
+    await reveal(tester, find.text("Don't offer this one"));
+  },
+  'the hoard, the parts of a series': (tester) async {
+    final hoard = FakeHoard();
+    final phone = await seriesPhone(
+      hoard,
+      finished: [lampOne],
+      kept: [lampThree, lampTwo],
+    );
+    await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+  },
+  'the hoard, a fic of two series, its More open': (tester) async {
+    final hoard = FakeHoard();
+    final phone = await seriesPhone(
+      hoard,
+      finished: [kettleYears, lampOne],
+      kept: [lampTwo],
+    );
+    await pumpApp(tester, hoard: hoard, store: phone, location: '/hoard');
+    await openMore(tester, kettleYears['title'] as String);
+    await reveal(tester, find.text('Part 104 of Winter Exchange 2025'));
+  },
   'home, further down': (tester) async {
     final hoard = FakeHoard();
     await pumpApp(tester, hoard: hoard, store: await stockedPhone(hoard));
@@ -1044,6 +1096,14 @@ final screenSays = <String, String>{
   // (What comes up beside the app's name, with the keyboard on it.)
   'the hoard, the keyboard on the app’s name': 'Go to Home',
   'home with a hoard': 'In progress · updated 2 weeks ago',
+  'home, the next part of a series, not hoarded':
+      'The Lamplighter’s Apprentice',
+  'home, the next part of a series, on To read': 'The Lamplighter’s Apprentice',
+  'home, next parts of series nobody has seen':
+      'Part 105 of Winter Exchange 2025',
+  'home, a next part nobody has seen': 'Open the series',
+  'the hoard, the parts of a series': 'Part 1 of The Baker Street Lamps',
+  'the hoard, a fic of two series, its More open': 'Series:',
   'home, further down': 'Just finished: want more like it?',
   'home, part-way down, news of a fic from somewhere else': 'News of 1 fic:',
   'home in a low window': 'New since you last looked',

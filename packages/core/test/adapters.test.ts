@@ -110,6 +110,17 @@ test('ao3: listing page', () => {
   assert.equal(b!.updatedAt, '2023-12-31');
 });
 
+// (A series' page is one more list of fics, in a list that is itself called "series".)
+test('ao3: the page of a series: its fics, each with its place in that series and no more', () => {
+  const page = doc('ao3-listing.html');
+  page.querySelector('ol.work.index')!.setAttribute('class', 'series work index group');
+  page.querySelector('ol.work.index')!.outerHTML = page.querySelector('ol.work.index')!.outerHTML.replace(/^<ol/, '<ul').replace(/<\/ol>$/, '</ul>');
+  assert.ok(page.querySelector('ul.series.work > li.blurb'), 'the page is as a series has it');
+  const works = ao3.parseListing(page, 'https://archiveofourown.org/series/42');
+  assert.deepEqual(works.map((w) => [w.siteWorkId, w.series]), ao3.parseListing(doc('ao3-listing.html'), 'https://archiveofourown.org/tags/x/works').map((w) => [w.siteWorkId, w.series]));
+  assert.deepEqual(works[0]!.series, [{ name: 'Listed Series', url: 'https://archiveofourown.org/series/42', position: 3 }]);
+});
+
 test('ffn: info line variants', () => {
   assert.deepEqual(parseInfoLine('Rated: Fiction K - English - Chapters: 2 - Words: 10 - Status: Complete - id: 1'), {
     rating: 'K', language: 'English', genres: [], characters: [], relationships: [], chapters: 2, words: 10, complete: true,

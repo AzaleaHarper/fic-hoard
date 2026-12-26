@@ -1,12 +1,17 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
+import 'package:fic_hoard/domain/discover/catalogue.dart';
+import 'package:fic_hoard/domain/discover/catalogue_repository.dart';
+import 'package:fic_hoard/domain/discover/next_part.dart';
 import 'package:fic_hoard/domain/discover/steering_repository.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/hoard/hoard_repository.dart';
 import 'package:fic_hoard/domain/hoard/hoard_view.dart';
 import 'package:fic_hoard/domain/hoard/importing.dart';
+import 'package:fic_hoard/domain/work/series.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/domain/work/work.dart';
 import 'package:flutter/foundation.dart';
@@ -24,6 +29,7 @@ class Hoard extends ChangeNotifier {
     required this._fics,
     required this._steering,
     required this._store,
+    this._catalogue,
     this._now = DateTime.now,
     this._onSignedOut,
     this._onChanged,
@@ -32,6 +38,10 @@ class Hoard extends ChangeNotifier {
   final HoardRepository _fics;
   final SteeringRepository _steering;
   final AppStore _store;
+
+  /// Where the next part of a series is looked for when it is not in the
+  /// hoard. Null: nowhere.
+  final CatalogueRepository? _catalogue;
   final DateTime Function() _now;
 
   /// Told when the server says the sign-in is no longer good.
@@ -78,6 +88,7 @@ class Hoard extends ChangeNotifier {
   String _query = '';
 
   Set<String> _asked = {};
+  Set<String> _passed = {};
   bool _acting = false;
 
   /// Fetches the hoard, and what the device kept about how to show it.
@@ -88,6 +99,7 @@ class Hoard extends ChangeNotifier {
     try {
       _view = HoardView.fromJson(await _store.read(StoreKey.hoardView));
       _asked = _readAsked(await _store.read(StoreKey.asked));
+      _passed = _readAsked(await _store.read(StoreKey.seriesPassed));
       _entries = await _guarded(_fics.library);
       _problem = null;
       _settle();
@@ -98,6 +110,7 @@ class Hoard extends ChangeNotifier {
       _loading = false;
       _changed();
     }
+    await _lookForNext(again: true);
   }
 
   /// Fetches the hoard again without a word: what is shown stays until the
@@ -105,6 +118,14 @@ class Hoard extends ChangeNotifier {
   /// when the reader comes back to the app, having read somewhere else.
   /// True when what came back was not what was held.
   Future<bool> refresh() async {
+    final changed = await _refresh();
+    // (Even when the hoard is as it was: the reader may have been on a
+    // series' page, and the catalogue has its next part since.)
+    if (_entries != null && !_disposed) await _lookForNext(again: true);
+    return changed;
+  }
+
+  Future<bool> _refresh() async {
     final held = _entries;
     if (held == null || _loading || _acting || _refreshing) return false;
     _refreshing = true;
@@ -163,6 +184,8 @@ class Hoard extends ChangeNotifier {
     _settle();
     _settleHome();
     _changed();
+    // (A part finished somewhere else counts as finished here from now.)
+    unawaited(_lookForNext());
   }
 
   /// The same of Home, whose lists its screen shows one under the other.
@@ -200,15 +223,22 @@ class Hoard extends ChangeNotifier {
     final held = before.keys.toSet();
     final keepStill = partWayDown && shown.isNotEmpty;
     final homeStill = partWayDownHome && held.isNotEmpty;
+    final offered = homeStill ? _offeredNext : const <String>{};
     _entries = all;
     if (homeStill) {
+      final heldHome = _asHomeHas;
+      // (What Home would offer with nothing held back.)
+      _asHomeHas = const {};
+      final toOffer = _offeredNext;
       final asHomeHas = <String, Entry?>{};
       for (final e in all) {
         if (acted.contains(e.key)) continue;
-        final has = _asHomeHas.containsKey(e.key)
-            ? _asHomeHas[e.key]
+        final has = heldHome.containsKey(e.key)
+            ? heldHome[e.key]
             : before[e.key];
-        if (_onHome(has) != _onHome(e)) asHomeHas[e.key] = has;
+        if (_onHome(has, offered) != _onHome(e, toOffer)) {
+          asHomeHas[e.key] = has;
+        }
       }
       _asHomeHas = asHomeHas;
       _homeUnsettled = true;
@@ -261,17 +291,19 @@ class Hoard extends ChangeNotifier {
   /// moment to ask "more like this?". Asked once.
   List<Entry> get justFinished => _some(_isJustFinished);
 
-  bool _isJustFinished(Entry e) {
+  bool _isJustFinished(Entry e) =>
+      _finishedLately(e) && e.signal == null && !_asked.contains(e.key);
+
+  bool _finishedLately(Entry e) {
     final finished = DateTime.tryParse(e.finishedAt ?? '');
     return e.status == Shelf.finished &&
-        e.signal == null &&
         finished != null &&
-        now.difference(finished).inDays <= 30 &&
-        !_asked.contains(e.key);
+        now.difference(finished).inDays <= 30;
   }
 
-  // Which of Home's lists [e] is in: 0 for none of them.
-  int _onHome(Entry? e) => e == null
+  // Which of Home's lists [e] is in: 0 for none of them. [next] are the
+  // fics offered as the next part of a series.
+  int _onHome(Entry? e, Set<String> next) => e == null
       ? 0
       : hasNews(e)
       ? 1
@@ -279,7 +311,120 @@ class Hoard extends ChangeNotifier {
       ? 2
       : _isJustFinished(e)
       ? 3
+      : next.contains(e.key)
+      ? 4
       : 0;
+
+  // The fics of the hoard Home offers as the next part of a series.
+  Set<String> get _offeredNext => {
+    for (final next in nextParts) ?next.hoarded?.key,
+  };
+
+  /// What comes next in each series the reader finished a part of within
+  /// the last month. Not a part they have begun, read, dropped or set
+  /// waiting, are not interested in, or chose not to be offered; nor one
+  /// that [news] lists already.
+  List<NextPart> get nextParts {
+    final offered = <String>{};
+    return [
+      for (final step in _steps)
+        if (_offer(step) case final next?)
+          // (A fic that is next in two series is offered once.)
+          if (offered.add(next.hoarded?.key ?? next.found?.key ?? next.key))
+            next,
+    ];
+  }
+
+  /// [step] as it is offered; null when it is not.
+  NextPart? _offer(NextPart step) {
+    if (step.hoarded case final next?) {
+      return next.status == Shelf.toRead && !hasNews(next) ? step : null;
+    }
+    // Until the catalogue has been asked, nothing is said of a part that is
+    // not in the hoard: that nobody has seen it would be taken back a
+    // moment later.
+    final all = _found;
+    if (all == null) return null;
+    final found = all[(step.part.id, step.position)];
+    if (found == null) return step;
+    return found.hidden
+        ? null
+        : NextPart(
+            after: step.after,
+            part: step.part,
+            position: step.position,
+            found: found,
+          );
+  }
+
+  /// The step after each part finished lately, with the next part where
+  /// the hoard has it.
+  List<NextPart> get _steps => [
+    for (final e in _some(_finishedLately))
+      for (final part in e.work.details.series)
+        if (part.position case final position?
+            when !_passed.contains('${e.key} ${part.id}'))
+          NextPart(
+            after: e,
+            part: part,
+            position: position + 1,
+            hoarded: _homeHas
+                .where(
+                  (other) => other.work.details.series.any(
+                    (its) => its.id == part.id && its.position == position + 1,
+                  ),
+                )
+                .firstOrNull,
+          ),
+  ];
+
+  // The next parts the catalogue holds that the hoard does not, by series
+  // and part. Null until it has been asked.
+  Map<(String, int), Found>? _found;
+  Set<(String, int)> _lookedFor = const {};
+  int _looks = 0;
+
+  /// Asks the catalogue for the next parts that are not in the hoard, when
+  /// there are any: anew with [again], otherwise only when they are not
+  /// the ones asked about last. A server that does not answer (or is from
+  /// before it could say) changes nothing.
+  Future<void> _lookForNext({bool again = false}) async {
+    final catalogue = _catalogue;
+    if (catalogue == null || _disposed) return;
+    final wanted = {
+      for (final step in _steps)
+        if (step.hoarded == null) (step.part.id, step.position),
+    };
+    if (wanted.isEmpty || !again && setEquals(wanted, _lookedFor)) return;
+    _lookedFor = wanted;
+    final look = ++_looks;
+    Map<(String, int), Found> found;
+    try {
+      final parts = await _guarded(catalogue.nextParts);
+      found = {
+        // (While Home keeps still, a part hoarded somewhere else meanwhile
+        // stays on it as it was.)
+        if (_homeUnsettled) ...?_found,
+        for (final part in parts) (part.series, part.position): part.work,
+      };
+    } on ApiFailure {
+      found = _found ?? const {};
+    }
+    if (look != _looks || _found != null && mapEquals(found, _found)) return;
+    _found = found;
+    _changed();
+  }
+
+  /// Stops offering the parts now in [nextParts].
+  Future<void> passSeries() async {
+    _passed = {..._passed, ...nextParts.map((next) => next.key)};
+    _changed();
+    await _keep(StoreKey.seriesPassed, _passed);
+  }
+
+  /// Hoards [next], a next part the hoard does not have, on To read.
+  Future<bool> hoardNext(Found next) =>
+      _act(() async => _put(await _fics.hoard(next.id)));
 
   /// The fics the hoard screen shows: all that match, but those that have
   /// arrived and wait to be asked for ([arrived]).
@@ -326,14 +471,15 @@ class Hoard extends ChangeNotifier {
   /// Every site the hoard has fics from.
   List<String> get sites => {...?_entries?.map((e) => e.work.site)}.toList();
 
-  // Those of the fics Home has that pass [test].
-  List<Entry> _some(bool Function(Entry) test) => _inPlace(
-    [
-      for (final e in _entries ?? const <Entry>[])
-        ?_asHomeHas.containsKey(e.key) ? _asHomeHas[e.key] : e,
-    ].where(test).toList()..sort(byRecent),
-    _recentPlaces,
-  );
+  // The fics as Home has them: without what waits to be shown there.
+  List<Entry> get _homeHas => [
+    for (final e in _entries ?? const <Entry>[])
+      ?_asHomeHas.containsKey(e.key) ? _asHomeHas[e.key] : e,
+  ];
+
+  // Those of them that pass [test].
+  List<Entry> _some(bool Function(Entry) test) =>
+      _inPlace(_homeHas.where(test).toList()..sort(byRecent), _recentPlaces);
 
   // Where each fic stood when the screens were last put in order: in the
   // hoard's order, and most recently read first. A fic the reader acts on
@@ -393,10 +539,14 @@ class Hoard extends ChangeNotifier {
   Future<void> stopAsking() async {
     _asked = {..._asked, ...justFinished.map((e) => e.key)};
     _changed();
+    await _keep(StoreKey.asked, _asked);
+  }
+
+  Future<void> _keep(StoreKey key, Set<String> said) {
     // The newest 500: a list that only grows is not kept for ever.
-    final kept = _asked.toList();
-    await _store.write(
-      StoreKey.asked,
+    final kept = said.toList();
+    return _store.write(
+      key,
       jsonEncode(kept.sublist(kept.length > 500 ? kept.length - 500 : 0)),
     );
   }
@@ -540,6 +690,7 @@ class Hoard extends ChangeNotifier {
     _put(entry);
     _onChanged?.call();
     _changed();
+    unawaited(_lookForNext());
   }
 
   /// What was said about the fic called [key] has been taken back
@@ -564,6 +715,9 @@ class Hoard extends ChangeNotifier {
     } finally {
       _acting = false;
       _changed();
+      // (A part finished just now has a next one to look for. What was
+      // done is done: it does not wait for that.)
+      if (!_disposed) unawaited(_lookForNext());
     }
   }
 

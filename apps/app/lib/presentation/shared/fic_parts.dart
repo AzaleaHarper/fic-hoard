@@ -1,3 +1,4 @@
+import 'package:fic_hoard/domain/work/series.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/in_its_language.dart';
@@ -163,6 +164,70 @@ class StateLine extends StatelessWidget {
               excludeFromSemantics: true,
               child: line,
             ),
+    );
+  }
+}
+
+/// A fic's place in a series, in words: "Part 2 of Lanterns".
+String seriesSaid(AppLocalizations words, SeriesPart part) =>
+    switch (part.position) {
+      final at? => words.seriesPart(at, part.name),
+      null => words.seriesIn(part.name),
+    };
+
+/// A fic's place in a series, which opens the series' page on its site: the
+/// list of all its parts.
+class SeriesLink extends StatelessWidget {
+  const new(this.part, {this.brief = false, super.key});
+
+  final SeriesPart part;
+
+  /// Whether a long name is cut where the line ends: on a card, which has
+  /// the whole of it under its More.
+  final bool brief;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = AppLocalizations.of(context);
+    final muted = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(color: HoardColors.of(context).muted);
+    final said = seriesSaid(words, part);
+    return OutsideLink(
+      seriesAddress(part.id),
+      builder: (context, open) => Semantics(
+        container: true,
+        link: true,
+        hint: words.seriesOpenOnSite,
+        child: Tooltip(
+          message: words.seriesOpenOnSite,
+          excludeFromSemantics: true,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(6),
+            onTap: open,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                widthFactor: 1,
+                heightFactor: 1,
+                // (As the line of its state, which it stands beside where
+                // there is room.)
+                child: Padding(
+                  padding: EdgeInsets.only(top: brief ? 4 : 0),
+                  child: Text(
+                    said,
+                    maxLines: brief ? 1 : null,
+                    overflow: brief ? TextOverflow.ellipsis : null,
+                    style: muted?.copyWith(
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

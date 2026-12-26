@@ -122,6 +122,36 @@
   "homeNothingElse": "Nothing else in progress: what you are reading is above, with its new chapters.",
   "homeCaughtUp": "You are caught up on everything you are reading.",
   "homePickToRead": "Pick something from To read",
+  "homeSeriesTitle": "Next in the series",
+  "homeSeriesAfter": "You finished {title}. Next:",
+  "@homeSeriesAfter": {"placeholders": {"title": {"type": "String"}}},
+  "homeSeriesLook": "If it has been posted, it is on the series' page.",
+  "homeSeriesOpen": "Open the series",
+  "homeSeriesStop": "{count, plural, =1{Don't offer this one} other{Don't offer these}}",
+  "@homeSeriesStop": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "seriesPart": "Part {position} of {name}",
+  "@seriesPart": {
+    "placeholders": {
+      "position": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesIn": "Part of {name}",
+  "@seriesIn": {"placeholders": {"name": {"type": "String"}}},
+  "seriesOpenOnSite": "Open the series on its site",
+  "factSeries": "Series",
   "homeFinishedTitle": "Just finished: want more like it?",
   "homeFinishedText": "More or less like this shapes what Discover suggests, and only you can see it.",
   "homeStopAsking": "{count, plural, =1{Don't ask about this one} other{Don't ask about these}}",

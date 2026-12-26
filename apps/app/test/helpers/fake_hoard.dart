@@ -13,6 +13,7 @@ import 'package:fic_hoard/domain/hoard/import_work.dart';
 import 'package:fic_hoard/domain/reader/site_names_repository.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/work/names.dart';
+import 'package:fic_hoard/domain/work/series.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/domain/work/work.dart';
 
@@ -1676,6 +1677,34 @@ class _FakeApi implements HoardApi {
           ],
         );
       });
+
+  @override
+  Future<List<FoundPart>> nextParts() => _answer(() {
+    final wanted = {
+      for (final MapEntry(:key, value: held) in _hoard.entries)
+        if (held.status == Shelf.finished && key.startsWith('ao3:'))
+          for (final part in Details(_at._catalogue[key]?.meta ?? {}).series)
+            if (part.position case final position?) (part.id, position + 1),
+    };
+    final seen = [
+      for (final MapEntry(:key, value: known) in _at._catalogue.entries)
+        if (key.startsWith('ao3:') &&
+            known.observedAt != null &&
+            !_hoard.containsKey(key))
+          (key, known.observedAt!),
+    ]..sort((a, b) => a.$2.compareTo(b.$2));
+    final next = <(String, int), String>{
+      for (final (key, _) in seen)
+        for (final part in Details(_at._catalogue[key]!.meta).series)
+          if (part.position case final position?
+              when wanted.contains((part.id, position)))
+            (part.id, position): key,
+    };
+    return [
+      for (final MapEntry(key: (id, position), value: key) in next.entries)
+        (series: id, position: position, work: _found(key)),
+    ];
+  });
 
   /// A search by plain words (each somewhere in the title, a tag or the
   /// summary; a leading "-" means without), by the filters the form

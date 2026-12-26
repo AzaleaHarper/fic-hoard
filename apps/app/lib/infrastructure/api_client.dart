@@ -565,6 +565,20 @@ class ApiClient implements HoardApi {
   );
 
   @override
+  Future<List<FoundPart>> nextParts() => _shaped(() async {
+    final answer = await _object('GET', '/discover/next-parts');
+    return [
+      for (final part
+          in (answer['parts'] as List<dynamic>).cast<Map<String, dynamic>>())
+        (
+          series: part['series'] as String,
+          position: part['position'] as int,
+          work: Found.fromJson(part['work'] as Map<String, dynamic>),
+        ),
+    ];
+  });
+
+  @override
   Future<SearchPage> search(
     BrowseQuery query, {
     int limit = 20,

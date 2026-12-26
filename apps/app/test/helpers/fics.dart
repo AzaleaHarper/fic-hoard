@@ -22,6 +22,7 @@ Map<String, dynamic> fic({
   bool complete = false,
   int? words = 41250,
   String updatedAt = '2026-03-01',
+  List<Map<String, dynamic>> series = const [],
 }) => {
   'site': site,
   'siteWorkId': id,
@@ -38,6 +39,15 @@ Map<String, dynamic> fic({
   'complete': complete,
   'words': ?words,
   'updatedAt': updatedAt,
+  if (series.isNotEmpty) 'series': series,
+};
+
+/// That a fic is part [position] of the series called [name], as a page of
+/// Archive of Our Own says it.
+Map<String, dynamic> partOf(String name, int position, {String id = '55'}) => {
+  'name': name,
+  'url': 'https://archiveofourown.org/series/$id',
+  'position': position,
 };
 
 /// How the server is told which fic a report made with [fic] is about.
@@ -217,6 +227,97 @@ final Map<String, dynamic> elsewhere = fic(
 /// both reads and dropped, and is not; one shares nothing.
 void stockCatalogue(FakeHoard hoard) =>
     [studyInRain, barricadeDays, kites, elsewhere].forEach(hoard.observe);
+
+/// The first three parts of one series, of which the fourth is not known.
+final Map<String, dynamic> lampOne = fic(
+  id: '5501',
+  title: 'A Lamp in the Window',
+  authors: ['quillfeather'],
+  tags: ['Post-Reichenbach'],
+  summary: 'Someone still lights it every evening.',
+  chapters: 3,
+  planned: 3,
+  complete: true,
+  words: 14200,
+  updatedAt: '2026-01-10',
+  series: [partOf('The Baker Street Lamps', 1)],
+);
+
+final Map<String, dynamic> lampTwo = fic(
+  id: '5502',
+  title: 'The Lamplighter’s Apprentice',
+  authors: ['quillfeather'],
+  tags: ['Slow Burn'],
+  summary: 'The lamp goes out in March. Nobody will say who let it.',
+  chapters: 8,
+  planned: 8,
+  complete: true,
+  words: 38900,
+  updatedAt: '2026-05-02',
+  series: [partOf('The Baker Street Lamps', 2)],
+);
+
+final Map<String, dynamic> lampThree = fic(
+  id: '5503',
+  title: 'What the Fog Kept',
+  authors: ['quillfeather'],
+  summary: null,
+  chapters: 2,
+  planned: null,
+  words: 6100,
+  updatedAt: '2026-06-10',
+  series: [partOf('The Baker Street Lamps', 3)],
+);
+
+/// A complete fic of two series, one of them called as series really are.
+final Map<String, dynamic> kettleYears = fic(
+  id: '5601',
+  title: 'the years the kettle was cold',
+  authors: ['a_very_long_pseudonym_with_underscores (orphan_account_backup)'],
+  fandoms: ['Boku no Hero Academia | My Hero Academia (Anime & Manga)'],
+  relationships: [],
+  tags: ['Found Family'],
+  chapters: 1,
+  planned: 1,
+  complete: true,
+  words: 5400,
+  updatedAt: '2026-02-02',
+  series: [
+    partOf(
+      'the kettle is always on (a house of teachers, one boy, and far too '
+      'many cats: the whole of it, in the order it happened)',
+      12,
+      id: '56',
+    ),
+    partOf('Winter Exchange 2025', 104, id: '57'),
+  ],
+);
+
+/// A phone signed in as a reader who has finished each of [finished] (the
+/// first yesterday, each after it a day before), has [kept] on To read, and
+/// whose server has seen [seen] besides.
+Future<MemoryStore> seriesPhone(
+  FakeHoard hoard, {
+  required List<Map<String, dynamic>> finished,
+  List<Map<String, dynamic>> kept = const [],
+  List<Map<String, dynamic>> seen = const [],
+}) async {
+  final token = hoard.join('reader');
+  final api = hoard.client(token: token);
+  final today = hoard.now;
+  hoard.now = today.subtract(const Duration(days: 20));
+  await api.observe([...finished, ...kept, ...seen]);
+  for (final fic in kept) {
+    await api.hoard(idOf(fic));
+  }
+  for (final (n, fic) in finished.reversed.indexed) {
+    hoard.now = today.subtract(Duration(days: finished.length - n));
+    await api.hoard(idOf(fic), shelf: Shelf.finished);
+  }
+  hoard.now = today;
+  api.close();
+  return MemoryStore({StoreKey.server: phoneServer, StoreKey.token: token});
+}
 
 /// One word with no gap to break at, longer than a phone is wide.
 const _unbroken =

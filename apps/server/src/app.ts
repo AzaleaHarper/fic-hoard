@@ -2,7 +2,7 @@ import type { WorkMeta, WorkRef } from '@fic-hoard/core';
 import { authenticate, countInvitesBy, createInvite, deleteInvite, endIdleSessions, hashPassword, issueToken, listInvites, unusedInvite, useInvite, verifyPasswordOf } from './auth.ts';
 import type { User } from './auth.ts';
 import { observe, resetWork } from './catalogue.ts';
-import { ASPECTS, SIGNALS, SORTS, clearSignal, forgetSavedSearch, getExclusions, getSavedSearches, keepSavedSearch, listFandoms, listNames, listSignals, recommend, searchCatalogue, setExclusions, setSignal } from './discover.ts';
+import { ASPECTS, SIGNALS, SORTS, clearSignal, forgetSavedSearch, getExclusions, getSavedSearches, keepSavedSearch, listFandoms, listNames, listSignals, nextParts, recommend, searchCatalogue, setExclusions, setSignal } from './discover.ts';
 import { COPY_DAYS, removeCopies, tx } from './db.ts';
 import type { Db } from './db.ts';
 import { HttpError, RateLimiter, Router, bad, json, notFound } from './http.ts';
@@ -478,6 +478,11 @@ export function createApp(opts: AppOptions) {
       limit: page(q.get('limit'), 20, 1, MOST_LISTED),
       offset: page(q.get('offset'), 0, 0, 1_000_000),
     });
+  });
+
+  router.on('GET', '/v1/discover/next-parts', ({ user }) => {
+    searches(user);
+    return { parts: nextParts(db, user.id) };
   });
 
   router.on('GET', '/v1/discover/fandoms', () => ({ fandoms: listFandoms(db) }));

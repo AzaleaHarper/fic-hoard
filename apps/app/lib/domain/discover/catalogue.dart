@@ -47,6 +47,14 @@ extension FoundDetails on Found {
   Details get details => Details(meta);
 }
 
+/// A part of a series the catalogue holds.
+typedef FoundPart = ({
+  /// The series' number on its site.
+  String series,
+  int position,
+  Found work,
+});
+
 /// One thing a suggested fic shares with a fic on the reader's side.
 @freezed
 abstract class Reason with _$Reason {

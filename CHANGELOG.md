@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Series.** A fic that is part of a series on Archive of Our Own says so
+  on its card: "Part 2 of …" opens the series' page, where "Hoard all" works
+  as on any list. When you finish a part, Home offers the next one: to start
+  if you have it, to hoard if your server has seen it, or the way to the
+  series' page if it has not.
+- **A series' page is read right.** Its fics' tags were taken for more
+  series.
 - **Thank the writer.** A fic you have finished, on your e-reader too,
   offers "Leave kudos on its site": on Home, under More on its card, and at
   the end of a whole fic in the reader. It opens the fic's page on Archive

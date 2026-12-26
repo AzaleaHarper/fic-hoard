@@ -20,6 +20,10 @@ enum StoreKey {
   /// The finished fics the reader chose not to be asked about.
   asked,
 
+  /// The steps in a series the reader chose not to be offered: the part
+  /// finished, and the series.
+  seriesPassed,
+
   /// The reader's name on Archive of Our Own, typed to make the links to
   /// their lists there. Never sent to the server. It stays on the device
   /// when they sign out.

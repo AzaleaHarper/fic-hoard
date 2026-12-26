@@ -119,6 +119,7 @@ class Session extends ChangeNotifier {
     StoreKey.token,
     StoreKey.hoardView,
     StoreKey.asked,
+    StoreKey.seriesPassed,
     StoreKey.keepReading,
     StoreKey.outbox,
   ];

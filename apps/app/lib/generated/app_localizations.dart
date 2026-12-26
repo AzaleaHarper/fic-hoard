@@ -436,6 +436,60 @@ abstract class AppLocalizations {
   /// **'Pick something from To read'**
   String get homePickToRead;
 
+  /// No description provided for @homeSeriesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Next in the series'**
+  String get homeSeriesTitle;
+
+  /// No description provided for @homeSeriesAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'You finished {title}. Next:'**
+  String homeSeriesAfter(String title);
+
+  /// No description provided for @homeSeriesLook.
+  ///
+  /// In en, this message translates to:
+  /// **'If it has been posted, it is on the series\' page.'**
+  String get homeSeriesLook;
+
+  /// No description provided for @homeSeriesOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the series'**
+  String get homeSeriesOpen;
+
+  /// No description provided for @homeSeriesStop.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Don\'t offer this one} other{Don\'t offer these}}'**
+  String homeSeriesStop(int count);
+
+  /// No description provided for @seriesPart.
+  ///
+  /// In en, this message translates to:
+  /// **'Part {position} of {name}'**
+  String seriesPart(int position, String name);
+
+  /// No description provided for @seriesIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Part of {name}'**
+  String seriesIn(String name);
+
+  /// No description provided for @seriesOpenOnSite.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the series on its site'**
+  String get seriesOpenOnSite;
+
+  /// No description provided for @factSeries.
+  ///
+  /// In en, this message translates to:
+  /// **'Series'**
+  String get factSeries;
+
   /// No description provided for @homeFinishedTitle.
   ///
   /// In en, this message translates to:

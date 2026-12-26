@@ -17,6 +17,10 @@ abstract interface class CatalogueRepository {
     int offset = 0,
   });
 
+  /// The parts that come next in the series the reader has finished a part
+  /// of: those the catalogue holds and the reader does not have.
+  Future<List<FoundPart>> nextParts();
+
   /// The fandoms of the catalogue, most fics first.
   Future<List<Fandom>> fandoms();
 

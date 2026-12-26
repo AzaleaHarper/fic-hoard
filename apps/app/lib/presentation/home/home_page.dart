@@ -6,6 +6,7 @@ import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/hoard/add_dialog.dart';
 import 'package:fic_hoard/presentation/hoard/arrived_line.dart';
 import 'package:fic_hoard/presentation/hoard/fic_card.dart';
+import 'package:fic_hoard/presentation/home/next_part_card.dart';
 import 'package:fic_hoard/presentation/shared/about_app.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:fic_hoard/presentation/shared/front_page.dart';
@@ -17,7 +18,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// Home: what is new, what to carry on with, and what was just finished.
+/// Home: what is new, what to carry on with, what comes next in a series,
+/// and what was just finished.
 class HomePage extends StatefulWidget {
   const new({super.key});
 
@@ -57,6 +59,7 @@ class _HomePageState extends State<HomePage> {
     final news = hoard.homeNews;
     final arrived = hoard.homeArrived;
     final next = hoard.toContinue;
+    final series = hoard.nextParts;
     final done = hoard.justFinished;
     return PlaceBody(
       cards: true,
@@ -117,6 +120,22 @@ class _HomePageState extends State<HomePage> {
               key: ValueKey('next ${e.key}'),
               child: FicCard(e, key: ValueKey('next ${e.key}')),
             ),
+        if (series.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          SectionHeading(words.homeSeriesTitle),
+          for (final part in series)
+            PlaceCard(
+              key: ValueKey('series ${part.key}'),
+              child: NextPartCard(part),
+            ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OutlinedButton(
+              onPressed: hoard.passSeries,
+              child: Text(words.homeSeriesStop(series.length)),
+            ),
+          ),
+        ],
         if (done.isNotEmpty) ...[
           const SizedBox(height: 12),
           SectionHeading(words.homeFinishedTitle),

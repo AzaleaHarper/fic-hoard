@@ -4,6 +4,9 @@ import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/hoard/hoard.dart';
 import 'package:fic_hoard/application/hoard_api.dart';
 import 'package:fic_hoard/domain/api_failure.dart';
+import 'package:fic_hoard/domain/discover/catalogue.dart';
+import 'package:fic_hoard/domain/discover/catalogue_repository.dart';
+import 'package:fic_hoard/domain/discover/next_part.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/hoard/hoard_view.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
@@ -27,6 +30,7 @@ void main() {
   }) => Hoard(
     fics: api,
     steering: api,
+    catalogue: api,
     store: store,
     // (On the server's clock unless a test says otherwise: never the day
     // the test runs.)
@@ -808,4 +812,265 @@ void main() {
       expect(changes, 0);
     });
   });
+
+  group('the next part of a series', () {
+    /// A hoard of its own kept as `seriesPhone` says.
+    Future<Hoard> kept({
+      required List<Map<String, dynamic>> finished,
+      List<Map<String, dynamic>> kept = const [],
+      List<Map<String, dynamic>> seen = const [],
+    }) async {
+      server = FakeHoard();
+      store = await seriesPhone(
+        server,
+        finished: finished,
+        kept: kept,
+        seen: seen,
+      );
+      final hoard = hoardOf(
+        server.client(token: await store.read(StoreKey.token)),
+      );
+      await hoard.load();
+      return hoard;
+    }
+
+    /// Each as the part finished, which part is next, and where it is.
+    List<(String, int, String)> next(Hoard hoard) => [
+      for (final one in hoard.nextParts)
+        (
+          one.after.work.title,
+          one.position,
+          switch (one) {
+            NextPart(:final hoarded?) => 'hoarded ${hoarded.work.title}',
+            NextPart(:final found?) => 'found ${found.title}',
+            _ => 'not seen',
+          },
+        ),
+    ];
+
+    const one = 'A Lamp in the Window';
+    const two = 'The Lamplighter’s Apprentice';
+
+    test('is offered from the hoard, from the catalogue, or as one nobody '
+        'has seen', () async {
+      expect(next(await kept(finished: [lampOne], kept: [lampTwo])), [
+        (one, 2, 'hoarded $two'),
+      ]);
+      expect(next(await kept(finished: [lampOne], seen: [lampTwo])), [
+        (one, 2, 'found $two'),
+      ]);
+      expect(next(await kept(finished: [lampOne], seen: [lampThree])), [
+        (one, 2, 'not seen'),
+      ]);
+      expect(next(await kept(finished: [], kept: [lampOne, lampTwo])), isEmpty);
+      expect(next(await kept(finished: [threeRooms])), isEmpty);
+    });
+
+    test('is of that series, not the same part of another', () async {
+      final other = {
+        ...studyInRain,
+        'series': [partOf('Rain', 2, id: '550')],
+      };
+
+      expect(next(await kept(finished: [lampOne], kept: [other])), [
+        (one, 2, 'not seen'),
+      ]);
+      expect(next(await kept(finished: [lampOne], seen: [other])), [
+        (one, 2, 'not seen'),
+      ]);
+    });
+
+    test('is the one after the last part read', () async {
+      final hoard = await kept(finished: [lampTwo, lampOne], seen: [lampThree]);
+
+      expect(next(hoard), [(two, 3, 'found What the Fog Kept')]);
+    });
+
+    test('is not one begun, dropped or set waiting', () async {
+      for (final shelf in [Shelf.reading, Shelf.dropped, Shelf.waiting]) {
+        final hoard = await kept(finished: [lampOne], kept: [lampTwo]);
+        final entry = hoard.entries!.singleWhere((e) => e.work.title == two);
+
+        await hoard.move(entry, shelf);
+
+        expect(next(hoard), isEmpty, reason: '$shelf');
+      }
+    });
+
+    test('is not one with news: that is listed as new', () async {
+      final hoard = await kept(finished: [lampTwo], kept: [lampThree]);
+      expect(next(hoard), hasLength(1));
+
+      server.observe({
+        ...lampThree,
+        'chaptersPosted': 3,
+        'updatedAt': '2026-06-14',
+      });
+      await hoard.refresh();
+
+      expect(hoard.news.single.work.title, 'What the Fog Kept');
+      expect(next(hoard), isEmpty);
+    });
+
+    test('is not one the reader is not interested in', () async {
+      final hoard = await kept(finished: [lampOne], seen: [lampTwo]);
+      final api = server.client(token: await store.read(StoreKey.token));
+      addTearDown(api.close);
+
+      await api.hide(idOf(lampTwo));
+      await hoard.refresh();
+
+      expect(next(hoard), isEmpty);
+    });
+
+    test('is offered for a month', () async {
+      final hoard = await kept(finished: [lampOne], kept: [lampTwo]);
+
+      server.now = server.now.add(const Duration(days: 29));
+      expect(next(hoard), hasLength(1));
+
+      server.now = server.now.add(const Duration(days: 2));
+      expect(next(hoard), isEmpty);
+    });
+
+    test('is looked for when a part is finished here', () async {
+      final hoard = await kept(finished: [], kept: [lampOne], seen: [lampTwo]);
+      final found = Completer<void>();
+      hoard.addListener(() {
+        if (hoard.nextParts.isNotEmpty && !found.isCompleted) found.complete();
+      });
+
+      await hoard.move(hoard.entries!.single, Shelf.finished);
+      await found.future;
+
+      expect(next(hoard), [(one, 2, 'found $two')]);
+    });
+
+    test('is found once the page of its series has been open: the hoard '
+        'itself has not changed', () async {
+      final hoard = await kept(finished: [lampOne]);
+      expect(next(hoard), [(one, 2, 'not seen')]);
+
+      server.observe(lampTwo);
+
+      expect(await hoard.refresh(), isFalse);
+      expect(next(hoard), [(one, 2, 'found $two')]);
+    });
+
+    test('hoarded from there is on To read, and still offered', () async {
+      final hoard = await kept(finished: [lampOne], seen: [lampTwo]);
+
+      expect(await hoard.hoardNext(hoard.nextParts.single.found!), isTrue);
+
+      expect(next(hoard), [(one, 2, 'hoarded $two')]);
+      expect(hoard.nextParts.single.hoarded!.status, Shelf.toRead);
+    });
+
+    test('in two series is offered once', () async {
+      final both = {
+        ...lampTwo,
+        'series': [partOf('Lamps', 2), partOf('All of it', 9, id: '56')],
+      };
+      final before = {
+        ...lampOne,
+        'series': [partOf('Lamps', 1), partOf('All of it', 8, id: '56')],
+      };
+
+      expect(next(await kept(finished: [before], seen: [both])), hasLength(1));
+      expect(next(await kept(finished: [before], kept: [both])), hasLength(1));
+      expect(next(await kept(finished: [before])), hasLength(2));
+    });
+
+    test(
+      'passed over stays so, at the next start too; another is offered',
+      () async {
+        final hoard = await kept(
+          finished: [lampOne],
+          kept: [lampTwo, lampThree],
+        );
+
+        await hoard.passSeries();
+        expect(next(hoard), isEmpty);
+
+        final again = hoardOf(
+          server.client(token: await store.read(StoreKey.token)),
+        );
+        await again.load();
+        expect(next(again), isEmpty);
+
+        final entry = again.entries!.singleWhere((e) => e.work.title == two);
+        await again.move(entry, Shelf.finished);
+        expect(next(again), [(two, 3, 'hoarded What the Fog Kept')]);
+      },
+    );
+
+    test('while the reader is part-way down Home, what is done elsewhere '
+        'moves nothing there until it is asked for', () async {
+      final hoard = await kept(finished: [lampOne], kept: [lampTwo, lampThree]);
+      final api = server.client(token: await store.read(StoreKey.token));
+      addTearDown(api.close);
+      hoard.partWayDownHome = true;
+
+      // The part offered is read on another device; the next is then due.
+      await api.move(idOf(lampTwo), Shelf.finished);
+      await hoard.refresh();
+
+      expect(next(hoard), [(one, 2, 'hoarded $two')]);
+      expect(hoard.homeArrived, 2, reason: 'one finished, one to be offered');
+
+      hoard.catchUp();
+
+      expect(next(hoard), [(two, 3, 'hoarded What the Fog Kept')]);
+      expect(hoard.homeArrived, 0);
+    });
+
+    test('hoarded elsewhere while the reader is part-way down Home, it stays '
+        'as it was there until asked for', () async {
+      final hoard = await kept(finished: [lampOne], seen: [lampTwo]);
+      final api = server.client(token: await store.read(StoreKey.token));
+      addTearDown(api.close);
+      hoard.partWayDownHome = true;
+
+      await api.hoard(idOf(lampTwo));
+      await hoard.refresh();
+
+      expect(hoard.homeArrived, 1);
+      expect(next(hoard), [(one, 2, 'found $two')]);
+
+      hoard.catchUp();
+
+      expect(next(hoard), [(one, 2, 'hoarded $two')]);
+    });
+
+    test(
+      'a server from before it could say is as one that has not seen it',
+      () async {
+        server = FakeHoard();
+        store = await seriesPhone(server, finished: [lampOne], seen: [lampTwo]);
+        final api = server.client(token: await store.read(StoreKey.token));
+        final hoard = Hoard(
+          fics: api,
+          steering: api,
+          catalogue: _Older(),
+          store: store,
+          now: () => server.now,
+        );
+
+        await hoard.load();
+
+        expect(hoard.problem, isNull);
+        expect(next(hoard), [(one, 2, 'not seen')]);
+      },
+    );
+  });
+}
+
+/// A server from before it could be asked for next parts.
+class _Older extends Fake implements CatalogueRepository {
+  @override
+  Future<List<FoundPart>> nextParts() async => throw const ApiError(
+    status: 404,
+    code: 'not_found',
+    message: 'Not found.',
+  );
 }

@@ -176,6 +176,27 @@ test('recommendations: exclusions and "not interested" always win; nothing cross
   assert.deepEqual(exp.exclusions, ['major character death']);
 });
 
+test('next parts: of the series the reader finished a part of, what is catalogued and not theirs', async () => {
+  const s = setup();
+  const t = await s.signUp('reader');
+  const other = await s.signUp('other');
+  const part = (title: string, position: number | undefined, id = 55, url = `https://archiveofourown.org/series/${id}`) => ({ ...fic(title), series: [{ name: 'Lamps', url, position }] });
+  const [one, two, three] = [part('One', 1), part('Two', 2, 55, 'https://www.archiveofourown.org/series/55?page=1'), part('Three', 3)];
+  const elsewhere = part('Two of another', 2, 555);
+  const unnumbered = part('No number', undefined);
+  await s.call('POST', '/v1/observations', { works: [one, two, three, elsewhere, unnumbered, fic('Alone')] }, t);
+  const next = async (as: string) => (await s.call('GET', '/v1/discover/next-parts', undefined, as)).body.parts.map((p: { series: string; position: number; work: { title: string } }) => [p.series, p.position, p.work.title]);
+  assert.deepEqual(await next(t), []);
+  await s.call('PUT', '/v1/library', { work: ref(one), status: 'reading' }, t);
+  assert.deepEqual(await next(t), [], 'not finished yet');
+  await s.call('PATCH', `/v1/library/ao3/${one.siteWorkId}`, { status: 'finished' }, t);
+  assert.deepEqual(await next(t), [['55', 2, 'Two']], 'part 2 of that series alone, however its address was written');
+  assert.deepEqual(await next(other), [], 'nothing crosses between readers');
+  await s.call('PUT', '/v1/library', { work: ref(two) }, t);
+  assert.deepEqual(await next(t), [], 'the reader has it');
+  assert.equal((await s.call('GET', '/v1/discover/next-parts')).status, 401);
+});
+
 test('saved searches: kept with the account in the order saved, one to a name whatever its capitals, forgotten by name, and only their reader\'s', async () => {
   const s = setup();
   const t = await s.signUp('reader');

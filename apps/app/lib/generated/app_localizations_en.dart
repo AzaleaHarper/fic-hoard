@@ -235,6 +235,56 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homePickToRead => 'Pick something from To read';
 
   @override
+  String get homeSeriesTitle => 'Next in the series';
+
+  @override
+  String homeSeriesAfter(String title) {
+    return 'You finished $title. Next:';
+  }
+
+  @override
+  String get homeSeriesLook =>
+      'If it has been posted, it is on the series\' page.';
+
+  @override
+  String get homeSeriesOpen => 'Open the series';
+
+  @override
+  String homeSeriesStop(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Don\'t offer these',
+      one: 'Don\'t offer this one',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesPart(int position, String name) {
+    final intl.NumberFormat positionNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String positionString = positionNumberFormat.format(position);
+
+    return 'Part $positionString of $name';
+  }
+
+  @override
+  String seriesIn(String name) {
+    return 'Part of $name';
+  }
+
+  @override
+  String get seriesOpenOnSite => 'Open the series on its site';
+
+  @override
+  String get factSeries => 'Series';
+
+  @override
   String get homeFinishedTitle => 'Just finished: want more like it?';
 
   @override

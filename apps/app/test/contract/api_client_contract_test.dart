@@ -1156,6 +1156,35 @@ void _contract(HoardApi Function() connect) {
       expect(await suggested(), isEmpty);
     });
 
+    test('says which parts come next in the series the reader has finished '
+        'a part of, where it has them and the reader does not', () async {
+      Future<List<(String, int, String, bool)>> next() async => [
+        for (final part in await api.nextParts())
+          (part.series, part.position, part.work.title, part.work.hidden),
+      ];
+      await api.observe([lampOne, lampTwo, lampThree]);
+
+      expect(await next(), isEmpty, reason: 'nothing is finished');
+
+      await api.move((await api.hoard(idOf(lampOne))).work.id, Shelf.finished);
+      expect(await next(), [('55', 2, 'The Lamplighter’s Apprentice', false)]);
+
+      await api.hide(idOf(lampTwo));
+      expect((await next()).single.$4, isTrue, reason: 'not interested in');
+
+      await api.hoard(idOf(lampTwo));
+      expect(await next(), isEmpty, reason: 'it is hoarded');
+
+      await api.move(idOf(lampTwo), Shelf.finished);
+      expect((await next()).single.$3, 'What the Fog Kept');
+
+      // Two said to be the same part: the one seen last.
+      await api.observe([
+        fic(id: '5504', title: 'Fog', series: [partOf('Lamps', 3)]),
+      ]);
+      expect((await next()).single.$3, 'Fog');
+    });
+
     test('takes "more like this" on a fic outside the hoard as something '
         'asked for outright', () async {
       await api.observe([

@@ -1,5 +1,6 @@
 import 'package:fic_hoard/application/discover/discover.dart';
 import 'package:fic_hoard/domain/discover/catalogue.dart';
+import 'package:fic_hoard/domain/work/series.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
@@ -327,6 +328,9 @@ class _DetailsState extends State<_Details> {
           details.authors.length > 1 ? words.factAuthors : words.factAuthor,
           details.authors,
         ),
+        ?fact(words.factSeries, [
+          for (final part in details.series) seriesSaid(words, part),
+        ]),
         ?fact(words.factLanguage, [?language]),
         if (work.words != null)
           ?fact(words.factWords, [words.wordsNumber(work.words!)]),

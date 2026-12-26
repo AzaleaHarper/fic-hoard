@@ -269,7 +269,9 @@ export const ao3: SiteAdapter = {
         chaptersPlanned: planned,
         complete: isComplete(posted, planned),
         updatedAt: toIsoDate(own(li, '.header p.datetime')?.textContent),
-        series: ownAll(li, 'ul.series li').flatMap((s) => {
+        // (The fic's own list of series first, then what is in it: on a series' page the fics are
+        // themselves in a list called "series", and every tag of theirs is a list item in that.)
+        series: ownAll(li, 'ul.series').flatMap((ul) => ownAll(ul, 'li')).flatMap((s) => {
           const a = s.querySelector('a');
           return a ? [{ name: clean(a.textContent), url: absUrl(a.getAttribute('href'), url), position: parseCount(s.querySelector('strong')?.textContent) }] : [];
         }),

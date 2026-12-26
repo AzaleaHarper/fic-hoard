@@ -177,6 +177,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _hoard = Hoard(
       fics: server,
       steering: server,
+      catalogue: server,
       store: session.store,
       now: context.read<Now>(),
       onSignedOut: session.signedOutElsewhere,

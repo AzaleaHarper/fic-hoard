@@ -4,6 +4,7 @@ import 'package:fic_hoard/application/hoard/hoard.dart';
 import 'package:fic_hoard/application/offline/offline_device.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/reader/story_site.dart';
+import 'package:fic_hoard/domain/work/series.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:fic_hoard/domain/work/work.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
@@ -148,6 +149,11 @@ class _FicCardState extends State<FicCard> {
                           brief: true,
                           saysUnfinished: !isStoryForum(work.site),
                         ),
+                      // (Of a fic in several series the first, as its site
+                      // lists them: they are all under More, in full.)
+                      if (work.details.series.firstOrNull case final part?
+                          when known)
+                        SeriesLink(part, brief: true),
                     ],
                   ),
                 if (position != null)
@@ -671,6 +677,11 @@ class _More extends StatelessWidget {
                     : words.factCategory,
                 details.categories,
               ),
+          ],
+          if (details.series.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text('${words.factSeries}:', style: label),
+            for (final part in details.series) SeriesLink(part),
           ],
           // Everyone who wrote it and every fandom of it: the card's
           // own line of them is cut where the line ends.
