@@ -121,7 +121,11 @@ test("the keyboard's keys scroll a long place as they scroll a page (Page Down, 
   const moves = async (key: string, from: string) => {
     await page.keyboard.press(key);
     await expect.poll(where, `${key} moved the page`).not.toBe(from);
-    return where();
+    // (The page glides there, and the next key counts from where it is by then: pressed during
+    // the glide, as only a machine does, a line up is not the way back of a line down.)
+    let last = '';
+    await expect.poll(async () => last === (last = await where()), { message: `${key} came to rest`, intervals: [150] }).toBe(true);
+    return last;
   };
 
   const aScreenDown = await moves('PageDown', atTop);
