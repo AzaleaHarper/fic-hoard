@@ -502,5 +502,29 @@
     "mutator": "MethodExpression",
     "replacement": "username.toUpperCase()",
     "why": "The name is folded only so that every spelling of it is one key of the counters (the account itself is looked up by the name as given): capitals make one key of them as well as small letters do."
+  },
+  {
+    "file": "apps/server/src/discover.ts",
+    "line": "const seriesId = (url: unknown): string | null => (typeof url === 'string' ? (/^[^?#]*\\/series\\/(\\d{1,12})(?=$|[/?#])/.exec(url)?.[1] ?? null) : null);",
+    "at": 52,
+    "mutator": "ConditionalExpression",
+    "replacement": "true",
+    "why": "An address that was not reported is asked about as the word \"undefined\", which is no series either."
+  },
+  {
+    "file": "apps/server/src/discover.ts",
+    "line": ".flatMap((s) => { const id = seriesId(s.url); return id && s.position ? [{ id, position: s.position }] : []; });",
+    "at": 106,
+    "mutator": "ArrayDeclaration",
+    "replacement": "[\"Stryker was here\"]",
+    "why": "Where nothing belongs, a thing with no number and no place: the part after it is \"undefined NaN\", and no part is ever that."
+  },
+  {
+    "file": "apps/server/src/discover.ts",
+    "line": "if (wanted.size === 0) return [];",
+    "at": 5,
+    "mutator": "ConditionalExpression",
+    "replacement": "false",
+    "why": "Only sooner: with nothing wanted, none of the other fics is found to be wanted."
   }
 ]

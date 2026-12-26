@@ -197,6 +197,26 @@ test('next parts: of the series the reader finished a part of, what is catalogue
   assert.equal((await s.call('GET', '/v1/discover/next-parts')).status, 401);
 });
 
+test('next parts: one for each series; an address that is no series\' is none; asked too often, refused', async () => {
+  const s = setup();
+  const t = await s.signUp('reader');
+  const part = (title: string, position: number, url: string) => ({ ...fic(title), series: [{ name: 'Lamps', url, position }] });
+  const [lamps, ships] = ['https://archiveofourown.org/series/55', 'https://archiveofourown.org/series/77'];
+  // A page that only names a series in what its address asks, and one that has nothing to do with any.
+  const [asks, page] = ['https://archiveofourown.org/works/9?from=/series/88', 'https://archiveofourown.org/tags/Lamps'];
+  const firsts = [lamps, ships, asks, page].map((url, i) => part(`First ${i}`, 1, url));
+  await s.call('POST', '/v1/observations', { works: [...firsts, ...[lamps, ships, asks, page].map((url, i) => part(`Second ${i}`, 2, url))] }, t);
+  for (const first of firsts) await s.call('PUT', '/v1/library', { work: ref(first), status: 'finished' }, t);
+  const ask = () => s.call('GET', '/v1/discover/next-parts', undefined, t);
+  const { status, body } = await ask();
+  assert.equal(status, 200);
+  assert.deepEqual(body.parts.map((p: { series: string; position: number; work: { title: string } }) => [p.series, p.position, p.work.title]).sort(), [['55', 2, 'Second 0'], ['77', 2, 'Second 1']]);
+
+  let last = 200;
+  for (let sent = 0; last === 200 && sent < 1000; sent++) last = (await ask()).status;
+  assert.equal(last, 429, 'it reads the whole catalogue: as many times a minute as a search');
+});
+
 test('saved searches: kept with the account in the order saved, one to a name whatever its capitals, forgotten by name, and only their reader\'s', async () => {
   const s = setup();
   const t = await s.signUp('reader');
