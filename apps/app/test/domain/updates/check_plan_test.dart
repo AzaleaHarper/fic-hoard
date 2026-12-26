@@ -158,6 +158,11 @@ void main() {
       ], reason: 'read up to the seventh meanwhile');
     });
 
+    test('newly complete is told once', () {
+      final whole = [_entry('1', posted: 7, fresh: 2, newlyComplete: true)];
+      expect(untold(Told.of(whole), whole), isEmpty);
+    });
+
     test('a chapter its writer took down is not news, nor is what is left', () {
       final told = Told.of([_entry('1', posted: 7, fresh: 2)]);
       expect(untold(told, [_entry('1', posted: 6, fresh: 1)]), isEmpty);

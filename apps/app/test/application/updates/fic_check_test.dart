@@ -29,6 +29,9 @@ class _Ended extends Error;
 class _Steps {
   int done = 0;
   int? endAt;
+
+  /// What happens as the hoard is asked for.
+  void Function() atLibrary = () {};
   void step() {
     if (++done == endAt) throw _Ended();
   }
@@ -63,7 +66,9 @@ class _Server implements HoardRepository, CatalogueRepository {
 
   @override
   Future<List<Entry>> library({Shelf? shelf}) async {
-    _steps.step();
+    _steps
+      ..step()
+      ..atLibrary();
     return await _api.library();
   }
 
@@ -324,6 +329,23 @@ void main() {
         }
       },
     );
+
+    test('while it asks for the hoard again: nothing is told until the '
+        'next', () async {
+      posted(_wip('1', chapters: 7));
+      // (It is asked for first of all, and again before anything is told.)
+      var asked = 0;
+      steps.atLibrary = () {
+        if (++asked == 2) device.current.cut();
+      };
+      expect(await device.check(), CheckEnd.cut);
+      expect(sites.asked, hasLength(3));
+      expect(device.phone.notices, isEmpty);
+
+      expect(await device.check(), CheckEnd.done);
+      expect(sites.asked, hasLength(3), reason: 'read already');
+      expect(device.lines, ['Fic 1: 2 new chapters']);
+    });
 
     test('by the phone, politely: nothing more is asked of anybody, and '
         'nothing told until the next', () async {

@@ -52,6 +52,7 @@ Future<FakeChecks> showChecks(
         at: DateTime(2026, 6, 15, 7, 40),
         read: 12,
         news: 2,
+        unread: asks ? 1 : 0,
         asks: {
           if (asks)
             'ffn': (fics: 3, url: 'https://www.fanfiction.net/s/555/1/'),
