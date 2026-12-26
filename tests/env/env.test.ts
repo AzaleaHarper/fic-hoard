@@ -7,8 +7,8 @@ import { ao3, ofReadersList, onward } from '../../packages/core/src/index.ts';
 import { asked, startHand } from './device.ts';
 import { startHoard } from './hoard.ts';
 import { listedId, listedOnEach, listPages } from './lists.ts';
-import { catalogue, hoarded, sampleFic, seed, seedSample } from './seed.ts';
-import { haltedList, haltedReader, paragraphs, refusedWords, signInCookie, signInPath, startSites, widePath } from './sites.ts';
+import { catalogue, hoarded, sampleFic, seed, seedBehind, seedSample } from './seed.ts';
+import { haltedList, haltedReader, paragraphs, refusedFic, refusedFicWait, refusedWords, signInCookie, signInPath, startSites, widePath } from './sites.ts';
 
 test('an environment starts with one account and nothing else, and is gone when closed', async () => {
   const hoard = await startHoard();
@@ -195,6 +195,39 @@ test('the fic the invented pages are of can be put in the hoard, two chapters re
     assert.equal(entry.status, 'reading');
   } finally {
     await hoard.close();
+  }
+});
+
+test('a server behind the invented pages: a chapter read there is news, once; and a fic whose page is refused, with how long to wait', async () => {
+  const sites = await startSites();
+  const week = 8 * 86_400_000;
+  let back = week;
+  const hoard = await startHoard({ now: () => new Date(Date.now() - back) });
+  try {
+    await seedBehind(hoard);
+    back = 0;
+    const entries = async (): Promise<any[]> => (await hoard.api('GET', '/library')).entries;
+    const before = await entries();
+    assert.equal(before.length, 2);
+    for (const entry of before) {
+      assert.equal(entry.newChapters, 0);
+      assert.ok(Date.now() - Date.parse(entry.work.observedAt) >= week);
+    }
+    const answer = await fetch(`${sites.origins['archiveofourown.org']}/works/${sampleFic.siteWorkId}`);
+    const page = ao3.parseWorkPage(parseHTML(await answer.text()).document, `https://archiveofourown.org/works/${sampleFic.siteWorkId}`);
+    await hoard.api('POST', '/observations', { works: [page!.work] });
+    const told = (await entries()).find((entry) => entry.work.siteWorkId === sampleFic.siteWorkId);
+    assert.equal(told.newChapters, 1);
+
+    for (const host of ['www.fanfiction.net', 'm.fanfiction.net']) {
+      const refused = await fetch(`${sites.origins[host]}/s/${refusedFic}/1/`);
+      assert.equal(refused.status, 429);
+      assert.equal(refused.headers.get('retry-after'), `${refusedFicWait}`);
+      assert.equal((await fetch(`${sites.origins[host]}/s/9876543/1/`)).status, 200);
+    }
+  } finally {
+    await hoard.close();
+    await sites.close();
   }
 });
 

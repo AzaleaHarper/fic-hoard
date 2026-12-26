@@ -44,9 +44,12 @@ DEFINES=(
 ENV_PID=
 
 # A test environment of its own for each part: nothing one part did is there for the next.
-# (The server alone, unless the part says it wants the app's pages served too.)
+# (The server alone, unless the part says what else it wants: start_env <name> [what npm run env takes].)
 start_env() {
-  (cd ../.. && exec node tests/env/start.ts --empty --port 8787 --sites 8790 --hand 8799 "${2:---api-only}") > "$OUT/env-$1.log" 2>&1 &
+  local name="$1" more
+  shift
+  more=("${@:---api-only}")
+  (cd ../.. && exec node tests/env/start.ts --empty --port 8787 --sites 8790 --hand 8799 "${more[@]}") > "$OUT/env-$name.log" 2>&1 &
   ENV_PID=$!
   for _ in $(seq 1 60); do
     curl -sf "$API/health" > /dev/null && return 0
@@ -54,7 +57,7 @@ start_env() {
     sleep 1
   done
   echo "The test environment did not start:"
-  cat "$OUT/env-$1.log"
+  cat "$OUT/env-$name.log"
   exit 1
 }
 stop_env() {
@@ -364,6 +367,235 @@ if ! { [ "${WEB_VIEW:-0}" -gt 0 ] && [ "${WEB_VIEW:-0}" -lt 105 ]; }; then
   adb shell am force-stop "$APP"
   stop_env
 fi
+
+# The phone checking the reader's fics for new chapters, with the app not running at all, and the
+# notification it shows. As people have it, and from outside, as above; what is told and what is
+# not is tested without a phone (test/application/updates). A thing that does not hold is written
+# down with what was on the screen, and the rest is still tried: `problem <picture> <what>`.
+PROBLEMS=0
+problem() {
+  PROBLEMS=$((PROBLEMS + 1))
+  echo "DOES NOT HOLD: $2"
+  adb exec-out screencap -p > "$OUT/checks-problem-$PROBLEMS-$1.png" || true
+  screen > "$OUT/checks-problem-$PROBLEMS-$1.xml" 2>/dev/null || true
+}
+# Looks down the page for some words: `scroll_to <words>`. The screen is then in NOW.
+scroll_to() {
+  local _
+  for _ in $(seq 1 20); do
+    if on_screen 2 "$1"; then return 0; fi
+    adb shell input swipe 540 1500 540 800 500
+  done
+  return 1
+}
+# The notification of the app that the phone holds, if it does; and its lines, as the phone has them.
+notified() { adb shell dumpsys notification --noredact > "$OUT/checks-notifications.txt" 2>&1; grep -F 'NotificationRecord(' "$OUT/checks-notifications.txt" | grep -F "pkg=$APP " > /dev/null; }
+says_notice() { grep -F "$1" "$OUT/checks-notifications.txt" > /dev/null; }
+# How the checks so far have ended, as the app's Android code logs it, one line each.
+ends() { adb logcat -d -s FicHoardChecks:I 2>/dev/null | tr -d '\r' | grep -F 'a check ended: ' | sed 's/.*a check ended: //'; }
+# Has the phone make the check now (as it would by itself, some time in a day), and waits for how
+# it ended, in END: `check_now <times one has ended before>`.
+check_now() {
+  local ran _
+  ran="$(adb shell cmd jobscheduler run -f "$APP" 1 2>&1 | tr -d '\r')"
+  # (What Android's own command says when it has set the work going; anything else is its refusal.)
+  case "$ran" in *'Running job'*) ;; *) echo "The phone would not run the check: $ran"; return 1 ;; esac
+  for _ in $(seq 1 240); do
+    if [ "$(ends | wc -l)" -gt "$1" ]; then
+      END="$(ends | tail -n 1)"
+      return 0
+    fi
+    sleep 1
+  done
+  echo "The check did not end."
+  return 1
+}
+keyguard() { adb shell dumpsys activity activities 2>/dev/null | grep -i 'KeyguardShowing=true' > /dev/null; }
+# Waits until the phone is locked (`locked 0`) or not (`locked 1`).
+locked() {
+  local _ is
+  for _ in $(seq 1 30); do
+    keyguard; is=$?
+    [ "$is" -ne "$1" ] || return 0
+    sleep 1
+  done
+  return 1
+}
+
+start_env checks --api-only --behind
+left_by_the_app_before
+if ! flutter build apk --debug "${DEFINES[@]}" --dart-define=SCREEN_DESCRIBED=true > "$OUT/checks-build.log" 2>&1; then
+  tail -30 "$OUT/checks-build.log"
+  failed checks "the app could not be built"
+fi
+adb install -r build/app/outputs/flutter-apk/app-debug.apk || failed checks "the app could not be installed over the one before it"
+SDK="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+adb logcat -G 16M > /dev/null 2>&1 || true
+adb logcat -c || true
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$APP/.MainActivity" || failed checks "the app did not start"
+on_screen 180 'New since you last looked' || failed checks "the app did not come to Home, signed in"
+
+# Off until the reader turns it on: only then is the phone asked for anything, and are they asked
+# whether the app may notify them (by phones that ask: Android 13 and later).
+adb shell dumpsys jobscheduler > "$OUT/checks-jobs-before.txt" 2>&1 || true
+if grep -F "$APP/.Checks" "$OUT/checks-jobs-before.txt" > /dev/null; then problem before "the phone was asked to make checks before the reader turned them on"; fi
+press_to 'Account' 60 'Sign out' || failed checks "Account did not open"
+scroll_to 'Check my fics for new chapters' || failed checks "Account has no switch for the checks"
+press 'Check my fics for new chapters' || failed checks "the switch for the checks could not be pressed"
+if [ "$SDK" -ge 33 ]; then
+  on_screen 60 'permission_allow_button' || failed checks "the phone did not ask whether the app may notify"
+  adb exec-out screencap -p > "$OUT/checks-1-asked.png" || true
+  press 'permission_allow_button' || failed checks "the phone's question could not be answered"
+fi
+scroll_to 'No check yet' || problem turned-on "turned on, Account does not say that there has been no check yet"
+adb exec-out screencap -p > "$OUT/checks-2-turned-on.png" || true
+if printf '%s' "$NOW" | grep -F 'Open notification settings' > /dev/null; then problem allowed "allowed to notify, the app says that it is not"; fi
+adb shell dumpsys jobscheduler > "$OUT/checks-jobs.txt" 2>&1 || true
+grep -F "$APP/.Checks" "$OUT/checks-jobs.txt" > /dev/null || failed checks "the phone was not asked to make the checks"
+# (Kept by the phone through a restart: what it says of the work it was given.)
+if ! grep -F -A 40 "$APP/.Checks" "$OUT/checks-jobs.txt" | grep -F 'PERSISTED' > /dev/null; then problem persisted "the phone does not say that it keeps the checks through a restart"; fi
+
+# What the server says, asked as the reader from here (a sign-in of this script's own).
+LOOKS="$(curl -sf -X POST "$API/sessions" -H 'content-type: application/json' -d '{"username":"reader","password":"correct horse battery"}' | node -pe 'JSON.parse(require("fs").readFileSync(0, "utf8")).token')"
+[ -n "$LOOKS" ] || failed checks "no sign-in to look at the server with"
+posted() { curl -sf "$API/library" -H "authorization: Bearer $LOOKS" | node -pe 'JSON.parse(require("fs").readFileSync(0, "utf8")).entries.find((e) => e.work.siteWorkId === "1234567").work.chaptersPosted'; }
+# Somebody else's app tells the server that the fic now has some number of chapters.
+somebody_saw() { curl -sf -X POST "$API/observations" -H "authorization: Bearer $LOOKS" -H 'content-type: application/json' -d "{\"works\":[{\"site\":\"ao3\",\"siteWorkId\":\"1234567\",\"title\":\"An Invented Title\",\"chaptersPosted\":$1,\"updatedAt\":\"$2\"}]}" > /dev/null; }
+[ "$(posted)" = 2 ] || failed checks "before any check, the server already knew of the new chapter: $(posted)"
+# (With a web view too old to read a page with, a check reads none, and tells what others have found.)
+READS=yes
+if [ "$WEB_VIEW" -gt 0 ] && [ "$WEB_VIEW" -lt 105 ]; then
+  READS=
+  somebody_saw 3 2024-03-04 || failed checks "the server could not be told of a chapter"
+fi
+
+# The reader leaves the app, and the phone ends it (as for its memory: not "force stop", which also
+# takes away what an app asked the phone to do).
+adb shell input keyevent KEYCODE_HOME
+behind || failed checks "the app stayed in front when the reader left it"
+ENDED=
+for _ in $(seq 1 60); do
+  # (For the phone's one user, by number: Android 8 takes "every user" for no app at all, and ends nothing.)
+  adb shell am kill --user 0 "$APP" || true
+  if [ -z "$(adb shell pidof "$APP" | tr -d '\r')" ]; then
+    ENDED=yes
+    break
+  fi
+  sleep 1
+done
+[ -n "$ENDED" ] || failed checks "the phone did not end the app while it was out of sight"
+
+# The check: the new chapter is read off the fic's page, the server is told, and so is the reader.
+check_now 0 || failed checks "no check was made with the app closed"
+[ "$END" = done ] || problem ended "with the app closed, the check ended as '$END'"
+if in_front; then problem front "the check brought the app to the front"; fi
+[ "$(posted)" = 3 ] || problem server "the server did not learn of the new chapter: $(posted)"
+if [ -n "$READS" ]; then
+  # (By the app's web view, which is signed in there since the app before this one.)
+  case "$(curl -sf -X POST http://127.0.0.1:8799/signed-in --data-binary 'archiveofourown.org')" in
+    *'/works/1234567'*) ;;
+    *) problem page "the fic's page was not asked for by the app's own web view" ;;
+  esac
+  # The other fic's site refused it, being asked too often, and said how many seconds to wait: that
+  # is kept (tests/env/sites.ts says 50,000; without it, a check waits 43,200).
+  adb shell "run-as $APP cat shared_prefs/FlutterSharedPreferences.xml" 2>/dev/null | grep -F 'checkMemory' > "$OUT/checks-memory.txt" || true
+  grep -E 'ffn[^]]*50000' "$OUT/checks-memory.txt" > /dev/null || problem wait "how long the site said to wait did not reach the check"
+fi
+notified || failed checks "there was no notification"
+says_notice '1 fic has news' || problem title "the notification does not say how many fics have news"
+says_notice 'An Invented Title: 1 new chapter' || problem line "the notification does not name the fic"
+grep -F 'NotificationRecord(' "$OUT/checks-notifications.txt" | grep -F "pkg=$APP " | grep -F 'vis=SECRET' > /dev/null || problem secret "the phone was not told to keep the notification off a locked screen"
+cp "$OUT/checks-notifications.txt" "$OUT/checks-notifications-first.txt"
+
+# Seen by the reader, and pressed: the hoard, with the fic first.
+adb shell cmd statusbar expand-notifications
+on_screen 60 '1 fic has news' || failed checks "the notification is not among the phone's"
+# (Drawn, and at rest: the shade slides down.)
+sleep 3
+adb exec-out screencap -p > "$OUT/checks-3-notification-unlocked.png" || true
+press_to '1 fic has news' 180 'New in 1 fic' || failed checks "the notification did not open the hoard with its fic first"
+adb exec-out screencap -p > "$OUT/checks-4-pressed.png" || true
+printf '%s' "$NOW" | grep -F 'An Invented Title' > /dev/null || problem pressed "the fic is not on the screen the notification opened"
+if notified; then problem pressed-gone "the notification is still there after it was pressed"; fi
+
+# With the app open, the app makes the check itself. One more chapter: that one alone is news, not
+# the one told before.
+WAS="$(adb shell pidof "$APP" | tr -d '\r')"
+somebody_saw 4 2024-04-05 || failed checks "the server could not be told of another chapter"
+if check_now 1; then
+  [ "$END" = done ] || problem open-ended "with the app open, the check ended as '$END'"
+  [ "$(adb shell pidof "$APP" | tr -d '\r')" = "$WAS" ] || problem open-process "with the app open, the check was not made by it"
+  if notified; then
+    says_notice 'An Invented Title: 1 new chapter' || problem open-line "the second notification does not tell of the one chapter since the first"
+  else
+    problem open-notice "with the app open, there was no notification of the chapter since the first"
+  fi
+else
+  problem open "with the app open, no check was made"
+fi
+
+# On a locked phone there is nothing of it. (Locked with a number: a phone with none has nobody to
+# keep it from, and shows everything.) Another notification, of the phone's own command, is there
+# to compare with where the phone can make one.
+adb shell input keyevent KEYCODE_HOME
+adb shell "cmd notification post -t 'A notification to compare with' compare 'From the phone itself'" > /dev/null 2>&1 || true
+if adb shell locksettings set-pin 1234 | tr -d '\r' | grep -i 'set to' > /dev/null; then
+  adb shell input keyevent KEYCODE_SLEEP
+  # (By the clock: a phone put to sleep other than by its button locks itself a moment later.)
+  sleep 8
+  adb shell input keyevent KEYCODE_WAKEUP
+  if locked 0; then
+    sleep 3
+    adb exec-out screencap -p > "$OUT/checks-5-notification-locked.png" || true
+    screen > "$OUT/checks-5-notification-locked.xml" 2>/dev/null || true
+    if [ ! -s "$OUT/checks-5-notification-locked.xml" ]; then
+      problem locked-unread "what a locked phone shows could not be read"
+    elif grep -F -e 'has news' -e 'An Invented Title' -e 'Fic Hoard' "$OUT/checks-5-notification-locked.xml" > /dev/null; then
+      problem locked "a locked phone shows the notification"
+    fi
+    grep -F 'compare with' "$OUT/checks-5-notification-locked.xml" > /dev/null && echo "(The other notification is shown there.)" || echo "(No other notification was there to compare with: see the picture.)"
+    notified || problem locked-gone "the notification was gone, so the locked phone showed nothing of it for that reason"
+  else
+    problem lock "the phone could not be locked"
+  fi
+  adb shell wm dismiss-keyguard || true
+  sleep 2
+  adb shell input text 1234
+  adb shell input keyevent KEYCODE_ENTER
+  locked 1 || problem unlock "the phone could not be unlocked again"
+  adb shell locksettings clear --old 1234 || true
+else
+  problem pin "the phone could not be given a number to lock it with"
+fi
+
+# Turned off: the phone is asked for no more, and what it showed is gone.
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$APP/.MainActivity" || true
+if on_screen 120 'Account' && press_to 'Account' 60 'Sign out' && scroll_to 'Check my fics for new chapters'; then
+  scroll_to 'Last check: ' || problem last "Account does not say when the last check was"
+  adb exec-out screencap -p > "$OUT/checks-6-last-check.png" || true
+  if printf '%s' "$NOW" | grep -F 'Check my fics for new chapters' > /dev/null && press 'Check my fics for new chapters'; then
+    GONE=
+    for _ in $(seq 1 30); do
+      adb shell dumpsys jobscheduler > "$OUT/checks-jobs-after.txt" 2>&1 || true
+      # (The phone's record of what it has done names the work too: only what is still to do is looked at.)
+      if ! grep -F 'JOB #' "$OUT/checks-jobs-after.txt" | grep -F "$APP/.Checks" > /dev/null; then
+        GONE=yes
+        break
+      fi
+      sleep 1
+    done
+    [ -n "$GONE" ] || problem off "turned off, the phone still has the checks to make"
+    if notified; then problem off-notice "turned off, the notification is still there"; fi
+  else
+    problem off-press "the switch for the checks could not be pressed again"
+  fi
+else
+  problem account "Account could not be opened again"
+fi
+adb logcat -d > "$OUT/checks-logcat.txt" || true
+[ "$PROBLEMS" -eq 0 ] || failed checks "$PROBLEMS things about the checks do not hold (above)"
+adb shell am force-stop "$APP"
+stop_env
 
 # The app before this one, on a phone its update has not reached yet, when its server already
 # serves this app to browsers: that app shows the server's pages, so it shows this app, in the

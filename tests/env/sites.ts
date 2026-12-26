@@ -42,8 +42,14 @@ const ao3Listing = (url: URL): string =>
  * and the words "Retry later". How the app tells that answer from a page is a matter between it and the phone's web view.
  */
 export const refusedWords = 'asked too often';
-const refuses = (name: string, url: URL): boolean =>
-  name === 'archiveofourown.org' && [...url.searchParams.values()].some((value) => value.toLowerCase() === refusedWords);
+/** The fic whose page FanFiction.Net's stand-ins refuse in the same way, and for how many seconds they say to wait. */
+export const refusedFic = '99000429';
+export const refusedFicWait = 50_000;
+/** How many seconds a stand-in says to wait, where it refuses what is asked. */
+const refuses = (name: string, url: URL): number | null => {
+  if (name === 'archiveofourown.org' && [...url.searchParams.values()].some((value) => value.toLowerCase() === refusedWords)) return 300;
+  return name.endsWith('fanfiction.net') && url.pathname.startsWith(`/s/${refusedFic}/`) ? refusedFicWait : null;
+};
 
 /** What a stand-in gives a browser that has signed in there, to know it by on its next visits. */
 export const signInCookie = 'stand_in_reader';
@@ -170,8 +176,9 @@ export async function startSites({ host = '127.0.0.1', port = 0 }: SitesOptions 
             .end('<!doctype html><title>Signed in</title><p>Signed in, as far as an invented page goes.</p>');
           return;
         }
-        if (refuses(name, url)) {
-          answer.writeHead(429, { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '300', 'cache-control': 'no-store' }).end('Retry later\n');
+        const wait = refuses(name, url);
+        if (wait !== null) {
+          answer.writeHead(429, { 'content-type': 'text/plain; charset=utf-8', 'retry-after': `${wait}`, 'cache-control': 'no-store' }).end('Retry later\n');
           return;
         }
         const page = path === widePath ? () => widePage : routes.find(([pattern]) => pattern.test(path))?.[1];

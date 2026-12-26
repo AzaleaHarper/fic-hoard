@@ -8,11 +8,12 @@
 //   npm run env -- --api-only      the server alone, even where the app has been built for the browser
 //   npm run env -- --sites 8790    also invented pages standing in for the fic sites, at that port and
 //                                  the two after it, for a test build of the app on a device (sites.ts)
+//   npm run env -- --behind        with --sites: a server that has not heard of a new chapter those pages have
 //   npm run env -- --hand 8799     also what a test on a device asks to have shared to the app, or
 //                                  opened with it, from outside it (device.ts: through adb)
 import { startHand } from './device.ts';
 import { isBuilt, reader, readWeb, startHoard } from './hoard.ts';
-import { seed, seedSample } from './seed.ts';
+import { seed, seedBehind, seedSample } from './seed.ts';
 import { startSites } from './sites.ts';
 
 const args = process.argv.slice(2);
@@ -20,13 +21,16 @@ const after = (flag: string) => (args.includes(flag) ? args[args.indexOf(flag) +
 const port = Number(after('--port') ?? 0);
 if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('--port needs a port number');
 
-const hoard = await startHoard({ port, host: args.includes('--lan') ? '0.0.0.0' : '127.0.0.1', web: isBuilt() && !args.includes('--api-only') ? readWeb() : undefined });
+// (With --behind, the server is one that last heard of any fic eight days ago: long enough for a phone to check the oldest.)
+let daysBack = args.includes('--behind') ? 8 : 0;
+const hoard = await startHoard({ now: () => new Date(Date.now() - daysBack * 86_400_000), port, host: args.includes('--lan') ? '0.0.0.0' : '127.0.0.1', web: isBuilt() && !args.includes('--api-only') ? readWeb() : undefined });
 if (!args.includes('--empty')) await seed(hoard);
 const sitesPort = Number(after('--sites') ?? 0);
 if (!Number.isInteger(sitesPort) || sitesPort < 0 || sitesPort > 65533) throw new Error('--sites needs a port number');
 const sites = args.includes('--sites') ? await startSites({ host: args.includes('--lan') ? '0.0.0.0' : '127.0.0.1', port: sitesPort }) : undefined;
 // The fic those pages are of is in the hoard, part read: the way to them is the app's own.
-if (sites) await seedSample(hoard);
+if (sites) await (args.includes('--behind') ? seedBehind(hoard) : seedSample(hoard));
+daysBack = 0;
 
 const handPort = Number(after('--hand') ?? 0);
 if (!Number.isInteger(handPort) || handPort < 0 || handPort > 65535) throw new Error('--hand needs a port number');

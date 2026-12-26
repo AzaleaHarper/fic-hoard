@@ -4,6 +4,7 @@
 // Their numbers are past any either site has reached (AO3 900000000 on, FFN 99000000 on), so
 // "Read" on a phone with no stand-in sites opens nobody's real fic.
 import type { Hoard } from './hoard.ts';
+import { refusedFic } from './sites.ts';
 
 type Fic = Record<string, unknown> & { site: string; siteWorkId: string };
 
@@ -157,4 +158,16 @@ export async function seedSample(hoard: Hoard): Promise<void> {
   await hoard.api('POST', '/observations', { works: [sampleFic] });
   await hoard.api('PUT', '/library', { work: ref });
   await hoard.api('POST', '/progress', { work: ref, chapter: 2, client: 'test-env' });
+}
+
+/**
+ * A hoard whose server has heard nothing for a while: {@link sampleFic} as it was before its third chapter came out (its page
+ * has three), both chapters read; and a fic on To read whose page its site refuses to give ({@link refusedFic}).
+ */
+export async function seedBehind(hoard: Hoard): Promise<void> {
+  const behind = { ...sampleFic, chaptersPosted: 2, updatedAt: '2024-02-01' };
+  const refused = fic('ffn', Number(refusedFic), 'An Invented Fic Out of Reach', { chaptersPosted: 2, updatedAt: '2024-02-01' });
+  await hoard.api('POST', '/observations', { works: [behind, refused] });
+  for (const { site, siteWorkId } of [behind, refused]) await hoard.api('PUT', '/library', { work: { site, siteWorkId } });
+  await hoard.api('POST', '/progress', { work: { site: behind.site, siteWorkId: behind.siteWorkId }, chapter: 2, client: 'test-env' });
 }
