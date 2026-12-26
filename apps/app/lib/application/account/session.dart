@@ -121,6 +121,10 @@ class Session extends ChangeNotifier {
     StoreKey.asked,
     StoreKey.seriesPassed,
     StoreKey.keepReading,
+    StoreKey.downloadOverMobile,
+    StoreKey.checkFics,
+    StoreKey.checkOverMobile,
+    StoreKey.lastCheck,
     StoreKey.outbox,
   ];
 

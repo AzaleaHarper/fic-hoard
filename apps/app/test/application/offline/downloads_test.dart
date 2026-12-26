@@ -835,17 +835,20 @@ void main() {
     );
     late MemoryStore store;
     late bool wifi;
+    late bool online;
     late DateTime clock;
     late ShelfKeeper keeper;
 
     setUp(() {
       store = MemoryStore();
       wifi = true;
+      online = true;
       clock = DateTime.utc(2026, 12, 3, 12);
       keeper = ShelfKeeper(
         store: store,
         downloads: downloads,
         onWifi: () async => wifi,
+        online: () async => online,
         now: () => clock,
       );
       postAll(3);
@@ -873,6 +876,7 @@ void main() {
         store: store,
         downloads: downloads,
         onWifi: () async => wifi,
+        online: () async => online,
       );
       await again.load();
       expect(again.on, isTrue);
@@ -889,6 +893,26 @@ void main() {
       await keeper.look([on(Shelf.reading)]);
       await settled();
       expect(downloads.copyOf(id)!.count, 3);
+    });
+
+    test('over mobile data only where that was chosen too, and there is a '
+        'connection', () async {
+      await keeper.choose(on: true);
+      await keeper.chooseMobile(on: true);
+      expect(await store.read(StoreKey.downloadOverMobile), 'on');
+      wifi = false;
+      online = false;
+      await keeper.look([on(Shelf.reading)]);
+      await settled();
+      expect(site.asked, isEmpty, reason: 'no connection');
+
+      online = true;
+      await keeper.look([on(Shelf.reading)]);
+      await settled();
+      expect(downloads.copyOf(id)!.count, 3);
+
+      await keeper.chooseMobile(on: false);
+      expect(await store.read(StoreKey.downloadOverMobile), isNull);
     });
 
     test('the site is not asked again for the same shelf until a while has '
@@ -920,6 +944,7 @@ void main() {
         store: store,
         downloads: downloads,
         onWifi: () => heard.future,
+        online: () async => online,
         now: () => clock,
       );
       await ended.load();
@@ -939,6 +964,7 @@ void main() {
         store: store,
         downloads: downloads,
         onWifi: () async => wifi,
+        online: () async => online,
       );
 
       final loaded = ended.load();

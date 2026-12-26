@@ -5,6 +5,7 @@ import 'package:fic_hoard/application/account/my_account.dart';
 import 'package:fic_hoard/application/account/session.dart';
 import 'package:fic_hoard/application/files.dart';
 import 'package:fic_hoard/application/offline/shelf_keeper.dart';
+import 'package:fic_hoard/application/updates/update_checks.dart';
 import 'package:fic_hoard/domain/account/account.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/account/delete_dialog.dart';
@@ -19,6 +20,7 @@ import 'package:fic_hoard/presentation/shared/sign_out.dart';
 import 'package:fic_hoard/presentation/shared/visits.dart';
 import 'package:fic_hoard/presentation/shared/wording.dart';
 import 'package:fic_hoard/presentation/shell/app_shell.dart';
+import 'package:fic_hoard/presentation/updates/checks_section.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -628,6 +630,8 @@ class _AccountPageState extends State<AccountPage> with Visits {
             ),
           ],
         ),
+        // On a phone that can check them while the app is closed.
+        if (context.watch<UpdateChecks?>() != null) const ChecksSection(),
         // On a phone that keeps fics for reading offline.
         if (context.watch<ShelfKeeper?>() case final keeper?)
           Section(
@@ -641,6 +645,15 @@ class _AccountPageState extends State<AccountPage> with Visits {
                 subtitle: Text(words.offlineKeepReadingHelp),
                 value: keeper.on,
                 onChanged: (on) => unawaited(keeper.choose(on: on)),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(words.offlineMobile),
+                subtitle: Text(words.offlineMobileHelp),
+                value: keeper.overMobile,
+                onChanged: keeper.on
+                    ? (on) => unawaited(keeper.chooseMobile(on: on))
+                    : null,
               ),
             ],
           ),

@@ -2,6 +2,7 @@ import 'package:fic_hoard/application/discover/site_lister.dart';
 import 'package:fic_hoard/application/offline/offline_device.dart';
 import 'package:fic_hoard/application/reader/site_pacer.dart';
 import 'package:fic_hoard/application/reader/site_view.dart';
+import 'package:fic_hoard/application/updates/check_device.dart';
 import 'package:fic_hoard/domain/reader/web_view_part.dart';
 import 'package:fic_hoard/presentation/shared/attempt.dart';
 import 'package:flutter/widgets.dart';
@@ -40,6 +41,7 @@ class ReaderDevice {
     this.lister,
     this.offline,
     this.pacer,
+    this.checks,
   });
 
   /// Makes a window for a site's pages: one for each time the reader is
@@ -73,4 +75,8 @@ class ReaderDevice {
   /// has gone through by itself to ask through too. Null: nothing else
   /// asks the sites here.
   final SitePacer? pacer;
+
+  /// What checks the reader's fics for new chapters while the app is
+  /// closed. Null: the device does not.
+  final CheckDevice? checks;
 }

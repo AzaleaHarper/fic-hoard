@@ -74,6 +74,7 @@ class _HoardPageState extends State<HoardPage> {
     final shelf = view.shelf;
     final muted = theme.textTheme.bodyMedium?.copyWith(color: colors.muted);
     final arrived = hoard.arrived;
+    final onTop = hoard.shownOnTop;
 
     return NotificationListener<Notification>(
       onNotification: _scrolled,
@@ -232,7 +233,42 @@ class _HoardPageState extends State<HoardPage> {
               ),
             )
           else
-            for (final e in shown)
+            for (final (at, e) in shown.indexed) ...[
+              // The fics a notification named, and then the others.
+              if (at == 0 && onTop > 0)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    alignment: WrapAlignment.spaceBetween,
+                    children: [
+                      ScreenHeading(
+                        3,
+                        child: Text(
+                          words.hoardOnTop(onTop),
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ),
+                      OutlinedButton(
+                        onPressed: hoard.putBack,
+                        child: Text(words.hoardPutBack),
+                      ),
+                    ],
+                  ),
+                ),
+              if (at == onTop && onTop > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12, bottom: 8),
+                  child: ScreenHeading(
+                    3,
+                    child: Text(
+                      words.hoardTheRest,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                ),
               PlaceCard(
                 key: ValueKey('fic ${e.key}'),
                 child: FicCard(
@@ -242,6 +278,7 @@ class _HoardPageState extends State<HoardPage> {
                   key: ValueKey('fic ${e.key}'),
                 ),
               ),
+            ],
         ],
       ),
     );

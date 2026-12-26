@@ -72,6 +72,8 @@ class Hoard extends ChangeNotifier {
   HoardView get view {
     var view = _view;
     if (_entries == null) return view;
+    // (Every shelf and no filter: none hides the fics put on top.)
+    if (_hasOnTop) view = HoardView(order: view.order);
     if (view.fandom != null && !fandoms.contains(view.fandom)) {
       view = view.inFandom(null);
     }
@@ -428,15 +430,52 @@ class Hoard extends ChangeNotifier {
 
   /// The fics the hoard screen shows: all that match, but those that have
   /// arrived and wait to be asked for ([arrived]).
-  List<Entry> get shown => _inPlace(
-    view.apply(
-      _waiting.isEmpty
-          ? _entries ?? const []
-          : [...?_entries?.where((e) => !_waiting.contains(e.key))],
-      query: _query,
-    ),
-    _places,
-  );
+  /// Those put on top ([putOnTop]) come first.
+  List<Entry> get shown {
+    final all = _inPlace(
+      view.apply(
+        _waiting.isEmpty
+            ? _entries ?? const []
+            : [...?_entries?.where((e) => !_waiting.contains(e.key))],
+        query: _query,
+      ),
+      _places,
+    );
+    if (_onTop.isEmpty) return all;
+    return [
+      ...all.where((e) => _onTop.contains(e.key)),
+      ...all.where((e) => !_onTop.contains(e.key)),
+    ];
+  }
+
+  /// How many of [shown], its first ones, were put on top.
+  int get shownOnTop =>
+      _onTop.isEmpty ? 0 : shown.where((e) => _onTop.contains(e.key)).length;
+
+  Set<String> _onTop = const {};
+
+  bool get _hasOnTop =>
+      _onTop.isNotEmpty &&
+      (_entries ?? const []).any((e) => _onTop.contains(e.key));
+
+  /// Lists [fics] (`site:id`), which a notification named, before the rest
+  /// of the hoard, all of it, whichever shelf and filters the reader last
+  /// chose: those are kept, and are back once they choose another view or
+  /// [putBack] these.
+  void putOnTop(Iterable<String> fics) {
+    _onTop = fics.toSet();
+    _query = '';
+    catchUp();
+    _changed();
+  }
+
+  /// Puts the fics on top back in their places, and the hoard as the reader
+  /// last had it.
+  void putBack() {
+    _onTop = const {};
+    _settle();
+    _changed();
+  }
 
   /// How many fics are on [shelf] (null: in the whole hoard).
   int count(Shelf? shelf) => (_entries ?? const [])
@@ -522,6 +561,7 @@ class Hoard extends ChangeNotifier {
   /// Shows the hoard as [view], and keeps that for the next run.
   Future<void> show(HoardView view) async {
     _view = view;
+    _onTop = const {};
     _settle();
     _settleHome();
     _changed();

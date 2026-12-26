@@ -4123,8 +4123,134 @@ abstract class AppLocalizations {
   /// No description provided for @offlineKeepReadingHelp.
   ///
   /// In en, this message translates to:
-  /// **'On Wi-Fi, every fic on Reading is downloaded, and its new chapters as they are posted.'**
+  /// **'Every fic on Reading is downloaded, and its new chapters as they are posted.'**
   String get offlineKeepReadingHelp;
+
+  /// No description provided for @offlineMobile.
+  ///
+  /// In en, this message translates to:
+  /// **'Download over mobile data'**
+  String get offlineMobile;
+
+  /// No description provided for @offlineMobileHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'When this is off, your Reading shelf is downloaded on Wi-Fi only. A download you start yourself goes ahead on any connection.'**
+  String get offlineMobileHelp;
+
+  /// No description provided for @checksTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New chapters'**
+  String get checksTitle;
+
+  /// No description provided for @checksOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Check my fics for new chapters'**
+  String get checksOn;
+
+  /// No description provided for @checksOnHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Your phone looks by itself, with the app closed, and notifies you of what is new. It reads the page of each unfinished fic on Reading and To read about once a day, or once a week for a fic with nothing new in six months.'**
+  String get checksOnHelp;
+
+  /// No description provided for @checksMobile.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for updates over mobile data'**
+  String get checksMobile;
+
+  /// No description provided for @checksMobileHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'When this is off, fics are checked on Wi-Fi only.'**
+  String get checksMobileHelp;
+
+  /// No description provided for @checksNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No check yet. Android chooses the moment, usually within a day.'**
+  String get checksNone;
+
+  /// No description provided for @checksLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last check: {date}, {time}. {read, plural, =0{No fic was read} =1{1 fic read} other{{read} fics read}}, {news, plural, =0{nothing new} other{{news} with news}}.'**
+  String checksLast(String date, String time, int read, int news);
+
+  /// No description provided for @checksMuted.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are off for Fic Hoard on this phone. Your fics are still checked: what is new is on Home.'**
+  String get checksMuted;
+
+  /// No description provided for @checksMutedOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open notification settings'**
+  String get checksMutedOpen;
+
+  /// No description provided for @checksAsks.
+  ///
+  /// In en, this message translates to:
+  /// **'{site} asks something only you can answer, such as signing in or showing you are a person. {fics, plural, =1{1 fic} other{{fics} fics}} could not be checked.'**
+  String checksAsks(String site, int fics);
+
+  /// No description provided for @checksAsksOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer on {site}'**
+  String checksAsksOpen(String site);
+
+  /// No description provided for @noticeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{fics, plural, =1{1 fic has news} other{{fics} fics have news}}'**
+  String noticeTitle(int fics);
+
+  /// No description provided for @noticeChapters.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}: {chapters, plural, =1{1 new chapter} other{{chapters} new chapters}}'**
+  String noticeChapters(String title, int chapters);
+
+  /// No description provided for @noticeChaptersComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}: {chapters, plural, =1{1 new chapter} other{{chapters} new chapters}}, now complete'**
+  String noticeChaptersComplete(String title, int chapters);
+
+  /// No description provided for @noticeComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}: now complete'**
+  String noticeComplete(String title);
+
+  /// No description provided for @noticeMore.
+  ///
+  /// In en, this message translates to:
+  /// **'and {fics} more'**
+  String noticeMore(int fics);
+
+  /// No description provided for @hoardOnTop.
+  ///
+  /// In en, this message translates to:
+  /// **'{fics, plural, =1{New in 1 fic} other{New in {fics} fics}}'**
+  String hoardOnTop(int fics);
+
+  /// No description provided for @hoardPutBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Show my usual list'**
+  String get hoardPutBack;
+
+  /// No description provided for @hoardTheRest.
+  ///
+  /// In en, this message translates to:
+  /// **'The rest of your hoard'**
+  String get hoardTheRest;
 
   /// No description provided for @readerCopyNoSitePage.
   ///

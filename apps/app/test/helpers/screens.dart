@@ -10,11 +10,13 @@ import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/domain/hoard/import_work.dart';
 import 'package:fic_hoard/domain/reader/site_page.dart';
 import 'package:fic_hoard/domain/reader/text_look.dart';
+import 'package:fic_hoard/domain/updates/check_record.dart';
 import 'package:fic_hoard/domain/work/steer.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'fake_checks.dart';
 import 'fake_hoard.dart';
 import 'fake_offline.dart';
 import 'fake_site.dart';
@@ -25,6 +27,54 @@ import 'reader_screens.dart';
 /// What the shelf question of a list its reader keeps on the site offers
 /// besides the shelves.
 const _everyPage = 'Every page after this one too';
+
+/// The app on a phone that can check its reader's fics while it is closed,
+/// at [location]: turned on, a check made this morning, and (with [asks])
+/// a site that would not be read without its reader.
+Future<FakeChecks> showChecks(
+  WidgetTester tester, {
+  String location = '/account',
+  bool on = true,
+  bool allowed = true,
+  bool asks = true,
+}) async {
+  final hoard = FakeHoard();
+  final store = await stockedPhone(hoard);
+  // (One chapter more of a fic than the reader has seen.)
+  await hoard.client(token: await store.read(StoreKey.token)).observe([
+    {...paperBoats, 'chaptersPosted': 11, 'updatedAt': '2026-06-14'},
+  ]);
+  if (on) {
+    await store.write(StoreKey.checkFics, 'on');
+    await store.write(
+      StoreKey.lastCheck,
+      CheckRecord(
+        at: DateTime(2026, 6, 15, 7, 40),
+        read: 12,
+        news: 2,
+        asks: {
+          if (asks)
+            'ffn': (fics: 3, url: 'https://www.fanfiction.net/s/555/1/'),
+        },
+      ).toJson(),
+    );
+  }
+  final checks = FakeChecks()..allowed = allowed;
+  await pumpApp(
+    tester,
+    hoard: hoard,
+    store: store,
+    location: location,
+    reader:
+        (FakePhone()
+              ..keeping = FakeKeeping()
+              ..checks = checks)
+            .reader,
+    // (As on a phone: a phone that keeps downloads also saves files.)
+    saveFile: ({required name, required text}) async => true,
+  );
+  return checks;
+}
 
 /// Every screen, and how the app comes to show it.
 final screens = <String, Future<void> Function(WidgetTester tester)>{
@@ -607,7 +657,24 @@ final screens = <String, Future<void> Function(WidgetTester tester)>{
       // (As on a phone: a phone that keeps downloads also saves files.)
       saveFile: ({required name, required text}) async => true,
     );
-    await reveal(tester, find.byType(SwitchListTile));
+    await reveal(tester, find.text('Download over mobile data'));
+  },
+  'account, checking fics for new chapters': (tester) async {
+    await showChecks(tester);
+    await reveal(tester, find.text('Answer on FanFiction.Net'));
+  },
+  'account, checks not turned on': (tester) async {
+    await showChecks(tester, on: false);
+    await reveal(tester, find.text('Check for updates over mobile data'));
+  },
+  'account, checks where notifications are off': (tester) async {
+    await showChecks(tester, allowed: false, asks: false);
+    await reveal(tester, find.text('Open notification settings'));
+  },
+  'the hoard, opened from a notification of new chapters': (tester) async {
+    final checks = await showChecks(tester, location: '/');
+    checks.tap(['ffn:555', 'ao3:1234567']);
+    await tester.pumpAndSettle();
   },
   'hoarding a fic': (tester) async {
     final hoard = FakeHoard();
@@ -1152,6 +1219,11 @@ final screenSays = <String, String>{
       'What you read on this phone without the server is still here. It is '
       'told to the server when you sign in again.',
   'account on a phone that keeps downloads': 'Keep my Reading shelf downloaded',
+  'account, checking fics for new chapters':
+      'Last check: Jun 15, 2026, 7:40 AM. 12 fics read, 2 with news.',
+  'account, checks not turned on': 'Check my fics for new chapters',
+  'account, checks where notifications are off': 'Open notification settings',
+  'the hoard, opened from a notification of new chapters': 'New in 2 fics',
   'hoarding a fic':
       'Any page of the fic on Archive of Our Own, FanFiction.Net, '
       'SpaceBattles or Sufficient Velocity.',

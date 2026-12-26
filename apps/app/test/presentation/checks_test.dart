@@ -1,0 +1,210 @@
+// Having the phone check the reader's fics for new chapters while the app is
+// closed: chosen in Account, and the notification that opens the hoard.
+import 'package:fic_hoard/application/app_store.dart';
+import 'package:fic_hoard/domain/updates/check_record.dart';
+import 'package:fic_hoard/infrastructure/memory_store.dart';
+import 'package:fic_hoard/presentation/hoard/fic_card.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../helpers/fake_checks.dart';
+import '../helpers/fake_hoard.dart';
+import '../helpers/fake_site.dart';
+import '../helpers/fics.dart';
+import '../helpers/pump_app.dart';
+
+const _check = 'Check my fics for new chapters';
+const _mobile = 'Check for updates over mobile data';
+
+void main() {
+  late FakeHoard hoard;
+  late MemoryStore store;
+  late FakeChecks checks;
+  late FakePhone phone;
+
+  setUp(() async {
+    useDevice('phone');
+    hoard = FakeHoard();
+    store = await stockedPhone(hoard);
+    checks = FakeChecks();
+    phone = FakePhone()..checks = checks;
+  });
+
+  Future<void> open(WidgetTester tester, String location) => pumpApp(
+    tester,
+    hoard: hoard,
+    store: store,
+    location: location,
+    reader: phone.reader,
+  );
+
+  SwitchListTile tile(WidgetTester tester, String name) =>
+      tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, name));
+
+  testWidgets('off until it is turned on, and the reader is asked about '
+      'notifications only then', (tester) async {
+    await open(tester, '/account');
+    await reveal(tester, find.text(_mobile));
+    expect(tile(tester, _check).value, isFalse);
+    expect(tile(tester, _mobile).onChanged, isNull);
+    expect(checks.asked, 0);
+    expect(checks.keptOverMobile, isNull);
+
+    await press(tester, _check);
+    expect(checks.asked, 1);
+    expect(checks.keptOverMobile, isFalse);
+    expect(await store.read(StoreKey.checkFics), 'on');
+    await expectShown(
+      tester,
+      'No check yet. Android chooses the moment, usually within a day.',
+    );
+    expect(find.text('Open notification settings'), findsNothing);
+
+    await press(tester, _mobile);
+    expect(checks.keptOverMobile, isTrue);
+
+    await press(tester, _check);
+    expect(checks.keptOverMobile, isNull);
+    expect(await store.read(StoreKey.checkFics), isNull);
+  });
+
+  testWidgets('chosen before: the phone is asked again at the start, and the '
+      'reader is not', (tester) async {
+    await store.write(StoreKey.checkFics, 'on');
+    await store.write(StoreKey.checkOverMobile, 'on');
+    checks.allowed = true;
+    await open(tester, '/');
+    expect(checks.keptOverMobile, isTrue);
+    expect(checks.asked, 0);
+  });
+
+  testWidgets('notifications refused: said, with the way to the phone’s '
+      'settings; allowed there, it is said no more', (tester) async {
+    checks.answers = false;
+    await open(tester, '/account');
+    await press(tester, _check);
+    expect(checks.keptOverMobile, isFalse, reason: 'checked all the same');
+    await press(tester, 'Open notification settings');
+    expect(checks.settingsOpened, 1);
+
+    checks.allowed = true;
+    await lookAwayAndBack(tester, hoard);
+    expect(find.text('Open notification settings'), findsNothing);
+  });
+
+  testWidgets('what the last check read is said, and a site that asks the '
+      'reader something is opened to answer it', (tester) async {
+    await store.write(StoreKey.checkFics, 'on');
+    checks.allowed = true;
+    await store.write(
+      StoreKey.lastCheck,
+      CheckRecord(
+        at: DateTime(2026, 6, 15, 7, 40),
+        read: 12,
+        news: 2,
+        asks: const {
+          'ffn': (fics: 1, url: 'https://www.fanfiction.net/s/555/1/'),
+        },
+      ).toJson(),
+    );
+    await open(tester, '/account');
+    await expectShown(
+      tester,
+      'Last check: Jun 15, 2026, 7:40 AM. 12 fics read, 2 with news.',
+    );
+    await expectShown(
+      tester,
+      'FanFiction.Net asks something only you can answer, such as signing in '
+      'or showing you are a person. 1 fic could not be checked.',
+    );
+    await press(tester, 'Answer on FanFiction.Net');
+    expect(phone.site.shown.value?.host, 'www.fanfiction.net');
+  });
+
+  testWidgets('signed out, the phone checks no more, and the choice is gone', (
+    tester,
+  ) async {
+    await store.write(StoreKey.checkFics, 'on');
+    await store.write(StoreKey.lastCheck, '{}');
+    await open(tester, '/account');
+    expect(checks.keptOverMobile, isFalse);
+    await press(tester, 'Sign out');
+    expect(checks.keptOverMobile, isNull);
+    expect(await store.read(StoreKey.checkFics), isNull);
+    expect(await store.read(StoreKey.lastCheck), isNull);
+  });
+
+  testWidgets('signed out by the server, found out at a start: the phone '
+      'checks no more', (tester) async {
+    await store.write(StoreKey.checkFics, 'on');
+    checks.keptOverMobile = false;
+    hoard.endSignIns();
+    await open(tester, '/');
+    expect(checks.keptOverMobile, isNull);
+  });
+
+  testWidgets('a device that cannot check offers nothing', (tester) async {
+    await pumpApp(tester, hoard: hoard, store: store, location: '/account');
+    expect(find.text(_check, skipOffstage: false), findsNothing);
+  });
+
+  // The titles on the hoard's screen, from the top.
+  List<String> titles(WidgetTester tester) => [
+    for (final card in tester.widgetList<FicCard>(find.byType(FicCard)))
+      card.entry.work.title,
+  ];
+
+  testWidgets('a pressed notification opens the hoard with its fics on top, '
+      'whatever shelf was shown, until the usual list is asked for', (
+    tester,
+  ) async {
+    await open(tester, '/hoard');
+    await pressOn(tester, shelfChip('Finished'));
+    expect(titles(tester), ['Three Rooms']);
+    goTo(tester, '/account');
+    await tester.pumpAndSettle();
+
+    checks.tap(['ffn:555']);
+    await tester.pumpAndSettle();
+    expect(addressOf(tester), '/hoard');
+    expect(find.text('New in 1 fic'), findsOneWidget);
+    expect(titles(tester).first, 'Paper Boats');
+    await expectShown(tester, 'The rest of your hoard');
+    expect(titles(tester).length, greaterThan(1));
+
+    await press(tester, 'Show my usual list');
+    expect(titles(tester), ['Three Rooms']);
+    expect(find.text('New in 1 fic'), findsNothing);
+  });
+
+  testWidgets('choosing a shelf puts them back in their places too', (
+    tester,
+  ) async {
+    await open(tester, '/hoard');
+    checks.tap(['ffn:555']);
+    await tester.pumpAndSettle();
+    await pressOn(tester, shelfChip('Reading'));
+    expect(find.text('New in 1 fic'), findsNothing);
+    expect(titles(tester).first, isNot('Paper Boats'));
+  });
+
+  testWidgets('a notification that started the app is taken once', (
+    tester,
+  ) async {
+    checks.tap(['ffn:555']);
+    await open(tester, '/');
+    expect(addressOf(tester), '/hoard');
+    expect(titles(tester).first, 'Paper Boats');
+    expect(await checks.takeTapped(), isNull);
+  });
+
+  testWidgets('of fics that are in this hoard no more, the hoard is shown as '
+      'it always is', (tester) async {
+    await open(tester, '/hoard');
+    await pressOn(tester, shelfChip('Finished'));
+    checks.tap(['ao3:0']);
+    await tester.pumpAndSettle();
+    expect(titles(tester), ['Three Rooms']);
+    expect(find.text('Show my usual list'), findsNothing);
+  });
+}

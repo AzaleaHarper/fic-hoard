@@ -31,6 +31,7 @@ const _domain = {
   'discover': {'work', 'hoard'},
   'reader': {'work', 'hoard'},
   'offline': {'work'},
+  'updates': {'work', 'hoard'},
 };
 
 /// What a line of Dart imports or exports. (A file chosen by platform may

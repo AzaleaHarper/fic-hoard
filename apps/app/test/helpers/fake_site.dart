@@ -12,6 +12,7 @@ import 'package:fic_hoard/presentation/reader/reader_device.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'fake_checks.dart';
 import 'fake_offline.dart';
 import 'fics.dart';
 
@@ -59,6 +60,10 @@ class FakePhone {
   /// first asked for).
   SitePacer? pacer;
 
+  /// What checks the reader's fics while the app is closed. Null: this
+  /// phone cannot (to be set before [reader] is first asked for).
+  FakeChecks? checks;
+
   late final ReaderDevice reader = ReaderDevice(
     openSite: () {
       windows++;
@@ -79,6 +84,7 @@ class FakePhone {
     lister: lister,
     offline: keeping?.device,
     pacer: pacer,
+    checks: checks,
   );
 }
 

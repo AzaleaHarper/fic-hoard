@@ -3219,7 +3219,136 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get offlineKeepReadingHelp =>
-      'On Wi-Fi, every fic on Reading is downloaded, and its new chapters as they are posted.';
+      'Every fic on Reading is downloaded, and its new chapters as they are posted.';
+
+  @override
+  String get offlineMobile => 'Download over mobile data';
+
+  @override
+  String get offlineMobileHelp =>
+      'When this is off, your Reading shelf is downloaded on Wi-Fi only. A download you start yourself goes ahead on any connection.';
+
+  @override
+  String get checksTitle => 'New chapters';
+
+  @override
+  String get checksOn => 'Check my fics for new chapters';
+
+  @override
+  String get checksOnHelp =>
+      'Your phone looks by itself, with the app closed, and notifies you of what is new. It reads the page of each unfinished fic on Reading and To read about once a day, or once a week for a fic with nothing new in six months.';
+
+  @override
+  String get checksMobile => 'Check for updates over mobile data';
+
+  @override
+  String get checksMobileHelp =>
+      'When this is off, fics are checked on Wi-Fi only.';
+
+  @override
+  String get checksNone =>
+      'No check yet. Android chooses the moment, usually within a day.';
+
+  @override
+  String checksLast(String date, String time, int read, int news) {
+    String _temp0 = intl.Intl.pluralLogic(
+      read,
+      locale: localeName,
+      other: '$read fics read',
+      one: '1 fic read',
+      zero: 'No fic was read',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      news,
+      locale: localeName,
+      other: '$news with news',
+      zero: 'nothing new',
+    );
+    return 'Last check: $date, $time. $_temp0, $_temp1.';
+  }
+
+  @override
+  String get checksMuted =>
+      'Notifications are off for Fic Hoard on this phone. Your fics are still checked: what is new is on Home.';
+
+  @override
+  String get checksMutedOpen => 'Open notification settings';
+
+  @override
+  String checksAsks(String site, int fics) {
+    String _temp0 = intl.Intl.pluralLogic(
+      fics,
+      locale: localeName,
+      other: '$fics fics',
+      one: '1 fic',
+    );
+    return '$site asks something only you can answer, such as signing in or showing you are a person. $_temp0 could not be checked.';
+  }
+
+  @override
+  String checksAsksOpen(String site) {
+    return 'Answer on $site';
+  }
+
+  @override
+  String noticeTitle(int fics) {
+    String _temp0 = intl.Intl.pluralLogic(
+      fics,
+      locale: localeName,
+      other: '$fics fics have news',
+      one: '1 fic has news',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String noticeChapters(String title, int chapters) {
+    String _temp0 = intl.Intl.pluralLogic(
+      chapters,
+      locale: localeName,
+      other: '$chapters new chapters',
+      one: '1 new chapter',
+    );
+    return '$title: $_temp0';
+  }
+
+  @override
+  String noticeChaptersComplete(String title, int chapters) {
+    String _temp0 = intl.Intl.pluralLogic(
+      chapters,
+      locale: localeName,
+      other: '$chapters new chapters',
+      one: '1 new chapter',
+    );
+    return '$title: $_temp0, now complete';
+  }
+
+  @override
+  String noticeComplete(String title) {
+    return '$title: now complete';
+  }
+
+  @override
+  String noticeMore(int fics) {
+    return 'and $fics more';
+  }
+
+  @override
+  String hoardOnTop(int fics) {
+    String _temp0 = intl.Intl.pluralLogic(
+      fics,
+      locale: localeName,
+      other: 'New in $fics fics',
+      one: 'New in 1 fic',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get hoardPutBack => 'Show my usual list';
+
+  @override
+  String get hoardTheRest => 'The rest of your hoard';
 
   @override
   String get readerCopyNoSitePage =>

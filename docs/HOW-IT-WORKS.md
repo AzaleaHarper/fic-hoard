@@ -241,7 +241,8 @@ minutes.
 
 A fic can be downloaded to the phone, to read where there is no
 connection: from **More** on its card, or by keeping the whole Reading
-shelf downloaded (Account, on Wi-Fi only, new chapters as they come).
+shelf downloaded (Account; on Wi-Fi only, unless mobile data is allowed there
+too; new chapters as they come).
 A download reads the fic's chapters from its site one page at a time,
 out of sight, as Browse reads the sites, with a pause between pages. The
 pages asked of one site out of sight are kept apart whoever asks for

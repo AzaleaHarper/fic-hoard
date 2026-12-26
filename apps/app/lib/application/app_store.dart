@@ -47,6 +47,19 @@ enum StoreKey {
   /// `on` when the reader keeps their Reading shelf downloaded on Wi-Fi.
   keepReading,
 
+  /// `on` when that may be over mobile data too.
+  downloadOverMobile,
+
+  /// `on` when the phone checks the reader's fics for new chapters while
+  /// the app is closed.
+  checkFics,
+
+  /// `on` when that may be over mobile data too.
+  checkOverMobile,
+
+  /// What came of the last such check.
+  lastCheck,
+
   /// What was read in downloaded fics with no connection, not yet told
   /// the server; and what the hoard last said of each downloaded fic.
   outbox,

@@ -5,6 +5,7 @@ import 'package:fic_hoard/application/app_store.dart';
 import 'package:fic_hoard/application/files.dart';
 import 'package:fic_hoard/application/opened_links.dart';
 import 'package:fic_hoard/application/shared_links.dart';
+import 'package:fic_hoard/application/updates/update_checks.dart';
 import 'package:fic_hoard/infrastructure/memory_store.dart';
 import 'package:fic_hoard/presentation/discover/discover_page.dart';
 import 'package:fic_hoard/presentation/discover/found_card.dart';
@@ -123,6 +124,7 @@ Future<Session> pumpApp(
   // (As the app is put together: downloads are the reader's before the
   // session first asks the server anything.)
   reader?.offline?.belongsTo(session);
+  if (reader?.checks case final checks?) UpdateChecks.belongTo(session, checks);
   if (started) await session.start();
   whenStarted?.call();
   opened.clear();

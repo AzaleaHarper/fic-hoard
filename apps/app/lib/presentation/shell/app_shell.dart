@@ -11,6 +11,8 @@ import 'package:fic_hoard/application/hoard/my_reading.dart';
 import 'package:fic_hoard/application/offline/offline_device.dart';
 import 'package:fic_hoard/application/offline/outbox.dart';
 import 'package:fic_hoard/application/offline/shelf_keeper.dart';
+import 'package:fic_hoard/application/updates/check_device.dart';
+import 'package:fic_hoard/application/updates/update_checks.dart';
 import 'package:fic_hoard/domain/hoard/entry.dart';
 import 'package:fic_hoard/generated/app_localizations.dart';
 import 'package:fic_hoard/presentation/account/import_page.dart';
@@ -214,6 +216,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         store: session.store,
         downloads: offline.downloads,
         onWifi: offline.onWifi,
+        online: offline.online,
         now: context.read<Now>(),
       );
       _keeper = keeper;
@@ -221,6 +224,16 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _hoard.addListener(look);
       keeper.addListener(look);
       unawaited(keeper.load());
+    }
+    // On a phone that checks the reader's fics while the app is closed: what
+    // they chose, and the notification they press.
+    if (context.read<ReaderDevice?>()?.checks case final device?) {
+      final checks = UpdateChecks(store: session.store, device: device);
+      _checks = checks;
+      unawaited(checks.load());
+      void tapped() => unawaited(_takeTapped(device));
+      device.listen(tapped);
+      WidgetsBinding.instance.addPostFrameCallback((_) => tapped());
     }
     // What was read in downloaded fics with no connection is told the
     // server once the hoard is in from it; and what the hoard says of
@@ -271,6 +284,19 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   late final ReaderClosed _read;
   ShelfKeeper? _keeper;
+  UpdateChecks? _checks;
+
+  // A notification of new chapters was pressed: the hoard, with its fics on
+  // top.
+  Future<void> _takeTapped(CheckDevice device) async {
+    final fics = await device.takeTapped();
+    if (fics == null || !mounted) return;
+    _hoard.putOnTop(fics);
+    context.go('/hoard');
+    _toTop.ask();
+    unawaited(_hoard.refresh());
+  }
+
   void Function()? _stopTelling;
 
   // Back from reading a fic on its site: what was read there is fetched,
@@ -293,6 +319,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     unawaited(_hoard.refresh());
     unawaited(context.read<Session>().refreshAccount());
     unawaited(_discover.refreshSaved());
+    unawaited(_checks?.look());
   }
 
   @override
@@ -307,6 +334,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _discover.dispose();
     _stopTelling?.call();
     _keeper?.dispose();
+    _checks?.dispose();
     _hoard.dispose();
     _toTop.dispose();
     super.dispose();
@@ -356,6 +384,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         Provider<Folds>.value(value: _folds),
         if (_keeper case final keeper?)
           ChangeNotifierProvider<ShelfKeeper>.value(value: keeper),
+        if (_checks case final checks?)
+          ChangeNotifierProvider<UpdateChecks>.value(value: checks),
         Provider<ImportDraft>.value(value: _importing),
         Provider<Drafts>.value(value: _drafts),
       ],
