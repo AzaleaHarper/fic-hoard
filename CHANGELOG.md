@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.25.1
+
+Three small things: a question on Home answered for one fic at a time, a
+switch that says what it is for, and a keyboard that keeps its place. The
+server's database stays as it is.
+
+- **Don't ask about this one.** On Home, under "Just finished: want more
+  like it?", each fic can be left unasked by itself, beside "More like this"
+  and "Less like this". "Don't ask about these" answers for all of them, and
+  is there when there is more than one.
+- **New chapters over mobile data.** In the Android app, the second switch
+  under "New chapters" in Account now reads "Check for new chapters over
+  mobile data". It said "updates" for the same thing. What it does has not
+  changed.
+- **Going back with the keyboard.** In a browser at a phone's width, going on
+  from a place in the bar with Tab and straight back to it could leave the
+  keyboard on nothing. It stays on the place now.
+
 ## 0.25.0
 
 Your phone can look for new chapters by itself, and your reading is there in
